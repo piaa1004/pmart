@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:mfc-inbound-service:bootBuildInfo
+> Task :services:mfc-inbound-service:processResources
+
+> Task :services:mfc-inbound-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi
+
+> Task :services:mfc-inbound-service:compileJava
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:78: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String rejectReason = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:78: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String rejectReason = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:78: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String rejectReason = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:80: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String inventoryCommitId = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:80: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String inventoryCommitId = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:80: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String inventoryCommitId = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer attempts;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer attempts;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer attempts;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String lastError = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String lastError = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String lastError = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:89: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime createdAt;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:89: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime createdAt;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:89: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime createdAt;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:92: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime appliedAt = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:92: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime appliedAt = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:92: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime appliedAt = null;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad mfcId(@Nullable String mfcId) {
+                                 ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad mfcId(@Nullable String mfcId) {
+                                 ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad mfcId(@Nullable String mfcId) {
+                                 ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:152: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getMfcId() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:152: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getMfcId() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:152: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getMfcId() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:157: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMfcId(@Nullable String mfcId) {
+                        ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:157: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMfcId(@Nullable String mfcId) {
+                        ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:157: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMfcId(@Nullable String mfcId) {
+                        ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:182: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad rejectReason(@Nullable String rejectReason) {
+                                        ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:182: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad rejectReason(@Nullable String rejectReason) {
+                                        ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:182: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad rejectReason(@Nullable String rejectReason) {
+                                        ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRejectReason() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRejectReason() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRejectReason() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:199: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRejectReason(@Nullable String rejectReason) {
+                               ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:199: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRejectReason(@Nullable String rejectReason) {
+                               ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:199: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRejectReason(@Nullable String rejectReason) {
+                               ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:203: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad inventoryCommitId(@Nullable String inventoryCommitId) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:203: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad inventoryCommitId(@Nullable String inventoryCommitId) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:203: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad inventoryCommitId(@Nullable String inventoryCommitId) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:215: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getInventoryCommitId() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:215: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getInventoryCommitId() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:215: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getInventoryCommitId() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:220: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setInventoryCommitId(@Nullable String inventoryCommitId) {
+                                    ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:220: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setInventoryCommitId(@Nullable String inventoryCommitId) {
+                                    ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:220: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setInventoryCommitId(@Nullable String inventoryCommitId) {
+                                    ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad attempts(@Nullable Integer attempts) {
+                                    ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad attempts(@Nullable Integer attempts) {
+                                    ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad attempts(@Nullable Integer attempts) {
+                                    ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:236: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAttempts() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:236: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAttempts() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:236: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAttempts() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:241: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAttempts(@Nullable Integer attempts) {
+                           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:241: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAttempts(@Nullable Integer attempts) {
+                           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:241: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAttempts(@Nullable Integer attempts) {
+                           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:245: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad lastError(@Nullable String lastError) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:245: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad lastError(@Nullable String lastError) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:245: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad lastError(@Nullable String lastError) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:257: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getLastError() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:257: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getLastError() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:257: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getLastError() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:262: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLastError(@Nullable String lastError) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:262: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLastError(@Nullable String lastError) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:262: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLastError(@Nullable String lastError) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:295: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad createdAt(@Nullable OffsetDateTime createdAt) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:295: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad createdAt(@Nullable OffsetDateTime createdAt) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:295: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad createdAt(@Nullable OffsetDateTime createdAt) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:307: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getCreatedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:307: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getCreatedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:307: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getCreatedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:312: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCreatedAt(@Nullable OffsetDateTime createdAt) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:312: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCreatedAt(@Nullable OffsetDateTime createdAt) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:312: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCreatedAt(@Nullable OffsetDateTime createdAt) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:316: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad appliedAt(@Nullable OffsetDateTime appliedAt) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:316: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad appliedAt(@Nullable OffsetDateTime appliedAt) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:316: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public InitialStockLoad appliedAt(@Nullable OffsetDateTime appliedAt) {
+                                     ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:328: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAppliedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:328: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAppliedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:328: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAppliedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:333: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedAt(@Nullable OffsetDateTime appliedAt) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:333: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedAt(@Nullable OffsetDateTime appliedAt) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:333: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedAt(@Nullable OffsetDateTime appliedAt) {
+                            ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:387: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:387: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoad.java:387: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoadLinesInner.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoadLinesInner.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/InitialStockLoadLinesInner.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime loadedAt;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime loadedAt;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime loadedAt;
+           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public LoadInitialStockRequest loadedAt(@Nullable OffsetDateTime loadedAt) {
+                                           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public LoadInitialStockRequest loadedAt(@Nullable OffsetDateTime loadedAt) {
+                                           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public LoadInitialStockRequest loadedAt(@Nullable OffsetDateTime loadedAt) {
+                                           ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getLoadedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getLoadedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getLoadedAt() {
+          ^
+/work/pmart-backend-orig/services/mfc-inbound-service/build/generated/openapi/src/main/java/com/pmart/mfc/inbound/api/generated/model/LoadInitialStockRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLoadedAt(@Nullable OffsetDateTime loadedAt) {
+                           ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:mfc-inbound-service:classes
+
+> Task :services:mfc-inbound-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/mfc-inbound-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.mfc.inbound.MfcInboundServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/mfc-inbound-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+26 actionable tasks: 5 executed, 21 up-to-date

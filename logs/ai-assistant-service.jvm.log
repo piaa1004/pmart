@@ -1,0 +1,373 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:ai-assistant-service:bootBuildInfo
+> Task :services:ai-assistant-service:processResources
+
+> Task :services:ai-assistant-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+Ignoring complex example on request body
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi
+
+> Task :services:ai-assistant-service:compileJava/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/AssistantApi.java:388: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/AssistantApi.java:388: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/AssistantApi.java:388: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:28: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PolicyQuestionContext context;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:28: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PolicyQuestionContext context;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:28: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PolicyQuestionContext context;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyQuestion context(@Nullable PolicyQuestionContext context) {
+                                 ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyQuestion context(@Nullable PolicyQuestionContext context) {
+                                 ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyQuestion context(@Nullable PolicyQuestionContext context) {
+                                 ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:67: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PolicyQuestionContext getContext() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:67: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PolicyQuestionContext getContext() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:67: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PolicyQuestionContext getContext() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setContext(@Nullable PolicyQuestionContext context) {
+                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setContext(@Nullable PolicyQuestionContext context) {
+                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setContext(@Nullable PolicyQuestionContext context) {
+                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyQuestion.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String indexSnapshotId = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String indexSnapshotId = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String indexSnapshotId = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PolicyAnswerModel model;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PolicyAnswerModel model;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PolicyAnswerModel model;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyAnswer indexSnapshotId(@Nullable String indexSnapshotId) {
+                                       ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyAnswer indexSnapshotId(@Nullable String indexSnapshotId) {
+                                       ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyAnswer indexSnapshotId(@Nullable String indexSnapshotId) {
+                                       ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:228: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getIndexSnapshotId() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:228: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getIndexSnapshotId() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:228: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getIndexSnapshotId() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:233: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setIndexSnapshotId(@Nullable String indexSnapshotId) {
+                                  ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:233: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setIndexSnapshotId(@Nullable String indexSnapshotId) {
+                                  ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:233: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setIndexSnapshotId(@Nullable String indexSnapshotId) {
+                                  ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:258: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyAnswer model(@Nullable PolicyAnswerModel model) {
+                             ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:258: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyAnswer model(@Nullable PolicyAnswerModel model) {
+                             ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:258: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PolicyAnswer model(@Nullable PolicyAnswerModel model) {
+                             ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:270: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PolicyAnswerModel getModel() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:270: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PolicyAnswerModel getModel() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:270: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PolicyAnswerModel getModel() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setModel(@Nullable PolicyAnswerModel model) {
+                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setModel(@Nullable PolicyAnswerModel model) {
+                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setModel(@Nullable PolicyAnswerModel model) {
+                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:327: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:327: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/PolicyAnswer.java:327: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/QuestionHistoryPage.java:120: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/QuestionHistoryPage.java:120: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/QuestionHistoryPage.java:120: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String section = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String section = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String section = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String supersededBy = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String supersededBy = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String supersededBy = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> proposedSupersededBy;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> proposedSupersededBy;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> proposedSupersededBy;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CitationImplementationEvidence implementationEvidence = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CitationImplementationEvidence implementationEvidence = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CitationImplementationEvidence implementationEvidence = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String documentVersion = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String documentVersion = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String documentVersion = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String effectiveDate = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String effectiveDate = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String effectiveDate = null;
+           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation section(@Nullable String section) {
+                           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation section(@Nullable String section) {
+                           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation section(@Nullable String section) {
+                           ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getSection() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getSection() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getSection() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSection(@Nullable String section) {
+                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSection(@Nullable String section) {
+                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSection(@Nullable String section) {
+                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:189: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation supersededBy(@Nullable String supersededBy) {
+                                ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:189: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation supersededBy(@Nullable String supersededBy) {
+                                ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:189: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation supersededBy(@Nullable String supersededBy) {
+                                ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:201: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getSupersededBy() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:201: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getSupersededBy() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:201: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getSupersededBy() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:206: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSupersededBy(@Nullable String supersededBy) {
+                               ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:206: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSupersededBy(@Nullable String supersededBy) {
+                               ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:206: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSupersededBy(@Nullable String supersededBy) {
+                               ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation proposedSupersededBy(@Nullable List<String> proposedSupersededBy) {
+                                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation proposedSupersededBy(@Nullable List<String> proposedSupersededBy) {
+                                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation proposedSupersededBy(@Nullable List<String> proposedSupersededBy) {
+                                        ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getProposedSupersededBy() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getProposedSupersededBy() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getProposedSupersededBy() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:235: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setProposedSupersededBy(@Nullable List<String> proposedSupersededBy) {
+                                       ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:235: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setProposedSupersededBy(@Nullable List<String> proposedSupersededBy) {
+                                       ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:235: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setProposedSupersededBy(@Nullable List<String> proposedSupersededBy) {
+                                       ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:239: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation implementationEvidence(@Nullable CitationImplementationEvidence implementationEvidence) {
+                                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:239: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation implementationEvidence(@Nullable CitationImplementationEvidence implementationEvidence) {
+                                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:239: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Citation implementationEvidence(@Nullable CitationImplementationEvidence implementationEvidence) {
+                                          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:251: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable CitationImplementationEvidence getImplementationEvidence() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:251: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable CitationImplementationEvidence getImplementationEvidence() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:251: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable CitationImplementationEvidence getImplementationEvidence() {
+          ^
+/work/pmart-backend-orig/services/ai-assistant-service/build/generated/openapi/src/main/java/com/pmart/assistant/api/generated/model/Citation.java:256: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setImplementationEvidence(@Nullable CitationImplementationEvidence implementationEvidence) {
+                                         ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:ai-assistant-service:classes
+
+> Task :services:ai-assistant-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/ai-assistant-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.assistant.AiAssistantServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/ai-assistant-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+23 actionable tasks: 5 executed, 18 up-to-date

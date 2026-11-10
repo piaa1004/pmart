@@ -1,0 +1,254 @@
+# 생성 파일(gen-apps.sh). 키는 ${변수}로만 — 값은 up.sh 가 실행 시 .secrets 에서 주입
+name: pmart-native
+services:
+  auth-service:
+    image: pmn/auth-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    environment:
+      - "PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}"
+    depends_on: [config-server]
+    restart: on-failure:5
+  approval-service:
+    image: pmn/approval-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  backoffice-bff:
+    image: pmn/backoffice-bff:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  product-service:
+    image: pmn/product-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, shop, checkout, claim, search, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  product-content-service:
+    image: pmn/product-content-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  pricing-service:
+    image: pmn/pricing-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  storefront-service:
+    image: pmn/storefront-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  center-master-service:
+    image: pmn/center-master-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  delivery-serviceability-service:
+    image: pmn/delivery-serviceability-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    environment:
+      - "PMART_KAKAO_REST_API_KEY=${PMART_KAKAO_REST_API_KEY:-}"
+    profiles: [setup, shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  mfc-inventory-service:
+    image: pmn/mfc-inventory-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  mfc-inbound-service:
+    image: pmn/mfc-inbound-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  cdc-inventory-service:
+    image: pmn/cdc-inventory-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [setup, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  customer-service:
+    image: pmn/customer-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  cart-service:
+    image: pmn/cart-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  api-gateway:
+    image: pmn/api-gateway:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [shop, checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  order-service:
+    image: pmn/order-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  order-orchestration-service:
+    image: pmn/order-orchestration-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  payment-service:
+    image: pmn/payment-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    environment:
+      - "PMART_TOSS_SECRET_KEY=${PMART_TOSS_SECRET_KEY:-}"
+      - "PMART_TOSS_CLIENT_KEY=${PMART_TOSS_CLIENT_KEY:-}"
+    profiles: [checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  mfc-capacity-service:
+    image: pmn/mfc-capacity-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  mfc-fulfillment-service:
+    image: pmn/mfc-fulfillment-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  delivery-capacity-service:
+    image: pmn/delivery-capacity-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [checkout, claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  claim-service:
+    image: pmn/claim-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [claim, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  search-service:
+    image: pmn/search-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [search, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  delivery-dispatch-service:
+    image: pmn/delivery-dispatch-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  delivery-execution-service:
+    image: pmn/delivery-execution-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  delivery-tracking-service:
+    image: pmn/delivery-tracking-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  rider-service:
+    image: pmn/rider-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  mfc-location-service:
+    image: pmn/mfc-location-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  mfc-quality-service:
+    image: pmn/mfc-quality-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  fulfillment-routing-service:
+    image: pmn/fulfillment-routing-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  notification-service:
+    image: pmn/notification-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  audit-service:
+    image: pmn/audit-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  case-service:
+    image: pmn/case-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [skeleton, all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  eureka-server:
+    image: pmn/eureka-server:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}", "-Djava.home=/tmp"]
+    profiles: [all]
+    depends_on: [config-server]
+    restart: on-failure:5
+  ai-assistant-service:
+    image: pmn/ai-assistant-service:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx${APP_XMX:-256m}"]
+    profiles: [ai, all]
+    depends_on: [config-server]
+    restart: on-failure:5

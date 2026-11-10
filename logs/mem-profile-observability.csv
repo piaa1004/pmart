@@ -1,0 +1,9 @@
+container,docker_mb,anon_mb,file_mb
+auth-service,169.2,112.8,105.8
+config-server,121.3,33.6,128.0
+connect,574.4,499.9,85.4
+connector-registrar,5.2,0.1,4.0
+kafka,492.4,361.0,446.2
+netns,0.4,0.0,0.0
+postgres,296.4,140.3,121.6
+zipkin,226.1,197.7,110.3

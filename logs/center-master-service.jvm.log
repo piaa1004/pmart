@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:center-master-service:bootBuildInfo
+> Task :services:center-master-service:processResources
+
+> Task :services:center-master-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/center-master-service/build/generated/openapi
+
+> Task :services:center-master-service:compileJava
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/InternalApi.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/InternalApi.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/InternalApi.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:35: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String centerId;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:35: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String centerId;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:35: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String centerId;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable LocalDate date;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable LocalDate date;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable LocalDate date;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable TimetableKind kind;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable TimetableKind kind;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable TimetableKind kind;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer calendarVersion;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer calendarVersion;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer calendarVersion;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean isHoliday;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean isHoliday;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean isHoliday;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean open;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean open;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean open;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid TimeRange> ranges;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid TimeRange> ranges;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid TimeRange> ranges;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid CalendarDayTemporaryRestrictionsInner> temporaryRestrictions;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid CalendarDayTemporaryRestrictionsInner> temporaryRestrictions;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid CalendarDayTemporaryRestrictionsInner> temporaryRestrictions;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:52: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvedBy;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:52: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvedBy;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:52: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvedBy;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:54: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvalRef;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:54: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvalRef;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:54: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvalRef;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:56: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CalendarDayAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:56: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CalendarDayAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:56: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CalendarDayAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay centerId(@Nullable String centerId) {
+                               ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay centerId(@Nullable String centerId) {
+                               ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay centerId(@Nullable String centerId) {
+                               ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getCenterId() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getCenterId() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getCenterId() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCenterId(@Nullable String centerId) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCenterId(@Nullable String centerId) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCenterId(@Nullable String centerId) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay date(@Nullable LocalDate date) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay date(@Nullable LocalDate date) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay date(@Nullable LocalDate date) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable LocalDate getDate() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable LocalDate getDate() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable LocalDate getDate() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDate(@Nullable LocalDate date) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDate(@Nullable LocalDate date) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDate(@Nullable LocalDate date) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay kind(@Nullable TimetableKind kind) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay kind(@Nullable TimetableKind kind) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay kind(@Nullable TimetableKind kind) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:112: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable TimetableKind getKind() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:112: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable TimetableKind getKind() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:112: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable TimetableKind getKind() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:117: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setKind(@Nullable TimetableKind kind) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:117: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setKind(@Nullable TimetableKind kind) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:117: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setKind(@Nullable TimetableKind kind) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay calendarVersion(@Nullable Integer calendarVersion) {
+                                      ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay calendarVersion(@Nullable Integer calendarVersion) {
+                                      ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay calendarVersion(@Nullable Integer calendarVersion) {
+                                      ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:134: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getCalendarVersion() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:134: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getCalendarVersion() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:134: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getCalendarVersion() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCalendarVersion(@Nullable Integer calendarVersion) {
+                                  ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCalendarVersion(@Nullable Integer calendarVersion) {
+                                  ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCalendarVersion(@Nullable Integer calendarVersion) {
+                                  ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay isHoliday(@Nullable Boolean isHoliday) {
+                                ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay isHoliday(@Nullable Boolean isHoliday) {
+                                ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay isHoliday(@Nullable Boolean isHoliday) {
+                                ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:155: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getIsHoliday() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:155: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getIsHoliday() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:155: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getIsHoliday() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setIsHoliday(@Nullable Boolean isHoliday) {
+                            ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setIsHoliday(@Nullable Boolean isHoliday) {
+                            ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setIsHoliday(@Nullable Boolean isHoliday) {
+                            ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay open(@Nullable Boolean open) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay open(@Nullable Boolean open) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay open(@Nullable Boolean open) {
+                           ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:176: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getOpen() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:176: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getOpen() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:176: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getOpen() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:181: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setOpen(@Nullable Boolean open) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:181: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setOpen(@Nullable Boolean open) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:181: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setOpen(@Nullable Boolean open) {
+                       ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:185: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay ranges(@Nullable List<@Valid TimeRange> ranges) {
+                             ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:185: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay ranges(@Nullable List<@Valid TimeRange> ranges) {
+                             ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:185: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay ranges(@Nullable List<@Valid TimeRange> ranges) {
+                             ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid TimeRange> getRanges() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid TimeRange> getRanges() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid TimeRange> getRanges() {
+          ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRanges(@Nullable List<@Valid TimeRange> ranges) {
+                         ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRanges(@Nullable List<@Valid TimeRange> ranges) {
+                         ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRanges(@Nullable List<@Valid TimeRange> ranges) {
+                         ^
+/work/pmart-backend-orig/services/center-master-service/build/generated/openapi/src/main/java/com/pmart/center/master/api/generated/model/CalendarDay.java:214: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CalendarDay temporaryRestrictions(@Nullable List<@Valid CalendarDayTemporaryRestrictionsInner> temporaryRestrictions) {
+                                            ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:center-master-service:classes
+
+> Task :services:center-master-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/center-master-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.center.master.CenterMasterServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/center-master-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+26 actionable tasks: 5 executed, 21 up-to-date

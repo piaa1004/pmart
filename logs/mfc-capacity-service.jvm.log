@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:mfc-capacity-service:bootBuildInfo
+> Task :services:mfc-capacity-service:processResources
+
+> Task :services:mfc-capacity-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi
+
+> Task :services:mfc-capacity-service:compileJava
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/RestrictionsApi.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/RestrictionsApi.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/RestrictionsApi.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:71: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:71: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:71: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer reducedCapacityUnits;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer reducedCapacityUnits;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer reducedCapacityUnits;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reason(@Nullable String reason) {
+                                                  ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reason(@Nullable String reason) {
+                                                  ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reason(@Nullable String reason) {
+                                                  ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                                       ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                                       ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                                       ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:202: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:202: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:202: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                                                ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                                                ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                                                ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getReducedCapacityUnits() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getReducedCapacityUnits() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getReducedCapacityUnits() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                       ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                       ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                       ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String resultId;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String resultId;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String resultId;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer appliedQty;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer appliedQty;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer appliedQty;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean retryable;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean retryable;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean retryable;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:81: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String nextAction;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:81: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String nextAction;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:81: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String nextAction;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime occurredAt;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime occurredAt;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime occurredAt;
+           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response resultId(@Nullable String resultId) {
+                                           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response resultId(@Nullable String resultId) {
+                                           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response resultId(@Nullable String resultId) {
+                                           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:144: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getResultId() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:144: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getResultId() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:144: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getResultId() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setResultId(@Nullable String resultId) {
+                           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setResultId(@Nullable String resultId) {
+                           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setResultId(@Nullable String resultId) {
+                           ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response appliedQty(@Nullable Integer appliedQty) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response appliedQty(@Nullable Integer appliedQty) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response appliedQty(@Nullable Integer appliedQty) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAppliedQty() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAppliedQty() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAppliedQty() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedQty(@Nullable Integer appliedQty) {
+                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedQty(@Nullable Integer appliedQty) {
+                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedQty(@Nullable Integer appliedQty) {
+                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:174: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response version(@Nullable Integer version) {
+                                          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:174: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response version(@Nullable Integer version) {
+                                          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:174: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response version(@Nullable Integer version) {
+                                          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:186: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:186: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:186: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response retryable(@Nullable Boolean retryable) {
+                                            ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response retryable(@Nullable Boolean retryable) {
+                                            ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response retryable(@Nullable Boolean retryable) {
+                                            ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRetryable() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRetryable() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRetryable() {
+          ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRetryable(@Nullable Boolean retryable) {
+                            ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRetryable(@Nullable Boolean retryable) {
+                            ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRetryable(@Nullable Boolean retryable) {
+                            ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response nextAction(@Nullable String nextAction) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response nextAction(@Nullable String nextAction) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response nextAction(@Nullable String nextAction) {
+                                             ^
+/work/pmart-backend-orig/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:228: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getNextAction() {
+          ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:mfc-capacity-service:classes
+
+> Task :services:mfc-capacity-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/mfc-capacity-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.mfc.capacity.MfcCapacityServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/mfc-capacity-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+26 actionable tasks: 5 executed, 21 up-to-date

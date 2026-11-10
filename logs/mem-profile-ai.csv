@@ -1,0 +1,10 @@
+container,docker_mb,anon_mb,file_mb
+ai-assistant-service,132.4,108.4,159.6
+ai-postgres,42.3,16.2,51.4
+auth-service,169.3,112.7,105.8
+config-server,120.7,33.4,120.8
+connect,573.7,499.9,85.2
+connector-registrar,4.7,0.2,4.0
+kafka,492.6,412.7,446.1
+netns,0.4,0.0,0.0
+postgres,296.8,140.3,121.6

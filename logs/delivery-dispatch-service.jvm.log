@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:delivery-dispatch-service:bootBuildInfo
+> Task :services:delivery-dispatch-service:processResources
+
+> Task :services:delivery-dispatch-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi
+
+> Task :services:delivery-dispatch-service:compileJava
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/InternalApi.java:101: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/InternalApi.java:101: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/InternalApi.java:101: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shipmentId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shipmentId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shipmentId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:35: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String claimId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:35: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String claimId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:35: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String claimId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CreateDeliveryRequestArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CreateDeliveryRequestArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CreateDeliveryRequestArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PackageSpec packageSpec;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PackageSpec packageSpec;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PackageSpec packageSpec;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest shipmentId(@Nullable String shipmentId) {
+                                           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest shipmentId(@Nullable String shipmentId) {
+                                           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest shipmentId(@Nullable String shipmentId) {
+                                           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getShipmentId() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getShipmentId() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getShipmentId() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:110: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setShipmentId(@Nullable String shipmentId) {
+                             ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:110: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setShipmentId(@Nullable String shipmentId) {
+                             ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:110: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setShipmentId(@Nullable String shipmentId) {
+                             ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:114: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest claimId(@Nullable String claimId) {
+                                        ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:114: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest claimId(@Nullable String claimId) {
+                                        ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:114: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest claimId(@Nullable String claimId) {
+                                        ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getClaimId() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getClaimId() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getClaimId() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:131: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setClaimId(@Nullable String claimId) {
+                          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:131: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setClaimId(@Nullable String claimId) {
+                          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:131: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setClaimId(@Nullable String claimId) {
+                          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:177: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest arrivalWindow(@Nullable CreateDeliveryRequestArrivalWindow arrivalWindow) {
+                                              ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:177: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest arrivalWindow(@Nullable CreateDeliveryRequestArrivalWindow arrivalWindow) {
+                                              ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:177: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest arrivalWindow(@Nullable CreateDeliveryRequestArrivalWindow arrivalWindow) {
+                                              ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:189: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable CreateDeliveryRequestArrivalWindow getArrivalWindow() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:189: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable CreateDeliveryRequestArrivalWindow getArrivalWindow() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:189: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable CreateDeliveryRequestArrivalWindow getArrivalWindow() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setArrivalWindow(@Nullable CreateDeliveryRequestArrivalWindow arrivalWindow) {
+                                ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setArrivalWindow(@Nullable CreateDeliveryRequestArrivalWindow arrivalWindow) {
+                                ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setArrivalWindow(@Nullable CreateDeliveryRequestArrivalWindow arrivalWindow) {
+                                ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:198: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest packageSpec(@Nullable PackageSpec packageSpec) {
+                                            ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:198: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest packageSpec(@Nullable PackageSpec packageSpec) {
+                                            ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:198: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDeliveryRequest packageSpec(@Nullable PackageSpec packageSpec) {
+                                            ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PackageSpec getPackageSpec() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PackageSpec getPackageSpec() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:210: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable PackageSpec getPackageSpec() {
+          ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:215: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setPackageSpec(@Nullable PackageSpec packageSpec) {
+                              ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:215: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setPackageSpec(@Nullable PackageSpec packageSpec) {
+                              ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:215: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setPackageSpec(@Nullable PackageSpec packageSpec) {
+                              ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:286: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:286: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/CreateDeliveryRequest.java:286: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String deliveryId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String deliveryId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String deliveryId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DeliveryType type;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DeliveryType type;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DeliveryType type;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String orderId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String orderId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String orderId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shipmentId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shipmentId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shipmentId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String claimId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String claimId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String claimId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DispatchState state;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DispatchState state;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DispatchState state;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PackageSpec packageSpec;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PackageSpec packageSpec;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable PackageSpec packageSpec;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CreateDeliveryRequestArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CreateDeliveryRequestArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable CreateDeliveryRequestArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:57: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Assignment assignment;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:57: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Assignment assignment;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:57: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Assignment assignment;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:59: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DispatchAttempt> attempts;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:59: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DispatchAttempt> attempts;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:59: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DispatchAttempt> attempts;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime delayAlertedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime delayAlertedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime delayAlertedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:65: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime createdAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:65: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime createdAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:65: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime createdAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:68: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime updatedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:68: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime updatedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:68: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime updatedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-dispatch-service/build/generated/openapi/src/main/java/com/pmart/delivery/dispatch/api/generated/model/Delivery.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Delivery deliveryId(@Nullable String deliveryId) {
+                              ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:delivery-dispatch-service:classes
+
+> Task :services:delivery-dispatch-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/delivery-dispatch-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.delivery.dispatch.DeliveryDispatchServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/delivery-dispatch-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 34s
+26 actionable tasks: 5 executed, 21 up-to-date

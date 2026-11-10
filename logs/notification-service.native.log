@@ -1,0 +1,170 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:notification-service:bootBuildInfo
+> Task :services:notification-service:openApiGenerate UP-TO-DATE
+> Task :services:notification-service:compileJava UP-TO-DATE
+> Task :services:notification-service:processResources UP-TO-DATE
+> Task :services:notification-service:classes
+> Task :services:notification-service:resolveMainClassName
+
+> Task :services:notification-service:processAot
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ 
+ :: Spring Boot ::   v4.0.9
+ :: Spring Cloud Stream ::   v5.0.4
+ :: Spring Cloud Function ::   v5.0.5
+10:32:27.673 INFO  [notification-service,,] [cid=] o.h.validator.internal.util.Version - HV000001: Hibernate Validator 9.0.2.Final
+10:32:27.679 INFO  [notification-service,,] [cid=] c.p.n.NotificationServiceApplication - Starting NotificationServiceApplication using Java 21.0.13 with PID 168 (/work/pmart-backend/services/notification-service/build/classes/java/main started by root in /work/pmart-backend/services/notification-service)
+10:32:27.680 DEBUG [notification-service,,] [cid=] c.p.n.NotificationServiceApplication - Running with Spring Boot v4.0.9, Spring v7.0.10
+10:32:27.680 INFO  [notification-service,,] [cid=] c.p.n.NotificationServiceApplication - The following 1 profile is active: "local"
+10:32:27.716 INFO  [notification-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+10:32:27.716 INFO  [notification-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=notification-service, profiles=[default], label=null, version=null, state=null
+10:32:27.717 INFO  [notification-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+10:32:27.717 INFO  [notification-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=notification-service, profiles=[local], label=null, version=null, state=null
+10:32:28.886 INFO  [notification-service,,] [cid=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+10:32:28.905 INFO  [notification-service,,] [cid=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 11 ms. Found 0 JPA repository interfaces.
+10:32:29.203 INFO  [notification-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'errorChannel' has been explicitly defined. Therefore, a default PublishSubscribeChannel will be created.
+10:32:29.210 INFO  [notification-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'integrationHeaderChannelRegistry' has been explicitly defined. Therefore, a default DefaultHeaderChannelRegistry will be created.
+10:32:30.488 INFO  [notification-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer - Beginning AOT processing for binder child contexts
+10:32:30.502 INFO  [notification-service,,] [cid=] o.s.c.s.binder.DefaultBinderFactory - Pre-creating binder child context (AOT) for kafka
+10:32:31.107 INFO  [notification-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer$BinderChildContextAotContribution - Generating AOT child context initializer for kafka
+
+> Task :services:notification-service:compileAotJava
+/work/pmart-backend/services/notification-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:51: warning: [rawtypes] found raw type: SecurityExpressionHandler
+  private static BeanInstanceSupplier<SecurityExpressionHandler> getWebSecurityExpressionHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/services/notification-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: SecurityExpressionHandler
+    return BeanInstanceSupplier.<SecurityExpressionHandler>forFactoryMethod(WebSecurityConfiguration.class, "webSecurityExpressionHandler")
+                                 ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+2 warnings
+
+> Task :services:notification-service:processAotResources UP-TO-DATE
+> Task :services:notification-service:aotClasses
+> Task :services:notification-service:jar
+
+> Task :services:notification-service:generateResourcesConfigFile
+[native-image-plugin] Resources configuration written into /work/pmart-backend/services/notification-service/build/native/generated/generateResourcesConfigFile/resource-config.json
+
+> Task :services:notification-service:nativeCompile
+[native-image-plugin] GraalVM Toolchain detection is disabled
+[native-image-plugin] GraalVM location read from environment variable: JAVA_HOME
+[native-image-plugin] Native Image executable path: /usr/lib64/graalvm/graalvm-community-java25/lib/svm/bin/native-image
+Warning: The option '-H:ReflectionConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/reflect-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ResourceConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/resource-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ServiceLoaderFeatureExcludeServices=org.hibernate.bytecode.spi.BytecodeProvider' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: Please re-evaluate whether any experimental option is required, and either remove or unlock it. The build output lists all active experimental options, including where they come from and possible alternatives. If you think an experimental option should be considered as stable, please file an issue.
+Warning: Option 'DynamicProxyConfigurationResources' is deprecated and might be removed in a future release: This can be caused by a proxy-config.json file in your META-INF directory. Consider including proxy configuration in the reflection section of reachability-metadata.md instead.. Please refer to the GraalVM release notes.
+========================================================================================================================
+GraalVM Native Image: Generating 'notification-service' (static executable)...
+========================================================================================================================
+For detailed information and explanations on the build output, visit:
+https://github.com/oracle/graal/blob/master/docs/reference-manual/native-image/BuildOutput.md
+------------------------------------------------------------------------------------------------------------------------
+[1/8] Initializing...                                                                                    (9.6s @ 0.39GB)
+ Java version: 25.0.2+10, vendor version: GraalVM CE 25.0.2+10.1
+ Graal compiler: optimization level: 2, target machine: x86-64-v3
+ C compiler: x86_64-linux-musl-gcc (linux, x86_64, 10.2.1)
+ Garbage collector: Serial GC (max heap size: 80% of RAM)
+ 3 user-specific feature(s):
+ - com.oracle.svm.thirdparty.gson.GsonFeature
+ - org.eclipse.angus.activation.nativeimage.AngusActivationFeature
+ - org.springframework.aot.nativex.feature.PreComputeFieldFeature
+------------------------------------------------------------------------------------------------------------------------
+ 3 experimental option(s) unlocked:
+ - '-H:ServiceLoaderFeatureExcludeServices' (origin(s): 'META-INF/native-image/org.springframework/spring-orm/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/org.springframework/spring-orm/7.0.10/dd4a7a40394e896558e1a31ca283b5f0bf2f9288/spring-orm-7.0.10.jar')
+ - '-H:ResourceConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+ - '-H:ReflectionConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+------------------------------------------------------------------------------------------------------------------------
+Build resources:
+ - 9.54GB of memory (57.2% of system memory, set via '-Xmx10g')
+ - 12 thread(s) (100.0% of 12 available processor(s), determined at start)
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+[2/8] Performing analysis...  [*****]                                                                   (70.7s @ 6.01GB)
+   54,493 types,  81,662 fields, and 264,980 methods found reachable
+   18,452 types,   8,446 fields, and  33,514 methods registered for reflection
+       65 types,      71 fields, and      55 methods registered for JNI access
+        0 downcalls and 0 upcalls registered for foreign access
+        4 native libraries: dl, pthread, rt, z
+[3/8] Building universe...                                                                              (16.8s @ 6.53GB)
+[4/8] Parsing methods...      [***]                                                                      (6.5s @ 7.35GB)
+[5/8] Inlining methods...     [****]                                                                     (6.0s @ 3.72GB)
+[6/8] Compiling methods...    [********]                                                                (68.3s @ 5.13GB)
+[7/8] Laying out methods...   [****]                                                                    (20.4s @ 6.98GB)
+[8/8] Creating image...       [****]                                                                    (11.9s @ 4.68GB)
+ 127.96MB (46.76%) for code area:   178,695 compilation units
+ 129.96MB (47.49%) for image heap:  946,748 objects and 1,249 resources
+  15.74MB ( 5.75%) for other data
+ 273.66MB in total image size, 258.54MB in total file size
+------------------------------------------------------------------------------------------------------------------------
+Top 10 origins of code area:                                Top 10 object types in image heap:
+  19.39MB hibernate-core-7.2.25.Final.jar                     34.84MB byte[] for code metadata
+  17.39MB java.base                                           27.39MB byte[] for embedded resources
+  14.31MB kafka-clients-4.1.2.jar                             15.82MB byte[] for java.lang.String
+   4.75MB tomcat-embed-core-11.0.27.jar                       10.90MB com.oracle.svm.core.hub.DynamicHubCompanion
+   4.36MB jdk.proxy4                                           8.87MB java.lang.String
+   4.11MB java.xml                                             8.75MB java.lang.Class
+   4.07MB java.desktop                                         3.33MB byte[] for reflection metadata
+   3.72MB svm.jar (Native Image)                               1.97MB c.o.svm.core.hub.DynamicHub$ReflectionMetadata
+   2.44MB jackson-databind-3.2.1.jar                           1.69MB java.lang.reflect.Method
+   2.10MB jackson-databind-2.21.7.jar                          1.65MB java.lang.String[]
+  48.56MB for 352 more packages                               14.75MB for 9496 more object types
+------------------------------------------------------------------------------------------------------------------------
+Recommendations:
+ FUTR: Use '--future-defaults=all' to prepare for future releases.
+ AWT:  Use the tracing agent to collect metadata for AWT.
+ HEAP: Set max heap for improved and more predictable memory usage.
+ CPU:  Enable more CPU features with '-march=native' for improved performance.
+------------------------------------------------------------------------------------------------------------------------
+                      22.3s (10.3% of total time) in 2053 GCs | Peak RSS: 8.82GB | CPU load: 8.68
+------------------------------------------------------------------------------------------------------------------------
+Build artifacts:
+ /work/pmart-backend/services/notification-service/build/native/nativeCompile/notification-service (executable)
+========================================================================================================================
+Finished generating 'notification-service' in 3m 35s.
+[native-image-plugin] Native Image written to: /work/pmart-backend/services/notification-service/build/native/nativeCompile
+
+[Incubating] Problems report is available at: file:///work/pmart-backend/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 4m
+32 actionable tasks: 7 executed, 25 up-to-date

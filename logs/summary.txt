@@ -1,0 +1,129 @@
+14:10:20 native order-service OK 332s binary=248MB Peak RSS: 8.82GB
+14:11:51 jvm order-service FAIL
+14:14:02 jvm order-service OK
+14:15:01 jvm config-server OK
+14:16:17 build-all START (34 apps)
+14:21:52 native auth-service OK 301s binary=249MB Peak RSS: 8.80GB
+14:23:00 jvm auth-service OK
+14:35:26 native product-service OK 713s binary=249MB Peak RSS: 8.48GB
+14:36:31 jvm product-service OK
+14:44:23 native product-content-service FAIL 471s
+14:45:30 jvm product-content-service OK
+14:56:24 native pricing-service OK 621s binary=249MB Peak RSS: 8.17GB
+14:57:30 jvm pricing-service OK
+15:04:58 native storefront-service OK 417s binary=246MB Peak RSS: 8.60GB
+15:06:08 jvm storefront-service OK
+15:14:16 native center-master-service OK 456s binary=247MB Peak RSS: 8.35GB
+15:15:19 jvm center-master-service OK
+15:24:27 native delivery-serviceability-service OK 515s binary=247MB Peak RSS: 8.45GB
+15:25:32 jvm delivery-serviceability-service OK
+15:35:12 native mfc-inventory-service OK 547s binary=249MB Peak RSS: 8.14GB
+15:36:17 jvm mfc-inventory-service OK
+15:43:01 native approval-service OK 372s binary=248MB Peak RSS: 8.70GB
+15:44:06 jvm approval-service OK
+15:47:39 native backoffice-bff OK 188s binary=182MB Peak RSS: 6.52GB
+15:48:39 jvm backoffice-bff OK
+15:55:04 native mfc-inbound-service OK 352s binary=247MB Peak RSS: 8.61GB
+15:56:09 jvm mfc-inbound-service OK
+16:02:50 native cdc-inventory-service OK 369s binary=247MB Peak RSS: 8.69GB
+16:03:56 jvm cdc-inventory-service OK
+16:17:16 native customer-service FAIL 799s
+16:18:21 jvm customer-service OK
+16:25:55 native cart-service OK 420s binary=248MB Peak RSS: 8.59GB
+16:27:00 jvm cart-service OK
+16:31:13 native api-gateway OK 220s binary=246MB Peak RSS: 8.40GB
+16:32:15 jvm api-gateway OK
+16:39:54 native order-orchestration-service OK 427s binary=248MB Peak RSS: 8.76GB
+16:41:00 jvm order-orchestration-service OK
+16:47:51 native payment-service OK 378s binary=248MB Peak RSS: 8.77GB
+16:48:55 jvm payment-service OK
+17:01:51 native mfc-capacity-service OK 743s binary=247MB Peak RSS: 8.62GB
+17:02:57 jvm mfc-capacity-service OK
+17:09:46 native mfc-fulfillment-service OK 376s binary=248MB Peak RSS: 8.78GB
+17:11:05 jvm mfc-fulfillment-service FAIL
+17:17:50 native delivery-capacity-service OK 372s binary=247MB Peak RSS: 8.46GB
+17:18:54 jvm delivery-capacity-service OK
+17:26:44 native claim-service OK 437s binary=248MB Peak RSS: 8.42GB
+17:27:50 jvm claim-service OK
+17:31:23 native search-service OK 189s binary=185MB Peak RSS: 6.66GB
+17:32:25 jvm search-service OK
+17:40:49 native delivery-dispatch-service OK 472s binary=246MB Peak RSS: 8.66GB
+17:41:55 jvm delivery-dispatch-service OK
+17:49:03 native delivery-execution-service OK 396s binary=246MB Peak RSS: 8.20GB
+17:50:09 jvm delivery-execution-service OK
+18:00:33 native delivery-tracking-service FAIL 624s
+18:01:36 jvm delivery-tracking-service OK
+18:08:43 native rider-service OK 394s binary=246MB Peak RSS: 8.24GB
+18:09:47 jvm rider-service OK
+18:17:03 native mfc-location-service OK 403s binary=246MB Peak RSS: 8.19GB
+18:18:07 jvm mfc-location-service OK
+18:28:31 native mfc-quality-service OK 592s binary=246MB Peak RSS: 8.18GB
+18:29:36 jvm mfc-quality-service OK
+18:33:10 native fulfillment-routing-service OK 189s binary=184MB Peak RSS: 6.51GB
+18:34:10 jvm fulfillment-routing-service OK
+18:52:21 native notification-service FAIL 1090s
+18:53:24 jvm notification-service OK
+18:58:06 native audit-service OK 250s binary=246MB Peak RSS: 8.92GB
+18:59:11 jvm audit-service OK
+19:03:52 native case-service OK 249s binary=247MB Peak RSS: 8.93GB
+19:04:57 jvm case-service OK
+19:08:44 native eureka-server OK 200s binary=199MB Peak RSS: 7.26GB
+19:09:42 jvm eureka-server OK
+19:14:24 native ai-assistant-service OK 249s binary=246MB Peak RSS: 8.87GB
+19:15:31 jvm ai-assistant-service OK
+19:15:31 build-all DONE
+19:15:50 rebuild START
+19:20:49 native product-content-service OK 264s binary=264MB Peak RSS: 11.12GB
+19:25:48 native customer-service OK 264s binary=264MB Peak RSS: 11.41GB
+19:26:54 jvm mfc-fulfillment-service OK
+19:32:09 native delivery-tracking-service OK 277s binary=288MB Peak RSS: 11.72GB
+19:36:41 native notification-service OK 242s binary=246MB Peak RSS: 8.82GB
+19:36:43 build-all DONE
+19:42:46 native cart-service FAIL 107s
+19:43:53 rebuild-refresh START
+19:50:48 native auth-service OK 382s binary=248MB Peak RSS: 8.94GB
+19:55:35 native cart-service OK 254s binary=247MB Peak RSS: 9.01GB
+20:00:26 native claim-service OK 258s binary=248MB Peak RSS: 8.87GB
+20:05:36 native customer-service OK 275s binary=264MB Peak RSS: 10.96GB
+20:10:24 native delivery-capacity-service OK 256s binary=247MB Peak RSS: 8.95GB
+20:15:12 native mfc-capacity-service OK 256s binary=247MB Peak RSS: 8.94GB
+20:20:01 native order-orchestration-service OK 257s binary=248MB Peak RSS: 8.89GB
+20:20:01 rebuild-refresh DONE
+20:24:18 native eureka-server OK 211s binary=199MB Peak RSS: 7.43GB
+20:32:59 native eureka-server OK 267s binary=211MB Peak RSS: 7.81GB
+14:46:46 native delivery-tracking-service OK 346s binary=288MB Peak RSS: 10.96GB
+15:32:32 native ai-assistant-service OK 270s binary=246MB Peak RSS: 9.80GB
+15:36:38 native api-gateway OK 213s binary=246MB Peak RSS: 9.22GB
+15:42:02 native approval-service OK 290s binary=248MB Peak RSS: 9.34GB
+15:47:22 native audit-service OK 287s binary=246MB Peak RSS: 9.55GB
+15:52:30 native auth-service OK 276s binary=248MB Peak RSS: 9.78GB
+15:56:02 native backoffice-bff OK 188s binary=182MB Peak RSS: 7.00GB
+16:01:06 native cart-service OK 271s binary=247MB Peak RSS: 9.79GB
+16:06:16 native case-service OK 278s binary=246MB Peak RSS: 9.39GB
+16:11:36 native cdc-inventory-service OK 287s binary=247MB Peak RSS: 9.61GB
+16:16:56 native center-master-service OK 287s binary=247MB Peak RSS: 9.41GB
+16:22:08 native claim-service OK 283s binary=248MB Peak RSS: 9.50GB
+16:25:54 native config-server OK 198s binary=202MB Peak RSS: 6.96GB
+16:30:52 native customer-service OK 265s binary=264MB Peak RSS: 10.74GB
+16:36:05 native delivery-capacity-service OK 280s binary=247MB Peak RSS: 9.77GB
+16:41:21 native delivery-dispatch-service OK 284s binary=246MB Peak RSS: 9.68GB
+16:46:38 native delivery-execution-service OK 282s binary=246MB Peak RSS: 9.88GB
+16:51:51 native delivery-serviceability-service OK 281s binary=248MB Peak RSS: 9.48GB
+16:55:45 native eureka-server OK 205s binary=211MB Peak RSS: 7.65GB
+16:59:18 native fulfillment-routing-service OK 188s binary=184MB Peak RSS: 7.11GB
+17:04:29 native mfc-capacity-service OK 278s binary=247MB Peak RSS: 9.34GB
+17:09:48 native mfc-fulfillment-service OK 287s binary=248MB Peak RSS: 9.25GB
+17:14:57 native mfc-inbound-service OK 277s binary=247MB Peak RSS: 9.84GB
+17:20:17 native mfc-inventory-service OK 287s binary=249MB Peak RSS: 9.64GB
+17:25:36 native mfc-location-service OK 288s binary=246MB Peak RSS: 9.22GB
+17:30:51 native mfc-quality-service OK 284s binary=246MB Peak RSS: 9.55GB
+17:35:38 native notification-service OK 250s binary=246MB Peak RSS: 10.35GB
+17:40:47 native order-orchestration-service OK 276s binary=248MB Peak RSS: 9.68GB
+17:46:07 native order-service OK 288s binary=248MB Peak RSS: 9.67GB
+17:51:26 native payment-service OK 287s binary=248MB Peak RSS: 9.75GB
+17:56:44 native pricing-service OK 286s binary=249MB Peak RSS: 9.59GB
+18:01:49 native product-content-service OK 269s binary=264MB Peak RSS: 10.65GB
+18:07:25 native product-service OK 302s binary=249MB Peak RSS: 9.50GB
+18:12:47 native rider-service OK 290s binary=246MB Peak RSS: 9.29GB
+18:16:27 native search-service OK 194s binary=185MB Peak RSS: 7.14GB
+18:21:43 native storefront-service OK 284s binary=246MB Peak RSS: 9.55GB

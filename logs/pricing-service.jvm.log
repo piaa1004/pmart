@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:pricing-service:bootBuildInfo
+> Task :services:pricing-service:processResources
+
+> Task :services:pricing-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/pricing-service/build/generated/openapi
+
+> Task :services:pricing-service:compileJava
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/InternalApi.java:101: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/InternalApi.java:101: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/InternalApi.java:101: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:31: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:31: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:31: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime at;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime at;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime at;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> couponIds;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> couponIds;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> couponIds;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest accountId(@Nullable String accountId) {
+                                 ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest accountId(@Nullable String accountId) {
+                                 ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest accountId(@Nullable String accountId) {
+                                 ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getAccountId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getAccountId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getAccountId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:63: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAccountId(@Nullable String accountId) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:63: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAccountId(@Nullable String accountId) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:63: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAccountId(@Nullable String accountId) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:67: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest mfcId(@Nullable String mfcId) {
+                             ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:67: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest mfcId(@Nullable String mfcId) {
+                             ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:67: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest mfcId(@Nullable String mfcId) {
+                             ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getMfcId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getMfcId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getMfcId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMfcId(@Nullable String mfcId) {
+                        ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMfcId(@Nullable String mfcId) {
+                        ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMfcId(@Nullable String mfcId) {
+                        ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest at(@Nullable OffsetDateTime at) {
+                          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest at(@Nullable OffsetDateTime at) {
+                          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest at(@Nullable OffsetDateTime at) {
+                          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAt() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAt() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAt() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAt(@Nullable OffsetDateTime at) {
+                     ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAt(@Nullable OffsetDateTime at) {
+                     ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAt(@Nullable OffsetDateTime at) {
+                     ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest couponIds(@Nullable List<String> couponIds) {
+                                 ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest couponIds(@Nullable List<String> couponIds) {
+                                 ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public QuoteRequest couponIds(@Nullable List<String> couponIds) {
+                                 ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:158: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getCouponIds() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:158: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getCouponIds() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:158: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getCouponIds() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:163: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCouponIds(@Nullable List<String> couponIds) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:163: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCouponIds(@Nullable List<String> couponIds) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:163: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCouponIds(@Nullable List<String> couponIds) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/QuoteRequest.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer priceVersion;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer priceVersion;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer priceVersion;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer discountTotal;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer discountTotal;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer discountTotal;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:85: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<AppliedStagesEnum> appliedStages;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:85: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<AppliedStagesEnum> appliedStages;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:85: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<AppliedStagesEnum> appliedStages;
+           ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:115: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote requestId(@Nullable String requestId) {
+                          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:115: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote requestId(@Nullable String requestId) {
+                          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:115: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote requestId(@Nullable String requestId) {
+                          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:127: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:127: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:127: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:136: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote priceVersion(@Nullable Integer priceVersion) {
+                             ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:136: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote priceVersion(@Nullable Integer priceVersion) {
+                             ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:136: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote priceVersion(@Nullable Integer priceVersion) {
+                             ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getPriceVersion() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getPriceVersion() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getPriceVersion() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setPriceVersion(@Nullable Integer priceVersion) {
+                               ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setPriceVersion(@Nullable Integer priceVersion) {
+                               ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setPriceVersion(@Nullable Integer priceVersion) {
+                               ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:208: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote discountTotal(@Nullable Integer discountTotal) {
+                              ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:208: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote discountTotal(@Nullable Integer discountTotal) {
+                              ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:208: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote discountTotal(@Nullable Integer discountTotal) {
+                              ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:221: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getDiscountTotal() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:221: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getDiscountTotal() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:221: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getDiscountTotal() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:226: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDiscountTotal(@Nullable Integer discountTotal) {
+                                ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:226: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDiscountTotal(@Nullable Integer discountTotal) {
+                                ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:226: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDiscountTotal(@Nullable Integer discountTotal) {
+                                ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote appliedStages(@Nullable List<AppliedStagesEnum> appliedStages) {
+                              ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote appliedStages(@Nullable List<AppliedStagesEnum> appliedStages) {
+                              ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public Quote appliedStages(@Nullable List<AppliedStagesEnum> appliedStages) {
+                              ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:250: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<AppliedStagesEnum> getAppliedStages() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:250: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<AppliedStagesEnum> getAppliedStages() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:250: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<AppliedStagesEnum> getAppliedStages() {
+          ^
+/work/pmart-backend-orig/services/pricing-service/build/generated/openapi/src/main/java/com/pmart/pricing/api/generated/model/Quote.java:255: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedStages(@Nullable List<AppliedStagesEnum> appliedStages) {
+                                ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:pricing-service:classes
+
+> Task :services:pricing-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/pricing-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.pricing.PricingServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/pricing-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+26 actionable tasks: 5 executed, 21 up-to-date

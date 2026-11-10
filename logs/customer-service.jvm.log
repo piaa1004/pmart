@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:customer-service:bootBuildInfo
+> Task :services:customer-service:processResources
+
+> Task :services:customer-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/customer-service/build/generated/openapi
+
+> Task :services:customer-service:compileJava
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/InternalApi.java:179: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "shoppingAddressId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "shoppingAddressId", required = false) @Nullable String shoppingAddressId
+                                                                                                                                                              ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/InternalApi.java:179: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "shoppingAddressId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "shoppingAddressId", required = false) @Nullable String shoppingAddressId
+                                                                                                                                                              ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/InternalApi.java:179: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "shoppingAddressId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "shoppingAddressId", required = false) @Nullable String shoppingAddressId
+                                                                                                                                                              ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:29: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:29: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:29: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:31: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean firstPurchaseCandidate;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:31: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean firstPurchaseCandidate;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:31: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean firstPurchaseCandidate;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable MatchedByEnum matchedBy;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable MatchedByEnum matchedBy;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable MatchedByEnum matchedBy;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetAccountStatusInternal200ResponseAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetAccountStatusInternal200ResponseAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetAccountStatusInternal200ResponseAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response accountId(@Nullable String accountId) {
+                                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response accountId(@Nullable String accountId) {
+                                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response accountId(@Nullable String accountId) {
+                                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getAccountId() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getAccountId() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getAccountId() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAccountId(@Nullable String accountId) {
+                            ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAccountId(@Nullable String accountId) {
+                            ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAccountId(@Nullable String accountId) {
+                            ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response firstPurchaseCandidate(@Nullable Boolean firstPurchaseCandidate) {
+                                                                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response firstPurchaseCandidate(@Nullable Boolean firstPurchaseCandidate) {
+                                                                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response firstPurchaseCandidate(@Nullable Boolean firstPurchaseCandidate) {
+                                                                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:107: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getFirstPurchaseCandidate() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:107: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getFirstPurchaseCandidate() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:107: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getFirstPurchaseCandidate() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:112: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setFirstPurchaseCandidate(@Nullable Boolean firstPurchaseCandidate) {
+                                         ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:112: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setFirstPurchaseCandidate(@Nullable Boolean firstPurchaseCandidate) {
+                                         ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:112: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setFirstPurchaseCandidate(@Nullable Boolean firstPurchaseCandidate) {
+                                         ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:116: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response matchedBy(@Nullable MatchedByEnum matchedBy) {
+                                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:116: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response matchedBy(@Nullable MatchedByEnum matchedBy) {
+                                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:116: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response matchedBy(@Nullable MatchedByEnum matchedBy) {
+                                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:128: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable MatchedByEnum getMatchedBy() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:128: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable MatchedByEnum getMatchedBy() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:128: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable MatchedByEnum getMatchedBy() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMatchedBy(@Nullable MatchedByEnum matchedBy) {
+                            ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMatchedBy(@Nullable MatchedByEnum matchedBy) {
+                            ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setMatchedBy(@Nullable MatchedByEnum matchedBy) {
+                            ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:137: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response asOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                                                     ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:137: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response asOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                                                     ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:137: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CheckFirstPurchaseInternal200Response asOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                                                     ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetAccountStatusInternal200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetAccountStatusInternal200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetAccountStatusInternal200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:154: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:154: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:154: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/CheckFirstPurchaseInternal200Response.java:194: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean requiredConsentOutdated;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean requiredConsentOutdated;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean requiredConsentOutdated;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetAccountStatusInternal200ResponseAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetAccountStatusInternal200ResponseAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetAccountStatusInternal200ResponseAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response requiredConsentOutdated(@Nullable Boolean requiredConsentOutdated) {
+                                                                      ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response requiredConsentOutdated(@Nullable Boolean requiredConsentOutdated) {
+                                                                      ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response requiredConsentOutdated(@Nullable Boolean requiredConsentOutdated) {
+                                                                      ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRequiredConsentOutdated() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRequiredConsentOutdated() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRequiredConsentOutdated() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequiredConsentOutdated(@Nullable Boolean requiredConsentOutdated) {
+                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequiredConsentOutdated(@Nullable Boolean requiredConsentOutdated) {
+                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:126: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequiredConsentOutdated(@Nullable Boolean requiredConsentOutdated) {
+                                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:130: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response version(@Nullable Integer version) {
+                                                      ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:130: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response version(@Nullable Integer version) {
+                                                      ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:130: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response version(@Nullable Integer version) {
+                                                      ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:152: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response asOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:152: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response asOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:152: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetAccountStatusInternal200Response asOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetAccountStatusInternal200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetAccountStatusInternal200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetAccountStatusInternal200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:169: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:169: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:169: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetAccountStatusInternal200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:213: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:213: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetAccountStatusInternal200Response.java:213: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:30: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:30: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:30: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String accountId;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shoppingAddressId = null;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shoppingAddressId = null;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String shoppingAddressId = null;
+           ^
+/work/pmart-backend-orig/services/customer-service/build/generated/openapi/src/main/java/com/pmart/customer/api/generated/model/GetShoppingContextInternal200Response.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:customer-service:classes
+
+> Task :services:customer-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/customer-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.customer.CustomerServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/customer-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+26 actionable tasks: 5 executed, 21 up-to-date

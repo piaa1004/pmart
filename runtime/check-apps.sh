@@ -1,0 +1,10 @@
+#!/bin/bash
+# 앱별 컨테이너 상태·재시작 횟수·/actuator/health·기동 시간
+cd "$(dirname "$0")"; P=pmart-native-postgres-1
+{ grep -vE '^\s*(#|$)' profiles.txt | awk '{print $1}'; echo config-server; } | while read a; do
+  c=pmart-native-$a-1; st=$(docker inspect -f '{{.State.Status}} r={{.RestartCount}}' $c 2>/dev/null || echo missing)
+  p=$(grep -A1 '^server:' pmart-config/$a.yml 2>/dev/null | grep -oE '[0-9]{4}'); [ $a = config-server ] && p=8888
+  h=$(docker exec $P wget -qO- -T 3 http://localhost:$p/actuator/health 2>/dev/null | grep -oE '"status":"[A-Z_]+"' | head -1 | cut -d'"' -f4)
+  t=$(docker logs $c 2>&1 | grep -oE 'Started [A-Za-z]+ in [0-9.]+ seconds' | tail -1 | grep -oE '[0-9.]+')
+  printf "%-34s %-14s %-10s %s\n" $a "$st" "${h:-NONE}" "${t:+${t}s}"
+done

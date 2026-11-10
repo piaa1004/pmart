@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:auth-service:bootBuildInfo
+> Task :services:auth-service:processResources
+
+> Task :services:auth-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/auth-service/build/generated/openapi
+
+> Task :services:auth-service:compileJava
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/InternalApi.java:181: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/InternalApi.java:181: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/InternalApi.java:181: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/InternalApi.java:348: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "at", description = "기준 시각. 생략 시 현재", in = ParameterIn.QUERY) @Valid @RequestParam(value = "at", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable OffsetDateTime at,
+                                                                                                                                                                                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/InternalApi.java:348: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "at", description = "기준 시각. 생략 시 현재", in = ParameterIn.QUERY) @Valid @RequestParam(value = "at", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable OffsetDateTime at,
+                                                                                                                                                                                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/InternalApi.java:348: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "at", description = "기준 시각. 생략 시 현재", in = ParameterIn.QUERY) @Valid @RequestParam(value = "at", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable OffsetDateTime at,
+                                                                                                                                                                                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String changeRequestId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String changeRequestId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:33: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String changeRequestId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:80: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String role;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:80: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String role;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:80: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String role;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> centerScope;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> centerScope;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> centerScope;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> actions;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> actions;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> actions;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String grantorPrincipalId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String grantorPrincipalId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String grantorPrincipalId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String targetGrantId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String targetGrantId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String targetGrantId;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveFrom;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveFrom;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveFrom;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:94: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:94: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:94: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest changeRequestId(@Nullable String changeRequestId) {
+                                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest changeRequestId(@Nullable String changeRequestId) {
+                                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest changeRequestId(@Nullable String changeRequestId) {
+                                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getChangeRequestId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getChangeRequestId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getChangeRequestId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setChangeRequestId(@Nullable String changeRequestId) {
+                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setChangeRequestId(@Nullable String changeRequestId) {
+                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:138: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setChangeRequestId(@Nullable String changeRequestId) {
+                                  ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:184: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest role(@Nullable String role) {
+                                       ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:184: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest role(@Nullable String role) {
+                                       ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:184: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest role(@Nullable String role) {
+                                       ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:196: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRole() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:196: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRole() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:196: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRole() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:201: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRole(@Nullable String role) {
+                       ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:201: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRole(@Nullable String role) {
+                       ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:201: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRole(@Nullable String role) {
+                       ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest centerScope(@Nullable List<String> centerScope) {
+                                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest centerScope(@Nullable List<String> centerScope) {
+                                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:205: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest centerScope(@Nullable List<String> centerScope) {
+                                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:225: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getCenterScope() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:225: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getCenterScope() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:225: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getCenterScope() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCenterScope(@Nullable List<String> centerScope) {
+                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCenterScope(@Nullable List<String> centerScope) {
+                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:230: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCenterScope(@Nullable List<String> centerScope) {
+                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:234: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest actions(@Nullable List<String> actions) {
+                                          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:234: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest actions(@Nullable List<String> actions) {
+                                          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:234: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest actions(@Nullable List<String> actions) {
+                                          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:254: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getActions() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:254: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getActions() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:254: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getActions() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setActions(@Nullable List<String> actions) {
+                          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setActions(@Nullable List<String> actions) {
+                          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setActions(@Nullable List<String> actions) {
+                          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:263: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest grantorPrincipalId(@Nullable String grantorPrincipalId) {
+                                                     ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:263: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest grantorPrincipalId(@Nullable String grantorPrincipalId) {
+                                                     ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:263: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest grantorPrincipalId(@Nullable String grantorPrincipalId) {
+                                                     ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getGrantorPrincipalId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getGrantorPrincipalId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getGrantorPrincipalId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:280: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setGrantorPrincipalId(@Nullable String grantorPrincipalId) {
+                                     ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:280: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setGrantorPrincipalId(@Nullable String grantorPrincipalId) {
+                                     ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:280: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setGrantorPrincipalId(@Nullable String grantorPrincipalId) {
+                                     ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:284: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest targetGrantId(@Nullable String targetGrantId) {
+                                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:284: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest targetGrantId(@Nullable String targetGrantId) {
+                                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:284: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest targetGrantId(@Nullable String targetGrantId) {
+                                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:296: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTargetGrantId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:296: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTargetGrantId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:296: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTargetGrantId() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:301: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setTargetGrantId(@Nullable String targetGrantId) {
+                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:301: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setTargetGrantId(@Nullable String targetGrantId) {
+                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:301: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setTargetGrantId(@Nullable String targetGrantId) {
+                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:305: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest effectiveFrom(@Nullable OffsetDateTime effectiveFrom) {
+                                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:305: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest effectiveFrom(@Nullable OffsetDateTime effectiveFrom) {
+                                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:305: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest effectiveFrom(@Nullable OffsetDateTime effectiveFrom) {
+                                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:317: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveFrom() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:317: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveFrom() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:317: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveFrom() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:322: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveFrom(@Nullable OffsetDateTime effectiveFrom) {
+                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:322: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveFrom(@Nullable OffsetDateTime effectiveFrom) {
+                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:322: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveFrom(@Nullable OffsetDateTime effectiveFrom) {
+                                ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:326: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:326: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:326: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GrantApplicationRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                              ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:338: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:338: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:338: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend-orig/services/auth-service/build/generated/openapi/src/main/java/com/pmart/auth/api/generated/model/GrantApplicationRequest.java:343: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:auth-service:classes
+
+> Task :services:auth-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/auth-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.auth.AuthServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/auth-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 34s
+26 actionable tasks: 5 executed, 21 up-to-date

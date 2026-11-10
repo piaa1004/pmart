@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:notification-service:bootBuildInfo
+> Task :services:notification-service:processResources
+
+> Task :services:notification-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/notification-service/build/generated/openapi
+
+> Task :services:notification-service:compileJava
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:135: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "offerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "offerId", required = false) @Nullable String offerId,
+                                                                                                                                          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:135: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "offerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "offerId", required = false) @Nullable String offerId,
+                                                                                                                                          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:135: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "offerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "offerId", required = false) @Nullable String offerId,
+                                                                                                                                          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:136: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "riderId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "riderId", required = false) @Nullable String riderId,
+                                                                                                                                          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:136: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "riderId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "riderId", required = false) @Nullable String riderId,
+                                                                                                                                          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:136: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "riderId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "riderId", required = false) @Nullable String riderId,
+                                                                                                                                          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:137: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "deliveryId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "deliveryId", required = false) @Nullable String deliveryId,
+                                                                                                                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:137: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "deliveryId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "deliveryId", required = false) @Nullable String deliveryId,
+                                                                                                                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:137: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "deliveryId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "deliveryId", required = false) @Nullable String deliveryId,
+                                                                                                                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/InternalApi.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable StatusEnum status;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable StatusEnum status;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable StatusEnum status;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String notificationId = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String notificationId = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String notificationId = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean inboxStored;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean inboxStored;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean inboxStored;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid NotificationRequestStatusChannelsInner> channels;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid NotificationRequestStatusChannelsInner> channels;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid NotificationRequestStatusChannelsInner> channels;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime readAt = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime readAt = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:82: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime readAt = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String duplicateOf = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String duplicateOf = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String duplicateOf = null;
+           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus requestId(@Nullable String requestId) {
+                                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus requestId(@Nullable String requestId) {
+                                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus requestId(@Nullable String requestId) {
+                                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:98: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:98: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:98: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:103: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:103: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:103: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:107: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus status(@Nullable StatusEnum status) {
+                                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:107: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus status(@Nullable StatusEnum status) {
+                                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:107: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus status(@Nullable StatusEnum status) {
+                                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:119: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable StatusEnum getStatus() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:119: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable StatusEnum getStatus() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:119: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable StatusEnum getStatus() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:124: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setStatus(@Nullable StatusEnum status) {
+                         ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:124: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setStatus(@Nullable StatusEnum status) {
+                         ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:124: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setStatus(@Nullable StatusEnum status) {
+                         ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:128: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus notificationId(@Nullable String notificationId) {
+                                                   ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:128: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus notificationId(@Nullable String notificationId) {
+                                                   ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:128: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus notificationId(@Nullable String notificationId) {
+                                                   ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getNotificationId() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getNotificationId() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getNotificationId() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:145: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setNotificationId(@Nullable String notificationId) {
+                                 ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:145: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setNotificationId(@Nullable String notificationId) {
+                                 ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:145: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setNotificationId(@Nullable String notificationId) {
+                                 ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus inboxStored(@Nullable Boolean inboxStored) {
+                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus inboxStored(@Nullable Boolean inboxStored) {
+                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus inboxStored(@Nullable Boolean inboxStored) {
+                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:161: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getInboxStored() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:161: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getInboxStored() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:161: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getInboxStored() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:166: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setInboxStored(@Nullable Boolean inboxStored) {
+                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:166: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setInboxStored(@Nullable Boolean inboxStored) {
+                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:166: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setInboxStored(@Nullable Boolean inboxStored) {
+                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus channels(@Nullable List<@Valid NotificationRequestStatusChannelsInner> channels) {
+                                             ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus channels(@Nullable List<@Valid NotificationRequestStatusChannelsInner> channels) {
+                                             ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus channels(@Nullable List<@Valid NotificationRequestStatusChannelsInner> channels) {
+                                             ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid NotificationRequestStatusChannelsInner> getChannels() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid NotificationRequestStatusChannelsInner> getChannels() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid NotificationRequestStatusChannelsInner> getChannels() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setChannels(@Nullable List<@Valid NotificationRequestStatusChannelsInner> channels) {
+                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setChannels(@Nullable List<@Valid NotificationRequestStatusChannelsInner> channels) {
+                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setChannels(@Nullable List<@Valid NotificationRequestStatusChannelsInner> channels) {
+                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:199: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus readAt(@Nullable OffsetDateTime readAt) {
+                                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:199: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus readAt(@Nullable OffsetDateTime readAt) {
+                                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:199: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus readAt(@Nullable OffsetDateTime readAt) {
+                                           ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getReadAt() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getReadAt() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getReadAt() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReadAt(@Nullable OffsetDateTime readAt) {
+                         ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReadAt(@Nullable OffsetDateTime readAt) {
+                         ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReadAt(@Nullable OffsetDateTime readAt) {
+                         ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:220: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus duplicateOf(@Nullable String duplicateOf) {
+                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:220: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus duplicateOf(@Nullable String duplicateOf) {
+                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:220: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public NotificationRequestStatus duplicateOf(@Nullable String duplicateOf) {
+                                                ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:232: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getDuplicateOf() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:232: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getDuplicateOf() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:232: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getDuplicateOf() {
+          ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:237: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDuplicateOf(@Nullable String duplicateOf) {
+                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:237: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDuplicateOf(@Nullable String duplicateOf) {
+                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:237: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDuplicateOf(@Nullable String duplicateOf) {
+                              ^
+/work/pmart-backend-orig/services/notification-service/build/generated/openapi/src/main/java/com/pmart/notification/api/generated/model/NotificationRequestStatus.java:283: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:notification-service:classes
+
+> Task :services:notification-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/notification-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.notification.NotificationServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/notification-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 32s
+26 actionable tasks: 5 executed, 21 up-to-date
