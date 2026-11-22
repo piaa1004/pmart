@@ -10,3 +10,4 @@ pmart:
     mfc-capacity-base-url: http://localhost:8303 # 작업 시작 때 담당 배정 동기 조회(6b)
     pick-lead-time: # D6-3 예약 주문 PICK 준비 = 슬롯 시작 − N. 없는 센터는 PICK 만 CONFIG_REQUIRED 대기
       "[MFC-SEED-01]": PT90M
+      "[MFC-MOKPO-01]": PT90M # 2호점 목포(R-39, 2026-11-22) — 1호점과 같게
