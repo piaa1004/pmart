@@ -20,7 +20,9 @@ pmart:
         "[MFC-SEED-01]": PT10M
         "[MFC-MOKPO-01]": PT10M # 2호점 목포(R-39, 2026-11-22) — 1호점과 같게
         "[MFC-SEJ-01]": PT10M # 3호점 세종(2026-11-23) — 1호점과 같게
+        "[MFC-CHC-01]": PT10M # 4호점 춘천(2026-11-24) — 1호점과 같게
       max-new-versions: # D6-5 주문당 새 작업 버전 최대
         "[MFC-SEED-01]": 2
         "[MFC-MOKPO-01]": 2
         "[MFC-SEJ-01]": 2
+        "[MFC-CHC-01]": 2
