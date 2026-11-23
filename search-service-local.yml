@@ -3,3 +3,5 @@ pmart:
   search:
     elasticsearch-url: http://localhost:9200
     product-base-url: http://localhost:8101
+    # 목록 판매 가능 여부(계약 0.10.0, 2026-11-23): mfcId 를 준 검색마다 카드 일괄 조회(응답 1초). 없으면 availability 꺼짐(null)
+    content-base-url: http://localhost:8102
