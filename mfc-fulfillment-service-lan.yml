@@ -9,7 +9,7 @@ pmart:
     mfc-inventory-base-url: http://mfc-inventory-service:8301 # 작업 접수 때 원래 재고 예약 확인(슬라이스 6a), 피킹 지시·PICK/PACK 반영(6b)
     mfc-capacity-base-url: http://mfc-capacity-service:8303 # 작업 시작 때 담당 배정 동기 조회(6b)
     pick-lead-time: # D6-3 예약 주문 PICK 준비 = 슬롯 시작 − N. 없는 센터는 PICK 만 CONFIG_REQUIRED 대기
-      "[MFC-SEED-01]": PT90M
+      "[MFC-BJG-01]": PT90M
       "[MFC-MOKPO-01]": PT90M # 2호점 목포(R-39, 2026-11-22) — 1호점과 같게
       "[MFC-SEJ-01]": PT90M # 3호점 세종(2026-11-23) — 1호점과 같게
       "[MFC-CHC-01]": PT90M # 4호점 춘천(2026-11-24) — 1호점과 같게
