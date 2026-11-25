@@ -4,7 +4,7 @@ pmart:
     # 의미 검색(ADR-0088, 2026-11-25 — 사용자 "빨간 라면"). RAG 묶음 ollama(pc2 같은 PC). enabled 가 아니면 지금 검색 그대로.
     # 꼬리표는 천천히(사용자 "한번에 만드는 수를 줄여 천천히 채워") — 2분마다 4개, 고객 상담 챗봇과 CPU 를 나눈다
     semantic:
-      enabled: false # products-v11 재색인·search-service 배포 뒤 true
+      enabled: true # 2026-11-25 products-v11 재색인·search-service 배포 뒤 켬
       ollama-base-url: http://ollama:11434
       embedding-model: qwen3-embedding:0.6b
       tag-model: qwen3:4b
