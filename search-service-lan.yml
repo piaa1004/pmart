@@ -1,6 +1,23 @@
 # search-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
 pmart:
   search:
+    # 의미 검색(ADR-0088, 2026-11-25 — 사용자 "빨간 라면"). RAG 묶음 ollama(pc2 같은 PC). enabled 가 아니면 지금 검색 그대로.
+    # 꼬리표는 천천히(사용자 "한번에 만드는 수를 줄여 천천히 채워") — 2분마다 4개, 고객 상담 챗봇과 CPU 를 나눈다
+    semantic:
+      enabled: false # products-v11 재색인·search-service 배포 뒤 true
+      ollama-base-url: http://ollama:11434
+      embedding-model: qwen3-embedding:0.6b
+      tag-model: qwen3:4b
+      query-instruction: "Instruct: Given a shopper's search query in a Korean online grocery store, retrieve products that match it
+Query: "
+      similarity: 0.55
+      knn-boost: 3
+      knn-k: 20
+      query-timeout: PT1.5S
+      tag-timeout: PT90S
+      interval: PT2M
+      batch-size: 4
+      keep-alive: 24h
     # 상품 검색(Elasticsearch 8.18 + nori, ADR-0031). 상품 색인은 조회만 — 색인은 Logstash 가 도메인 이벤트로 한다(최근 검색어·검색 기록 색인은 이 서비스가 쓴다, 2026-11-17).
     # 별칭 products → products-v5(2026-11-05 재색인, REINDEX.md), sku-prices → sku-prices-v1, sku-handlings → sku-handlings-v1
     elasticsearch-url: 'http://es-search:9200' # 검색 전용 ES(ADR-0038, pc3)
