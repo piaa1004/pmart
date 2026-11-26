@@ -13,3 +13,5 @@ pmart:
     replenishment-trigger-delay: PT5S # 재고 변동(피킹·적치·해제·조정) 뒤 모아서 점검하는 간격
     # 초기 보유 반입 전기 대상(INITIAL_STOCK 승인 → ConfirmReceipt)
     mfc-inventory-base-url: http://mfc-inventory-service:8301
+    # CDC 이관 입고 종결 알림(MI-5, 2026-11-26 — cdc-inventory /internal/transit-closures, 같은 PC pc3)
+    cdc-inventory-base-url: http://cdc-inventory-service:8601
