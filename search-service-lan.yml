@@ -10,7 +10,7 @@ pmart:
       tag-model: qwen3:4b
       query-instruction: "Instruct: Given a shopper's search query in a Korean online grocery store, retrieve products that match it
 Query: "
-      similarity: 0.55
+      similarity: 0.52 # 2026-11-27 0.55 → 0.52(사용자 "검색어 20 30개 비교해서 기준 낮추던지해줘" — 30개 비교, "빨간 라면"→신라면·너구리, 0.50 은 엉뚱한 결과가 많음)
       knn-boost: 3
       knn-k: 20
       query-timeout: PT1.5S
