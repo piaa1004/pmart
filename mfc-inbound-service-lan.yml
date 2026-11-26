@@ -15,3 +15,7 @@ pmart:
     mfc-inventory-base-url: http://mfc-inventory-service:8301
     # CDC 이관 입고 종결 알림(MI-5, 2026-11-26 — cdc-inventory /internal/transit-closures, 같은 PC pc3)
     cdc-inventory-base-url: http://cdc-inventory-service:8601
+    # 센터 발주 승인 → 보급 DC 이관(TRF, 온도대별 — ADR-0091, DC 시뮬레이터 R-27, 2026-11-27). 비우면 예전처럼 승인 = RCV-SR 초기 입고 예정
+    cdc-outbound-base-url: http://cdc-outbound-service:8603
+    supplying-cdc: CDC01
+    auto-supply-enabled: false # 매일 06:00 자동 발주 초안 — 켜는 것은 사용자 결정
