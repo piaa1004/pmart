@@ -1,0 +1,48 @@
+"""백엔드 LAN realm(deploy/lan/keycloak/pmart-staff-realm.json) → 집 환경용 realm. sync-runtime.sh 가 부른다(stdin → stdout).
+
+바꾸는 것(2026-11-28, 집 Keycloak 토글):
+- 클라이언트 비밀: LAN 은 render.sh 가 .secrets 값으로 바꾼다 → 집은 로컬 고정값(pmart-local 과 같은 취급, 비밀 아님)
+- employee-auth-service 클라이언트: 콜백 = 게이트웨이 http://localhost:18080, 백채널 로그아웃 = netns 안 localhost:8511,
+  로그아웃 뒤 돌아갈 주소는 localhost 만
+- 메일 서버 설정 제거(집에는 메일 서버가 없다 — 비밀번호 설정 메일은 못 보낸다)
+- 시험 직원 사용자 추가(비밀번호 pmart-local, pmart_operator_id 연결). 역할·센터는 Keycloak 이 아니라 employee-auth 계정에 있다
+  → keycloak-staff.sh 가 dev-tokens 로 계정을 만든다
+"""
+import json
+import sys
+
+EMPLOYEE_AUTH_SECRET = "pmart-local-employee-auth"
+HR_PROVISIONER_SECRET = "pmart-local-hr-provisioner"
+CALLBACK = "http://localhost:18080/api/v1/employee-auth/logins/callback"
+BACKCHANNEL = "http://localhost:8511/api/v1/internal/keycloak-logouts"
+# (사용자 이름, 이름, 운영자 ID) — 운영자 ID 는 employee-auth 계정과 같은 값
+TEST_STAFF = [
+    ("staff1@pmart.com", "시험직원1", "HOME-STAFF-1"),
+    ("staff2@pmart.com", "시험직원2", "HOME-STAFF-2"),
+]
+
+r = json.load(sys.stdin)
+r.pop("smtpServer", None)
+for c in r["clients"]:
+    if c.get("secret") == "__PMART_KEYCLOAK_EMPLOYEE_AUTH_SECRET__":
+        c["secret"] = EMPLOYEE_AUTH_SECRET
+    if c.get("secret") == "__PMART_KEYCLOAK_HR_PROVISIONER_SECRET__":
+        c["secret"] = HR_PROVISIONER_SECRET
+    if c["clientId"] == "employee-auth-service":
+        c["redirectUris"] = [CALLBACK]
+        a = c.setdefault("attributes", {})
+        a["backchannel.logout.url"] = BACKCHANNEL
+        uris = [u for u in a.get("post.logout.redirect.uris", "").split("##") if u.startswith("http://localhost")]
+        a["post.logout.redirect.uris"] = "##".join(uris)
+left = [c["clientId"] for c in r["clients"] if str(c.get("secret", "")).startswith("__")]
+if left:
+    sys.exit(f"home-realm: 바꾸지 못한 비밀 자리: {left}")
+users = r.setdefault("users", [])
+for name, first, op in TEST_STAFF:
+    users.append({
+        "username": name, "email": name, "emailVerified": True, "enabled": True, "firstName": first,
+        "attributes": {"pmart_operator_id": [op]},
+        "credentials": [{"type": "password", "value": "pmart-local", "temporary": False}],
+    })
+json.dump(r, sys.stdout, ensure_ascii=False, indent=2)
+sys.stdout.write("\n")

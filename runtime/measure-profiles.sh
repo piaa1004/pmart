@@ -1,8 +1,7 @@
 #!/bin/bash
 # Per profile: cold start (down → up), then app status and memory. Usage: ./measure-profiles.sh checkout delivery ...  (result: ../logs/profile-memory.txt)
 # Volumes stay (data is kept). Takes down every container in the pmart-home project first.
-# Memory = docker stats sum. Memory can show up on a single container sharing the netns (netns, s3-forward, etc.),
-# so look at the totals rather than per-container values.
+# 메모리: mem-snapshot.sh 로 VM cgroup 을 직접 읽는다(anon = 프로세스 메모리, 캐시 제외). 컨테이너별 값은 ../logs/mem-<profile>.tsv
 cd "$(dirname "$0")"; OUT=../logs/profile-memory.txt; mkdir -p ../logs
 ./gen-apps.sh >/dev/null
 for p in "$@"; do
@@ -13,7 +12,8 @@ for p in "$@"; do
   T=$(( $(date +%s)-S )); sleep 30
   chk=$(./check-apps.sh); bad=$(echo "$chk" | awk '$4!="UP"{print $1}' | tr '\n' ' '); rs=$(echo "$chk" | awk '{sub("r=","",$3); s+=$3} END{print s+0}')
   up=$(echo "$chk" | awk '$4=="UP"' | wc -l); tot=$(echo "$chk" | wc -l)
-  mem=$(docker stats --no-stream --format "{{.Name}}\t{{.MemUsage}}" | grep pmart-home | sed 's/pmart-home-//; s/-1\t/\t/' | awk -F'\t' '{split($2,a," / "); v=a[1]; m=v~/GiB/?v*1024:v+0; s+=m; if($1~/(service|gateway|bff)$/) ap+=m; else inf+=m} END{printf "app %.0f MiB / infra %.0f MiB / total %.0f MiB", ap, inf, s}')
+  ./mem-snapshot.sh > ../logs/mem-$p.tsv   # 컨테이너별(MiB): 이름 anon file current
+  mem=$(awk -F'	' '{if($1~/(service|gateway|bff)$/) ap+=$2; else inf+=$2; s+=$2; c+=$4} END{printf "anon: app %d / infra %d / total %d MiB (cgroup current %d)", ap, inf, s, c}' ../logs/mem-$p.tsv)
   printf "%s %-10s apps UP %2d/%-2d restarts %-3s settled %3ss | %s | failed: %s\n" "$(date '+%F %T')" $p $up $tot $rs $T "$mem" "${bad:-none}" | tee -a $OUT
   if [ -n "$bad" ]; then echo "$chk" | awk '$4!="UP"' >> $OUT; fi
 done

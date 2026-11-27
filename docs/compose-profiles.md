@@ -33,20 +33,23 @@
 ### profile 실행 (2026-11-28, PC 1, `runtime/measure-profiles.sh`, 결과 `logs/profile-memory.txt`)
 profile 마다 `down` → `up -d`(볼륨 유지) → 재시작이 멈춘 뒤 30초 → `check-apps.sh`·`docker stats` 합계. 앱 수에는 config-server·auth(공통)가 들어 있다.
 
-| profile | 앱 UP | 재시작 | 다 뜰 때까지 | 앱 메모리 | 인프라 | 합계 |
-|---|---|---|---|---|---|---|
-| checkout | 24/24 | 0 | 36초 | 3.1GiB | 2.5GiB | **5.5GiB** |
-| delivery | 29/29 | 0 | 53초 | 5.0GiB | 3.7GiB | **8.7GiB** |
-| mfc | 13/13 | 0 | 35초 | 1.8GiB | 2.9GiB | **4.7GiB** |
-| cdc | 14/14 | 0 | 37초 | 1.4GiB | 2.1GiB | **3.5GiB** |
-| backoffice | 10/10 | 0 | 36초 | 1.0GiB | 2.4GiB | **3.5GiB** |
-| search | 5/5 | 0 | 39초 | 0.5GiB | 4.3GiB(ES·logstash) | **4.8GiB** |
-| setup | 14/14 | 0 | 37초 | 1.6GiB | 2.9GiB | **4.5GiB** |
-| shop | 14/14 | 0 | 37초 | 1.5GiB | 3.5GiB | **5.1GiB** |
-| ai | 5/5 | 0 | 35초 | 0.4GiB | 1.7GiB | **2.1GiB** |
+| profile | 앱 UP | 재시작 | 다 뜰 때까지 | 앱 anon | 인프라 anon | **합계 anon** | cgroup 합계(캐시 포함) |
+|---|---|---|---|---|---|---|---|
+| delivery | 29/29 | 0 | 42초 | 3.8GiB | 1.8GiB | **5.6GiB** | 6.8GiB |
+| checkout | 24/24 | 0 | 36초 | 2.8GiB | 1.7GiB | **4.5GiB** | 5.4GiB |
+| search | 5/5 | 0 | 36초 | 0.4GiB | 3.2GiB(ES 1.0·logstash 0.5) | **3.7GiB** | 4.2GiB |
+| mfc | 13/13 | 0 | 38초 | 1.7GiB | 1.6GiB | **3.2GiB** | 4.7GiB |
+| setup | 14/14 | 0 | 38초 | 1.4GiB | 1.7GiB | **3.1GiB** | 3.6GiB |
+| shop | 14/14 | 0 | 35초 | 1.4GiB | 1.5GiB | **3.0GiB** | 3.4GiB |
+| cdc | 14/14 | 0 | 37초 | 1.4GiB | 1.6GiB | **2.9GiB** | 4.6GiB |
+| backoffice | 10/10 | 0 | 36초 | 1.0GiB | 1.9GiB | **2.9GiB** | 3.5GiB |
+| ai | 5/5 | 0 | 35초 | 0.4GiB | 1.8GiB | **2.2GiB** | 2.8GiB |
+| mfc + keycloak | 13/13 + Keycloak | 0 | Keycloak 40초 | 1.7GiB | 2.0GiB | **3.6GiB** | — |
 
-- Native 앱 하나는 대개 90~150MiB, 기동 1.5~4초. JVM 2개(mfc-capacity·delivery-dispatch)는 각 약 0.5GiB, mfc-capacity 기동 14~19초.
-- `docker stats` 는 netns 를 함께 쓰는 컨테이너 하나(netns·s3-forward 등, 그때그때 다름)에 0.5~1GiB 를 얹어 보여 준다. 그 컨테이너 안 cgroup 은 몇 MB 다. 그래서 인프라·합계는 실제보다 최대 1GiB 크게 나올 수 있다. 같은 시각 Docker VM 의 `free` used 는 checkout 에서 6.2GiB(pmart-lan 4개 포함).
+- 메모리는 `runtime/mem-snapshot.sh` 가 Docker VM 의 cgroup 에서 직접 읽은 값(2026-11-28 06시 30분~07시, 컨테이너별 값은 `logs/mem-<profile>.tsv`). anon = 프로세스 메모리, 캐시(file)는 메모리가 모자라면 커널이 돌려받는다. 기동 직후 쉬는 상태 값이고 요청을 받으면 늘어난다.
+- 컨테이너 하나: Native 앱 84~137MiB(대부분 110~120), config-server 약 78MiB, JVM 앱(mfc-capacity·delivery-dispatch) 400~450MiB. 인프라: connect 0.54~1.04GiB(가장 큼), kafka 0.47~0.59GiB, postgres 0.24~0.55GiB(앱 수에 따라), elasticsearch 1.0GiB, logstash 0.52GiB, s3 0.12~0.16GiB, ai-postgres 28MiB, redis 2MiB.
+- 같은 날 앞선 `docker stats` 측정은 netns 를 함께 쓰는 컨테이너에 0.5~1GiB 를 얹어 보여 줘서 위 값보다 컸다(delivery 8.7GiB 등). 그 값은 쓰지 않는다.
+- search 첫 측정에서 `es-init.sh` 가 이 PC 작업 폴더에서만 CRLF 줄끝이어서 es-init 이 실패하고 logstash 가 안 떴다(Git 안은 LF — 팀원 clone 은 문제없음). 고친 뒤 다시 쟀다.
 - `all` 은 띄우지 않았다(앱 50개, 16GiB 예산 밖으로 예상).
 
 profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratch):
@@ -55,6 +58,14 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 5. **delivery-execution**: employee-auth 와 같은 `HttpServletRequest` 프록시 → `native-config/delivery-execution-service/`. 백엔드에서 이 주입을 하는 곳은 이 둘뿐이다(2026-11-28 grep).
 6. **cdc 6개(cdc-location·cdc-quality·cdc-inbound·fleet·transport-planning·transport-execution)**: pmart-config 에 `-local.yml` 이 없어 DB 주소가 없다(`-lan.yml` 만 있다). 정본은 건드리지 않고 `runtime/config-home/<app>-local.yml` 을 두고 config-server 가 pmart-config 다음에 이 폴더도 읽게 했다. 서비스 이름 주소(`http://cdc-location-service:8602` 등)는 netns 안에서 풀리지 않아 localhost 로 덮었다. **pmart-config 정본에 이 파일들이 들어가야 한다**(백엔드 세션에 요청할 일).
 7. **기동 순서**: 앱이 postgres 준비 전에 떠서 Flyway 실패로 `on-failure:5` 를 다 써 버리고 멈췄다(checkout 첫 실행에서 audit). `gen-apps.sh` 가 앱마다 postgres·kafka `service_healthy` 를 기다리게 했다 → 모든 profile 재시작 0.
+
+### 직원 로그인 Keycloak 토글 (2026-11-28)
+- profile `keycloak`(infra.yml, Keycloak 26.8.1 — LAN 과 같은 판). `up.sh` 가 COMPOSE_PROFILES 에 keycloak 이 있으면 employee-auth 를 Spring 프로필 `local,keycloak` 으로 띄우고(설정 `config-home/employee-auth-service-keycloak.yml`), 없으면 `local` 로 띄우고 Keycloak 컨테이너를 멈춘다.
+- Native 이미지(AOT 는 local 로 빌드)에서도 실행할 때 프로필을 더하면 설정을 읽는다 — `The following 2 profiles are active: "local", "keycloak"` 확인. employee-auth 의 Keycloak 클라이언트는 조건 없는 Bean 이라 다시 빌드할 필요가 없었다.
+- realm: `scripts/home-realm.py` 가 백엔드 LAN realm 을 바꾼다(클라이언트 비밀 → 로컬 고정값, 콜백 → 게이트웨이 18080, 백채널 로그아웃 → localhost:8511, 메일 서버 제거, 시험 직원 2명). 로그인 화면 테마는 그대로. `sync-runtime.sh` 가 만든다.
+- 확인(`keycloak-login-test.py`): 게이트웨이 로그인 시작 302 → Keycloak 화면 → 아이디·비밀번호 → 콜백 → 티켓 → `/employee-auth/tokens` 200, 운영자 HOME-STAFF-1·역할 MD. 틀린 비밀번호는 다시 로그인 화면. 끄면 로그인 시작이 `422 CONFIG_REQUIRED`(전과 같다), dev-tokens 는 그대로 된다. 다시 켜면 realm·사용자가 남아 있다.
+- 브라우저로 직접 백오피스 화면(pmart-clients)까지는 아직 띄워 보지 않았다.
+- **hr 은 붙이지 않았다**: 계정 발급이 사서함(메일 서버·mail-provisioner) → Keycloak 사용자 순서라 메일 서버 없이는 끝나지 않는다. 또 hr 의 Keycloak 관리 클라이언트는 `@ConditionalOnExpression`(admin-base-url·client-secret) Bean 이라 Native 에서는 빌드할 때 굳는다 — 붙이려면 그 값을 준 AOT 로 hr 을 다시 빌드해야 한다.
 
 알아 둘 것: DB 오류가 나면 Flyway 가 오류 종류를 리플렉션으로 가리는데, Native 에 그 정보가 없어서 진짜 원인 대신 `NoSuchMethodException ... isFlywaySpecificVersionOf` 만 보인다. 이 오류가 보이면 postgres 로그(`FATAL`)를 먼저 본다.
 

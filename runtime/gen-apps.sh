@@ -24,7 +24,9 @@ grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
   echo "  $app:"
   echo "    image: \${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-$app:\${IMAGE_TAG:?versions.env}"
   echo "    network_mode: service:netns"
-  [ -z "$jvm" ] && echo "    command: [\"--spring.profiles.active=local\", \"-Xmx\${APP_XMX:-256m}\"]"
+  # employee-auth: Keycloak 토글 — up.sh 가 COMPOSE_PROFILES 에 keycloak 이 있으면 PMART_EMPLOYEE_AUTH_PROFILES=local,keycloak 을 넘긴다
+  sp=local; [ $app = employee-auth-service ] && sp="\${PMART_EMPLOYEE_AUTH_PROFILES:-local}"
+  [ -z "$jvm" ] && echo "    command: [\"--spring.profiles.active=$sp\", \"-Xmx\${APP_XMX:-256m}\"]"
   if [ ${#env[@]} -gt 0 ]; then echo "    environment:"; for e in "${env[@]}"; do echo "      - \"$e\""; done; fi
   [ "$profs" != "-" ] && echo "    profiles: [$(echo $profs | sed 's/ /, /g')]"
   # postgres·kafka 가 준비되기 전에 뜨면 Flyway 실패로 재시작 5번을 다 써 버린다(2026-11-28 checkout 실행). config-server 는 셸이 없어 healthcheck 를 못 둔다

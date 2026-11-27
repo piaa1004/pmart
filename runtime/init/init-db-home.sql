@@ -4,3 +4,5 @@
 -- 볼륨이 처음 만들어질 때만 실행된다. 기존 볼륨에는: docker exec -i pmart-home-postgres-1 psql -p 15432 -U pmart -d pmart < init/init-db-home.sql
 SELECT 'CREATE DATABASE employee_auth_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'employee_auth_service')\gexec
 SELECT 'CREATE DATABASE hr_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'hr_service')\gexec
+-- 직원 로그인 Keycloak(profile keycloak, 2026-11-28). LAN 은 계정 keycloak 을 따로 두지만 집은 로컬 고정 계정 pmart 를 쓴다
+SELECT 'CREATE DATABASE keycloak' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')\gexec

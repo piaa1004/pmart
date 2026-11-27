@@ -17,4 +17,9 @@ fi
 if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-service-lan.yml ]; then
   export PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS="$(grep -oE "client-ids: *'[^']+'" pmart-config/auth-service-lan.yml | sed -E "s/client-ids: *'([^']+)'/\1/" || true)"
 fi
+# 직원 로그인 Keycloak 토글: COMPOSE_PROFILES 에 keycloak 을 더하면 Keycloak 컨테이너가 뜨고 employee-auth 가 Spring 프로필 keycloak 으로 뜬다
+# (설정 runtime/config-home/employee-auth-service-keycloak.yml). 끄면 local 그대로 — 브라우저 로그인은 CONFIG_REQUIRED, dev-tokens 는 그대로 된다
+case ",${COMPOSE_PROFILES:-}," in *,keycloak,*) export PMART_EMPLOYEE_AUTH_PROFILES=local,keycloak;; *) export PMART_EMPLOYEE_AUTH_PROFILES=local
+   # 끈 profile 의 컨테이너는 compose 가 내리지 않는다 → up 일 때 떠 있는 Keycloak 을 멈춘다(데이터는 postgres 의 keycloak DB 에 남는다)
+   [ "${1:-}" = up ] && docker stop pmart-home-keycloak-1 >/dev/null 2>&1 || true;; esac
 exec docker compose -f infra.yml -f apps.yml "$@"

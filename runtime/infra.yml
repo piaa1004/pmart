@@ -8,7 +8,7 @@ services:
     image: busybox:1.37
     command: ["sleep", "infinity"]
     # 호스트에 여는 포트는 여기만(1xxxx — 개발자 로컬 스택·PC 1 pmart-lan 과 겹치지 않게)
-    ports: ["18080:8080", "19411:9411"]
+    ports: ["18080:8080", "19411:9411", "18180:8180"]   # 18180 = Keycloak(profile keycloak 일 때만 응답)
   postgres:
     image: postgres:17-alpine
     network_mode: service:netns
@@ -129,6 +129,34 @@ services:
     volumes: [./logstash/search-index.conf:/usr/share/logstash/pipeline/search-index.conf:ro]
     depends_on: { kafka: { condition: service_healthy }, es-init: { condition: service_completed_successfully } }
     profiles: [search, all]
+  keycloak:   # 직원 로그인(ADR-0054) — 토글: COMPOSE_PROFILES 에 keycloak 을 더한다(예 mfc,keycloak). up.sh 가 employee-auth 에 Spring 프로필 keycloak 을 붙인다
+    # realm 은 sync-runtime.sh 가 LAN realm 을 집용으로 바꾼 것(keycloak/import, 시험 직원 staff1·staff2@pmart.com / pmart-local). DB 는 공용 postgres 의 keycloak
+    # 브라우저·토큰 iss = http://localhost:18180(KC_HOSTNAME), 서버끼리는 netns 안 localhost:8180(KC_HOSTNAME_BACKCHANNEL_DYNAMIC). 게이트웨이가 8080 이라 8180
+    # 관리 화면 http://localhost:18180/admin (admin / pmart-local). 메일 서버가 없어 비밀번호 설정 메일·hr 계정 발급은 안 된다
+    image: quay.io/keycloak/keycloak:26.8.1
+    network_mode: service:netns
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://localhost:15432/keycloak
+      KC_DB_USERNAME: pmart
+      KC_DB_PASSWORD: pmart-local
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: pmart-local
+      KC_HOSTNAME: http://localhost:18180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8180"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=70"
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/pmart:/opt/keycloak/themes/pmart:ro
+    mem_limit: 1g
+    depends_on: { postgres: { condition: service_healthy } }
+    healthcheck: { test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3"], interval: 10s, timeout: 5s, retries: 30 }
+    restart: on-failure
+    profiles: [keycloak]
   ai-postgres:   # RAG 전용 PostgreSQL + pgvector(15433) — ai_assistant_service·customer_assistant_service
     image: pgvector/pgvector:pg17
     network_mode: service:netns

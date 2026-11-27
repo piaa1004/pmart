@@ -3,7 +3,7 @@
 PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md). 빌드·실행 방식은 `../pmart-native-check`(2026-11-06 실측)에서 가져왔다.
 
-> 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드했고, profile 9개(`all` 제외)를 띄워 앱이 모두 UP 인 것을 확인했다(가장 큰 delivery 약 8.7GiB, checkout 약 5.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. **Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 48개를 올렸다**(2026-11-28, 공개 저장소 — 로그인 없이 받을 수 있다).
+> 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드했고, profile 9개(`all` 제외)를 띄워 앱이 모두 UP 인 것을 확인했다(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. **Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 48개를 올렸다**(2026-11-28, 공개 저장소 — 로그인 없이 받을 수 있다).
 
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한. Docker VM 메모리 10GB 이상 권장(`.wslconfig`).
@@ -18,7 +18,19 @@ COMPOSE_PROFILES=checkout ./up.sh down  # 중지(데이터 유지, 지우려면 
 ```
 - 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability).
 - profile: `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `observability` `all`. 여러 개는 `COMPOSE_PROFILES=checkout,search`.
-- 직원 토큰은 Keycloak 대신 employee-auth `local` 의 `POST http://localhost:8511/api/v1/internal/dev-tokens`(같은 netns 안에서).
+- 직원 토큰: 기본은 Keycloak 없이 employee-auth `local` 의 `POST http://localhost:8511/api/v1/internal/dev-tokens`(같은 netns 안에서, `./keycloak-staff.sh` 가 대신 부른다).
+
+### 직원 로그인 Keycloak 켜기(토글)
+브라우저로 직원 로그인(백오피스 화면)까지 해 보려면 profile 에 `keycloak` 을 더한다. 빼고 다시 `up` 하면 꺼진다(Keycloak 이 멈추고 employee-auth 는 `local` 로 돌아간다).
+```bash
+COMPOSE_PROFILES=mfc,keycloak ./up.sh up -d   # 직원 profile(mfc·cdc·backoffice·ai) + keycloak. Keycloak 기동 약 40초
+./keycloak-staff.sh                            # 시험 직원 계정 HOME-STAFF-1(역할 MD) — 역할·센터는 인자로: ./keycloak-staff.sh HOME-STAFF-2 <역할> <센터>
+python keycloak-login-test.py                  # 로그인 전체 확인: staff1@pmart.com / pmart-local → PMart 직원 토큰
+COMPOSE_PROFILES=mfc ./up.sh up -d             # 끄기
+```
+- 로그인 화면 `http://localhost:18180`(Keycloak, 관리 화면 `/admin` — admin / pmart-local). 시험 직원 `staff1@pmart.com`(HOME-STAFF-1)·`staff2@pmart.com`(HOME-STAFF-2), 비밀번호 `pmart-local`. 앱 콜백은 게이트웨이 `http://localhost:18080`, 앱 복귀 주소는 local 설정의 `http://localhost:5173~5177/auth/callback`.
+- 메모리 약 0.5GiB 더(실측 anon 494MiB, 캐시 포함 0.9GiB).
+- 안 되는 것: 메일 서버가 없어 **hr 의 직원 계정 발급**(사서함 → Keycloak 사용자 → 비밀번호 설정 메일)과 비밀번호 재설정 메일. 새 직원은 Keycloak 관리 화면에서 사용자를 만들고 속성 `pmart_operator_id` 를 넣은 뒤 `./keycloak-staff.sh <그 ID> ...`.
 
 ## 빌드 PC (지금은 PC 1 만)
 ```bash
