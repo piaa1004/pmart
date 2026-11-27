@@ -1,4 +1,4 @@
-# 네이티브 실행 이미지(동적 링크, 기본) — 기획 §4 의 Distroless cc. 완전 정적이면 Dockerfile.scratch
+# 네이티브 실행 이미지(동적 링크) — 기획 §4 의 Distroless cc. 정적 링크가 안 되는 앱만 쓴다(native-args/<app>.dynamic). 기본은 Dockerfile.scratch
 # 빌더(GraalVM CE 25, Oracle Linux 9 · glibc 2.34)가 만든 실행 파일은 debian12(glibc 2.36) 위에서 돈다.
 # native-build.sh 가 빌드 직후 필요한 공유 라이브러리와 glibc 판을 검사한다.
 # libz 는 distroless cc 에 없어서 debian12 에서 가져온다(실행 파일이 쓰지 않으면 무시된다, 약 100KB).

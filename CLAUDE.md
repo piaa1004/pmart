@@ -13,7 +13,7 @@
 ## 기획의 정본
 - **`docs/pmart-home-native.md`** — 목표·아키텍처·Compose Profile·메모리 예산·체크리스트. 기획 의도는 이 문서가 정확하다.
 - 문서와 코드 사실이 다르면 문서를 몰래 맞추지 말고 차이를 보고한 뒤 사용자 결정을 받는다.
-- **빌드·실행 결정과 묶음: `docs/compose-profiles.md`**(2026-11-27 결정 — Distroless cc·netns·이미지 이름·PC 1 빌드). 이미지 형태는 기획 §4 대로 기본 Distroless cc, 완전 정적 실행 파일은 scratch. 기획 문서와 다른 점(Docker DNS → netns)은 사용자가 고른 것이다.
+- **빌드·실행 결정과 묶음: `docs/compose-profiles.md`**(2026-11-27 결정 — Distroless cc·netns·이미지 이름·PC 1 빌드). 이미지 형태는 기본 musl 정적 + scratch, 정적 링크가 안 되는 앱만 Distroless cc. 기획 문서와 다른 점(Distroless cc 기본 → scratch 기본, Docker DNS → netns)은 사용자가 고른 것이다.
 - Native 를 모든 서비스에 강제하지 않는다(OR-Tools 2개는 JVM, eureka 는 Native 미지원).
 
 ## 참고 저장소 (읽기 전용)

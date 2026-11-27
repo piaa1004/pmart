@@ -1,6 +1,7 @@
 #!/bin/bash
 # 사용: scripts/native-build.sh <app> — GraalVM 25 → 이미지 $(image <app>) (로컬만, 푸시는 push.sh)
-# 링크(기획 §4): 기본 glibc 동적 → Distroless cc. scripts/native-args/<app>.static 이 있거나 LINK=static 이면 musl 완전 정적 → scratch.
+# 링크: 기본 musl 완전 정적 → scratch(check 검증 방식, 2026-11-27 결정). 정적이 안 되는 앱만
+#       scripts/native-args/<app>.dynamic 을 두거나 LINK=dynamic 으로 glibc 동적 → Distroless cc(기획 §4).
 # 실행 이미지는 결과 실행 파일을 보고 고른다(NEEDED 없음 = 정적 = scratch).
 # AOT 는 빌드 시점에 local 프로필 설정을 config-server(netns 의 localhost:8888)에서 읽는다 → 먼저 build-all.sh 가 띄운다(config-server 자신은 예외)
 # 환경: MEMLIMIT(빌드 컨테이너 상한, 기본 14g·스왑 없음), XMX_OVERRIDE(native-image 힙), LOGTAG
@@ -9,7 +10,7 @@ APP=${1:?앱 이름}; DIR=$(appdir $APP); mkdir -p "$W/logs" "$W/out"; LOG="$W/l
 is_skipped $APP && { echo "$APP: 집 환경에서 만들지 않는다(eureka·mail-provisioner)"; exit 2; }
 is_jvm $APP && { echo "$APP: OR-Tools 의존 → Native 금지(ADR-0053). scripts/jvm-build.sh 를 쓴다"; exit 2; }
 MEM=${MEMLIMIT:-14g}
-LINK=${LINK:-$([ -f "$W/scripts/native-args/$APP.static" ] && echo static || echo dynamic)}
+LINK=${LINK:-$([ -f "$W/scripts/native-args/$APP.dynamic" ] && echo dynamic || echo static)}
 EXTRA="$(cat "$W/scripts/native-args/$APP.args" 2>/dev/null || true)"; PRE=""
 [ "$LINK" = static ] && { EXTRA="--static --libc=musl $EXTRA"; PRE='PATH=$MUSL_BIN:$PATH '; }
 NET=""; [ "$APP" != config-server ] && NET="--network container:$NETNS"
