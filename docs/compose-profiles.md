@@ -1,6 +1,6 @@
 # Native 이미지 빌드와 기능별 Docker Compose 묶음
 
-- 상태(2026-11-27 23시): 2단계 진행 중. 빌더와 Native 3개를 빌드했고 config-server 만 띄워 확인했다. 나머지 앱은 아직 빌드하지 않았고, 푸시도 하지 않았다.
+- 상태(2026-11-27 23시 50분): 2단계 끝. 빌더와 Native 5개를 빌드했고 `ai` profile 을 띄워 확인했다. 나머지 앱은 아직 빌드하지 않았고, 푸시도 하지 않았다.
 
 ## 0. 실측 (PC 1, 백엔드 `423e19f`, 태그 `423e19f-cc55aaa9`)
 | 대상 | 결과 | 빌드 시간 | 실행 파일 | 빌드 최대 메모리(Peak RSS) | 비고 |
@@ -8,7 +8,20 @@
 | 빌더 `pmh/builder:25` | 성공 | 1분 32초 | — | — | GraalVM CE 25.0.2, 이미지 2.5GB. **glibc 2.39**(debian12 의 2.36 보다 높다 → 동적 예외가 생기면 실행 이미지를 debian13 기반으로 바꿔야 한다) |
 | config-server | 성공(정적 → scratch) | 195초 | 202MB | 7.70GB | 띄워 확인: 헬스 UP, 기동 0.44초, 메모리 81MiB, `pmart`/`pmart-local` 로 `auth-service/local` 설정을 받음 |
 | ai-assistant-service | 성공(정적 → scratch) | 263초 | 250MB | 9.11GB | 아직 띄우지 않았다 |
-| customer-assistant-service | 성공(정적 → scratch) | 258초 | 250MB | 9.04GB | 아직 띄우지 않았다 |
+| customer-assistant-service | 성공(정적 → scratch) | 258초 | 250MB | 9.04GB | `ai` profile 에서 UP |
+| auth-service | 성공(정적 → scratch) | 249초 | 249MB | 9.22GB | `ai` profile 에서 UP |
+| employee-auth-service | 성공(정적 → scratch) | 245초 | 249MB | 8.96GB | 처음엔 기동 실패 → 아래 두 가지를 고치고 다시 빌드해 UP. 직원 토큰 발급(`dev-tokens`, 역할 MD) HTTP 200 |
+
+`ai` profile 실행(2026-11-27 23시 50분, `docker stats`, 컨테이너 11개): 합계 **약 2.5GiB**.
+- 앱(Native): ai-assistant 164MiB · auth 209MiB · employee-auth 116MiB · customer-assistant 113MiB · config-server 112MiB. 기동 0.9~1.5초.
+- 인프라: connect 1.19GiB · kafka 390MiB · postgres 167MiB · ai-postgres 57MiB.
+- 앱이 postgres 보다 먼저 떠서 1~2번 재시작한 뒤 UP 이 된다(다음에 손볼 것).
+
+고친 것:
+1. **DB 두 개가 없었다.** 백엔드 `deploy/local/init-db.sql` 에 `employee_auth_service`·`hr_service` 가 없다(pmart-config 의 `*-local.yml` 은 쓴다). `runtime/init/init-db-home.sql` 에 추가하고 postgres 초기화에 붙였다. 이미 있는 볼륨에는 그 파일을 psql 로 한 번 실행한다.
+2. **employee-auth 의 `TokensController` 가 생성자로 `HttpServletRequest` 를 받는다.** Spring 이 실행 중에 만드는 JDK 프록시를 AOT 가 등록하지 않아 `MissingReflectionRegistrationError`. 백엔드는 고치지 않고 `native-config/employee-auth-service/reachability-metadata.json` 에 프록시를 등록했다. `native-build.sh` 는 `native-config/<app>/` 가 있으면 빌드에 넣는다.
+
+알아 둘 것: DB 오류가 나면 Flyway 가 오류 종류를 리플렉션으로 가리는데, Native 에 그 정보가 없어서 진짜 원인 대신 `NoSuchMethodException ... isFlywaySpecificVersionOf` 만 보인다. 이 오류가 보이면 postgres 로그(`FATAL`)를 먼저 본다.
 
 - 첫 config-server 빌드는 실패했다. 남은 메모리가 9.5GB라 빌드 컨테이너 상한을 10GB, 힙을 7GB 로 낮췄는데 종료 코드 137(메모리 부족)이 났다. 기본값(상한 14GB, 힙 10GB)으로 다시 해서 성공했다. **빌드 컨테이너 상한을 10GB 아래로 낮추지 않는다.**
 - 이 PC 에서는 빌드 전에 pmart-lan 을 멈추고 Slack·Chrome 을 끄고, Windows 에서 바로 쓸 수 있는 메모리가 12GB 이상인 것을 확인했다.

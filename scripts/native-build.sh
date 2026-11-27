@@ -13,11 +13,13 @@ MEM=${MEMLIMIT:-14g}
 LINK=${LINK:-$([ -f "$W/scripts/native-args/$APP.dynamic" ] && echo dynamic || echo static)}
 EXTRA="$(cat "$W/scripts/native-args/$APP.args" 2>/dev/null || true)"; PRE=""
 [ "$LINK" = static ] && { EXTRA="--static --libc=musl $EXTRA"; PRE='PATH=$MUSL_BIN:$PATH '; }
+# 앱별 추가 Native 설정(AOT 가 못 잡는 리플렉션·프록시 등): native-config/<app>/reachability-metadata.json — 백엔드는 고치지 않는다
+[ -d "$W/native-config/$APP" ] && EXTRA="$EXTRA -H:ConfigurationFileDirectories=/native-config/$APP"
 NET=""; [ "$APP" != config-server ] && NET="--network container:$NETNS"
 S=$(date +%s)
 docker run --rm --name pmh-build-$APP $NET --memory=$MEM --memory-swap=$MEM \
   -e NATIVE_EXTRA_ARGS="$EXTRA" -e NATIVE_XMX="${XMX_OVERRIDE:-$(cat "$W/scripts/native-args/$APP.xmx" 2>/dev/null || echo 10g)}" \
-  -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gradle -w /work/pmart-backend $BUILDER \
+  -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gradle -v "$WW/native-config:/native-config:ro" -w /work/pmart-backend $BUILDER \
   -c "${PRE}bash ./gradlew --no-daemon --console=plain --no-configuration-cache --no-parallel -Dorg.gradle.jvmargs='-Xmx2g -XX:MaxMetaspaceSize=768m' $(gpath $APP):nativeCompile" > "$LOG" 2>&1
 RC=$?; T=$(( $(date +%s)-S ))
 if [ $RC -ne 0 ]; then echo "$(date '+%F %T') native $APP FAIL rc=$RC ${T}s (logs/$(basename "$LOG"))" | tee -a "$W/logs/summary.txt"; exit $RC; fi

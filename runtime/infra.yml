@@ -14,7 +14,7 @@ services:
     network_mode: service:netns
     command: ["postgres", "-p", "15432", "-c", "wal_level=logical", "-c", "max_wal_senders=60", "-c", "max_replication_slots=60", "-c", "max_connections=800"]
     environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: pmart, PGPORT: "15432" }
-    volumes: [pgdata:/var/lib/postgresql/data, ./init/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro]
+    volumes: [pgdata:/var/lib/postgresql/data, ./init/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro, ./init/init-db-home.sql:/docker-entrypoint-initdb.d/20-init-db-home.sql:ro]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -p 15432 -U pmart"], interval: 5s, timeout: 3s, retries: 30 }
   kafka:
     image: apache/kafka:4.1.1
