@@ -1,6 +1,6 @@
 #!/bin/bash
 # profiles.txt → apps.yml (생성 파일, 직접 고치지 않는다). up.sh 가 profiles.txt 가 바뀌면 다시 부른다.
-# - Native 앱: scratch 실행 파일에 --spring.profiles.active=local, -Xmx
+# - Native 앱: Distroless·scratch 실행 파일에 --spring.profiles.active=local, -Xmx
 # - JVM 앱(versions.env 의 JVM_APPS, ADR-0053 OR-Tools): SPRING_PROFILES_ACTIVE·JAVA_TOOL_OPTIONS
 # - netns 의 extra_hosts: 모든 앱 이름 → 127.0.0.1 (설정에 서비스 이름으로 적힌 주소용)
 cd "$(dirname "$0")"; [ -f versions.env ] && . ./versions.env

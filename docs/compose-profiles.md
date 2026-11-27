@@ -10,7 +10,7 @@
 | 항목 | 결정 | 이유 |
 |---|---|---|
 | 목적 | 서비스별 **Native 이미지**. JVM 은 OR-Tools 서비스 2개(ADR-0053)와 팀원이 고치는 중인 서비스만 | 기획 §11 |
-| 이미지 형태 | GraalVM CE 25 + **musl 완전 정적 링크 + `FROM scratch`** (check 방식) | check 에서 36개 검증. 기획 §4 의 Distroless cc 는 "초기 추천"이었음 |
+| 이미지 형태 | 기획 §4 대로(2026-11-27 사용자 결정). **기본: glibc 동적 링크 + `gcr.io/distroless/cc-debian12:nonroot`**(libz 는 debian12 에서 넣음). **완전 정적(musl, `native-args/<app>.static` 또는 `LINK=static`)이면 `FROM scratch`.** 실행 이미지는 결과 실행 파일로 고른다(라벨 `pmart.native.base`) | 동적이면 빌드 직후 공유 라이브러리와 glibc 판(≤ 2.36)을 검사한다(`native-build.sh`). check 의 36개 검증은 musl + scratch 기준이고, Distroless 쪽은 **아직 빌드·실행하지 않았다.** 베이스 이미지(약 37MB, 압축 전)는 모든 이미지가 같이 쓴다 |
 | 네트워크 | **`netns` 공유 네트워크**(모든 앱·인프라 `network_mode: service:netns`) | `local` 프로필의 `localhost:<포트>` 가 그대로 동작 → 설정 파일 무수정, AOT 도 같은 `local` 로 빌드해 이미지와 설정이 저절로 맞는다. 기획 §9 의 Docker DNS + `home` 프로필 안은 쓰지 않는다 |
 | 설정 | pmart-config 를 고정 커밋으로 받아 config-server(native 파일 저장소)에 마운트. `home` 프로필 파일은 만들지 않는다 | 위와 같음. 외부 키는 실행 때 환경변수로만 |
 | 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
@@ -26,6 +26,7 @@
 4. **ADR-0053** — OR-Tools 2개를 Native 대상에서 빼는 장치(의존성으로 판정)를 빌드 스크립트에 넣는다.
 5. **eureka-server** — Native 미지원(등록 API 404), 집 환경은 쓰지 않으므로 빌드하지 않는다.
 6. 백엔드 `init-db.sql`·`pmart-config` 사본·ES 색인 정의를 현재 것으로 다시 복사.
+7. **이미지 형태를 기획 §4 대로**: 기본 glibc + Distroless cc, 완전 정적인 것은 scratch(2026-11-27). check 실측(메모리·크기)은 musl 기준이라 다시 재야 한다.
 
 ## 3. 묶음 (profile)
 
@@ -56,7 +57,7 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 ## 4. 파일 구성 (check 를 옮겨 와서)
 
 ```text
-builder/Dockerfile               # GraalVM CE 25 + Temurin 21 + musl·zlib
+builder/Dockerfile               # GraalVM CE 25 + Temurin 21 + musl·zlib(정적 빌드용)
 patches/apply-native.sh          # build-logic Native 플러그인·AOT 인자 + @RefreshScope 제거(diff 대신 기준 줄 찾아 넣기)
 scripts/
 ├── setup-workspace.sh           # 백엔드 고정 SHA → 볼륨 복사본, remote 삭제, 패치 적용
@@ -65,7 +66,7 @@ scripts/
 ├── push.sh                      # pmart-native-<app>:<태그> 푸시(이미 있으면 건너뜀)
 ├── sync-runtime.sh              # 커밋 고정 → runtime/versions.env + 실행 파일 복사(원본 읽기만)
 ├── jvm-build.sh <app>           # OR-Tools 서비스 JVM(Jib) 이미지
-└── native-args/<app>.args|.xmx  # 앱별 빌드 옵션·힙
+└── native-args/<app>.args|.xmx|.static  # 앱별 빌드 옵션·힙·완전 정적(→ scratch)
 runtime/
 ├── infra.yml                    # netns·postgres·kafka·connect·config-server·redis·s3·es·rag-pgvector·zipkin
 ├── profiles.txt                 # <앱> <profile...> — 정본

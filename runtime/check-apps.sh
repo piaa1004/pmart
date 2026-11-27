@@ -1,6 +1,6 @@
 #!/bin/bash
 # 떠 있는 앱의 컨테이너 상태·재시작 횟수·/actuator/health·기동 시간. 사용: ./check-apps.sh
-# scratch 이미지에는 셸이 없어서 postgres 컨테이너(같은 netns)에서 wget 으로 부른다.
+# Distroless·scratch 이미지에는 셸이 없어서 postgres 컨테이너(같은 netns)에서 wget 으로 부른다.
 cd "$(dirname "$0")"; P=pmart-home-postgres-1
 { grep -vE '^\s*(#|$)' profiles.txt | awk '{print $1}'; echo config-server; } | while read a; do
   c=pmart-home-$a-1; st=$(docker inspect -f '{{.State.Status}} r={{.RestartCount}}' $c 2>/dev/null) || continue

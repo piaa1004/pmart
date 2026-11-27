@@ -1,4 +1,4 @@
-# 완전 정적(musl) 네이티브 실행 파일 전용 — FROM scratch. 들어가는 것: /app, /tmp(1777), 최소 /etc/passwd·group
+# 완전 정적(musl) 네이티브 실행 파일 전용 — FROM scratch(기획 §4 "scratch: 완전 정적 바이너리 한정"). 들어가는 것: /app, /tmp(1777), 최소 /etc/passwd·group
 FROM busybox:1.37 AS prep
 RUN mkdir -p /out/tmp /out/etc && chmod 1777 /out/tmp \
  && echo 'app:x:1000:1000:app:/tmp:/sbin/nologin' > /out/etc/passwd && echo 'app:x:1000:' > /out/etc/group

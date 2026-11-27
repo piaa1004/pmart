@@ -1,6 +1,6 @@
 # pmart-native
 
-PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(musl 정적, `FROM scratch`)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
+PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기획 §4: 기본 glibc + Distroless cc, 완전 정적은 scratch)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md). 빌드·실행 방식은 `../pmart-native-check`(2026-11-06 실측)에서 가져왔다.
 
 > 상태(2026-11-27): 스크립트·compose 만 있다. **아직 이 저장소로 빌드·실행·푸시한 적 없다.**
