@@ -1,6 +1,6 @@
 # Native 이미지 빌드와 기능별 Docker Compose 묶음
 
-- 상태: 결정 정리(2026-11-27). 아직 이 저장소에서 빌드하거나 compose 를 띄워 보지 않았다.
+- 상태: 결정 정리(2026-11-27). 스크립트·compose 를 옮겨 왔다(1단계). compose 설정 검사(`docker compose config`)와 Native 설정 패치 시험(백엔드 임시 clone)만 했고, **빌드·실행은 아직 안 했다.**
 - 출발점: **`../pmart-native-check`** — 2026-11-06 백엔드 `3b97707` 기준 Native 빌드·실행 실측(36/36 빌드, 35 기동, claim 흐름 Native 4.0GB). 빌더·패치·스크립트·`netns` 실행 구조를 가져와 현재 백엔드에 맞춘다.
 - 근거: `docs/pmart-home-native.md`(기획), check 의 `REPORT.md`·`GUIDE-16GB-native-build-and-run.md`, 백엔드 `deploy/lan/.config-repo/*-base-url`(동기 호출), `docs/architecture/events.md`(이벤트).
 - 실행 대상: 팀원 집 PC 32GB(CLAUDE.md "실행 대상과 이 PC").
@@ -16,7 +16,7 @@
 | 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
 | 빌드 소스 | Docker 볼륨 안 **복사본**(`git remote` 삭제) + `patches/` | 원본 무수정, LAN `build/jib-image.digest` 를 건드리지 않음 |
 | 올리기 | PC 1 Docker Hub 계정 `heeji4445`, 저장소 **`pmart-native-<service>`**, 태그 **`<백엔드 sha7>-c<pmart-config sha7>`**, `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
-| OR-Tools 2개 | mfc-capacity·delivery-dispatch 는 JVM. 기존 LAN 이미지 `pmart-<service>:<sha>` 사용 | ADR-0053. check 는 11-10 ADR 전이라 Native 로 빌드했다 — 되돌린다 |
+| OR-Tools 2개 | mfc-capacity·delivery-dispatch 는 JVM. **같은 고정 커밋으로 Jib 이미지를 만들어 `pmart-native-<service>:<같은 태그>` 로** 둔다(라벨 `pmart.runtime=jvm`). Jib 이 붙인 LAN 이름 `pmart-<service>` 는 지운다 | ADR-0053. LAN 이미지는 다른 커밋일 수 있어 설정 짝이 어긋난다. check 는 11-10 ADR 전이라 Native 로 빌드했다 — 되돌린다 |
 | 컨테이너 | 빌드할 때 사용자가 컨테이너를 내린다(사용자 2026-11-27). Claude 는 묻지 않고 내리지 않는다 | 빌드 메모리 확보 |
 
 ## 2. check 이후 바뀐 것 (반영할 일)
@@ -33,21 +33,22 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 
 공통(항상): netns, postgres, kafka(KRaft 1노드), debezium connect + 커넥터 등록, config-server, auth-service.
 
-| profile | 확인할 흐름 | 추가 서비스 | 인프라 |
+| profile | 확인할 흐름 | 서비스(정본은 `runtime/profiles.txt`) | 인프라 |
 |---|---|---|---|
 | `setup` | 승인 → 상품·가격·센터·권역·초기 재고 등록 | approval, backoffice-bff, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory, mfc-inbound, cdc-inventory | s3 |
-| `shop` | 회원·주소→MFC, 탐색, 장바구니, 리뷰 | api-gateway, customer, cart, product, product-content, pricing, promotion, storefront, review, center-master, delivery-serviceability, mfc-inventory | redis, s3 |
-| `checkout` | shop + 주문·결제 사가 + 작업 지시 | shop + order, order-orchestration, payment, audit, notification, mfc-capacity(JVM), mfc-fulfillment, delivery-capacity, fulfillment-routing | |
-| `claim` | checkout + 취소·반품·환불 | checkout + claim | |
-| `delivery` | checkout + 배차 → 픽업 → 전달 | checkout + rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking | |
-| `mfc` | 직원 로그인 + MFC 작업·입고·위치·품질 | employee-auth, hr, center-master, mfc-inventory, mfc-fulfillment, mfc-capacity(JVM), mfc-inbound, mfc-location, mfc-quality, cdc-inventory | |
-| `cdc` | 직원 로그인 + CDC·운송 | employee-auth, hr, center-master, cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution | |
-| `backoffice` | 직원 로그인 + 승인·사건·감사 | api-gateway, employee-auth, hr, center-master, backoffice-bff, approval, case, audit | |
-| `search` | 검색 색인·조회 | product, product-content, search | elasticsearch(+es-init), logstash |
-| `ai` | 운영자·고객 RAG | ai-assistant, customer-assistant, employee-auth | rag-pgvector(15433). Ollama 없음(local = 해시 임베딩) |
+| `shop` | 회원·주소→MFC, 탐색, 장바구니, 리뷰 | api-gateway, customer, cart, review, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory | redis, s3 |
+| `checkout` | shop + 주문·결제 사가 + 작업 지시 + 취소·환불 | shop + order, order-orchestration, payment, claim, audit, notification, fulfillment-routing, mfc-fulfillment, mfc-capacity(JVM), delivery-capacity | redis, s3 |
+| `delivery` | checkout + 배차 → 픽업 → 전달 | checkout + rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking | redis, s3 |
+| `mfc` | 직원 로그인 + MFC 작업·입고·위치·품질 | api-gateway, employee-auth, hr, center-master, mfc-inventory, mfc-fulfillment, mfc-capacity(JVM), mfc-inbound, mfc-location, mfc-quality, cdc-inventory | redis |
+| `cdc` | 직원 로그인 + CDC·운송 | api-gateway, employee-auth, hr, center-master, cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution | redis |
+| `backoffice` | 직원 로그인 + 승인·사건·감사 | api-gateway, employee-auth, hr, center-master, backoffice-bff, approval, case, audit | redis |
+| `search` | 검색 색인·조회 | product, product-content, search | elasticsearch(+es-init), logstash, s3 |
+| `ai` | 운영자·고객 RAG | ai-assistant, customer-assistant, employee-auth | ai-postgres(pgvector 15433). Ollama 없음(local = 해시 임베딩) |
 | `observability` | 분산 추적 | — | zipkin |
-| `all` | 전체 | 모두(mail-provisioner·eureka 제외) | 모두 |
+| `all` | 전체 | 47개 앱(eureka·mail-provisioner 제외) | 모두 |
 
+- check 의 `claim` profile 은 `checkout` 에 합쳤다 — order-orchestration 이 claim 을 동기로 부른다(시스템 자동 전체 취소).
+- 확인할 것: mfc-capacity 가 동기로 부르는 mfc-inbound·mfc-location 은 checkout·delivery 에 없다(작업자 "다음 작업 받기"·피킹 순서 용). 주문 흐름에서 필요하면 넣는다.
 - 묶음은 동기 호출 기준이다(CLAUDE.md 표). 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 `ShipmentReady`·`PackageHandedOver` 필요)은 시나리오마다 `events.md` 로 확인한다.
 - Keycloak 은 띄우지 않는다. 직원 토큰은 employee-auth `local` 의 `dev-tokens` 로 받는다.
 - 위 표는 제안이다. check 의 profile 표(11-06 실측)를 바탕으로 했고, 첫 실행에서 각 profile 이 모두 UP 인지와 메모리를 다시 잰다.
@@ -56,13 +57,14 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 
 ```text
 builder/Dockerfile               # GraalVM CE 25 + Temurin 21 + musl·zlib
-patches/                         # 01 build-logic Native 플러그인·AOT 인자, 02 @RefreshScope 제거
-native-config/                   # 앱별 리플렉션 설정(필요한 것만)
+patches/apply-native.sh          # build-logic Native 플러그인·AOT 인자 + @RefreshScope 제거(diff 대신 기준 줄 찾아 넣기)
 scripts/
 ├── setup-workspace.sh           # 백엔드 고정 SHA → 볼륨 복사본, remote 삭제, 패치 적용
 ├── native-build.sh <app>        # 앱 하나 (netns·config-server 기동 상태에서 AOT)
 ├── build-all.sh                 # 순차 전체(OR-Tools·eureka 자동 제외, 이미 있으면 건너뜀)
-├── push.sh                      # pmart-native-<app>:<태그> 로 태그·푸시(이미 있으면 건너뜀)
+├── push.sh                      # pmart-native-<app>:<태그> 푸시(이미 있으면 건너뜀)
+├── sync-runtime.sh              # 커밋 고정 → runtime/versions.env + 실행 파일 복사(원본 읽기만)
+├── jvm-build.sh <app>           # OR-Tools 서비스 JVM(Jib) 이미지
 └── native-args/<app>.args|.xmx  # 앱별 빌드 옵션·힙
 runtime/
 ├── infra.yml                    # netns·postgres·kafka·connect·config-server·redis·s3·es·rag-pgvector·zipkin

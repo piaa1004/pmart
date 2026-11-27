@@ -1,0 +1,3 @@
+# 스크립트·설정은 Linux 컨테이너 안에서 읽힌다 — Windows 에서 받아도 LF 로 둔다
+* text=auto eol=lf
+*.ps1 text eol=crlf

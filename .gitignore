@@ -1,0 +1,8 @@
+# 빌드 PC 설정·키 — 커밋하지 않는다
+.env
+runtime/.env
+# 생성물
+runtime/pmart-config/
+runtime/apps.yml
+logs/
+out/
