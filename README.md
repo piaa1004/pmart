@@ -3,7 +3,7 @@
 PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md). 빌드·실행 방식은 `../pmart-native-check`(2026-11-06 실측)에서 가져왔다.
 
-> 상태(2026-11-27): 빌더와 config-server·ai-assistant·customer-assistant·auth·employee-auth 를 Native 로 빌드하고 `ai` profile 로 띄워 확인했다(약 2.5GiB)(실측은 [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 나머지는 아직 빌드하지 않았고, **Docker Hub 에는 아직 올리지 않았다** — 팀원 PC 에서는 아직 받을 수 없다.
+> 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드했다. 띄워 확인한 것은 `ai` profile(약 2.5GiB)뿐(실측은 [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 나머지는 아직 빌드하지 않았고, **Docker Hub 에는 아직 올리지 않았다** — 팀원 PC 에서는 아직 받을 수 없다.
 
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한. Docker VM 메모리 10GB 이상 권장(`.wslconfig`).

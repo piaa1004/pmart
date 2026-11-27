@@ -1,6 +1,6 @@
 # Native 이미지 빌드와 기능별 Docker Compose 묶음
 
-- 상태(2026-11-27 23시 50분): 2단계 끝. 빌더와 Native 5개를 빌드했고 `ai` profile 을 띄워 확인했다. 나머지 앱은 아직 빌드하지 않았고, 푸시도 하지 않았다.
+- 상태(2026-11-28 03시 35분): 3단계 빌드 끝. **이미지 48개 전부 빌드**(Native 46 + JVM 2). 띄워 확인한 것은 `ai` profile 뿐이다. 다른 profile 기동·메모리 실측과 푸시는 아직 안 했다.
 
 ## 0. 실측 (PC 1, 백엔드 `423e19f`, 태그 `423e19f-cc55aaa9`)
 | 대상 | 결과 | 빌드 시간 | 실행 파일 | 빌드 최대 메모리(Peak RSS) | 비고 |
@@ -16,6 +16,15 @@
 - 앱(Native): ai-assistant 164MiB · auth 209MiB · employee-auth 116MiB · customer-assistant 113MiB · config-server 112MiB. 기동 0.9~1.5초.
 - 인프라: connect 1.19GiB · kafka 390MiB · postgres 167MiB · ai-postgres 57MiB.
 - 앱이 postgres 보다 먼저 떠서 1~2번 재시작한 뒤 UP 이 된다(다음에 손볼 것).
+
+### 전체 빌드 (2026-11-27 22:51 ~ 11-28 03:35, PC 1, 한 번에 하나씩, 포그라운드)
+- **Native 46개 모두 성공, 모두 정적(musl) → scratch.** Distroless 로 돌린 앱은 없다(`native-args/<app>.dynamic` 없음).
+- 빌드 시간 합계 198분(앱당 평균 259초, 197~310초). 빌드 최대 메모리 7.14~11.55GB — 10GB 를 넘은 앱: product-content·storefront·mfc-inventory·customer·review·delivery-tracking(11.2~11.6GB).
+- 실행 파일 183~290MB, 합계 약 11.1GB(압축 전, 이미지마다 따로라 중복 제거가 안 된다).
+- JVM 2개(mfc-capacity·delivery-dispatch, OR-Tools): Jib 이미지, mfc-capacity 1.2GB(압축 전). Jib 의 LAN 이름 `pmart-<app>` 은 지웠다.
+- 실패는 첫 config-server 한 번(상한 10GB 로 낮췄을 때, 137)뿐.
+- 빌드 동안 Windows 의 바로 쓸 수 있는 메모리 7.4~10.9GB(pmart-lan 멈춤, Slack·Chrome 끔). Docker VM 이 잡은 캐시를 다시 써서 12GB 아래에서도 빌드가 됐다.
+- 디스크: Docker 디스크 파일 76.5GB(D:). `docker system df` 이미지 31.7GB · 볼륨 21.5GB(`pmh-work`·`pmh-gradle`) · 빌드 캐시 32.3GB.
 
 고친 것:
 1. **DB 두 개가 없었다.** 백엔드 `deploy/local/init-db.sql` 에 `employee_auth_service`·`hr_service` 가 없다(pmart-config 의 `*-local.yml` 은 쓴다). `runtime/init/init-db-home.sql` 에 추가하고 postgres 초기화에 붙였다. 이미 있는 볼륨에는 그 파일을 psql 로 한 번 실행한다.
