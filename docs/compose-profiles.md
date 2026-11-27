@@ -9,7 +9,8 @@
 2. **이벤트(Kafka) 구독자는 빠져도 된다.** 발행자만 떠 있으면 이벤트는 토픽에 남고, 구독 서비스를 나중에 띄우면 보존 기간 안에서 따라잡는다. 그래서 이벤트 의존만 있는 서비스는 묶음을 나누는 기준으로 쓰지 않는다.
 3. **무거운 인프라는 필요한 묶음에만 둔다.** Elasticsearch·Logstash(약 2.3GiB), Keycloak, Ollama는 기본으로 띄우지 않는다.
 4. **서비스 정의는 한 번만 한다.** 서비스는 자기 묶음 파일 하나에만 적고, 묶음끼리의 선후는 `home.sh`가 알아서 더한다(§4).
-5. **LAN 전용 구성은 띄우지 않는다.** config-server·eureka-server는 띄우지 않고 `local` 프로필과 Docker DNS를 쓴다. 메일(mailserver·roundcube·mail-provisioner)도 띄우지 않는다.
+5. **LAN 전용 구성은 띄우지 않는다.** eureka-server 는 띄우지 않고 Docker DNS 를 쓴다. 메일(mailserver·roundcube·mail-provisioner)도 띄우지 않는다.
+   - **config-server 는 core 에 둔다(2026-11-27 수정).** 서비스 부트스트랩이 `spring.cloud.config.fail-fast: true` 라 설정 서버 없이는 기동하지 않는다. config-server `local` 프로필은 git 이 아니라 파일 폴더(native)를 읽으므로, pmart-config 사본 + home 덮어쓰기 파일을 마운트해 쓴다(§5-5).
 
 ## 2. 묶음
 
@@ -72,9 +73,26 @@ deploy/home/
 - 문서 §10 에는 `compose.infra.yml`·`compose.commerce.yml` 이 있지만, 이 제안은 core·catalog·search·staff 로 나눠 이름이 다르다. 확정 전에 사용자가 고른다.
 
 ## 5. 정해야 할 것
-1. **이미지**: Docker Hub 공개 이미지(ADR-0012, `docker.io/<계정>/pmart-<service>:<git-sha>`)를 받아 쓸지, 팀원이 각자 빌드할지. 받아 쓰면 태그(git SHA)를 `.env` 에 고정한다.
+1. **이미지**: Docker Hub 공개 이미지(ADR-0012, `docker.io/<계정>/pmart-<service>:<git-sha>`)를 받아 쓸지, 팀원이 각자 빌드할지.
+   - 이미지에는 코드·Flyway 마이그레이션·부트스트랩 `application.yml`(설정 서버 주소·`pmart-local` 비밀번호)만 들어 있다. LAN 설정은 이미지에 없고 실행 때 config-server 가 pmart-config 에서 내려준다.
+   - 그래서 맞춰야 할 것은 **이미지 git SHA ↔ pmart-config 커밋의 짝**이다. 서로 다른 시점이면 새 속성·라우트·base-url 이 어긋난다. `.env` 에 둘을 함께 고정한다.
+   - Native 이미지는 Spring AOT 가 빌드 때 프로필·조건부 Bean 을 굳히므로, LAN 용 JVM 이미지와 별도 산출물이다. home 용 Native 이미지는 따로 빌드·태그한다.
 2. **Schema Registry**: Confluent JSON Schema serializer 를 쓰지만 `deploy/local` compose 에는 Schema Registry 컨테이너가 없다. core 에 넣어야 하는지 확인한다.
 3. **외부 키**: Toss(payment)·Kakao(serviceability)·Google 로그인·octoverse(customer) 키가 없으면 어디서 막히는지 묶음별로 정리한다.
 4. **시드 데이터**: 상품·센터·재고·직원 계정 초기 데이터를 어떻게 넣을지(`deploy/lan/seed` 참고).
-5. **설정**: `.config-repo/*-local.yml` 은 `localhost:<포트>` 주소가 많다. 컨테이너 안에서는 `http://<서비스>:<포트>` 로 바꿔야 해서 `home` 프로필 설정이나 환경변수로 덮어쓴다.
+5. **설정**: `local` 프로필은 호스트에서 `bootRun` 하는 용도라 `localhost:<포트>` 주소가 많다(공통 kafka·jwks·zipkin, 서비스별 base-url 약 60개). 컨테이너 안에서는 `http://<서비스>:<포트>` 여야 한다. 방법:
+   - **결정(2026-11-27): `home` 프로필 파일은 이 저장소에 둔다.** pmart-config 는 바꾸지 않는다. 팀원 모두 pmart-config 읽기 권한이 있다(사용자 확인).
+   - 서비스는 `SPRING_PROFILES_ACTIVE=local,home` — 뒤 프로필 `home` 이 `local` 을 덮어쓴다.
+
+```text
+deploy/home/config/
+├── application-home.yml       # 손으로 관리: kafka·postgres·redis·jwks·zipkin 주소, 토큰 발급자 표
+├── <서비스>-home.yml          # 손으로 관리(필요한 것만): 집 PC 에서만 다른 값(외부 키 없음 처리 등)
+└── generated/                 # 스크립트가 만든다(Git 제외)
+    └── <서비스>-home.yml      # <서비스>-local.yml 의 http://localhost:<포트> → http://<서비스>:<포트>
+```
+
+   - `home.sh up` 순서: ① `.env` 의 `PMART_CONFIG_REF`(pmart-config 커밋)를 `.cache/pmart-config` 로 받는다 → ② 각 서비스 `server.port` 로 포트 → 서비스 표를 만들고 `*-local.yml` 의 `localhost:<포트>` 를 바꿔 `generated/` 에 쓴다. 바꾸지 못한 `localhost` 가 남으면 경고 → ③ config-server(`local` 프로필, native)의 검색 경로를 `.cache/pmart-config`, `config/`, `config/generated/` 로 마운트해 띄운다.
+   - 이유: pmart-config 에 `-home.yml` 을 넣으면 LAN 설정 저장소가 바뀌어 웹훅·Bus(ADR-0033)로 LAN 앱이 불필요하게 설정을 다시 받을 수 있고, 백엔드 개발자가 `-local.yml` 을 고칠 때마다 `-home.yml` 도 챙겨야 한다. 고정 커밋에서 매번 다시 만들면 base-url(약 60개)이 빠지지 않고, 이미지 SHA 와 설정 커밋의 짝도 유지된다.
+   - 환경변수로만 덮어쓰는 방법은 키가 많아 쓰지 않는다.
 6. **이벤트로만 이어진 흐름 확인**: 예) 배송은 `ShipmentReady`·`PackageHandedOver`(mfc-fulfillment 발행)를 받아야 진행하므로, 주문 → 배송 E2E 는 checkout 과 delivery 를 같이 띄워야 한다. 시나리오마다 `events.md` 로 확인한다.
