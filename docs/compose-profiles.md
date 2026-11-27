@@ -1,98 +1,90 @@
-# 기능별 Docker Compose 묶음 (제안)
+# Native 이미지 빌드와 기능별 Docker Compose 묶음
 
-- 상태: 제안(2026-11-27). 아직 compose 파일을 만들거나 띄워 보지 않았다.
-- 근거: `docs/pmart-home-native.md` §6, 백엔드 `deploy/lan/.config-repo/*-base-url`(동기 호출), `docs/architecture/events.md`(이벤트), `deploy/lan/placement.conf`(LAN 배치).
+- 상태: 결정 정리(2026-11-27). 아직 이 저장소에서 빌드하거나 compose 를 띄워 보지 않았다.
+- 출발점: **`../pmart-native-check`** — 2026-11-06 백엔드 `3b97707` 기준 Native 빌드·실행 실측(36/36 빌드, 35 기동, claim 흐름 Native 4.0GB). 빌더·패치·스크립트·`netns` 실행 구조를 가져와 현재 백엔드에 맞춘다.
+- 근거: `docs/pmart-home-native.md`(기획), check 의 `REPORT.md`·`GUIDE-16GB-native-build-and-run.md`, 백엔드 `deploy/lan/.config-repo/*-base-url`(동기 호출), `docs/architecture/events.md`(이벤트).
 - 실행 대상: 팀원 집 PC 32GB(CLAUDE.md "실행 대상과 이 PC").
 
-## 1. 나누는 원칙
-1. **묶음 = 같이 떠야 동작하는 서비스들.** 동기 호출(REST)로 서로 부르는 서비스는 같은 묶음이나 선행 묶음에 둔다. 동기 호출 대상이 없으면 요청이 바로 실패하기 때문이다.
-2. **이벤트(Kafka) 구독자는 빠져도 된다.** 발행자만 떠 있으면 이벤트는 토픽에 남고, 구독 서비스를 나중에 띄우면 보존 기간 안에서 따라잡는다. 그래서 이벤트 의존만 있는 서비스는 묶음을 나누는 기준으로 쓰지 않는다.
-3. **무거운 인프라는 필요한 묶음에만 둔다.** Elasticsearch·Logstash(약 2.3GiB), Keycloak, Ollama는 기본으로 띄우지 않는다.
-4. **서비스 정의는 한 번만 한다.** 서비스는 자기 묶음 파일 하나에만 적고, 묶음끼리의 선후는 `home.sh`가 알아서 더한다(§4).
-5. **LAN 전용 구성은 띄우지 않는다.** eureka-server 는 띄우지 않고 Docker DNS 를 쓴다. 메일(mailserver·roundcube·mail-provisioner)도 띄우지 않는다.
-   - **config-server 는 core 에 둔다(2026-11-27 수정).** 서비스 부트스트랩이 `spring.cloud.config.fail-fast: true` 라 설정 서버 없이는 기동하지 않는다. config-server `local` 프로필은 git 이 아니라 파일 폴더(native)를 읽으므로, pmart-config 사본 + home 덮어쓰기 파일을 마운트해 쓴다(§5-5).
+## 1. 결정 (2026-11-27 사용자 "추천대로")
 
-## 2. 묶음
-
-| 묶음 | 선행 묶음 | 서비스 | 인프라 | 근거 |
-|---|---|---|---|---|
-| **core** (항상) | — | api-gateway, center-master | postgres, redis, kafka(KRaft 1노드), debezium connect(+커넥터 등록) | 모든 요청이 게이트웨이를 지난다. center-master 는 order·delivery-capacity·mfc-capacity·employee-auth 가 동기로 부른다. Outbox → Kafka 는 Debezium 이 나른다 |
-| **customer** | core | auth-service, customer, delivery-serviceability, notification | — | 고객 로그인(auth → customer 동기 호출), 주소 → 배송 권역(customer → serviceability) |
-| **catalog** | core | product, product-content, pricing, promotion, storefront, review, mfc-inventory | s3(SeaweedFS) | cart·content → mfc-inventory, pricing → product·promotion, content → s3. 고객앱 홈·상품 상세 |
-| **search** | catalog | search | elasticsearch, logstash(검색용) | search → product·content. 무거워서 따로 뺀다 |
-| **checkout** | customer, catalog | cart, order, order-orchestration, payment, claim, audit, fulfillment-routing, mfc-fulfillment, mfc-capacity(JVM), delivery-capacity | — | order → audit·customer·product·content·pricing·promotion·center-master·delivery-capacity·orchestration, orchestration → mfc-inventory·mfc-capacity·mfc-fulfillment·delivery-capacity·payment·order·claim |
-| **staff** | core | employee-auth, hr | keycloak | 직원 로그인. employee-auth ↔ hr, employee-auth → center-master |
-| **mfc** | staff, catalog | mfc-fulfillment, mfc-capacity(JVM), mfc-inbound, mfc-location, mfc-quality | — | mfc-* → mfc-inventory, mfc-capacity → fulfillment·inbound·location·center-master. mfc_app·MFC 백오피스 |
-| **delivery** | customer | rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking, delivery-capacity, audit | (선택) dispatch-optimizer(Python) | rider → audit, delivery-capacity → center-master. rider_app |
-| **cdc** | staff | cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution | — | CDC 와 운송은 동기 호출로 서로 얽혀 있어 한 묶음으로 둔다(planning ↔ execution, → cdc-outbound·cdc-location·fleet) |
-| **backoffice** | staff | backoffice-bff, approval, case, audit | — | bff → approval. case → order·delivery-dispatch 는 checkout·delivery 를 같이 띄울 때만 쓴다 |
-| **rag** | customer | ai-assistant, customer-assistant | ollama, rag-pgvector | customer-assistant → order(checkout 필요 시) |
-| **observability** | — | — | zipkin, prometheus, grafana | 필요할 때만 띄운다 |
-
-- 46개 서비스가 모두 들어간다. mfc-fulfillment·mfc-capacity·delivery-capacity·audit 처럼 여러 묶음에 필요한 서비스도 정의는 한 파일에만 두고, `home.sh` 가 묶음을 합칠 때 같이 띄운다.
-- (JVM) 표시는 ADR-0053 OR-Tools 서비스다. 나머지는 처음에는 JVM 이미지로 시작하고 Native 로 하나씩 바꾼다(문서 §11).
-
-## 3. 자주 쓸 조합 (예시)
-
-| 하려는 일 | 명령 | 뜨는 묶음 |
+| 항목 | 결정 | 이유 |
 |---|---|---|
-| 고객앱 둘러보기 | `./home.sh up catalog customer` | core·customer·catalog |
-| 고객앱 주문·결제 | `./home.sh up checkout` | core·customer·catalog·checkout |
-| 주문 → 배송 E2E | `./home.sh up checkout delivery` | 위 + delivery |
-| MFC 작업(mfc_app) | `./home.sh up mfc` | core·staff·catalog·mfc |
-| CDC·운송 백오피스 | `./home.sh up cdc` | core·staff·cdc |
-| 상품 검색 | `./home.sh up search` | core·catalog·search |
+| 목적 | 서비스별 **Native 이미지**. JVM 은 OR-Tools 서비스 2개(ADR-0053)와 팀원이 고치는 중인 서비스만 | 기획 §11 |
+| 이미지 형태 | GraalVM CE 25 + **musl 완전 정적 링크 + `FROM scratch`** (check 방식) | check 에서 36개 검증. 기획 §4 의 Distroless cc 는 "초기 추천"이었음 |
+| 네트워크 | **`netns` 공유 네트워크**(모든 앱·인프라 `network_mode: service:netns`) | `local` 프로필의 `localhost:<포트>` 가 그대로 동작 → 설정 파일 무수정, AOT 도 같은 `local` 로 빌드해 이미지와 설정이 저절로 맞는다. 기획 §9 의 Docker DNS + `home` 프로필 안은 쓰지 않는다 |
+| 설정 | pmart-config 를 고정 커밋으로 받아 config-server(native 파일 저장소)에 마운트. `home` 프로필 파일은 만들지 않는다 | 위와 같음. 외부 키는 실행 때 환경변수로만 |
+| 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
+| 빌드 소스 | Docker 볼륨 안 **복사본**(`git remote` 삭제) + `patches/` | 원본 무수정, LAN `build/jib-image.digest` 를 건드리지 않음 |
+| 올리기 | PC 1 Docker Hub 계정 `heeji4445`, 저장소 **`pmart-native-<service>`**, 태그 **`<백엔드 sha7>-c<pmart-config sha7>`**, `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
+| OR-Tools 2개 | mfc-capacity·delivery-dispatch 는 JVM. 기존 LAN 이미지 `pmart-<service>:<sha>` 사용 | ADR-0053. check 는 11-10 ADR 전이라 Native 로 빌드했다 — 되돌린다 |
+| 컨테이너 | 빌드할 때 사용자가 컨테이너를 내린다(사용자 2026-11-27). Claude 는 묻지 않고 내리지 않는다 | 빌드 메모리 확보 |
 
-## 4. 파일 구성
+## 2. check 이후 바뀐 것 (반영할 일)
+1. **앱 36 → 50개.** 새로 넣을 것: cdc-inbound·cdc-location·cdc-outbound·cdc-quality, transport-planning·transport-execution, fleet, hr, employee-auth, rider-auth, promotion, review, customer-assistant, mail-provisioner(집 환경에서는 띄우지 않음).
+2. **골격이던 배송 서비스가 구현됨** → check 의 `skeleton` 묶음은 없앤다.
+3. **`@RefreshScope` 다시 찾기** — check 는 7개 서비스 9곳. 새 서비스에 생겼을 수 있다(check 가이드 §18 명령).
+4. **ADR-0053** — OR-Tools 2개를 Native 대상에서 빼는 장치(의존성으로 판정)를 빌드 스크립트에 넣는다.
+5. **eureka-server** — Native 미지원(등록 API 404), 집 환경은 쓰지 않으므로 빌드하지 않는다.
+6. 백엔드 `init-db.sql`·`pmart-config` 사본·ES 색인 정의를 현재 것으로 다시 복사.
 
-```text
-deploy/home/
-├── compose.yml                # include 로 아래 파일을 묶는다. 프로젝트 이름 pmart-home
-├── compose.core.yml           # 프로필 없음 → 항상 뜬다
-├── compose.customer.yml       # 각 서비스에 profiles: [customer]
-├── compose.catalog.yml
-├── compose.search.yml
-├── compose.checkout.yml
-├── compose.staff.yml
-├── compose.mfc.yml
-├── compose.delivery.yml
-├── compose.cdc.yml
-├── compose.backoffice.yml
-├── compose.rag.yml
-├── compose.observability.yml
-├── groups.conf                # 묶음 → 선행 묶음 (checkout: customer catalog)
-├── home.sh                    # up/stop/status/memory — groups.conf 로 선행 묶음을 더해 --profile 을 만든다
-├── init/postgres/             # 서비스별 DB·계정 만들기
-├── init/debezium/             # 커넥터 등록
-├── .env.example
-└── README.md
-```
+## 3. 묶음 (profile)
 
-- `home.sh up checkout` → `groups.conf` 를 따라 `--profile customer --profile catalog --profile checkout` 을 만든다. Compose 프로필만으로는 묶음 사이의 의존이 자동으로 풀리지 않아서 스크립트가 맡는다.
-- 각 서비스에 메모리 상한(`mem_limit`)과 JVM 이면 `-Xmx` 를 같이 적는다. `home.sh memory` 는 `docker stats` 합계를 보여 준다.
-- 문서 §10 에는 `compose.infra.yml`·`compose.commerce.yml` 이 있지만, 이 제안은 core·catalog·search·staff 로 나눠 이름이 다르다. 확정 전에 사용자가 고른다.
+check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.txt` → `gen-apps.sh` → `apps.yml`). 여러 profile 을 함께 켜도 겹치는 서비스는 한 번만 뜨고, 묶음 사이의 선후를 스크립트로 풀 필요가 없다.
 
-## 5. 정해야 할 것
-1. **이미지**: Docker Hub 공개 이미지(ADR-0012, `docker.io/<계정>/pmart-<service>:<git-sha>`)를 받아 쓸지, 팀원이 각자 빌드할지.
-   - 이미지에는 코드·Flyway 마이그레이션·부트스트랩 `application.yml`(설정 서버 주소·`pmart-local` 비밀번호)만 들어 있다. LAN 설정은 이미지에 없고 실행 때 config-server 가 pmart-config 에서 내려준다.
-   - 그래서 맞춰야 할 것은 **이미지 git SHA ↔ pmart-config 커밋의 짝**이다. 서로 다른 시점이면 새 속성·라우트·base-url 이 어긋난다. `.env` 에 둘을 함께 고정한다.
-   - Native 이미지는 Spring AOT 가 빌드 때 프로필·조건부 Bean 을 굳히므로, LAN 용 JVM 이미지와 별도 산출물이다. home 용 Native 이미지는 따로 빌드·태그한다.
-2. **Schema Registry**: Confluent JSON Schema serializer 를 쓰지만 `deploy/local` compose 에는 Schema Registry 컨테이너가 없다. core 에 넣어야 하는지 확인한다.
-3. **외부 키**: Toss(payment)·Kakao(serviceability)·Google 로그인·octoverse(customer) 키가 없으면 어디서 막히는지 묶음별로 정리한다.
-4. **시드 데이터**: 상품·센터·재고·직원 계정 초기 데이터를 어떻게 넣을지(`deploy/lan/seed` 참고).
-5. **설정**: `local` 프로필은 호스트에서 `bootRun` 하는 용도라 `localhost:<포트>` 주소가 많다(공통 kafka·jwks·zipkin, 서비스별 base-url 약 60개). 컨테이너 안에서는 `http://<서비스>:<포트>` 여야 한다. 방법:
-   - **결정(2026-11-27): `home` 프로필 파일은 이 저장소에 둔다.** pmart-config 는 바꾸지 않는다. 팀원 모두 pmart-config 읽기 권한이 있다(사용자 확인).
-   - 서비스는 `SPRING_PROFILES_ACTIVE=local,home` — 뒤 프로필 `home` 이 `local` 을 덮어쓴다.
+공통(항상): netns, postgres, kafka(KRaft 1노드), debezium connect + 커넥터 등록, config-server, auth-service.
+
+| profile | 확인할 흐름 | 추가 서비스 | 인프라 |
+|---|---|---|---|
+| `setup` | 승인 → 상품·가격·센터·권역·초기 재고 등록 | approval, backoffice-bff, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory, mfc-inbound, cdc-inventory | s3 |
+| `shop` | 회원·주소→MFC, 탐색, 장바구니, 리뷰 | api-gateway, customer, cart, product, product-content, pricing, promotion, storefront, review, center-master, delivery-serviceability, mfc-inventory | redis, s3 |
+| `checkout` | shop + 주문·결제 사가 + 작업 지시 | shop + order, order-orchestration, payment, audit, notification, mfc-capacity(JVM), mfc-fulfillment, delivery-capacity, fulfillment-routing | |
+| `claim` | checkout + 취소·반품·환불 | checkout + claim | |
+| `delivery` | checkout + 배차 → 픽업 → 전달 | checkout + rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking | |
+| `mfc` | 직원 로그인 + MFC 작업·입고·위치·품질 | employee-auth, hr, center-master, mfc-inventory, mfc-fulfillment, mfc-capacity(JVM), mfc-inbound, mfc-location, mfc-quality, cdc-inventory | |
+| `cdc` | 직원 로그인 + CDC·운송 | employee-auth, hr, center-master, cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution | |
+| `backoffice` | 직원 로그인 + 승인·사건·감사 | api-gateway, employee-auth, hr, center-master, backoffice-bff, approval, case, audit | |
+| `search` | 검색 색인·조회 | product, product-content, search | elasticsearch(+es-init), logstash |
+| `ai` | 운영자·고객 RAG | ai-assistant, customer-assistant, employee-auth | rag-pgvector(15433). Ollama 없음(local = 해시 임베딩) |
+| `observability` | 분산 추적 | — | zipkin |
+| `all` | 전체 | 모두(mail-provisioner·eureka 제외) | 모두 |
+
+- 묶음은 동기 호출 기준이다(CLAUDE.md 표). 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 `ShipmentReady`·`PackageHandedOver` 필요)은 시나리오마다 `events.md` 로 확인한다.
+- Keycloak 은 띄우지 않는다. 직원 토큰은 employee-auth `local` 의 `dev-tokens` 로 받는다.
+- 위 표는 제안이다. check 의 profile 표(11-06 실측)를 바탕으로 했고, 첫 실행에서 각 profile 이 모두 UP 인지와 메모리를 다시 잰다.
+
+## 4. 파일 구성 (check 를 옮겨 와서)
 
 ```text
-deploy/home/config/
-├── application-home.yml       # 손으로 관리: kafka·postgres·redis·jwks·zipkin 주소, 토큰 발급자 표
-├── <서비스>-home.yml          # 손으로 관리(필요한 것만): 집 PC 에서만 다른 값(외부 키 없음 처리 등)
-└── generated/                 # 스크립트가 만든다(Git 제외)
-    └── <서비스>-home.yml      # <서비스>-local.yml 의 http://localhost:<포트> → http://<서비스>:<포트>
+builder/Dockerfile               # GraalVM CE 25 + Temurin 21 + musl·zlib
+patches/                         # 01 build-logic Native 플러그인·AOT 인자, 02 @RefreshScope 제거
+native-config/                   # 앱별 리플렉션 설정(필요한 것만)
+scripts/
+├── setup-workspace.sh           # 백엔드 고정 SHA → 볼륨 복사본, remote 삭제, 패치 적용
+├── native-build.sh <app>        # 앱 하나 (netns·config-server 기동 상태에서 AOT)
+├── build-all.sh                 # 순차 전체(OR-Tools·eureka 자동 제외, 이미 있으면 건너뜀)
+├── push.sh                      # pmart-native-<app>:<태그> 로 태그·푸시(이미 있으면 건너뜀)
+└── native-args/<app>.args|.xmx  # 앱별 빌드 옵션·힙
+runtime/
+├── infra.yml                    # netns·postgres·kafka·connect·config-server·redis·s3·es·rag-pgvector·zipkin
+├── profiles.txt                 # <앱> <profile...> — 정본
+├── gen-apps.sh                  # profiles.txt → apps.yml (직접 고치지 않음)
+├── up.sh                        # 키를 환경변수로만 넘기는 compose 래퍼
+├── pmart-config/ (생성)         # 고정 커밋 사본 — Git 제외
+└── .env.example                 # BACKEND_SHA, PMART_CONFIG_REF, IMAGE_REGISTRY
 ```
 
-   - `home.sh up` 순서: ① `.env` 의 `PMART_CONFIG_REF`(pmart-config 커밋)를 `.cache/pmart-config` 로 받는다 → ② 각 서비스 `server.port` 로 포트 → 서비스 표를 만들고 `*-local.yml` 의 `localhost:<포트>` 를 바꿔 `generated/` 에 쓴다. 바꾸지 못한 `localhost` 가 남으면 경고 → ③ config-server(`local` 프로필, native)의 검색 경로를 `.cache/pmart-config`, `config/`, `config/generated/` 로 마운트해 띄운다.
-   - 이유: pmart-config 에 `-home.yml` 을 넣으면 LAN 설정 저장소가 바뀌어 웹훅·Bus(ADR-0033)로 LAN 앱이 불필요하게 설정을 다시 받을 수 있고, 백엔드 개발자가 `-local.yml` 을 고칠 때마다 `-home.yml` 도 챙겨야 한다. 고정 커밋에서 매번 다시 만들면 base-url(약 60개)이 빠지지 않고, 이미지 SHA 와 설정 커밋의 짝도 유지된다.
-   - 환경변수로만 덮어쓰는 방법은 키가 많아 쓰지 않는다.
-6. **이벤트로만 이어진 흐름 확인**: 예) 배송은 `ShipmentReady`·`PackageHandedOver`(mfc-fulfillment 발행)를 받아야 진행하므로, 주문 → 배송 E2E 는 checkout 과 delivery 를 같이 띄워야 한다. 시나리오마다 `events.md` 로 확인한다.
+- 팀원 PC 는 `builder/`·`patches/`·`scripts/` 가 필요 없다. `runtime/` 과 `.env` 만으로 `docker compose pull` → `up.sh`.
+- 호스트에 여는 포트는 netns 에만 둔다(check: 18080 게이트웨이, 19411 zipkin). 내부 포트가 PC 1 의 `pmart-lan` 컨테이너와 겹치지 않는다.
+
+## 5. 다른 PC 를 빌드에 붙일 때 (나중에)
+1. 먼저 PC 1 혼자 절차를 굳힌다: 빌더 → config-server → 앱 2~3개(ai 포함) → 푸시 → 팀원 방식으로 pull·실행.
+2. 빌더 이미지는 PC 1 이 한 번 만들어 올리고(`pmart-native-builder:25-<날짜>`), 다른 PC 는 받아서만 쓴다. 백엔드 SHA·config 커밋·패치를 같은 값으로 고정한다.
+3. `build-plan.txt` 에 앱 → 빌드 PC 를 적는다. 다른 PC 는 **빌드만** 하고, PC 1 이 `ssh <pc> docker save … | docker load` 로 가져와 푸시한다(push 토큰은 PC 1 에만, ADR-0012).
+4. 빌드 컨테이너는 12GB 상한·스왑 없음. 빌드 전 남은 메모리를 확인해 부족하면 건너뛴다.
+
+## 6. 남은 확인
+1. **Schema Registry**: check 는 Schema Registry 없이 claim 흐름까지 돌았다 — 현재 코드에서도 local 에 필요 없는지 확인.
+2. **외부 키**: Toss·Kakao·Google 로그인·octoverse 키가 없는 팀원 PC 에서 어디서 막히는지 profile 별로 정리(check `up.sh` 는 LAN `.secrets` 에서 읽었다 — 팀원용은 `.env` 로).
+3. **시드 데이터**: 상품·센터·재고·직원 계정(`deploy/lan/seed` 참고).
+4. **Spring AI 2.0 Native**: check 에서 ai-assistant 는 UP 이었다. customer-assistant 는 처음.
+5. **ADR**: 백엔드에 Native 운영 결정(ADR-0053 결정 4 "Native 빌드 설정은 새 ADR") — 이 저장소는 백엔드를 고치지 않으므로, 결정 기록이 필요하면 사용자 확인 후 백엔드 세션에 요청.

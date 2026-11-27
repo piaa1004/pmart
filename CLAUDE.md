@@ -1,4 +1,4 @@
-# CLAUDE.md — PMart Native (단일 PC 개발 환경)
+# CLAUDE.md — PMart Native (집 PC 개발 환경 · Native 이미지)
 
 바로픽(PMart) 백엔드를 **팀원 각자의 집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 개발 환경을 만드는 저장소.
 실행 메모리는 가급적 **16GiB 이내**. 기존 5대 LAN 환경(`deploy/lan`)은 그대로 둔다.
@@ -6,27 +6,32 @@
 ## 실행 대상과 이 PC
 - **실행 대상은 팀원 집 PC**다(Windows + Docker Desktop + WSL2 가정). 사무실 LAN(192.168.0.x)·LAN Config Server·Eureka·사설 CA·LAN 비밀 파일 없이 **혼자 돌아가야** 한다.
 - 팀원이 clone → `.env` 채우기 → 스크립트 한 번으로 띄울 수 있어야 한다. 비밀·외부 API 키(Toss·Kakao 등)가 없을 때 어떻게 되는지 README 에 적는다.
-- **이 PC는 LAN PC 1(192.168.0.32)** 이고 파일을 만드는 곳일 뿐이다. 여기서 도는 `pmart-lan` 컨테이너(zipkin·prometheus·alertmanager·grafana·log-shipper·host-disk)는 LAN 전체 감시 묶음이니 **내리거나 건드리지 않는다.** 이 PC에서 시험 삼아 띄울 때는 프로젝트 이름을 따로 두고(`pmart-home`) 포트 9411·9090·3000·9093 을 피하며, 실행 전 사용자에게 묻는다.
+- **이 PC는 LAN PC 1(192.168.0.32)** 이고 Native 이미지를 **빌드·푸시하는 곳**이다(당분간 PC 1 혼자, 2026-11-27).
+- 여기서 도는 `pmart-lan` 컨테이너(zipkin·prometheus·alertmanager·grafana·log-shipper·host-disk)는 LAN 전체 감시 묶음이다. 빌드 때 컨테이너는 **사용자가 직접 내린다**(2026-11-27) — Claude 는 묻지 않고 내리거나 다시 올리지 않는다.
+- 이 PC에서 시험 실행할 때는 프로젝트 이름을 따로 두고 호스트 포트는 netns 에만 1xxxx 로 열며, 실행 전 사용자에게 묻는다.
 
 ## 기획의 정본
 - **`docs/pmart-home-native.md`** — 목표·아키텍처·Compose Profile·메모리 예산·체크리스트. 기획 의도는 이 문서가 정확하다.
 - 문서와 코드 사실이 다르면 문서를 몰래 맞추지 말고 차이를 보고한 뒤 사용자 결정을 받는다.
-- 기능별 Compose 묶음 제안: `docs/compose-profiles.md` (제안 단계, 확정 전).
-- 권장 순서(문서 §13): **인프라 경량화 → 기능별 선택 실행 → Native Image 전환**. Native 를 모든 서비스에 강제하지 않는다.
+- **빌드·실행 결정과 묶음: `docs/compose-profiles.md`**(2026-11-27 결정 — scratch·netns·이미지 이름·PC 1 빌드). 기획 문서와 다른 점(Distroless cc → scratch, Docker DNS → netns)은 사용자가 고른 것이다.
+- Native 를 모든 서비스에 강제하지 않는다(OR-Tools 2개는 JVM, eureka 는 Native 미지원).
 
 ## 참고 저장소 (읽기 전용)
 | 저장소 | 경로 | 볼 것 |
 |---|---|---|
 | 백엔드 | `C:\development\pmart-project\pmart-backend` | `CLAUDE.md`, `docs/architecture/service-map.md`, `docs/adr/`, `gradle/libs.versions.toml`, `build-logic/`, `deploy/local/`, `deploy/lan/` |
 | 클라이언트 | `C:\development\pmart-project\pmart-clients` | `CLAUDE.md`, 앱이 부르는 게이트웨이 경로·포트 |
+| **Native 검증** | `D:\development\pmart-project\pmart-native-check` | 2026-11-06 백엔드 `3b97707` 기준 실측(`REPORT.md`, `GUIDE-16GB-native-build-and-run.md`). 빌더·패치·스크립트·`runtime/` 의 출발점. 겪은 오류와 해결은 가이드 §16 |
 
 - 두 저장소의 파일은 **수정하지 않는다.** 이 저장소에서 만든 결과물이 백엔드에 들어가야 하면 사용자에게 먼저 묻는다(문서 §10: 개발자 포크의 `home-native` 브랜치, `deploy/home/`).
-- `D:\development\pmart-project` 의 다른 폴더(`pmart-backend-cdc` 등)는 참고하지 않는다.
+- check 저장소도 고치지 않는다. 필요한 파일은 이 저장소로 복사해 고친다.
+- `D:\development\pmart-project` 의 그 밖 폴더(`pmart-backend-cdc` 등)는 참고하지 않는다.
 
 ## 백엔드 사실 (2026-11-27 확인)
 - Gradle 모노레포, Java 21, Spring Boot 4.0.9, Spring Cloud 2025.1.4, Jib 3.5.4, Confluent 8.3.2, Spring AI 2.0.2(ai-assistant 만).
 - 앱: `services/` 46개, `platform-services/` 4개(api-gateway·config-server·eureka-server·mail-provisioner), `ai-services/delivery-dispatch-optimizer`(Python).
-- **Native 빌드 설정은 아직 없다.** `build-logic/.../pmart.container-image.gradle.kts` 는 temurin JDK 베이스(ADR-0028).
+- **백엔드에는 Native 빌드 설정이 아직 없다.** `build-logic/.../pmart.container-image.gradle.kts` 는 temurin JDK 베이스(ADR-0028). Native 는 볼륨 안 복사본 + `patches/` 로만 빌드한다.
+- Native 에 필요한 코드 변경(check 실측): `@RefreshScope` 제거(실행 중 설정 갱신 ADR-0033 대신 재시작), AOT 는 `local` 프로필 + 떠 있는 config-server 로.
 - **ADR-0053**: `libs.ortools.java` 의존 서비스는 Native 금지, JVM 실행. 현재 `mfc-capacity-service`·`delivery-dispatch-service`. 판정은 의존성으로 하고, Native 설정에 이 서비스를 빼는 장치를 같이 넣는다.
 - 기존 `deploy/local/docker-compose.yml`: postgres 17 1개, kafka 4.1.1 1개, debezium connect 3.7, redis 7, zipkin, seaweedfs(s3), elasticsearch·logstash 8.18. LAN 은 Kafka 3노드(ADR-0037)·PC 별 postgres.
 - 설정 정본(ADR-0029): `deploy/lan/.config-repo/<서비스>[-local|-lan].yml`. 서비스 주소·포트는 여기서 읽는다(추측 금지).
@@ -69,7 +74,7 @@
 - 다른 에이전트(서브에이전트·Agent·Workflow·fork)를 쓰지 않는다(백엔드 저장소의 사용자 결정 2026-11-21). 조사·구현·검토 모두 지금 세션에서 직접 한다.
 - 무거운 작업(gradle 빌드, `nativeCompile`, 여러 컨테이너 기동) 전에 남은 실메모리를 본다:
   `powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)"` (MB). 4GB 아래면 미루고 알린다.
-- Native 빌드는 한 번에 하나씩, Linux/WSL2 에서 `--max-workers=1 --no-parallel`(문서 §11).
+- Native 빌드는 한 번에 하나씩(빌드 하나 최대 11.6GB, 앱당 3.5~5.8분 — check 실측). 빌드 컨테이너 메모리 상한을 둔다.
 - 메모리·시작 시간·이미지 크기는 **실측한 값과 추정치를 구분**해 적는다. 문서 §7 의 수치는 추정치다.
 
 ## 절대 규칙
@@ -77,6 +82,7 @@
 - 도메인 책임·API 계약·Outbox/Inbox·Saga 구조는 바꾸지 않는다. 바꾸는 것은 물리 배치와 실행 방식뿐이다.
 - 서비스 간 직접 DB 접근 금지. PostgreSQL 을 하나로 합쳐도 서비스별 DB·계정·권한은 나눈다.
 - 비밀값(키·비밀번호·토큰)·개인 데이터는 Git 에 넣지 않는다. `.env.example` 만 커밋한다. LAN 비밀과 섞지 않는다.
-- 요청 없이 새 프레임워크 도입·주 버전 변경 금지. GraalVM/Native 도입은 사용자 결정(ADR)이 필요하다.
+- 요청 없이 새 프레임워크 도입·주 버전 변경 금지.
+- 이미지는 `docker.io/heeji4445/pmart-native-<service>` 에만 올린다. LAN 저장소 `pmart-<service>` 에는 올리지 않는다. 푸시는 사용자가 요청할 때만.
 - 원격 배포·LAN 환경 변경·운영 DB 변경 금지.
 - 실행하지 않은 빌드·Compose 기동·실측을 했다고 보고하지 않는다.
