@@ -1,6 +1,17 @@
 # Native 이미지 빌드와 기능별 Docker Compose 묶음
 
-- 상태: 결정 정리(2026-11-27). 스크립트·compose 를 옮겨 왔다(1단계). compose 설정 검사(`docker compose config`)와 Native 설정 패치 시험(백엔드 임시 clone)만 했고, **빌드·실행은 아직 안 했다.**
+- 상태(2026-11-27 23시): 2단계 진행 중. 빌더와 Native 3개를 빌드했고 config-server 만 띄워 확인했다. 나머지 앱은 아직 빌드하지 않았고, 푸시도 하지 않았다.
+
+## 0. 실측 (PC 1, 백엔드 `423e19f`, 태그 `423e19f-cc55aaa9`)
+| 대상 | 결과 | 빌드 시간 | 실행 파일 | 빌드 최대 메모리(Peak RSS) | 비고 |
+|---|---|---|---|---|---|
+| 빌더 `pmh/builder:25` | 성공 | 1분 32초 | — | — | GraalVM CE 25.0.2, 이미지 2.5GB. **glibc 2.39**(debian12 의 2.36 보다 높다 → 동적 예외가 생기면 실행 이미지를 debian13 기반으로 바꿔야 한다) |
+| config-server | 성공(정적 → scratch) | 195초 | 202MB | 7.70GB | 띄워 확인: 헬스 UP, 기동 0.44초, 메모리 81MiB, `pmart`/`pmart-local` 로 `auth-service/local` 설정을 받음 |
+| ai-assistant-service | 성공(정적 → scratch) | 263초 | 250MB | 9.11GB | 아직 띄우지 않았다 |
+| customer-assistant-service | 성공(정적 → scratch) | 258초 | 250MB | 9.04GB | 아직 띄우지 않았다 |
+
+- 첫 config-server 빌드는 실패했다. 남은 메모리가 9.5GB라 빌드 컨테이너 상한을 10GB, 힙을 7GB 로 낮췄는데 종료 코드 137(메모리 부족)이 났다. 기본값(상한 14GB, 힙 10GB)으로 다시 해서 성공했다. **빌드 컨테이너 상한을 10GB 아래로 낮추지 않는다.**
+- 이 PC 에서는 빌드 전에 pmart-lan 을 멈추고 Slack·Chrome 을 끄고, Windows 에서 바로 쓸 수 있는 메모리가 12GB 이상인 것을 확인했다.
 - 출발점: **`../pmart-native-check`** — 2026-11-06 백엔드 `3b97707` 기준 Native 빌드·실행 실측(36/36 빌드, 35 기동, claim 흐름 Native 4.0GB). 빌더·패치·스크립트·`netns` 실행 구조를 가져와 현재 백엔드에 맞춘다.
 - 근거: `docs/pmart-home-native.md`(기획), check 의 `REPORT.md`·`GUIDE-16GB-native-build-and-run.md`, 백엔드 `deploy/lan/.config-repo/*-base-url`(동기 호출), `docs/architecture/events.md`(이벤트).
 - 실행 대상: 팀원 집 PC 32GB(CLAUDE.md "실행 대상과 이 PC").
@@ -10,7 +21,7 @@
 | 항목 | 결정 | 이유 |
 |---|---|---|
 | 목적 | 서비스별 **Native 이미지**. JVM 은 OR-Tools 서비스 2개(ADR-0053)와 팀원이 고치는 중인 서비스만 | 기획 §11 |
-| 이미지 형태 | 2026-11-27 사용자 결정. **기본: musl 완전 정적 + `FROM scratch`**(check 방식). **정적 링크가 안 되는 앱만 glibc 동적 + `gcr.io/distroless/cc-debian12:nonroot`**(`native-args/<app>.dynamic` 또는 `LINK=dynamic`, libz 는 debian12 에서 넣음) — 기획 §4 의 Distroless cc 는 이 예외용. 실행 이미지는 결과 실행 파일로 고른다(라벨 `pmart.native.base`) | check 에서 36개 검증(musl + scratch). 동적이면 빌드 직후 공유 라이브러리와 glibc 판(≤ 2.36)을 검사한다(`native-build.sh`). Distroless 쪽은 **아직 빌드·실행하지 않았다.** 베이스 이미지(약 37MB, 압축 전)는 모든 이미지가 같이 쓴다 |
+| 이미지 형태 | 2026-11-27 사용자 결정. **기본: musl 완전 정적 + `FROM scratch`**(check 방식). **정적 링크가 안 되는 앱만 glibc 동적 + `gcr.io/distroless/cc-debian12:nonroot`**(`native-args/<app>.dynamic` 또는 `LINK=dynamic`, libz 는 debian12 에서 넣음) — 기획 §4 의 Distroless cc 는 이 예외용. 실행 이미지는 결과 실행 파일로 고른다(라벨 `pmart.native.base`) | check 에서 36개 검증(musl + scratch). 동적이면 빌드 직후 공유 라이브러리와 glibc 판(≤ 2.36)을 검사한다(`native-build.sh`). 빌더의 glibc 가 2.39 라 동적 예외가 생기면 debian13 기반으로 바꿔야 한다(§0). Distroless 쪽은 **아직 빌드·실행하지 않았다.** 베이스 이미지(약 37MB, 압축 전)는 모든 이미지가 같이 쓴다 |
 | 네트워크 | **`netns` 공유 네트워크**(모든 앱·인프라 `network_mode: service:netns`) | `local` 프로필의 `localhost:<포트>` 가 그대로 동작 → 설정 파일 무수정, AOT 도 같은 `local` 로 빌드해 이미지와 설정이 저절로 맞는다. 기획 §9 의 Docker DNS + `home` 프로필 안은 쓰지 않는다 |
 | 설정 | pmart-config 를 고정 커밋으로 받아 config-server(native 파일 저장소)에 마운트. `home` 프로필 파일은 만들지 않는다 | 위와 같음. 외부 키는 실행 때 환경변수로만 |
 | 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
