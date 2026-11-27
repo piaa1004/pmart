@@ -27,7 +27,8 @@ grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
   [ -z "$jvm" ] && echo "    command: [\"--spring.profiles.active=local\", \"-Xmx\${APP_XMX:-256m}\"]"
   if [ ${#env[@]} -gt 0 ]; then echo "    environment:"; for e in "${env[@]}"; do echo "      - \"$e\""; done; fi
   [ "$profs" != "-" ] && echo "    profiles: [$(echo $profs | sed 's/ /, /g')]"
-  echo "    depends_on: [config-server]"
+  # postgres·kafka 가 준비되기 전에 뜨면 Flyway 실패로 재시작 5번을 다 써 버린다(2026-11-28 checkout 실행). config-server 는 셸이 없어 healthcheck 를 못 둔다
+  echo "    depends_on: { config-server: { condition: service_started }, postgres: { condition: service_healthy }, kafka: { condition: service_healthy } }"
   echo "    restart: on-failure:5"
 done
 } > apps.yml

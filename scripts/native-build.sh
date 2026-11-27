@@ -40,7 +40,7 @@ BASE=$(cat "$OUT/.base"); rm -f "$OUT/.base"
 docker build -q -t "$(image $APP)" --build-arg APP=$APP \
   --label org.opencontainers.image.title=$APP --label org.opencontainers.image.revision=$BACKEND_SHA \
   --label pmart.config.revision=$CONFIG_SHA --label pmart.runtime=native --label pmart.native.base=$BASE \
-  -f "$W/runtime/Dockerfile.$BASE" "$OUT" >/dev/null || exit 4
+  -f "$(winpath "$W/runtime/Dockerfile.$BASE")" "$(winpath "$OUT")" >/dev/null || exit 4
 SZ=$(stat -c %s "$OUT/$APP"); rm -rf "$OUT"
 RSS=$(grep -oE 'Peak RSS: [0-9.]+GB' "$LOG" | tail -1)
 echo "$(date '+%F %T') native $APP OK ${T}s $LINK→$BASE binary=$((SZ/1048576))MB $RSS" | tee -a "$W/logs/summary.txt"

@@ -50,4 +50,21 @@ done
 left=$(git grep -n 'RefreshScope' -- 'services/*/src/main/*.java' 'libraries/*/src/main/*.java' 'platform-services/*/src/main/*.java' | grep -vE ':[0-9]+:[[:space:]]*(\*|//)' || true)
 [ -z "$left" ] || { echo "$left" >&2; die "줄 맨 앞이 아닌 RefreshScope 가 남았다 — 손으로 확인"; }
 
+# 4) 클래스에 붙은 @Lazy 주입 → ObjectProvider (2026-11-28, checkout 실행에서 겪음)
+#    @Transactional 로 이미 CGLIB 프록시가 되는 클래스를 @Lazy 로 또 주입하면 Native 에서 두 프록시 클래스 이름이 겹쳐
+#    "CglibAopProxy$SerializableNoOp cannot be cast to Dispatcher" 로 기동 실패. ObjectProvider 도 호출할 때 꺼내므로 순환 의존을 끊는 뜻은 같다.
+OP=org.springframework.beans.factory.ObjectProvider
+lazy_fix() { # <파일> <바꿀 문자열> <새 문자열> ... — 이미 바뀌었으면 건너뛴다
+  f=$1; shift; [ -f "$f" ] || die "파일 없음: $f"
+  while [ $# -ge 2 ]; do
+    if grep -qF "$1" "$f"; then sed -i "s#$1#$2#" "$f"; elif ! grep -qF "$2" "$f"; then die "기준 줄 없음($f): $1"; fi
+    shift 2
+  done
+  echo "Lazy → ObjectProvider: $f"
+}
+lazy_fix services/mfc-inventory-service/src/main/java/com/pmart/mfc/inventory/application/SkuProjector.java   "private @Nullable SkuHandlingService handlings;" "private org.springframework.beans.factory.@Nullable ObjectProvider<SkuHandlingService> handlings;"   "@org.springframework.context.annotation.Lazy SkuHandlingService handlings" "$OP<SkuHandlingService> handlings"   "handlings.discontinue(" "handlings.getObject().discontinue("
+lazy_fix services/cdc-inventory-service/src/main/java/com/pmart/cdc/inventory/application/DepartureService.java   "private final ReceiptService receipts;" "private final $OP<ReceiptService> receipts;"   "@org.springframework.context.annotation.Lazy ReceiptService receipts" "$OP<ReceiptService> receipts"   "receipts.applyPending(" "receipts.getObject().applyPending("
+left=$(git grep -n 'annotation.Lazy\|@Lazy' -- 'services/*/src/main/*.java' 'libraries/*/src/main/*.java' 'platform-services/*/src/main/*.java' | grep -vE ':[0-9]+:[[:space:]]*(\*|//)' || true)
+[ -z "$left" ] || { echo "$left" >&2; die "새 @Lazy 주입이 있다 — Native 에서 같은 오류가 나는지 보고 위 목록에 넣는다"; }
+
 echo "apply-native: 완료 ($(git diff --stat | tail -1))"

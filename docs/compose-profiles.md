@@ -1,6 +1,6 @@
 # Native 이미지 빌드와 기능별 Docker Compose 묶음
 
-- 상태(2026-11-28 03시 35분): 3단계 빌드 끝. **이미지 48개 전부 빌드**(Native 46 + JVM 2). 띄워 확인한 것은 `ai` profile 뿐이다. 다른 profile 기동·메모리 실측과 푸시는 아직 안 했다.
+- 상태(2026-11-28 06시): 이미지 48개(Native 46 + JVM 2) 빌드, **profile 9개(all 제외)를 모두 콜드 스타트로 띄워 앱 전부 UP·재시작 0** 확인. 고친 앱 4개는 다시 빌드했다. 헬스(UP)까지만 봤고 업무 흐름(주문 등)은 아직 시험하지 않았다.
 
 ## 0. 실측 (PC 1, 백엔드 `423e19f`, 태그 `423e19f-cc55aaa9`)
 | 대상 | 결과 | 빌드 시간 | 실행 파일 | 빌드 최대 메모리(Peak RSS) | 비고 |
@@ -29,6 +29,32 @@
 고친 것:
 1. **DB 두 개가 없었다.** 백엔드 `deploy/local/init-db.sql` 에 `employee_auth_service`·`hr_service` 가 없다(pmart-config 의 `*-local.yml` 은 쓴다). `runtime/init/init-db-home.sql` 에 추가하고 postgres 초기화에 붙였다. 이미 있는 볼륨에는 그 파일을 psql 로 한 번 실행한다.
 2. **employee-auth 의 `TokensController` 가 생성자로 `HttpServletRequest` 를 받는다.** Spring 이 실행 중에 만드는 JDK 프록시를 AOT 가 등록하지 않아 `MissingReflectionRegistrationError`. 백엔드는 고치지 않고 `native-config/employee-auth-service/reachability-metadata.json` 에 프록시를 등록했다. `native-build.sh` 는 `native-config/<app>/` 가 있으면 빌드에 넣는다.
+
+### profile 실행 (2026-11-28, PC 1, `runtime/measure-profiles.sh`, 결과 `logs/profile-memory.txt`)
+profile 마다 `down` → `up -d`(볼륨 유지) → 재시작이 멈춘 뒤 30초 → `check-apps.sh`·`docker stats` 합계. 앱 수에는 config-server·auth(공통)가 들어 있다.
+
+| profile | 앱 UP | 재시작 | 다 뜰 때까지 | 앱 메모리 | 인프라 | 합계 |
+|---|---|---|---|---|---|---|
+| checkout | 24/24 | 0 | 36초 | 3.1GiB | 2.5GiB | **5.5GiB** |
+| delivery | 29/29 | 0 | 53초 | 5.0GiB | 3.7GiB | **8.7GiB** |
+| mfc | 13/13 | 0 | 35초 | 1.8GiB | 2.9GiB | **4.7GiB** |
+| cdc | 14/14 | 0 | 37초 | 1.4GiB | 2.1GiB | **3.5GiB** |
+| backoffice | 10/10 | 0 | 36초 | 1.0GiB | 2.4GiB | **3.5GiB** |
+| search | 5/5 | 0 | 39초 | 0.5GiB | 4.3GiB(ES·logstash) | **4.8GiB** |
+| setup | 14/14 | 0 | 37초 | 1.6GiB | 2.9GiB | **4.5GiB** |
+| shop | 14/14 | 0 | 37초 | 1.5GiB | 3.5GiB | **5.1GiB** |
+| ai | 5/5 | 0 | 35초 | 0.4GiB | 1.7GiB | **2.1GiB** |
+
+- Native 앱 하나는 대개 90~150MiB, 기동 1.5~4초. JVM 2개(mfc-capacity·delivery-dispatch)는 각 약 0.5GiB, mfc-capacity 기동 14~19초.
+- `docker stats` 는 netns 를 함께 쓰는 컨테이너 하나(netns·s3-forward 등, 그때그때 다름)에 0.5~1GiB 를 얹어 보여 준다. 그 컨테이너 안 cgroup 은 몇 MB 다. 그래서 인프라·합계는 실제보다 최대 1GiB 크게 나올 수 있다. 같은 시각 Docker VM 의 `free` used 는 checkout 에서 6.2GiB(pmart-lan 4개 포함).
+- `all` 은 띄우지 않았다(앱 50개, 16GiB 예산 밖으로 예상).
+
+profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratch):
+3. **api-gateway**: 11-06 이후 생긴 경로별 허용 목록 `access/user-type-allowlist.txt` 가 Native 리소스에 안 들어갔다 → `native-config/api-gateway/reachability-metadata.json` 의 `resources`.
+4. **mfc-inventory·cdc-inventory**: `@Transactional` 로 이미 CGLIB 프록시가 되는 클래스를 `@Lazy` 로 또 주입하면 Native 에서 두 프록시 클래스 이름이 겹쳐 `CglibAopProxy$SerializableNoOp cannot be cast to Dispatcher`. `patches/apply-native.sh` 4단계가 작업 복사본에서 `ObjectProvider` 로 바꾼다(호출할 때 꺼내는 것은 같다). 새 `@Lazy` 주입이 생기면 패치가 멈추고 알린다.
+5. **delivery-execution**: employee-auth 와 같은 `HttpServletRequest` 프록시 → `native-config/delivery-execution-service/`. 백엔드에서 이 주입을 하는 곳은 이 둘뿐이다(2026-11-28 grep).
+6. **cdc 6개(cdc-location·cdc-quality·cdc-inbound·fleet·transport-planning·transport-execution)**: pmart-config 에 `-local.yml` 이 없어 DB 주소가 없다(`-lan.yml` 만 있다). 정본은 건드리지 않고 `runtime/config-home/<app>-local.yml` 을 두고 config-server 가 pmart-config 다음에 이 폴더도 읽게 했다. 서비스 이름 주소(`http://cdc-location-service:8602` 등)는 netns 안에서 풀리지 않아 localhost 로 덮었다. **pmart-config 정본에 이 파일들이 들어가야 한다**(백엔드 세션에 요청할 일).
+7. **기동 순서**: 앱이 postgres 준비 전에 떠서 Flyway 실패로 `on-failure:5` 를 다 써 버리고 멈췄다(checkout 첫 실행에서 audit). `gen-apps.sh` 가 앱마다 postgres·kafka `service_healthy` 를 기다리게 했다 → 모든 profile 재시작 0.
 
 알아 둘 것: DB 오류가 나면 Flyway 가 오류 종류를 리플렉션으로 가리는데, Native 에 그 정보가 없어서 진짜 원인 대신 `NoSuchMethodException ... isFlywaySpecificVersionOf` 만 보인다. 이 오류가 보이면 postgres 로그(`FATAL`)를 먼저 본다.
 
@@ -85,7 +111,7 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 - 확인할 것: mfc-capacity 가 동기로 부르는 mfc-inbound·mfc-location 은 checkout·delivery 에 없다(작업자 "다음 작업 받기"·피킹 순서 용). 주문 흐름에서 필요하면 넣는다.
 - 묶음은 동기 호출 기준이다(CLAUDE.md 표). 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 `ShipmentReady`·`PackageHandedOver` 필요)은 시나리오마다 `events.md` 로 확인한다.
 - Keycloak 은 띄우지 않는다. 직원 토큰은 employee-auth `local` 의 `dev-tokens` 로 받는다.
-- 위 표는 제안이다. check 의 profile 표(11-06 실측)를 바탕으로 했고, 첫 실행에서 각 profile 이 모두 UP 인지와 메모리를 다시 잰다.
+- 위 표로 2026-11-28 profile 9개를 띄워 앱이 모두 UP 인 것을 확인했다(§0). 업무 흐름이 묶음 안에서 끝나는지는 아직 시험하지 않았다.
 
 ## 4. 파일 구성 (check 를 옮겨 와서)
 
@@ -105,6 +131,9 @@ runtime/
 ├── profiles.txt                 # <앱> <profile...> — 정본
 ├── gen-apps.sh                  # profiles.txt → apps.yml (직접 고치지 않음)
 ├── up.sh                        # 키를 환경변수로만 넘기는 compose 래퍼
+├── check-apps.sh                # 떠 있는 앱의 상태·재시작·헬스·기동 시간
+├── measure-profiles.sh <p...>   # profile 마다 콜드 스타트 → 헬스·메모리(logs/profile-memory.txt)
+├── config-home/                 # pmart-config 에 -local 파일이 없는 서비스의 집 환경 추가분(정본에 생기면 지운다)
 ├── pmart-config/ (생성)         # 고정 커밋 사본 — Git 제외
 └── .env.example                 # BACKEND_SHA, PMART_CONFIG_REF, IMAGE_REGISTRY
 ```
