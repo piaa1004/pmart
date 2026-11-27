@@ -32,5 +32,5 @@ spring:
           destination: cdc.inventory.v1
         cdcOutboundEvents-in-0: # cdc-outbound TransferShipmentManifestIssued → 입고 예정 LPN 목록(0.16.0)
           destination: cdc.outbound.v1
-        tmsTripEvents-in-0: # transport-execution StopArrived → 입고 예정 자동 도착(mfc-inbound 0.24.0·TE-1, 2026-11-27)
+        tmsTripEvents-in-0: # transport-execution StopArrived → 입고 예정 자동 도착(2026-11-27)
           destination: tms.trip.v1
