@@ -21,7 +21,7 @@
 ### 직원 토큰을 얻는 방식(바꿀 수 없음 — 백엔드 코드)
 - `Seed.java`: Keycloak 관리자(master `admin`)로 시험 직원(`seed-md`·`seed-approver`)의 비밀번호를 무작위로 바꾼 뒤 pmart-dev-cli 비밀번호 로그인 → `POST <employee-auth>/api/v1/internal/dev-token-exchange` → 관리자 `claude-dev` 토큰으로 역할·센터를 맞춘다(`PUT /employee-auth/employees/{id}`, 관리 역할 필요 — `OPERATOR_ADMIN` 로 보임).
 - `*.py`: `deploy/lan/checks/staff_auth.py` — 같은 방식. 주소는 환경변수 `PMART_KEYCLOAK`·`PMART_EMPLOYEE_AUTH`·`PMART_GATEWAY`, 비밀번호는 `.secrets/keycloak-<이름>-password`. Keycloak 아이디는 **메일 전체**(`seed-md@pmart.com`, 2026-11-15 ADR-0056 결정 7).
-- **확인 필요**: `Seed.java` 는 Keycloak 에서 `seed-md`(메일 아님)를 정확히 찾는다 — 메일 아이디로 바뀐 뒤 그대로 도는지 PC1 백엔드에 묻는다.
+- **Seed.java 는 지금 안 돈다**(PC1 백엔드가 LAN Keycloak 에서 확인, 2026-11-28): `seed-md`·`seed-approver` 를 짧은 아이디로 찾는데 Keycloak 아이디는 `seed-md@pmart.com`. 고칠지는 PC1 백엔드가 사용자에게 묻는다(백엔드 코드 — 이 저장소는 고치지 않는다). 집 realm 에 짧은 아이디로 사용자를 만들면 지금 코드로도 돌 수 있다(대신 `*.py` 는 메일 아이디를 쓴다 — 같은 운영자 ID 에 Keycloak 사용자 둘은 employee-auth 가 막는다).
 
 ### 집에서 돌리려면(초안)
 1. `COMPOSE_PROFILES=setup,backoffice,keycloak` — `setup` 에는 게이트웨이·employee-auth 가 없다(시드는 게이트웨이를 부른다). `setup` 에 api-gateway·employee-auth 를 넣을지 정한다.

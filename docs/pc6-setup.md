@@ -62,6 +62,63 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 고객·라이더는 **실제 소셜 계정**이 필요하다. 소셜 콘솔에 집 주소를 넣는 일은 사용자가 한다 — `docs/home-operation.md` §5.
 - 시드·시뮬레이터용 집 비밀 폴더(직원 비밀번호 파일·집 rider-auth 서명키)는 아직 없다 — `docs/home-operation.md` §2·§4(초안).
 
+## 5-1. Git 에 없어서 따로 옮기는 것
+2026-11-28 PC 1 에서 파일 이름만 확인(값은 보지 않음) + PC1 프론트 세션 답(고객앱 담당, PC 1 디스크 기준) + PC1 백엔드 세션 답. rider_app·rider-backoffice·cdc 클라이언트는 **PC 5 담당**이라 그 PC 에만 있는 파일은 아직 모른다.
+
+### 클라이언트(pmart-clients)
+| 무엇 | 위치 | 없으면 | 메모 |
+|---|---|---|---|
+| 고객 앱 키 | `apps/customer_app/.secrets/customer.env`(TOSS_CLIENT_KEY·KAKAO_NATIVE_APP_KEY·NAVER_CLIENT_ID·NAVER_CLIENT_SECRET) | 소셜 로그인·토스 결제만 안 됨(목 모드·빌드는 됨) | `--dart-define-from-file` 로 넣는다. `build.gradle` 이 KAKAO_NATIVE_APP_KEY 로 `kakao{키}://oauth` 를 만든다 |
+| 고객 앱 Google 서버 client ID | `PMART_GOOGLE_SERVER_CLIENT_ID`(define) — PC 1 의 customer.env 에는 없음 | Google 로그인 | 백엔드가 aud 로 검사하는 웹 client ID |
+| 고객 앱 Firebase | `apps/customer_app/android/app/google-services.json` | 푸시만 안 됨(파일이 있을 때만 플러그인) | |
+| 라이더 앱 Firebase | `apps/rider_app/android/app/google-services.json` | **빌드 안 됨**(플러그인이 늘 켜짐) | PC 1 에 있음 |
+| 라이더 앱 키 | `apps/rider_app/.secrets/rider.env` — **PC 1 에 없음(PC 5)** | 라이더 소셜 로그인 | 코드가 읽는 이름: KAKAO_NATIVE_APP_KEY·NAVER_CLIENT_ID·네이버 리디렉트·rider Google 서버 client ID. 카카오내비 SDK(knsdk) 키도 필요한지 PC 5 확인 |
+| **서명 키** | 사용자 폴더 `~/.android/debug.keystore`(세 앱 모두 release 도 debug 서명) | PC 6 에서 새로 생기면 SHA-1·key hash 가 바뀌어 Google·카카오·네이버 로그인이 깨진다 | **PC 1 것을 복사**하면 콘솔은 그대로. 새로 쓰면 Google Android OAuth 클라이언트(com.pmart.customer·com.pmart.rider)에 SHA-1, 카카오 Android 플랫폼에 key hash 추가 |
+| rider-backoffice 환경 | VITE_KAKAO_JS_KEY(지도)·VITE_SIM_URL(시뮬레이터 주소) — env 파일 없음(LAN 은 vite.config 가 넣음) | 지도·시뮬레이터 연결 | PC 5 확인 |
+| 디자인 참고 | `docs/customer-app-design/`(83MB) | 시험에는 상관없음 | 디자인 작업 때만 |
+
+- 웹 앱 5개는 Git 밖 파일이 없다. `dev:local` 프록시는 다섯 앱 모두 `/api → http://localhost:8080` 고정(바꿀 곳 `web/*/vite.config.ts` proxy 줄 5군데 — pmart-clients 를 고칠지, 집 게이트웨이를 8080 으로 열지 결정 필요).
+- 생성물은 PC 6 에서 다시 만든다: 웹 `npm run gen:api -w web/backoffice`, Flutter `dart tools/gen_api.dart`(옆 폴더에 `../pmart-backend` 필요).
+- Flutter 주소: `PMART_ENV=local` 기본값은 `10.0.2.2:8080`(에뮬레이터)·`localhost:8080` → 집은 `PMART_API_BASE_URL=http://10.0.2.2:18080/api/v1` 을 꼭 넣는다.
+- http 평문: customer_app·mfc_app 은 debug 에서 허용(usesCleartextTraffic). **rider_app 은 설정이 없어 `http://10.0.2.2:18080` 이 막힐 수 있다**(PC 5 확인).
+- 소셜 SDK 로그인은 API 주소와 상관없고 **서명 지문**이 바뀔 때 깨진다. 카카오 지도 JS 키는 카카오 Web 플랫폼에 `http://localhost:<포트>`(5176 등)를 등록. 네이버는 패키지 기준이라 대개 그대로(리디렉트 define 만 확인). 서버 쪽 검증(Google aud·카카오·네이버 키)은 집 백엔드 설정이 하고, 서버가 인터넷에 나갈 수 있어야 한다.
+
+### 시뮬레이터
+| 무엇 | 위치 | 메모 |
+|---|---|---|
+| 라이더 시뮬레이터 키 | `pmart-rider-simulation/.env.local`(VITE_KAKAO_JS_KEY) | 지도 |
+| 비밀 파일 폴더 | `PMART_SECRETS_DIR`(기본 `../pmart-backend/deploy/lan/.secrets`) | 읽는 파일 — mfc: `keycloak-claude-dev-password`·`keycloak-claude-mfc-wrk-password`·`keycloak-claude-mfc-sup(-bn/-cc/-mk/-sj)-password`·`keycloak-mfc-test-workers-password` / cdc: `keycloak-claude-cdc-sup-password`·`keycloak-cdc-test-workers-password` / rider: `rider-auth-signing-key.pem`·`rider-auth-signing-kid`·`keycloak-claude-mfc-wrk-password`·`keycloak-claude-dev-password` |
+
+- ⚠ 위 값은 **LAN Keycloak 비밀번호·LAN rider-auth 서명 키**다. 집 Keycloak·rider-auth 는 계정·키가 따로라 옮겨도 맞지 않는다 → **집 시드 계정·집 키로 같은 이름의 파일을 만든 집 비밀 폴더**를 `PMART_SECRETS_DIR` 로 가리킨다(`docs/home-operation.md` §2·§4, 아직 구현 전).
+- 라벨은 `PMART_LABELS_DIR`(기본 `../pmart-backend/deploy/lan/seed/labels`) — Git 에 있다.
+- 시뮬레이터가 디스크에 쓰는 상태 파일은 없다(프론트 확인). 브라우저 localStorage 는 새로 시작하면 된다.
+
+### 백엔드·계정 (PC1 백엔드 세션 답, 2026-11-28)
+| 무엇 | 위치 | 메모 |
+|---|---|---|
+| 외부 키 원본 | `pmart-backend/deploy/lan/.secrets/` | **폴더째 옮기지 않는다** — 쓸 키만 골라 PC 6 키 폴더(`SECRETS_DIR`)로, 또는 집 전용 키를 새로 받는다. 목록: 토스·카카오(REST·JS·admin·rider admin)·카카오 모빌리티·네이버(customer·rider client secret)·octomo·Google(`google-oauth/` — rider installed client 등)·Firebase adminsdk JSON 2개(지금 쓰는 것은 pmart-123)·slack 웹훅(LAN 경보 — 집에는 필요 없음) |
+| 백엔드 local 실행 키 | `pmart-backend/deploy/local/.env`(Git 밖) | S3_ACCESS_KEY·S3_SECRET_KEY(SeaweedFS 컨테이너) — 서비스 `-local.yml` 의 고정값(`pmart-local-s3`)과 같은 값을 넣는다. 기능별로 PMART_KAKAO_REST_API_KEY·PMART_TOSS_*(비면 그 기능만 꺼짐) |
+| pmart-config clone | `pmart-backend/deploy/lan/.config-repo` | 백엔드 config-server local 은 git 이 아니라 파일을 읽는다(`PMART_CONFIG_LOCAL_DIR`, 기본 이 위치). 기본·-local 파일에는 `{cipher}` 가 없어 암호화 키가 필요 없다 |
+| 원본 자료(큼, Git 밖) | `C:\development\pmart-project\p마트 상품\`(6.1GB 상품 seed zip), `상품데이터 보정\`(2.5GB 사진 보정), `홈편성\`(팝업·스플래시 이미지), `고객앱 ui\`(시안) | **상품 사진·seed zip 은 Git·공개 저장소·운영에 올리지 않는다(사용자 규칙).** PC 6 으로 복사할지는 사용자가 정한다 |
+| product-data | 따로 git 저장소 | clone 하면 된다(PC 1 `C:\development\pmart-project\product-data`) |
+| 참고 자료 | `pmart-backend/local-reference/`(29MB) | 시드는 쓰지 않는다 |
+| 계정 | — | GitHub `code-and-pick` 읽기, Docker Hub **heeji4445** 개인 액세스 토큰(푸시할 때만 — §6) |
+
+- **필요 없는 것**(LAN 전용 — `.secrets/PC1-only-data.md` 의 대부분): 설정 암호화 키·salt, config deploy key·webhook, 토큰 서명 키 3종, 사설 CA·인증서, LAN DB·Keycloak·Eureka·S3·Grafana 비밀번호, 서비스 간 인증 비밀(`service-clients/`), SSH 키(`~/.ssh/pmart_lan.pem`·config), `registry.env`, `customer-token`(옛 15분 토큰).
+- **시드**: 데이터 파일은 모두 Git 안(`deploy/lan/seed` — seed-data.json·CSV·labels·seed-template-2026-11-24.json·wide-cells-2026-11-18.json, `docs/simulator/{cdc,mfc}/layout`). Git 밖은 **비밀번호 파일뿐**(Seed.java: keycloak-admin·seed-md·seed-approver·claude-dev, `*_test_workers.py`·`staff_auth.py`: 시험 계정) — 집 Keycloak 에 맞춰 새로 만든다. 인자로 받는 파일(apply_estimated_dimensions.py 의 barcodes·sources, cdc_stock.py `--skus-file`, category_sections_br94.py)은 사람이 넘긴다.
+- **Seed.java 는 지금 안 돈다**(PC1 백엔드가 LAN Keycloak 에서 확인): 사용자 `seed-md`·`seed-approver` 를 짧은 아이디로 찾는데 Keycloak 아이디는 `seed-md@pmart.com`. 고칠지는 PC1 백엔드가 사용자에게 묻는다(백엔드 코드).
+- 옮기지 않아도 되는 것: 빌드 볼륨·빌더·Gradle 캐시(PC 6 이 새로 만듦), 생성 파일, mfc·cdc 시뮬레이터(Git 밖 파일 없음), 백오피스 `*-dist`(LAN 배포 결과).
+
+### PC 6 으로 옮길 것 — 요약
+- `pmart-clients/apps/customer_app/.secrets/customer.env`
+- `pmart-clients/apps/customer_app/android/app/google-services.json`, `pmart-clients/apps/rider_app/android/app/google-services.json`
+- `%USERPROFILE%\.android\debug.keystore`(소셜 로그인 서명 지문 — 복사하면 콘솔은 그대로)
+- `pmart-rider-simulation/.env.local`
+- 쓸 외부 키만(LAN `.secrets` 폴더째 아님), `pmart-backend/deploy/local/.env`(백엔드를 직접 돌릴 때)
+- PC 5 에서: `apps/rider_app/.secrets/rider.env` 등(라이더·rider-backoffice·cdc 클라이언트 담당)
+- 사용자 결정: 원본 자료(상품 seed zip·사진 등 8GB+)
+- 새로 만들 것(옮기지 않음): 집 비밀 폴더(집 Keycloak 시험 계정 비밀번호 파일·집 rider-auth 서명 키) — `docs/home-operation.md` §2·§4
+
 ## 6. 빌드도 PC 6 에서 (2026-11-28 사용자 결정)
 > "빌드도 PC6에서 하는게 낫겠다.. 그럼 빌드할때마다 pull 로 업데이트하고, 같은 아이디니까 바뀐 사항을 PC1 백엔드와 PC2 프론트 세션에서 보내올거야."
 
@@ -69,7 +126,10 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 메모리 32GB(빌드 하나 최대 11.6GB, 빌드 컨테이너 상한 14GB — 10GB 아래로 낮추지 않는다). 빌드 중에는 다른 컨테이너·무거운 프로그램을 끈다.
 - 디스크: 빌더 약 2.5GB + Gradle 캐시·작업 볼륨(`pmh-gradle`·`pmh-work`, PC 1 에서 약 21GB) + 이미지(약 32GB). 여유 80GB 이상 권장.
 - `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `D:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
-- Docker Hub 푸시: `docker login` 을 **heeji4445** 계정으로(푸시 권한). 푸시는 사용자가 요청할 때만, `pmart-native-*` 저장소에만.
+- Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). PC 6 에서 `docker login -u heeji4445` → Password 에 토큰. 로그인은 Windows 자격 증명 관리자에 저장된다.
+  - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u heeji4445`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
+  - 개인 토큰은 저장소를 고르지 못한다(계정의 모든 저장소에 쓸 수 있음) — `pmart-native-*` 에만 올리는 것은 `scripts/push.sh` 가 지킨다. PC 6 을 그만 쓰거나 새었다고 보이면 그 토큰만 Revoke.
+  - 푸시는 사용자가 요청할 때만, `pmart-native-*` 저장소에만.
 - 빌더 이미지(`pmh/builder:25`)는 `scripts/build-all.sh` 가 처음에 만든다. 첫 빌드는 Gradle 의존성을 새로 받아 PC 1 보다 오래 걸릴 수 있다.
 
 **빌드할 때마다**
