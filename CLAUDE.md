@@ -3,6 +3,8 @@
 바로픽(PMart) 백엔드를 **팀원 각자의 집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 개발 환경을 만드는 저장소.
 실행 메모리는 가급적 **16GiB 이내**. 기존 5대 LAN 환경(`deploy/lan`)은 그대로 둔다.
 
+> **새 세션·다른 PC 는 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: `2026-11-28-pc6.md` — PC 6 에서 한 일·상태·다음 할 일, Vault 는 `2026-11-28-vault.md`). 그다음 `docs/worklog/` 최신 일지.
+
 ## 실행 대상과 이 PC
 - **실행 대상은 팀원 집 PC**다(Windows + Docker Desktop + WSL2 가정). 사무실 LAN(192.168.0.x)·LAN Config Server·Eureka·사설 CA·LAN 비밀 파일 없이 **혼자 돌아가야** 한다.
 - 팀원이 clone → `.env` 채우기 → 스크립트 한 번으로 띄울 수 있어야 한다. 비밀·외부 API 키(Toss·Kakao 등)가 없을 때 어떻게 되는지 README 에 적는다.
