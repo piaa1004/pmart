@@ -1,0 +1,14 @@
+# auth-service — 집 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 집으로 가져왔다.
+# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(up.sh).
+# [다시 빌드해야 켜진다] 아래 표시한 값은 Native 빌드(AOT) 때 Bean 을 만들지 정하는 조건이다 — 이 파일을 둔 뒤 그 앱을 다시 빌드한다(AOT_PROFILE=local,home).
+pmart:
+  auth:
+    dev-customer-token:   # [다시 빌드] 시험 고객 토큰 POST localhost:8501/api/v1/internal/dev-customer-tokens {accountId} — LAN 시험 전용 기능
+      enabled: true
+      ttl: PT15M
+      allowed-accounts: ${PMART_DEV_CUSTOMER_ACCOUNTS:}   # 토큰을 줄 기존 고객 계정 ID(쉼표). 비면 모두 403 — LAN 의 계정 ID 는 집 DB 에 없다
+    customer:
+      kakao:
+        admin-key: ${PMART_KAKAO_ADMIN_KEY:}   # 카카오 연결 끊기(탈퇴)
+      naver:
+        unlink-after-exchange: false

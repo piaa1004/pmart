@@ -15,17 +15,26 @@ for a in $APPS config-server; do echo "      - \"$a:127.0.0.1\""; done
 grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
   jvm=""; case " ${JVM_APPS:-} " in *" $app "*) jvm=1;; esac
   env=()
-  [ -n "$jvm" ] && env+=("SPRING_PROFILES_ACTIVE=local" "JAVA_TOOL_OPTIONS=-Xmx\${JVM_XMX:-512m}")
+  [ -n "$jvm" ] && env+=("SPRING_PROFILES_ACTIVE=local,home" "JAVA_TOOL_OPTIONS=-Xmx\${JVM_XMX:-512m}")
   case $app in
-    payment-service) env+=("PMART_TOSS_SECRET_KEY=\${PMART_TOSS_SECRET_KEY:-}" "PMART_TOSS_CLIENT_KEY=\${PMART_TOSS_CLIENT_KEY:-}");;
+    payment-service) env+=("PMART_TOSS_SECRET_KEY=\${PMART_TOSS_SECRET_KEY:-}" "PMART_TOSS_CLIENT_KEY=\${PMART_TOSS_CLIENT_KEY:-}" "PMART_PAYMENT_TEST_AUTO=\${PMART_PAYMENT_TEST_AUTO:-true}");;
     delivery-serviceability-service) env+=("PMART_KAKAO_REST_API_KEY=\${PMART_KAKAO_REST_API_KEY:-}");;
-    auth-service) env+=("PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=\${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}");;
+    auth-service) env+=("PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=\${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" "PMART_KAKAO_ADMIN_KEY=\${PMART_KAKAO_ADMIN_KEY:-}" "PMART_DEV_CUSTOMER_ACCOUNTS=\${PMART_DEV_CUSTOMER_ACCOUNTS:-}");;
+    # home 프로필(config-home/<앱>-home.yml)이 읽는 키 — 비면 그 기능만 꺼진다(2026-11-28)
+    rider-auth-service) env+=("PMART_KAKAO_RIDER_ADMIN_KEY=\${PMART_KAKAO_RIDER_ADMIN_KEY:-}");;
+    customer-service) env+=("PMART_OCTOMO_API_KEY=\${PMART_OCTOMO_API_KEY:-}");;
+    rider-service) env+=("PMART_OCTOMO_API_KEY=\${PMART_OCTOMO_API_KEY:-}" "PMART_RIDER_PHONE_REQUIRED=\${PMART_RIDER_PHONE_REQUIRED:-false}" "PMART_RIDER_LICENSE_HASH_KEY=\${PMART_RIDER_LICENSE_HASH_KEY:-pmart-local-home-rider-license-hash-key}");;
+    delivery-tracking-service) env+=("PMART_KAKAO_MOBILITY_REST_API_KEY=\${PMART_KAKAO_MOBILITY_REST_API_KEY:-}");;
+    notification-service) env+=("PMART_FCM_SERVICE_ACCOUNT_JSON=\${PMART_FCM_SERVICE_ACCOUNT_JSON:-}");;
+    search-service) env+=("PMART_SEARCH_SEARCHER_HASH_KEY=\${PMART_SEARCH_SEARCHER_HASH_KEY:-pmart-local-home-searcher-hash-key}");;
+    employee-auth-service) env+=("PMART_EMPLOYEE_AUTH_CSRF_KEY=\${PMART_EMPLOYEE_AUTH_CSRF_KEY:-pmart-local-home-employee-auth-csrf-key-32b}");;
   esac
   echo "  $app:"
   echo "    image: \${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-$app:\${IMAGE_TAG:?versions.env}"
   echo "    network_mode: service:netns"
   # employee-auth: Keycloak 토글 — up.sh 가 COMPOSE_PROFILES 에 keycloak 이 있으면 PMART_EMPLOYEE_AUTH_PROFILES=local,keycloak 을 넘긴다
-  sp=local; [ $app = employee-auth-service ] && sp="\${PMART_EMPLOYEE_AUTH_PROFILES:-local}"
+  # 모든 앱: local + home(config-home/<앱>-home.yml — LAN 기능·운영 규칙, 2026-11-28)
+  sp=local,home; [ $app = employee-auth-service ] && sp="\${PMART_EMPLOYEE_AUTH_PROFILES:-local,home}"
   [ -z "$jvm" ] && echo "    command: [\"--spring.profiles.active=$sp\", \"-Xmx\${APP_XMX:-256m}\"]"
   if [ ${#env[@]} -gt 0 ]; then echo "    environment:"; for e in "${env[@]}"; do echo "      - \"$e\""; done; fi
   [ "$profs" != "-" ] && echo "    profiles: [$(echo $profs | sed 's/ /, /g')]"

@@ -12,6 +12,18 @@ export IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
 if [ -n "${SECRETS_DIR:-}" ]; then   # 키 파일 폴더(예: LAN 빌드 PC 의 deploy/lan/.secrets) — 값 끝의 CR/LF 제거
   rd() { [ -f "$SECRETS_DIR/$1" ] && tr -d '\r\n' < "$SECRETS_DIR/$1" || true; }
   export PMART_TOSS_SECRET_KEY="$(rd toss-secret-key)" PMART_TOSS_CLIENT_KEY="$(rd toss-client-key)" PMART_KAKAO_REST_API_KEY="$(rd kakao-rest-api-key)"
+  # home 프로필이 읽는 키(2026-11-28) — 파일 이름은 LAN deploy/lan/.secrets 와 같다. 없는 파일은 비어 두고, 이미 환경변수(.env)에 값이 있으면 그 값을 쓴다
+  set_from() { local v; v="$(rd "$2")"; [ -n "$v" ] && export "$1=$v" || true; }
+  set_from PMART_KAKAO_MOBILITY_REST_API_KEY kakao-mobility-rest-api-key
+  set_from PMART_KAKAO_ADMIN_KEY kakao-admin-key.txt
+  set_from PMART_KAKAO_RIDER_ADMIN_KEY kakao-rider-admin-key.txt
+  set_from PMART_OCTOMO_API_KEY octomo-api-key.txt
+  set_from PMART_RIDER_LICENSE_HASH_KEY rider-license-hash-key
+  set_from PMART_SEARCH_SEARCHER_HASH_KEY search-searcher-hash-key
+  set_from PMART_EMPLOYEE_AUTH_CSRF_KEY employee-auth-csrf-key
+  # FCM 서비스 계정 키 JSON(파일 하나) — fcm-service-account.json 또는 LAN 이름 pmart-123-firebase-adminsdk-*.json. 줄바꿈만 지워 한 줄로(값 안의 \n 글자는 그대로)
+  fcm=$(ls "$SECRETS_DIR"/fcm-service-account.json "$SECRETS_DIR"/pmart-123-firebase-adminsdk-*.json 2>/dev/null | head -1 || true)
+  if [ -n "$fcm" ]; then export PMART_FCM_SERVICE_ACCOUNT_JSON="$(tr -d '\r\n' < "$fcm")"; fi
 fi
 # 구글 로그인 client id 는 공개값 — 설정 저장소 lan 파일에서 읽는다(없으면 비워 둔다: 구글 로그인만 안 됨)
 if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-service-lan.yml ]; then
@@ -19,7 +31,7 @@ if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-
 fi
 # 직원 로그인 Keycloak 토글: COMPOSE_PROFILES 에 keycloak 을 더하면 Keycloak 컨테이너가 뜨고 employee-auth 가 Spring 프로필 keycloak 으로 뜬다
 # (설정 runtime/config-home/employee-auth-service-keycloak.yml). 끄면 local 그대로 — 브라우저 로그인은 CONFIG_REQUIRED, dev-tokens 는 그대로 된다
-case ",${COMPOSE_PROFILES:-}," in *,keycloak,*) export PMART_EMPLOYEE_AUTH_PROFILES=local,keycloak;; *) export PMART_EMPLOYEE_AUTH_PROFILES=local
+case ",${COMPOSE_PROFILES:-}," in *,keycloak,*) export PMART_EMPLOYEE_AUTH_PROFILES=local,home,keycloak;; *) export PMART_EMPLOYEE_AUTH_PROFILES=local,home
    # 끈 profile 의 컨테이너는 compose 가 내리지 않는다 → up 일 때 떠 있는 Keycloak 을 멈춘다(데이터는 postgres 의 keycloak DB 에 남는다)
    [ "${1:-}" = up ] && docker stop pmart-home-keycloak-1 >/dev/null 2>&1 || true;; esac
 exec docker compose -f infra.yml -f apps.yml "$@"

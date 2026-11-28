@@ -1,0 +1,11 @@
+# mfc-inbound-service — 집 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 집으로 가져왔다.
+# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(up.sh).
+pmart:
+  inbound:
+    dev-arrivals:
+      enabled: true   # 시험 입고 도착(LAN 시험 전용)
+    replenishment-enabled: true
+    replenishment-interval: PT1M
+    replenishment-trigger-delay: PT5S
+    supplying-cdc: CDC01   # 보충을 받는 CDC — 센터 데이터에 CDC01 이 있어야 한다
+    auto-supply-enabled: false

@@ -52,6 +52,17 @@ profile 마다 `down` → `up -d`(볼륨 유지) → 재시작이 멈춘 뒤 30�
 - search 첫 측정에서 `es-init.sh` 가 이 PC 작업 폴더에서만 CRLF 줄끝이어서 es-init 이 실패하고 logstash 가 안 떴다(Git 안은 LF — 팀원 clone 은 문제없음). 고친 뒤 다시 쟀다.
 - `all` 은 띄우지 않았다(앱 50개, 16GiB 예산 밖으로 예상).
 
+PC 메모리별 평가(**추정** — 위 32GB PC 실측 + WSL2 기본 상한 50% 로 셈, 16GB PC 에서는 아직 재지 않았다. 기준표는 CLAUDE.md "메모리 기준"):
+| profile(합계 anon / 캐시 포함) | 32GB 기본(Docker 16GB) | 32GB `memory=22GB` **[경고]** Windows 여유 약 10GB | 16GB 기본(Docker 8GB) | 16GB `memory=10GB` **[경고]** Windows 여유 약 6GB |
+|---|---|---|---|---|
+| ai·cdc·backoffice·shop·setup·mfc(2.2~3.2 / 2.8~4.7GiB) | 여유 | 여유 | 된다 | 여유 |
+| search·checkout(3.7~4.5 / 4.2~5.4GiB) | 여유 | 여유 | 된다 | 여유 |
+| delivery(5.6 / 6.8GiB) | 여유 | 여유 | **빠듯하다**(요청을 받으면 8GB 에 가까워진다) | 된다 |
+| 두 개 같이(예 checkout+search 약 7GiB) | 된다 | 된다 | **넘을 수 있다** | 빠듯하다 |
+| 직원 profile + keycloak(+0.5GiB, 예 mfc 3.6GiB) | 여유 | 여유 | 된다 | 여유 |
+| all(앱 50개) | 시험하지 않음 | 시험하지 않음 | 안 된다 | 안 된다 |
+| Native 빌드(최대 11.6GB) | 된다(PC 1 실측) | 된다 | 안 된다 | 안 된다 |
+
 profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratch):
 3. **api-gateway**: 11-06 이후 생긴 경로별 허용 목록 `access/user-type-allowlist.txt` 가 Native 리소스에 안 들어갔다 → `native-config/api-gateway/reachability-metadata.json` 의 `resources`.
 4. **mfc-inventory·cdc-inventory**: `@Transactional` 로 이미 CGLIB 프록시가 되는 클래스를 `@Lazy` 로 또 주입하면 Native 에서 두 프록시 클래스 이름이 겹쳐 `CglibAopProxy$SerializableNoOp cannot be cast to Dispatcher`. `patches/apply-native.sh` 4단계가 작업 복사본에서 `ObjectProvider` 로 바꾼다(호출할 때 꺼내는 것은 같다). 새 `@Lazy` 주입이 생기면 패치가 멈추고 알린다.
@@ -66,6 +77,15 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 - 확인(`keycloak-login-test.py`): 게이트웨이 로그인 시작 302 → Keycloak 화면 → 아이디·비밀번호 → 콜백 → 티켓 → `/employee-auth/tokens` 200, 운영자 HOME-STAFF-1·역할 MD. 틀린 비밀번호는 다시 로그인 화면. 끄면 로그인 시작이 `422 CONFIG_REQUIRED`(전과 같다), dev-tokens 는 그대로 된다. 다시 켜면 realm·사용자가 남아 있다.
 - 브라우저로 직접 백오피스 화면(pmart-clients)까지는 아직 띄워 보지 않았다.
 - **hr 은 붙이지 않았다**: 계정 발급이 사서함(메일 서버·mail-provisioner) → Keycloak 사용자 순서라 메일 서버 없이는 끝나지 않는다. 또 hr 의 Keycloak 관리 클라이언트는 `@ConditionalOnExpression`(admin-base-url·client-secret) Bean 이라 Native 에서는 빌드할 때 굳는다 — 붙이려면 그 값을 준 AOT 로 hr 을 다시 빌드해야 한다.
+
+### home 프로필 — LAN 기능·운영 규칙을 집으로 (2026-11-28, 설정만)
+- 모든 앱이 `local,home` 으로 뜬다(gen-apps.sh·up.sh, Keycloak 을 켜면 employee-auth 는 `local,home,keycloak`). 설정은 `runtime/config-home/<앱>-home.yml` 16개 — LAN `-lan.yml` 에서 주소·비밀이 아닌 기능·규칙을 가져왔다. 뒤 프로필이라 local 값을 이긴다(config-server 가 home 파일을 먼저 내려 주는 것 확인).
+- 설정만으로 켜지는 것(지금 이미지 그대로): payment `test-auto`(기본 켬, `PMART_PAYMENT_TEST_AUTO=false` 로 끔), mfc-inbound `dev-arrivals`·자동 보충(보충 CDC `CDC01`), 금칙어·욕설(case·delivery-execution), 본사 승인 기준(mfc-inventory·mfc-quality), 재가입 막는 기간, 배차 재시도, ETA 주기, storefront 탭, 검색 교정, 직원 역할 직접 수정·refresh 쿠키(CSRF 키는 집 고정값).
+- **다시 빌드해야 켜지는 것**(파일에 `[다시 빌드]` 표시, AOT 때 Bean 조건): auth `dev-customer-token`, employee-auth `dev-token-exchange`, 사진 저장 S3 4곳(case·delivery-execution·mfc-quality·rider). `native-build.sh` 는 이제 AOT 프로필 `local,home` 으로 빌드한다.
+- 외부 키: `runtime/.env` 또는 `SECRETS_DIR`(키 파일 폴더, 파일 이름은 LAN `.secrets` 와 같다) — 카카오·카카오 모빌리티·카카오 admin·octoverse·FCM·토스. 값은 up.sh 가 환경변수로만 넘긴다(Git·파일에 남기지 않음). 비면 그 기능만 꺼진다.
+- 가져오지 않은 것: api-gateway `lb://`(LAN 구조·Eureka), LAN 데이터 ID(프로모션 보상 ID, 시험 고객 계정 ID), Kafka `auto.offset.reset`·재출고 시작 시각(LAN 전환용 값), Ollama·의미 검색(별도 결정).
+- S3 를 mfc·backoffice profile 에도 붙이고 버킷 5개(storefront·case·delivery-evidence·mfc-quality-evidence·rider)를 더 만든다.
+- 확인: mfc profile 콜드 스타트 13/13 UP·재시작 0, anon 3.9GiB. 다른 profile 은 PC 1 메모리가 4GB 아래로 내려가 다시 재지 못했다.
 
 알아 둘 것: DB 오류가 나면 Flyway 가 오류 종류를 리플렉션으로 가리는데, Native 에 그 정보가 없어서 진짜 원인 대신 `NoSuchMethodException ... isFlywaySpecificVersionOf` 만 보인다. 이 오류가 보이면 postgres 로그(`FATAL`)를 먼저 본다.
 
@@ -121,7 +141,7 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 - check 의 `claim` profile 은 `checkout` 에 합쳤다 — order-orchestration 이 claim 을 동기로 부른다(시스템 자동 전체 취소).
 - 확인할 것: mfc-capacity 가 동기로 부르는 mfc-inbound·mfc-location 은 checkout·delivery 에 없다(작업자 "다음 작업 받기"·피킹 순서 용). 주문 흐름에서 필요하면 넣는다.
 - 묶음은 동기 호출 기준이다(CLAUDE.md 표). 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 `ShipmentReady`·`PackageHandedOver` 필요)은 시나리오마다 `events.md` 로 확인한다.
-- Keycloak 은 띄우지 않는다. 직원 토큰은 employee-auth `local` 의 `dev-tokens` 로 받는다.
+- 직원 토큰은 기본으로 employee-auth `local` 의 `dev-tokens` 로 받는다. 브라우저 직원 로그인이 필요하면 profile `keycloak` 을 더한다(§0 "직원 로그인 Keycloak 토글").
 - 위 표로 2026-11-28 profile 9개를 띄워 앱이 모두 UP 인 것을 확인했다(§0). 업무 흐름이 묶음 안에서 끝나는지는 아직 시험하지 않았다.
 
 ## 4. 파일 구성 (check 를 옮겨 와서)

@@ -10,6 +10,19 @@
 - 여기서 도는 `pmart-lan` 컨테이너(zipkin·prometheus·alertmanager·grafana·log-shipper·host-disk)는 LAN 전체 감시 묶음이다. 빌드 때 컨테이너는 **사용자가 직접 내린다**(2026-11-27) — Claude 는 묻지 않고 내리거나 다시 올리지 않는다.
 - 이 PC에서 시험 실행할 때는 프로젝트 이름을 따로 두고 호스트 포트는 netns 에만 1xxxx 로 열며, 실행 전 사용자에게 묻는다.
 
+## 메모리 기준 (2026-11-28 사용자 확인)
+WSL2 는 `.wslconfig` 가 없으면 **PC 메모리의 50%** 를 Docker VM 상한으로 잡는다(이 PC: 31.9GB → VM 15,926MB 실측). 이 상한 안에 VM 커널·디스크 캐시도 들어간다.
+
+| 팀원 PC | Docker VM 상한 | Windows 여유 | 기준 |
+|---|---|---|---|
+| **32GB, 기본값** | 약 16GB | 약 16GB | **기본 대상.** 실행 메모리 16GiB 이내 목표와 같다 |
+| 32GB, `.wslconfig` `memory=22GB` | 22GB | 약 10GB | **[경고]** Docker 는 더 쓰지만 Windows(브라우저·IDE) 여유가 약 10GB 로 줄어든다 |
+| **16GB, 기본값** | 약 8GB | 약 8GB | **함께 고려한다.** 기능 profile 하나씩은 돌아가야 한다 |
+| 16GB, `.wslconfig` `memory=10GB` | 10GB | 약 6GB | **[경고]** delivery·profile 두 개·keycloak 을 켤 때. Windows 여유가 약 6GB 로 줄어 IDE 와 함께 쓰기는 빠듯하다 |
+
+- 메모리를 늘리는 변경(인프라 추가, 힙 상한 올림, profile 에 앱 추가)은 **Docker 8GB 에서도 기능 profile 하나가 들어가는지** 함께 본다. 실측은 `runtime/measure-profiles.sh`(cgroup anon).
+- Native 빌드(최대 11.6GB)는 16GB PC 에서 하지 않는다 — 빌드는 PC 1.
+
 ## 기획의 정본
 - **`docs/pmart-home-native.md`** — 목표·아키텍처·Compose Profile·메모리 예산·체크리스트. 기획 의도는 이 문서가 정확하다.
 - 문서와 코드 사실이 다르면 문서를 몰래 맞추지 말고 차이를 보고한 뒤 사용자 결정을 받는다.
@@ -71,6 +84,7 @@
 외부 API: payment → Toss, delivery-serviceability → Kakao, customer → octoverse. 개인 환경에서는 키가 없을 수 있다.
 
 ## 작업 방식
+- **작업 일지 `docs/worklog/YYYY-MM-DD.md`**(규칙·형식은 `docs/worklog/README.md`) — 커밋할 때 같은 커밋에 항목을 넣는다. 다른 PC 로 옮길 때 인수인계 문서다(2026-11-28 PC 1 → PC 6).
 - 다른 에이전트(서브에이전트·Agent·Workflow·fork)를 쓰지 않는다(백엔드 저장소의 사용자 결정 2026-11-21). 조사·구현·검토 모두 지금 세션에서 직접 한다.
 - 무거운 작업(gradle 빌드, `nativeCompile`, 여러 컨테이너 기동) 전에 남은 실메모리를 본다:
   `powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)"` (MB). 4GB 아래면 미루고 알린다.

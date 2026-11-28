@@ -1,0 +1,7 @@
+# notification-service — 집 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 집으로 가져왔다.
+# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(up.sh).
+pmart:
+  notification:
+    fcm:   # 휴대폰 푸시(FCM HTTP v1) — 서비스 계정 키 JSON 한 줄. 비우면 푸시 꺼짐(알림함만). LAN 은 라이더·고객 같은 키
+      service-account-json: ${PMART_FCM_SERVICE_ACCOUNT_JSON:}
+      customer-service-account-json: ${PMART_FCM_SERVICE_ACCOUNT_JSON:}

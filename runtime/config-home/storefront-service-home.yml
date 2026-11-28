@@ -1,0 +1,7 @@
+# storefront-service — 집 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 집으로 가져왔다.
+# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(up.sh).
+pmart:
+  storefront:
+    tabs:
+      new-window-days: 14
+      ranking-size: 30

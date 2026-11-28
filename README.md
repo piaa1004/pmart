@@ -6,7 +6,17 @@ PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 �
 > 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드했고, profile 9개(`all` 제외)를 띄워 앱이 모두 UP 인 것을 확인했다(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. **Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 48개를 올렸다**(2026-11-28, 공개 저장소 — 로그인 없이 받을 수 있다).
 
 ## 팀원 PC — 받아서 실행
-준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한. Docker VM 메모리 10GB 이상 권장(`.wslconfig`).
+준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
+
+PC 메모리별(WSL2 는 `.wslconfig` 가 없으면 PC 메모리의 50% 를 Docker 에 준다):
+| PC | Docker 상한 | 쓰는 법 |
+|---|---|---|
+| 32GB(기본값) | 약 16GB | 기능 profile 어느 것이든, 두 개 같이 켜기·keycloak 도 된다 |
+| 32GB, `.wslconfig` `memory=22GB` | 22GB | **[경고]** 된다. 다만 Windows 쪽 여유가 약 10GB 로 줄어든다 |
+| 16GB(기본값) | 약 8GB | 기능 profile 을 **하나씩**. delivery(약 5.6GiB, 캐시 포함 6.8GiB)는 빠듯하다 |
+| 16GB, `.wslconfig` `memory=10GB` | 10GB | **[경고]** delivery·두 개 같이 켜기·keycloak(+0.5GiB) 할 때. Windows 여유가 약 6GB 로 줄어든다 |
+
+`.wslconfig` 는 `%UserProfile%\.wslconfig` 에 `[wsl2]` 다음 줄 `memory=10GB` 처럼 적고 `wsl --shutdown` 후 Docker Desktop 을 다시 켠다. 16GB 값은 32GB PC 실측으로 본 추정이다(16GB PC 에서 아직 재지 않았다).
 ```bash
 cd runtime
 ./fetch-config.sh                       # versions.env 의 CONFIG_SHA 로 pmart-config 받기

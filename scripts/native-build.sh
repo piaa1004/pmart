@@ -4,6 +4,7 @@
 #       scripts/native-args/<app>.dynamic 을 두거나 LINK=dynamic 으로 glibc 동적 → Distroless cc(기획 §4).
 # 실행 이미지는 결과 실행 파일을 보고 고른다(NEEDED 없음 = 정적 = scratch).
 # AOT 는 빌드 시점에 local 프로필 설정을 config-server(netns 의 localhost:8888)에서 읽는다 → 먼저 build-all.sh 가 띄운다(config-server 자신은 예외)
+# AOT 프로필 기본 local,home(2026-11-28) — config-home/<앱>-home.yml 의 기능 조건이 이미지에 들어간다. 그 전 이미지는 local 만으로 빌드했다
 # 환경: MEMLIMIT(빌드 컨테이너 상한, 기본 14g·스왑 없음), XMX_OVERRIDE(native-image 힙), LOGTAG
 . "$(dirname "$0")/common.sh"; need_versions
 APP=${1:?앱 이름}; DIR=$(appdir $APP); mkdir -p "$W/logs" "$W/out"; LOG="$W/logs/$APP.native${LOGTAG:+.$LOGTAG}.log"
@@ -18,7 +19,7 @@ EXTRA="$(cat "$W/scripts/native-args/$APP.args" 2>/dev/null || true)"; PRE=""
 NET=""; [ "$APP" != config-server ] && NET="--network container:$NETNS"
 S=$(date +%s)
 docker run --rm --name pmh-build-$APP $NET --memory=$MEM --memory-swap=$MEM \
-  -e NATIVE_EXTRA_ARGS="$EXTRA" -e NATIVE_XMX="${XMX_OVERRIDE:-$(cat "$W/scripts/native-args/$APP.xmx" 2>/dev/null || echo 10g)}" \
+  -e NATIVE_EXTRA_ARGS="$EXTRA" -e AOT_PROFILE="${AOT_PROFILE:-local,home}" -e NATIVE_XMX="${XMX_OVERRIDE:-$(cat "$W/scripts/native-args/$APP.xmx" 2>/dev/null || echo 10g)}" \
   -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gradle -v "$WW/native-config:/native-config:ro" -w /work/pmart-backend $BUILDER \
   -c "${PRE}bash ./gradlew --no-daemon --console=plain --no-configuration-cache --no-parallel -Dorg.gradle.jvmargs='-Xmx2g -XX:MaxMetaspaceSize=768m' $(gpath $APP):nativeCompile" > "$LOG" 2>&1
 RC=$?; T=$(( $(date +%s)-S ))
