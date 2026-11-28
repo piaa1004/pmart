@@ -149,6 +149,7 @@ PC 6 = `d603-14`, 192.168.0.217. 14개:
 **빌드할 때마다**
 ```bash
 git -C ../pmart-backend pull && git -C ../pmart-backend/deploy/lan/.config-repo pull && git pull   # 원본 갱신
+for r in pmart-clients pmart-mfc-simulation pmart-rider-simulation pmart-cdc-simulation; do git -C ../$r pull; done   # 시험할 때(웹·앱·시뮬레이터)
 scripts/sync-runtime.sh          # 백엔드·config 커밋 고정 → runtime/versions.env, 실행 파일 복사
 scripts/setup-workspace.sh       # 볼륨 안 복사본 + patches/apply-native.sh
 PLAN=1 scripts/build-all.sh      # 다시 빌드할 앱 보기
