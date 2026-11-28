@@ -15,6 +15,7 @@ pmart:
         - CU-eae131fa-886a-4733-9eee-86a158be281a # PC 1 지정 고객 = 사용자 Google 계정(2026-11-19) — 실제 주문·알림이 그 앱으로 간다
         - CU-d58124e3-f13a-4d5f-a7ed-7c851b32160e # 목포 MFC 시험 고객(2026-11-23 사용자 시험용 Google 로그인, R-39) — 기본 쇼핑 주소 목포
         - CU-60f3c2fc-cebf-4400-9bcb-d907c04516a6 # 사용자 Google 계정(2026-11-27 JMeter 주문 소량 시험 — 사용자 "이걸로 주문 테스트해줘") — 쇼핑 센터 MFC-BJG-01
+        - CU-5525caf2-f20d-4038-94e3-80048c5e85f5 # 사용자 카카오 계정(2026-11-28 사용자 "이걸 고객 토큰으로 쓰자" — 고객 RAG 평가 등). 위 Google 두 계정은 탈퇴(WITHDRAWN)
     issuer: 'http://auth-service:8501'
     # 서명키(PKCS#8 PEM 본문, 첫 키가 활성) — 비밀값은 {cipher}. 운영자 로그인·첫 관리자·개발 계정은 2026-11-13 없앴다(ADR-0056 7단계 — 직원은 employee-auth-service)
     signing:
