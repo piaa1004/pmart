@@ -1,0 +1,4 @@
+# chunking-service lan 프로필 — PC 2(integration-service 옆). 색인은 검색 전용 ES(es-search, PC 3 — ADR-0038)에 RAG 별칭 둘(rag-operator·rag-customer). ADR-0029·0096
+pmart:
+  chunking:
+    elasticsearch-url: http://es-search:9200
