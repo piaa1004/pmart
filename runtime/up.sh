@@ -11,6 +11,10 @@ export IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
 [ -f apps.yml ] && [ apps.yml -nt profiles.txt ] && [ apps.yml -nt versions.env ] && [ apps.yml -nt images.env ] || ./gen-apps.sh || exit 1
 # 이미지 태그는 앱마다 images.env — config-server 는 infra.yml 에 있어 여기서 넘긴다
 export CONFIG_SERVER_TAG="$(awk -F= '$1=="config-server"{print $2}' images.env)"
+# SECRETS_DIR 는 셸 환경변수 또는 runtime/.env 의 한 줄(compose 는 .env 를 ${…} 채우기에만 쓰고 이 셸은 .env 를 읽지 않는다 — 2026-11-28 PC 6)
+if [ -z "${SECRETS_DIR:-}" ] && [ -f .env ]; then
+  SECRETS_DIR="$(sed -n -E 's/^SECRETS_DIR=([^[:space:]#]*).*/\1/p' .env | tail -1)"
+fi
 if [ -n "${SECRETS_DIR:-}" ]; then   # 키 파일 폴더(예: LAN 빌드 PC 의 deploy/lan/.secrets) — 값 끝의 CR/LF 제거
   rd() { [ -f "$SECRETS_DIR/$1" ] && tr -d '\r\n' < "$SECRETS_DIR/$1" || true; }
   export PMART_TOSS_SECRET_KEY="$(rd toss-secret-key)" PMART_TOSS_CLIENT_KEY="$(rd toss-client-key)" PMART_KAKAO_REST_API_KEY="$(rd kakao-rest-api-key)"
