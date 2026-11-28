@@ -1,0 +1,5 @@
+# rag-query-service lan 프로필 — PC 2(embedding-service 옆). ES 는 es-search(PC 3). ADR-0029·0099
+pmart:
+  rag-query:
+    elasticsearch-url: http://es-search:9200
+    embedding-url: http://embedding-service:8516

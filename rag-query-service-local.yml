@@ -1,0 +1,5 @@
+# rag-query-service local 프로필 — 개발자 PC. ADR-0029
+pmart:
+  rag-query:
+    elasticsearch-url: http://localhost:9200
+    embedding-url: http://localhost:8516
