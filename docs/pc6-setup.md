@@ -1,7 +1,7 @@
 # PC 6 기본 환경 세팅
 
 > 상태: 2026-11-28 PC 1 에서 작성 — **PC 6 에서 아직 해 보지 않았다.** 해 보며 고치고 결과를 `docs/worklog/` 에 적는다.
-> PC 6 = 사무실 LAN(192.168.0.x)에 연결된 적 없는 PC. LAN 설정·LAN 비밀(`deploy/lan/.secrets`) 없이 집 Native 환경(이 저장소)을 띄우고 그 위에서 백엔드·클라이언트·시뮬레이터 작업을 한다.
+> PC 6 = 사무실 LAN(192.168.0.x)에 연결된 적 없는 PC. LAN 설정·LAN 비밀(`deploy/lan/.secrets`) 없이 집 Native 환경(이 저장소)을 **빌드하고** 띄우고, 그 위에서 백엔드·클라이언트·시뮬레이터 작업을 한다.
 
 ## 1. 설치
 | 도구 | 판(PC 1 기준) | 쓰는 곳 |
@@ -62,14 +62,28 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 고객·라이더는 **실제 소셜 계정**이 필요하다. 소셜 콘솔에 집 주소를 넣는 일은 사용자가 한다 — `docs/home-operation.md` §5.
 - 시드·시뮬레이터용 집 비밀 폴더(직원 비밀번호 파일·집 rider-auth 서명키)는 아직 없다 — `docs/home-operation.md` §2·§4(초안).
 
-## 6. 빌드는 어디서 — 제안: PC 1 빌드 → Docker Hub → PC 6 시험 (결정 대기)
-2026-11-28 사용자 제안. 원래 설계(CLAUDE.md "PC 1 이 빌드·푸시, 팀원은 받아서 실행")와 같다.
-- PC 1: 다시 빌드(`scripts/native-build.sh <앱>`, AOT `local,home`) → `scripts/push.sh <앱>`. 빌더·Gradle 캐시·작업 볼륨이 이미 PC 1 에 있다.
-- PC 6: `git pull`(versions.env·config-home) → `./up.sh pull` → `up -d` → 시험. 빌드 도구·빌드 메모리가 필요 없다.
-- 바꿀 것(제안): **태그에 pmart-native 커밋을 넣는다.** 지금 태그는 `<백엔드 sha7>-c<config sha7>` 뿐이라 config-home·패치만 바꿔 다시 빌드하면 같은 태그가 된다 — `push.sh` 는 같은 태그가 있으면 건너뛰고(고의, 태그를 덮어쓰지 않음), 덮어쓰면 다른 PC 가 쓰던 이미지가 바뀐다.
-- 주고받기: PC 6 에서 "어느 앱을 무엇 때문에 다시 빌드" → PC 1 세션(또는 사용자)이 빌드·푸시 → 새 태그가 든 커밋을 push → PC 6 이 pull. 요청·결과는 양쪽 일지에.
-- PC 1 조건: 빌드 하나 최대 11.6GB — 빌드 전 여유 메모리 확인(4GB 아래면 미룸), pmart-lan 등은 사용자가 내린다.
-- PC 6 에서 빌드까지 하려면: 메모리 32GB, `.env` 의 `BACKEND_DIR`, `scripts/sync-runtime.sh`·`setup-workspace.sh`, 빌더 이미지는 `build-all.sh` 가 처음에 만든다(약 2.5GB) — README "빌드 PC".
+## 6. 빌드도 PC 6 에서 (2026-11-28 사용자 결정)
+> "빌드도 PC6에서 하는게 낫겠다.. 그럼 빌드할때마다 pull 로 업데이트하고, 같은 아이디니까 바뀐 사항을 PC1 백엔드와 PC2 프론트 세션에서 보내올거야."
+
+**빌드 PC 로 쓰기 위한 준비(한 번)**
+- 메모리 32GB(빌드 하나 최대 11.6GB, 빌드 컨테이너 상한 14GB — 10GB 아래로 낮추지 않는다). 빌드 중에는 다른 컨테이너·무거운 프로그램을 끈다.
+- 디스크: 빌더 약 2.5GB + Gradle 캐시·작업 볼륨(`pmh-gradle`·`pmh-work`, PC 1 에서 약 21GB) + 이미지(약 32GB). 여유 80GB 이상 권장.
+- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `D:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
+- Docker Hub 푸시: `docker login` 을 **heeji4445** 계정으로(푸시 권한). 푸시는 사용자가 요청할 때만, `pmart-native-*` 저장소에만.
+- 빌더 이미지(`pmh/builder:25`)는 `scripts/build-all.sh` 가 처음에 만든다. 첫 빌드는 Gradle 의존성을 새로 받아 PC 1 보다 오래 걸릴 수 있다.
+
+**빌드할 때마다**
+```bash
+git -C ../pmart-backend pull && git -C ../pmart-backend/deploy/lan/.config-repo pull && git pull   # 원본 갱신
+scripts/sync-runtime.sh          # 백엔드·config 커밋 고정 → runtime/versions.env(태그), 실행 파일 복사
+scripts/setup-workspace.sh       # 볼륨 안 복사본 + patches/apply-native.sh
+scripts/native-build.sh <앱>     # 또는 scripts/build-all.sh — AOT 는 local,home(config-server 가 떠 있어야 한다)
+scripts/push.sh <앱>             # 사용자가 요청할 때만
+git add runtime docs && git commit   # versions.env 를 커밋해야 다른 PC 가 같은 태그를 쓴다(일지 함께)
+```
+- 무엇을 다시 빌드할지: PC1 백엔드·PC2 프론트 세션이 보내온 변경 + `git diff --stat <이전 BACKEND_SHA>..<새 SHA>`. `libraries/`·`build-logic/`·`gradle/` 가 바뀌면 전 앱, 아니면 바뀐 서비스만.
+- **태그**: 지금 태그는 `<백엔드 sha7>-c<config sha7>` 뿐이다. 백엔드·config 가 그대로인데 config-home·패치만 바꿔 다시 빌드하면 같은 태그가 되고 `push.sh` 는 건너뛴다(덮어쓰지 않는 것이 맞다). 그런 재빌드를 올리려면 태그에 pmart-native 커밋을 넣는 변경이 필요하다(결정 대기).
+- 받은 변경 알림·빌드 결과(시간·최대 메모리·실패)는 일지에 적는다.
 
 ## 7. 다음
 - `docs/worklog/2026-11-28.md` 맨 아래 "PC 6 에서 이어 할 일".

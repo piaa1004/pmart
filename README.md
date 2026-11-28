@@ -42,8 +42,9 @@ COMPOSE_PROFILES=mfc ./up.sh up -d             # 끄기
 - 메모리 약 0.5GiB 더(실측 anon 494MiB, 캐시 포함 0.9GiB).
 - 안 되는 것: 메일 서버가 없어 **hr 의 직원 계정 발급**(사서함 → Keycloak 사용자 → 비밀번호 설정 메일)과 비밀번호 재설정 메일. 새 직원은 Keycloak 관리 화면에서 사용자를 만들고 속성 `pmart_operator_id` 를 넣은 뒤 `./keycloak-staff.sh <그 ID> ...`.
 
-## 빌드 PC (지금은 PC 1 만)
+## 빌드 PC (2026-11-28 부터 PC 6 — 처음 48개는 PC 1)
 ```bash
+# 빌드 전에 원본을 pull: pmart-backend, pmart-backend/deploy/lan/.config-repo(pmart-config), pmart-native
 cp .env.example .env                    # BACKEND_DIR·BACKEND_REF·CONFIG_REF
 scripts/sync-runtime.sh                 # 커밋 고정 → runtime/versions.env + 실행 파일 복사(원본은 읽기만)
 scripts/setup-workspace.sh              # Docker 볼륨에 복사본 + Native 설정(patches/apply-native.sh)

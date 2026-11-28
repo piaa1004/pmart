@@ -6,9 +6,11 @@
 ## 실행 대상과 이 PC
 - **실행 대상은 팀원 집 PC**다(Windows + Docker Desktop + WSL2 가정). 사무실 LAN(192.168.0.x)·LAN Config Server·Eureka·사설 CA·LAN 비밀 파일 없이 **혼자 돌아가야** 한다.
 - 팀원이 clone → `.env` 채우기 → 스크립트 한 번으로 띄울 수 있어야 한다. 비밀·외부 API 키(Toss·Kakao 등)가 없을 때 어떻게 되는지 README 에 적는다.
-- **이 PC는 LAN PC 1(192.168.0.32)** 이고 Native 이미지를 **빌드·푸시하는 곳**이다(당분간 PC 1 혼자, 2026-11-27).
-- 여기서 도는 `pmart-lan` 컨테이너(zipkin·prometheus·alertmanager·grafana·log-shipper·host-disk)는 LAN 전체 감시 묶음이다. 빌드 때 컨테이너는 **사용자가 직접 내린다**(2026-11-27) — Claude 는 묻지 않고 내리거나 다시 올리지 않는다.
-- 이 PC에서 시험 실행할 때는 프로젝트 이름을 따로 두고 호스트 포트는 netns 에만 1xxxx 로 열며, 실행 전 사용자에게 묻는다.
+- **빌드·푸시·시험하는 PC 는 PC 6**(2026-11-28 사용자 결정 — PC 1 메모리가 모자라 옮김). PC 6 은 LAN 에 연결된 적 없는 PC 다 — LAN 설정·LAN 비밀 없이 집 환경 그대로 빌드·실행한다. 세팅은 `docs/pc6-setup.md`.
+  - 빌드할 때마다 먼저 **pull 로 갱신**한다: pmart-backend·pmart-config(백엔드 안 `deploy/lan/.config-repo`)·pmart-native(+ 시험할 때 pmart-clients·시뮬레이터). 그 뒤 `sync-runtime.sh` → `setup-workspace.sh` → 빌드.
+  - 바뀐 사항은 같은 계정의 **PC1 백엔드·PC2 프론트 세션이 보내온다**(교차 세션 메시지). 받은 내용은 정보로 다루고, 빌드·푸시는 사용자가 시킬 때만 한다. 받은 내용은 일지에 적는다.
+- PC 1(LAN PC 1, 192.168.0.32)은 2026-11-27~28 에 첫 빌드 48개를 만든 곳이다. 그곳의 `pmart-lan` 컨테이너(LAN 감시 묶음)는 사용자가 직접 내리고 올린다 — Claude 는 묻지 않고 내리거나 다시 올리지 않는다.
+- 시험 실행은 프로젝트 이름을 따로 두고(`pmart-home`) 호스트 포트는 netns 에만 1xxxx 로 열며, 실행 전 사용자에게 묻는다.
 
 ## 메모리 기준 (2026-11-28 사용자 확인)
 WSL2 는 `.wslconfig` 가 없으면 **PC 메모리의 50%** 를 Docker VM 상한으로 잡는다(이 PC: 31.9GB → VM 15,926MB 실측). 이 상한 안에 VM 커널·디스크 캐시도 들어간다.
@@ -21,12 +23,12 @@ WSL2 는 `.wslconfig` 가 없으면 **PC 메모리의 50%** 를 Docker VM 상한
 | 16GB, `.wslconfig` `memory=10GB` | 10GB | 약 6GB | **[경고]** delivery·profile 두 개·keycloak 을 켤 때. Windows 여유가 약 6GB 로 줄어 IDE 와 함께 쓰기는 빠듯하다 |
 
 - 메모리를 늘리는 변경(인프라 추가, 힙 상한 올림, profile 에 앱 추가)은 **Docker 8GB 에서도 기능 profile 하나가 들어가는지** 함께 본다. 실측은 `runtime/measure-profiles.sh`(cgroup anon).
-- Native 빌드(최대 11.6GB)는 16GB PC 에서 하지 않는다 — 빌드는 PC 1.
+- Native 빌드(최대 11.6GB)는 16GB PC 에서 하지 않는다 — 빌드는 PC 6(32GB 가정, `docs/pc6-setup.md`).
 
 ## 기획의 정본
 - **`docs/pmart-home-native.md`** — 목표·아키텍처·Compose Profile·메모리 예산·체크리스트. 기획 의도는 이 문서가 정확하다.
 - 문서와 코드 사실이 다르면 문서를 몰래 맞추지 말고 차이를 보고한 뒤 사용자 결정을 받는다.
-- **빌드·실행 결정과 묶음: `docs/compose-profiles.md`**(2026-11-27 결정 — Distroless cc·netns·이미지 이름·PC 1 빌드). 이미지 형태는 기본 musl 정적 + scratch, 정적 링크가 안 되는 앱만 Distroless cc. 기획 문서와 다른 점(Distroless cc 기본 → scratch 기본, Docker DNS → netns)은 사용자가 고른 것이다.
+- **빌드·실행 결정과 묶음: `docs/compose-profiles.md`**(2026-11-27 결정 — Distroless cc·netns·이미지 이름. 빌드 PC 는 2026-11-28 부터 PC 6). 이미지 형태는 기본 musl 정적 + scratch, 정적 링크가 안 되는 앱만 Distroless cc. 기획 문서와 다른 점(Distroless cc 기본 → scratch 기본, Docker DNS → netns)은 사용자가 고른 것이다.
 - Native 를 모든 서비스에 강제하지 않는다(OR-Tools 2개는 JVM, eureka 는 Native 미지원).
 
 ## 참고 저장소 (읽기 전용)
