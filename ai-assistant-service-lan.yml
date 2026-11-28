@@ -18,6 +18,7 @@ pmart:
   assistant:
     knowledge:
       source: db # ADR-0092 — 문서 정본 DB(첫 rag-ingest 가 저장소에서 가져옴)
+      shared-source-base-url: http://customer-assistant-service:8509 # ADR-0094 — customer_app 원본(고객 RAG), 1분마다 맞춤(같은 PC 2)
     model:
       provider: ollama # LAN Ollama(같은 PC, GPU) — 외부 유료 API 없음(ADR-0051 결정 6)
       embedding-dim: 1024
