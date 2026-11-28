@@ -3,7 +3,7 @@
 PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md). 빌드·실행 방식은 `../pmart-native-check`(2026-11-06 실측)에서 가져왔다.
 
-> 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드했고, profile 9개(`all` 제외)를 띄워 앱이 모두 UP 인 것을 확인했다(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. **Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 48개를 올렸다**(2026-11-28, 공개 저장소 — 로그인 없이 받을 수 있다).
+> 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드해 Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 올렸다(공개). profile 9개(`all` 제외)를 띄워 앱이 모두 UP(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. 그 뒤 home 프로필(LAN 기능·운영 규칙)·Keycloak 토글·앱마다 태그를 넣었다 — 다음 빌드부터 반영. **이어서 하는 곳은 PC 6**: [`docs/pc6-setup.md`](docs/pc6-setup.md), 할 일은 [`docs/worklog/2026-11-28.md`](docs/worklog/2026-11-28.md) 맨 아래.
 
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
@@ -49,10 +49,12 @@ cp .env.example .env                    # BACKEND_DIR·BACKEND_REF·CONFIG_REF
 scripts/sync-runtime.sh                 # 커밋 고정 → runtime/versions.env + 실행 파일 복사(원본은 읽기만)
 scripts/setup-workspace.sh              # Docker 볼륨에 복사본 + Native 설정(patches/apply-native.sh)
 # ↓ 빌드 하나 최대 11.6GB · 앱당 3.5~6분(check 실측). 다른 컨테이너·무거운 프로그램은 사용자가 먼저 끈다
-scripts/build-all.sh [앱 ...]           # 빌더 → config-server → 나머지(OR-Tools 는 JVM). 결과 logs/summary.txt
-scripts/push.sh [앱 ...]                # docker.io/heeji4445/pmart-native-<app>:<sha7>-c<config sha7> (요청할 때만)
-git add runtime && git commit           # versions.env·복사 파일을 커밋해야 팀원이 같은 버전을 쓴다
+PLAN=1 scripts/build-all.sh             # 다시 빌드할 앱만 보기(빌드 없음)
+scripts/build-all.sh [앱 ...]           # 빌더 → config-server → 다시 빌드가 필요한 앱만(OR-Tools 는 JVM). 결과 logs/summary.txt
+scripts/push.sh [앱 ...]                # docker.io/heeji4445/pmart-native-<app>:<images.env 의 태그> (요청할 때만)
+git add runtime && git commit           # 푸시한 뒤에: images.env(앱마다 태그)·versions.env·복사 파일 — 다른 PC 가 같은 이미지를 쓴다
 ```
 - 원본 백엔드·pmart-config 는 읽기만 한다. 복사본은 볼륨 `pmh-work` 안에 있고 `git remote` 가 없다.
 - Native 에 필요한 변경(복사본에만): Native Build Tools 플러그인·AOT 인자(`local` + config-server), `@RefreshScope` 제거(실행 중 설정 갱신 대신 재시작).
 - 이미지 저장소는 `pmart-native-*` 만 쓴다. LAN 저장소 `pmart-<app>` 에는 올리지 않는다.
+- **태그는 앱마다**(`runtime/images.env`, 2026-11-28). 새 태그 = `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`(JVM 은 `-jvm`). 다시 빌드한 앱만 새 태그로 바뀌고 나머지는 그대로 쓴다. 다시 빌드 판단(`scripts/common.sh` `needs_build`): 빌드 입력(패치·빌더·실행 Dockerfile·그 앱 native-config·native-args·config-home)이 바뀜, 백엔드의 그 앱 폴더·공통(libraries·build-logic·gradle·루트 빌드 파일)·그 앱 API 계약·`_common`·그 앱 코드가 쓰는 이벤트 계약이 바뀜, 그 앱 설정(`<앱>.yml`·`-local.yml`·`application*.yml`)이 바뀜.

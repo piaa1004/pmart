@@ -75,14 +75,17 @@ COMPOSE_PROFILES=mfc ./up.sh down
 **빌드할 때마다**
 ```bash
 git -C ../pmart-backend pull && git -C ../pmart-backend/deploy/lan/.config-repo pull && git pull   # 원본 갱신
-scripts/sync-runtime.sh          # 백엔드·config 커밋 고정 → runtime/versions.env(태그), 실행 파일 복사
+scripts/sync-runtime.sh          # 백엔드·config 커밋 고정 → runtime/versions.env, 실행 파일 복사
 scripts/setup-workspace.sh       # 볼륨 안 복사본 + patches/apply-native.sh
-scripts/native-build.sh <앱>     # 또는 scripts/build-all.sh — AOT 는 local,home(config-server 가 떠 있어야 한다)
+PLAN=1 scripts/build-all.sh      # 다시 빌드할 앱 보기
+scripts/build-all.sh             # 그 앱만 빌드(또는 scripts/native-build.sh <앱>) — AOT 는 local,home, 성공하면 runtime/images.env 의 그 앱 태그가 바뀐다
 scripts/push.sh <앱>             # 사용자가 요청할 때만
-git add runtime docs && git commit   # versions.env 를 커밋해야 다른 PC 가 같은 태그를 쓴다(일지 함께)
+git add runtime docs && git commit   # 푸시한 뒤에 images.env·versions.env 를 커밋(일지 함께) — 먼저 커밋하면 다른 PC 가 없는 태그를 받으려 한다
 ```
-- 무엇을 다시 빌드할지: PC1 백엔드·PC2 프론트 세션이 보내온 변경 + `git diff --stat <이전 BACKEND_SHA>..<새 SHA>`. `libraries/`·`build-logic/`·`gradle/` 가 바뀌면 전 앱, 아니면 바뀐 서비스만.
-- **태그**: 지금 태그는 `<백엔드 sha7>-c<config sha7>` 뿐이다. 백엔드·config 가 그대로인데 config-home·패치만 바꿔 다시 빌드하면 같은 태그가 되고 `push.sh` 는 건너뛴다(덮어쓰지 않는 것이 맞다). 그런 재빌드를 올리려면 태그에 pmart-native 커밋을 넣는 변경이 필요하다(결정 대기).
+- 무엇을 다시 빌드할지: `PLAN=1 scripts/build-all.sh` 가 앱마다 판단한다(`scripts/common.sh` `needs_build`). PC1 백엔드·PC2 프론트 세션이 보내온 변경과 맞는지 본다.
+- **태그는 앱마다**(`runtime/images.env`, 2026-11-28 사용자 결정 "B"). 새 태그 = `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`(JVM `-jvm`). 다시 빌드한 앱만 새 태그, 나머지는 예전 태그 그대로 — 백엔드가 서비스 하나만 바꾸면 그 서비스만 빌드한다. 같은 태그는 덮어쓰지 않는다(`push.sh` 는 건너뛴다).
+- 처음 48개는 옛 형식 태그(`423e19f-cc55aaa9`, 빌드 입력을 모름)라 **PC 6 첫 빌드는 모두 다시 빌드**한다(home 프로필로 AOT 를 다시 하는 것이기도 하다).
+- 확인(2026-11-28 PC 1, 빌드 없이 판단만): 백엔드 `f9f457f..cf1a1f8`(ai-assistant·approval·gateway·customer-assistant 변경 + 새 이벤트 계약 `ApplicationReceiptRecorded`)에서 47개 중 13개만 다시 빌드 — 그 이벤트를 쓰는 서비스(center-master·product·pricing 등) 포함.
 - 받은 변경 알림·빌드 결과(시간·최대 메모리·실패)는 일지에 적는다.
 
 ## 7. 다음

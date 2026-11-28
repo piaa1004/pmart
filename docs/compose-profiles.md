@@ -105,7 +105,7 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 | 설정 | pmart-config 를 고정 커밋으로 받아 config-server(native 파일 저장소)에 마운트. `home` 프로필 파일은 만들지 않는다 | 위와 같음. 외부 키는 실행 때 환경변수로만 |
 | 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
 | 빌드 소스 | Docker 볼륨 안 **복사본**(`git remote` 삭제) + `patches/` | 원본 무수정, LAN `build/jib-image.digest` 를 건드리지 않음 |
-| 올리기 | PC 1 Docker Hub 계정 `heeji4445`, 저장소 **`pmart-native-<service>`**, 태그 **`<백엔드 sha7>-c<pmart-config sha7>`**, `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
+| 올리기 | Docker Hub 계정 `heeji4445`(빌드 PC — 2026-11-28 부터 PC 6), 저장소 **`pmart-native-<service>`**, 태그는 **앱마다 `runtime/images.env`**(2026-11-28 — `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`, 처음 48개는 `<백엔드 sha7>-c<config sha7>`), `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
 | OR-Tools 2개 | mfc-capacity·delivery-dispatch 는 JVM. **같은 고정 커밋으로 Jib 이미지를 만들어 `pmart-native-<service>:<같은 태그>` 로** 둔다(라벨 `pmart.runtime=jvm`). Jib 이 붙인 LAN 이름 `pmart-<service>` 는 지운다 | ADR-0053. LAN 이미지는 다른 커밋일 수 있어 설정 짝이 어긋난다. check 는 11-10 ADR 전이라 Native 로 빌드했다 — 되돌린다 |
 | 컨테이너 | 빌드할 때 사용자가 컨테이너를 내린다(사용자 2026-11-27). Claude 는 묻지 않고 내리지 않는다 | 빌드 메모리 확보 |
 

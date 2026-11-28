@@ -1,6 +1,6 @@
 #!/bin/bash
 # docker compose 래퍼. 사용: COMPOSE_PROFILES=checkout ./up.sh up -d   (compose 인자를 그대로 넘긴다)
-# - versions.env(고정 버전)의 IMAGE_REGISTRY·IMAGE_TAG 로 이미지를 고른다
+# - 이미지 태그는 앱마다 images.env(gen-apps.sh 가 apps.yml 에), 설정 커밋은 versions.env
 # - 외부 키는 runtime/.env(Git 제외, .env.example 참고) 또는 SECRETS_DIR(키 파일 폴더)에서 읽어 이 프로세스 환경변수로만 넘긴다(화면·파일에 남기지 않음)
 set -eu
 cd "$(dirname "$0")"
@@ -8,7 +8,9 @@ cd "$(dirname "$0")"
 set -a; . ./versions.env; set +a
 export IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
 [ -d pmart-config ] || { echo "pmart-config 없음 — ./fetch-config.sh 먼저"; exit 1; }
-[ -f apps.yml ] && [ apps.yml -nt profiles.txt ] && [ apps.yml -nt versions.env ] || ./gen-apps.sh
+[ -f apps.yml ] && [ apps.yml -nt profiles.txt ] && [ apps.yml -nt versions.env ] && [ apps.yml -nt images.env ] || ./gen-apps.sh || exit 1
+# 이미지 태그는 앱마다 images.env — config-server 는 infra.yml 에 있어 여기서 넘긴다
+export CONFIG_SERVER_TAG="$(awk -F= '$1=="config-server"{print $2}' images.env)"
 if [ -n "${SECRETS_DIR:-}" ]; then   # 키 파일 폴더(예: LAN 빌드 PC 의 deploy/lan/.secrets) — 값 끝의 CR/LF 제거
   rd() { [ -f "$SECRETS_DIR/$1" ] && tr -d '\r\n' < "$SECRETS_DIR/$1" || true; }
   export PMART_TOSS_SECRET_KEY="$(rd toss-secret-key)" PMART_TOSS_CLIENT_KEY="$(rd toss-client-key)" PMART_KAKAO_REST_API_KEY="$(rd kakao-rest-api-key)"

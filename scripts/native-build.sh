@@ -1,5 +1,5 @@
 #!/bin/bash
-# 사용: scripts/native-build.sh <app> — GraalVM 25 → 이미지 $(image <app>) (로컬만, 푸시는 push.sh)
+# 사용: scripts/native-build.sh <app> — GraalVM 25 → 이미지 pmart-native-<app>:$(build_tag <app>) (로컬만, 푸시는 push.sh). 성공하면 runtime/images.env 의 그 앱 태그를 바꾼다
 # 링크: 기본 musl 완전 정적 → scratch(check 검증 방식, 2026-11-27 결정). 정적이 안 되는 앱만
 #       scripts/native-args/<app>.dynamic 을 두거나 LINK=dynamic 으로 glibc 동적 → Distroless cc(기획 §4).
 # 실행 이미지는 결과 실행 파일을 보고 고른다(NEEDED 없음 = 정적 = scratch).
@@ -16,6 +16,7 @@ EXTRA="$(cat "$W/scripts/native-args/$APP.args" 2>/dev/null || true)"; PRE=""
 [ "$LINK" = static ] && { EXTRA="--static --libc=musl $EXTRA"; PRE='PATH=$MUSL_BIN:$PATH '; }
 # 앱별 추가 Native 설정(AOT 가 못 잡는 리플렉션·프록시 등): native-config/<app>/reachability-metadata.json — 백엔드는 고치지 않는다
 [ -d "$W/native-config/$APP" ] && EXTRA="$EXTRA -H:ConfigurationFileDirectories=/native-config/$APP"
+TAG=$(build_tag $APP); IMG=$(image $APP $TAG)
 NET=""; [ "$APP" != config-server ] && NET="--network container:$NETNS"
 S=$(date +%s)
 docker run --rm --name pmh-build-$APP $NET --memory=$MEM --memory-swap=$MEM \
@@ -38,10 +39,11 @@ docker run --rm -v $VOL_WORK:/work -v "$(winpath "$OUT"):/out" $BUILDER -c '
   printf "%s\n%s\n" "$glibc" GLIBC_2.36 | sort -CV || { echo "glibc 판이 debian12(2.36)보다 높다: $glibc" >&2; exit 6; }
   cp "$B" /out/ && chmod 755 /out/'"$APP" >> "$LOG" 2>&1 || { echo "$(date '+%F %T') native $APP FAIL 라이브러리 검사 (logs/$(basename "$LOG"))" | tee -a "$W/logs/summary.txt"; exit 3; }
 BASE=$(cat "$OUT/.base"); rm -f "$OUT/.base"
-docker build -q -t "$(image $APP)" --build-arg APP=$APP \
+docker build -q -t "$IMG" --build-arg APP=$APP \
   --label org.opencontainers.image.title=$APP --label org.opencontainers.image.revision=$BACKEND_SHA \
-  --label pmart.config.revision=$CONFIG_SHA --label pmart.runtime=native --label pmart.native.base=$BASE \
+  --label pmart.config.revision=$CONFIG_SHA --label pmart.runtime=native --label pmart.native.base=$BASE --label pmart.native.inputs=${TAG##*-n} \
   -f "$(winpath "$W/runtime/Dockerfile.$BASE")" "$(winpath "$OUT")" >/dev/null || exit 4
 SZ=$(stat -c %s "$OUT/$APP"); rm -rf "$OUT"
 RSS=$(grep -oE 'Peak RSS: [0-9.]+GB' "$LOG" | tail -1)
-echo "$(date '+%F %T') native $APP OK ${T}s $LINK→$BASE binary=$((SZ/1048576))MB $RSS" | tee -a "$W/logs/summary.txt"
+set_tag $APP $TAG
+echo "$(date '+%F %T') native $APP OK ${T}s $LINK→$BASE binary=$((SZ/1048576))MB $RSS tag=$TAG" | tee -a "$W/logs/summary.txt"

@@ -4,14 +4,16 @@
 # 실수로 LAN 저장소에 올리지 않기 위해서다.
 . "$(dirname "$0")/common.sh"; need_versions
 APP=${1:?앱 이름}; DIR=$(appdir $APP); mkdir -p "$W/logs" "$W/out"; LOG="$W/logs/$APP.jvm.log"
-LOCAL=pmh-jvm/pmart-$APP:$IMAGE_TAG
+TAG=$(build_tag $APP); IMG=$(image $APP $TAG)
+LOCAL=pmh-jvm/pmart-$APP:$TAG
 docker run --rm --name pmh-jvm-$APP -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gradle -w /work/pmart-backend-orig $BUILDER \
-  -c "bash ./gradlew --no-daemon --console=plain --no-configuration-cache --no-parallel -Dorg.gradle.jvmargs='-Xmx2g -XX:MaxMetaspaceSize=768m' $(gpath $APP):jibBuildTar -PcontainerRegistry=pmh-jvm -PimageTag=$IMAGE_TAG -PgitRevision=$BACKEND_SHA" > "$LOG" 2>&1
+  -c "bash ./gradlew --no-daemon --console=plain --no-configuration-cache --no-parallel -Dorg.gradle.jvmargs='-Xmx2g -XX:MaxMetaspaceSize=768m' $(gpath $APP):jibBuildTar -PcontainerRegistry=pmh-jvm -PimageTag=$TAG -PgitRevision=$BACKEND_SHA" > "$LOG" 2>&1
 RC=$?; [ $RC -ne 0 ] && { echo "$(date '+%F %T') jvm $APP FAIL (logs/$(basename "$LOG"))" | tee -a "$W/logs/summary.txt"; exit $RC; }
 OUT="$W/out/jvm-$APP"; rm -rf "$OUT"; mkdir -p "$OUT"
 docker run --rm -v $VOL_WORK:/work -v "$(winpath "$OUT"):/o" --entrypoint sh alpine/git -c "cp /work/pmart-backend-orig/$DIR/build/jib-image.tar /o/" || exit 3
 docker load -q -i "$OUT/jib-image.tar" >/dev/null && rm -rf "$OUT"
 # 라벨은 Jib 이 넣은 revision 을 쓰고, 집 환경 표시만 덧붙인다
-printf 'FROM %s\nLABEL pmart.config.revision=%s pmart.runtime=jvm\n' "$LOCAL" "$CONFIG_SHA" | docker build -q -t "$(image $APP)" - >/dev/null || exit 4
+printf 'FROM %s\nLABEL pmart.config.revision=%s pmart.runtime=jvm\n' "$LOCAL" "$CONFIG_SHA" | docker build -q -t "$IMG" - >/dev/null || exit 4
 docker rmi "$LOCAL" >/dev/null
-echo "$(date '+%F %T') jvm $APP OK" | tee -a "$W/logs/summary.txt"
+set_tag $APP $TAG
+echo "$(date '+%F %T') jvm $APP OK tag=$TAG" | tee -a "$W/logs/summary.txt"

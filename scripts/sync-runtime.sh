@@ -2,7 +2,7 @@
 # 빌드 PC 전용: 백엔드·pmart-config 커밋을 고정하고, 실행에 필요한 파일을 그 커밋에서 runtime/ 으로 가져온다.
 # 원본 저장소는 읽기만 한다(git rev-parse·show·ls-tree·archive). 커밋하지 않은 원본 변경은 들어가지 않는다.
 # 사용: scripts/sync-runtime.sh          (.env 의 BACKEND_DIR·BACKEND_REF·CONFIG_DIR·CONFIG_REF, 기본 HEAD)
-# 결과: runtime/versions.env(커밋해서 팀원과 같은 버전을 쓴다), runtime/init·connectors·es-indices·logstash(커밋), runtime/pmart-config(Git 제외)
+# 결과: runtime/versions.env(다음 빌드가 쓸 백엔드·config 커밋, 커밋한다 — 이미지 태그는 앱마다 runtime/images.env), runtime/init·connectors·es-indices·logstash(커밋), runtime/pmart-config(Git 제외)
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 B=${BACKEND_DIR:?".env 에 BACKEND_DIR(백엔드 clone 경로)를 적는다"}
@@ -50,7 +50,6 @@ cat > "$R/versions.env" <<EOF
 # scripts/sync-runtime.sh 가 만든다 — 직접 고치지 않는다. 팀원 PC 는 이 값으로 이미지를 받고 pmart-config 를 맞춘다.
 BACKEND_SHA=$BSHA
 CONFIG_SHA=$CSHA
-IMAGE_TAG=${BSHA:0:7}-c${CSHA:0:7}
 JVM_APPS="$JVM"
 EOF
 
@@ -60,6 +59,6 @@ git -C "$CFG" archive "$CSHA" | tar -x -C "$R/pmart-config"
 
 echo "backend $(git -C "$B" log --oneline -1 "$BSHA")"
 echo "config  $(git -C "$CFG" log --oneline -1 "$CSHA")"
-echo "tag     ${BSHA:0:7}-c${CSHA:0:7}   JVM: $JVM"
+echo "JVM: $JVM — 다시 빌드할 앱 보기: PLAN=1 scripts/build-all.sh"
 [ -n "$(git -C "$B" status --porcelain)" ] && echo "참고: 원본 백엔드에 커밋하지 않은 변경이 있다 — 고정 커밋에는 들어가지 않는다"
 [ -z "$missing" ] || echo "경고: runtime/profiles.txt 에 없는 앱:$missing"

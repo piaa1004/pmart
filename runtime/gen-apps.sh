@@ -4,6 +4,9 @@
 # - JVM 앱(versions.env 의 JVM_APPS, ADR-0053 OR-Tools): SPRING_PROFILES_ACTIVE·JAVA_TOOL_OPTIONS
 # - netns 의 extra_hosts: 모든 앱 이름 → 127.0.0.1 (설정에 서비스 이름으로 적힌 주소용)
 cd "$(dirname "$0")"; [ -f versions.env ] && . ./versions.env
+# 이미지 태그는 앱마다 images.env(2026-11-28 "B") — 다시 빌드한 앱만 새 태그
+tag() { awk -F= -v a="$1" '$1==a{print $2}' images.env; }
+for a in $(grep -vE '^\s*(#|$)' profiles.txt | awk '{print $1}'); do [ -n "$(tag $a)" ] || { echo "images.env 에 $a 태그가 없다" >&2; exit 1; }; done
 APPS=$(grep -vE '^\s*(#|$)' profiles.txt | awk '{print $1}')
 {
 echo "# 생성 파일(gen-apps.sh) — profiles.txt 를 고친다. 키는 \${변수}로만(값은 .env·up.sh)"
@@ -30,7 +33,7 @@ grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
     employee-auth-service) env+=("PMART_EMPLOYEE_AUTH_CSRF_KEY=\${PMART_EMPLOYEE_AUTH_CSRF_KEY:-pmart-local-home-employee-auth-csrf-key-32b}");;
   esac
   echo "  $app:"
-  echo "    image: \${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-$app:\${IMAGE_TAG:?versions.env}"
+  echo "    image: \${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-$app:$(tag $app)"
   echo "    network_mode: service:netns"
   # employee-auth: Keycloak 토글 — up.sh 가 COMPOSE_PROFILES 에 keycloak 이 있으면 PMART_EMPLOYEE_AUTH_PROFILES=local,keycloak 을 넘긴다
   # 모든 앱: local + home(config-home/<앱>-home.yml — LAN 기능·운영 규칙, 2026-11-28)
