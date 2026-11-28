@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>바로픽(PMart) 개인 PC 로컬 Docker Compose 작성 가이드라인 (초안)</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 9.6pt; line-height: 1.55; color: #1d1d1f; }
+  h1 { font-size: 19pt; margin: 0 0 4px; }
+  h2 { font-size: 13pt; margin: 20px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #2b5797; color: #1f3f73; page-break-after: avoid; }
+  h3 { font-size: 10.8pt; margin: 13px 0 4px; color: #1f3f73; page-break-after: avoid; }
+  p { margin: 4px 0; }
+  ul, ol { margin: 3px 0 5px; padding-left: 20px; }
+  li { margin: 1px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 5px 0 8px; font-size: 8.7pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #b9c2cf; padding: 3px 6px; vertical-align: top; text-align: left; }
+  th { background: #e8eef7; }
+  code { font-family: Consolas, "D2Coding", monospace; font-size: 8.6pt; background: #f2f4f7; padding: 0 3px; border-radius: 2px; }
+  pre { font-family: Consolas, "D2Coding", monospace; font-size: 8.2pt; background: #f5f7fa; border: 1px solid #d5dbe3; padding: 7px 9px; white-space: pre-wrap; page-break-inside: avoid; margin: 5px 0 8px; line-height: 1.4; }
+  .meta { color: #555; font-size: 9pt; margin-bottom: 10px; }
+  .box { border: 1px solid #c9d3e0; background: #f7f9fc; padding: 7px 10px; margin: 7px 0; page-break-inside: avoid; }
+  .warn { border-color: #e0b44a; background: #fff8e6; }
+  .tag { display: inline-block; font-size: 7.8pt; padding: 0 5px; border-radius: 3px; font-weight: bold; }
+  .ok { background: #dcefdc; color: #1e6b1e; }
+  .plan { background: #fde7c7; color: #8a4b00; }
+  .no { background: #f6d6d6; color: #8a1f1f; }
+  .small { font-size: 8.4pt; color: #444; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>개인 PC 로컬 Docker Compose 작성 가이드라인</h1>
+<div class="meta">바로픽(PMart) 백엔드 · 담당자별 1대 PC(localhost) 개발 환경 · <b>초안 2026-11-28</b> · 작성: 네이티브 세션(PC 6) · 근거 저장소 <code>pmart-native</code> (main <code>20e250d</code>)</div>
+
+<div class="box">
+<b>표시 규칙</b> —
+<span class="tag ok">구현·실측</span> 지금 저장소에 있고 실제로 돌려 본 것 ·
+<span class="tag plan">제안</span> 이 문서가 새로 제안하는 것(아직 구현·검증 안 함) ·
+<span class="tag no">미정</span> 사용자 결정이나 다른 세션 작업이 필요한 것.<br>
+메모리·시간 값은 별도 표시가 없으면 <b>실측</b>(PC 1·PC 6, 32GB)이고, 16GB PC 값은 <b>추정</b>이다.
+</div>
+
+<h2>1. 목적과 범위</h2>
+<ul>
+  <li>지금까지는 LAN PC 5대(<code>deploy/lan</code>)에 전체 서비스를 나눠 띄웠다. 앞으로는 <b>각 개발 담당자가 자기 PC 1대에서, 자기 업무 범위의 서비스만</b> Docker Compose 로 띄운다.</li>
+  <li>이 문서는 그 Compose 파일을 <b>어떻게 고르고·쓰고·바꿔 끼우는지</b>의 규칙이다. 바탕은 이미 동작하는 집 환경 <code>pmart-native/runtime</code>(프로젝트 이름 <code>pmart-home</code>)이다 — 새로 처음부터 만들지 않는다.</li>
+  <li>바꾸는 것은 <b>물리 배치와 실행 방식뿐</b>이다. 도메인 책임·API 계약·Outbox/Inbox·Saga 구조는 그대로 둔다.</li>
+  <li>LAN 5대 환경(<code>deploy/lan</code>)은 그대로 남는다. 로컬 환경은 LAN 서비스·LAN Config Server·Eureka·사설 CA·LAN 비밀 없이 <b>혼자 돈다</b>.</li>
+</ul>
+
+<h2>2. 전제</h2>
+<h3>2-1. PC 와 메모리 기준</h3>
+<table>
+<tr><th>담당자 PC</th><th>Docker VM 상한</th><th>Windows 여유</th><th>할 수 있는 것</th></tr>
+<tr><td><b>32GB, 기본값</b>(.wslconfig 없음)</td><td>약 16GB(PC 6 실측 15.55GiB)</td><td>약 16GB</td><td><b>기본 대상.</b> profile 두 개 + keycloak 까지 여유</td></tr>
+<tr><td>32GB, <code>memory=22GB</code></td><td>22GB(PC 6 실측 21.5GiB)</td><td>약 10GB <b>[경고]</b></td><td>Native 빌드 PC 용. 브라우저·IDE 여유가 줄어든다</td></tr>
+<tr><td><b>16GB, 기본값</b></td><td>약 8GB</td><td>약 8GB</td><td>기능 profile <b>하나씩</b>(delivery 는 빠듯 — 추정)</td></tr>
+<tr><td>16GB, <code>memory=10GB</code></td><td>10GB</td><td>약 6GB <b>[경고]</b></td><td>delivery·profile 두 개·keycloak. IDE 함께 쓰기 빠듯</td></tr>
+</table>
+<p class="small">WSL2 는 <code>.wslconfig</code> 가 없으면 PC 메모리의 50% 를 Docker VM 에 준다. 이 상한 안에 VM 커널·디스크 캐시도 들어간다. <b>Native 빌드(최대 11.6GB)는 개인 PC 에서 하지 않는다</b> — 빌드 PC(PC 6)가 한다.</p>
+
+<h3>2-2. 설치</h3>
+<table>
+<tr><th>도구</th><th>판</th><th>쓰는 곳</th></tr>
+<tr><td>Windows 11 + WSL2 + Docker Desktop</td><td>PC 6: Docker 29.8.1</td><td>전체. C: 가 작으면 Disk image location 을 D: 로</td></tr>
+<tr><td>Git for Windows(Git Bash)</td><td>—</td><td><code>runtime/*.sh</code> 는 Git Bash 에서 실행</td></tr>
+<tr><td>JDK 21</td><td>21.0.12</td><td>내가 고치는 서비스 빌드(<code>bootJar</code>·<code>jibDockerBuild</code>), 시드 <code>Seed.java</code></td></tr>
+<tr><td>Node.js</td><td>22.12 이상(PC 6: 24.22.3)</td><td>백오피스 웹·시뮬레이터</td></tr>
+<tr><td>Python 3</td><td>3.11</td><td>시드 스크립트, Keycloak 로그인 시험</td></tr>
+<tr><td>Flutter</td><td>3.47.5</td><td>고객·라이더·MFC 앱을 만질 때만</td></tr>
+</table>
+
+<h3>2-3. 절대 규칙</h3>
+<ol>
+  <li><b>서비스 간 직접 DB 접근 금지.</b> PostgreSQL 은 하나로 합쳤지만 서비스별 DB·계정·권한은 나눠 둔다.</li>
+  <li><b>비밀값은 Git 에 넣지 않는다.</b> 키는 <code>runtime/.env</code> 또는 키 파일 폴더(<code>SECRETS_DIR</code>)에만. 커밋은 <code>.env.example</code> 만. LAN 비밀(<code>deploy/lan/.secrets</code>)과 섞지 않는다.</li>
+  <li><b>이미지 저장소</b>: 받는 이미지는 <code>docker.io/heeji4445/pmart-native-&lt;서비스&gt;</code> 뿐. 개인이 만든 이미지는 <b>로컬 이름</b>(<code>pmh-dev/…</code>)으로만 두고 <b>push 하지 않는다</b>. LAN 저장소 <code>pmart-&lt;서비스&gt;</code> 에는 절대 올리지 않는다.</li>
+  <li><b>호스트 포트는 <code>127.0.0.1</code> 에만</b> 연다(같은 네트워크의 다른 PC 에서 열리지 않게).</li>
+  <li>원격 배포·LAN 환경 변경·운영 DB 변경 금지. 요청 없이 새 프레임워크·주 버전 변경 금지.</li>
+</ol>
+
+<h2>3. 현 시스템 구조 요약 <span class="tag ok">구현·실측</span></h2>
+<h3>3-1. 파일</h3>
+<table>
+<tr><th>파일(<code>pmart-native/runtime/</code>)</th><th>역할</th><th>누가 고치나</th></tr>
+<tr><td><code>infra.yml</code></td><td>netns·postgres·kafka·connect·config-server·redis·s3·ES·logstash·keycloak·ai-postgres·zipkin</td><td>공용 — 담당자 합의 후 PR</td></tr>
+<tr><td><code>profiles.txt</code></td><td><b>정본.</b> 한 줄 = <code>&lt;앱&gt; &lt;profile...&gt;</code></td><td>공용 — 묶음을 바꿀 때만 PR</td></tr>
+<tr><td><code>gen-apps.sh</code> → <code>apps.yml</code></td><td>profiles.txt 로 앱 서비스 정의를 만든다(<b>apps.yml 은 생성 파일, 직접 고치지 않음</b>)</td><td>—</td></tr>
+<tr><td><code>images.env</code> · <code>versions.env</code></td><td>앱마다 이미지 태그 / 백엔드·config 고정 커밋</td><td>빌드 PC 만</td></tr>
+<tr><td><code>up.sh</code></td><td>compose 래퍼. 키를 환경변수로만 넘기고 <code>docker compose -f infra.yml -f apps.yml</code> 실행</td><td>공용</td></tr>
+<tr><td><code>config-home/</code></td><td><code>&lt;앱&gt;-home.yml</code>(LAN 기능·운영 규칙을 집으로), 정본에 없는 <code>-local.yml</code></td><td>공용 — PR</td></tr>
+<tr><td><code>.env</code>(Git 제외)</td><td>외부 키, <code>SECRETS_DIR</code>, 힙 크기</td><td><b>개인</b></td></tr>
+<tr><td><code>check-apps.sh</code> · <code>measure-profiles.sh</code></td><td>앱 상태·재시작·헬스 / 콜드 스타트·메모리(cgroup anon)</td><td>—</td></tr>
+</table>
+
+<h3>3-2. 네트워크 — netns 공유</h3>
+<ul>
+  <li>모든 컨테이너가 <code>network_mode: service:netns</code> 로 <b>한 네트워크(같은 localhost)</b>를 쓴다. 그래서 pmart-config 의 <code>local</code> 프로필 주소(<code>localhost:&lt;포트&gt;</code>)가 <b>고치지 않고</b> 그대로 동작한다.</li>
+  <li>설정에 서비스 이름으로 적힌 주소(예 <code>http://mfc-inventory-service:8301</code>)는 <code>gen-apps.sh</code> 가 netns 의 <code>extra_hosts</code> 로 <code>127.0.0.1</code> 에 묶는다.</li>
+  <li>모든 앱은 Spring 프로필 <b><code>local,home</code></b> 으로 뜨고 설정은 config-server(8888, pmart-config 고정 커밋 + <code>config-home/</code>)에서 받는다.</li>
+</ul>
+
+<h3>3-3. 포트</h3>
+<table>
+<tr><th>호스트(127.0.0.1)</th><th>netns 안</th><th>무엇</th></tr>
+<tr><td><b>18080</b></td><td>8080</td><td>api-gateway — 웹·앱·시뮬레이터가 부르는 곳</td></tr>
+<tr><td><b>18180</b></td><td>8180</td><td>Keycloak(profile <code>keycloak</code> 일 때만). 관리 화면 <code>/admin</code></td></tr>
+<tr><td><b>19411</b></td><td>9411</td><td>zipkin(profile <code>observability</code>)</td></tr>
+<tr><td>(열지 않음)</td><td>15432 / 15433</td><td>postgres(공용) / ai-postgres(pgvector)</td></tr>
+<tr><td>(열지 않음)</td><td>19092(앱용) · 9092(EXTERNAL) · 9093</td><td>kafka KRaft 1노드</td></tr>
+<tr><td>(열지 않음)</td><td>8083 · 8888 · 6379 · 8333 · 9200</td><td>debezium connect · config-server · redis · s3(SeaweedFS) · elasticsearch</td></tr>
+</table>
+<p class="small">서비스 포트(netns 안, pmart-config <code>-local.yml</code> 정본): product 8101 · product-content 8102 · customer 8103 · cart 8104 · search 8105 · storefront 8106 · pricing 8107 · review 8108 · promotion 8109 · order 8201 · order-orchestration 8202 · fulfillment-routing 8203 · claim 8204 · payment 8205 · mfc-inventory 8301 · mfc-fulfillment 8302 · mfc-capacity 8303 · mfc-location 8304 · mfc-quality 8305 · mfc-inbound 8306 · delivery-serviceability 8401 · delivery-capacity 8402 · rider 8403 · delivery-dispatch 8404 · delivery-execution 8405 · delivery-tracking 8406 · auth 8501 · notification 8502 · audit 8503 · backoffice-bff 8504 · approval 8505 · case 8506 · center-master 8507 · ai-assistant 8508 · customer-assistant 8509 · rider-auth 8510 · employee-auth 8511 · hr 8512 · cdc-inventory 8601 · cdc-location 8602 · cdc-outbound 8603 · cdc-quality 8604 · cdc-inbound 8605 · transport-planning 8701 · transport-execution 8702 · fleet 8703.</p>
+
+<h3>3-4. 이미지</h3>
+<ul>
+  <li>Native 46개(musl 정적 + scratch) + JVM 2개(OR-Tools: mfc-capacity·delivery-dispatch, ADR-0053). Native 앱 1개 메모리 84~137MiB, 시작 2~4초. JVM 앱 400~450MiB, 15초 안팎.</li>
+  <li>eureka-server(Native 미지원)·mail-provisioner(LAN 메일 서버 전용)는 로컬에서 띄우지 않는다.</li>
+</ul>
+
+<h2 class="pb">4. 담당 업무 → profile 고르기 <span class="tag ok">구현·실측</span></h2>
+<p>공통(항상 뜸): netns · postgres · kafka · connect + 커넥터 등록 · config-server · auth-service. 여러 profile 을 함께 켜도 겹치는 서비스는 <b>한 번만</b> 뜬다(<code>COMPOSE_PROFILES=checkout,search</code>).</p>
+<table>
+<tr><th>담당 업무</th><th>profile</th><th>뜨는 서비스(정본 <code>profiles.txt</code>)</th><th>추가 인프라</th><th>합계 anon(실측)</th></tr>
+<tr><td>상품·가격·센터 등록, 승인(기준 정보)</td><td><code>setup</code></td><td>approval, backoffice-bff, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory, mfc-inbound, cdc-inventory</td><td>s3</td><td>3.1GiB</td></tr>
+<tr><td>고객 쇼핑(회원·주소·탐색·장바구니·리뷰)</td><td><code>shop</code></td><td>api-gateway, customer, cart, review, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory</td><td>redis, s3</td><td>3.0GiB</td></tr>
+<tr><td>주문·결제 사가·취소·환불</td><td><code>checkout</code></td><td>shop + order, order-orchestration, payment, claim, audit, notification, fulfillment-routing, mfc-fulfillment, mfc-capacity(JVM), delivery-capacity</td><td>redis, s3</td><td>4.5GiB</td></tr>
+<tr><td>배송·라이더(배차→픽업→전달)</td><td><code>delivery</code></td><td>checkout + rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking</td><td>redis, s3</td><td>5.6GiB</td></tr>
+<tr><td>MFC 운영(작업·입고·위치·품질)</td><td><code>mfc</code></td><td>api-gateway, employee-auth, hr, center-master, mfc-inventory, mfc-fulfillment, mfc-capacity(JVM), mfc-inbound, mfc-location, mfc-quality, cdc-inventory</td><td>redis, s3</td><td>3.2GiB(PC 6: 3.05GiB)</td></tr>
+<tr><td>CDC·운송(TMS)</td><td><code>cdc</code></td><td>api-gateway, employee-auth, hr, center-master, cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution</td><td>redis</td><td>2.9GiB</td></tr>
+<tr><td>백오피스·승인·CS·감사</td><td><code>backoffice</code></td><td>api-gateway, employee-auth, hr, center-master, backoffice-bff, approval, case, audit</td><td>redis, s3</td><td>2.9GiB</td></tr>
+<tr><td>검색 색인·조회</td><td><code>search</code></td><td>product, product-content, search</td><td>elasticsearch, logstash, s3</td><td>3.7GiB</td></tr>
+<tr><td>운영자·고객 AI 상담(RAG)</td><td><code>ai</code></td><td>ai-assistant, customer-assistant, employee-auth</td><td>ai-postgres(pgvector)</td><td>2.2GiB</td></tr>
+<tr><td>(토글) 브라우저 직원 로그인</td><td><code>keycloak</code></td><td>Keycloak 26.8.1 — 직원 profile 에 더한다(예 <code>mfc,keycloak</code>)</td><td>—</td><td>+0.5GiB</td></tr>
+<tr><td>(토글) 분산 추적</td><td><code>observability</code></td><td>zipkin</td><td>—</td><td>—</td></tr>
+</table>
+<ul class="small">
+  <li>묶음 기준은 <b>동기 호출(REST)</b> 대상이다. 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 <code>ShipmentReady</code>·<code>PackageHandedOver</code>)은 시나리오마다 백엔드 <code>docs/architecture/events.md</code> 로 확인한다.</li>
+  <li>profile 9개 모두 콜드 스타트로 앱 전부 UP·재시작 0 을 확인했다(헬스까지). <b>업무 흐름(주문 등)이 묶음 안에서 끝나는지는 아직 시험하지 않았다.</b> <code>all</code>(앱 47개)은 띄워 보지 않았다.</li>
+  <li>직원 토큰은 기본으로 employee-auth <code>local</code> 의 <code>dev-tokens</code> 로 받는다.</li>
+</ul>
+
+<h2>5. Compose 작성 규칙</h2>
+<h3>R1. 공용 파일은 고치지 않고, 개인 변경은 override 파일 하나에 <span class="tag plan">제안</span></h3>
+<ul>
+  <li><code>infra.yml</code>·<code>profiles.txt</code>·<code>config-home/</code> 은 <b>공용</b>이다. 개인 PC 에서 바꿔 쓰지 않는다. 묶음이 모자라면 PR 로 고친다(아래 R9).</li>
+  <li>개인 변경(내가 고치는 서비스를 JVM 으로, 디버그 포트, 힙 등)은 <b><code>runtime/compose.dev.yml</code></b>(Git 제외) 한 파일에만 쓴다. Compose 는 같은 서비스 이름을 다시 적으면 값을 덮어쓴다(<code>image</code>·<code>command</code> 는 교체, <code>ports</code>·<code>volumes</code> 는 합침).</li>
+  <li>지금 <code>up.sh</code> 는 <code>-f infra.yml -f apps.yml</code> 만 읽는다 → <b><code>compose.dev.yml</code> 이 있으면 세 번째 <code>-f</code> 로 붙이도록 <code>up.sh</code> 를 고쳐야 한다</b>(미구현). <code>.gitignore</code> 에도 추가.</li>
+</ul>
+<h3>R2. 프로젝트 이름은 <code>pmart-home</code> 고정</h3>
+<p>이름이 다르면 볼륨이 따로 생긴다(옛 <code>pmart-native_*</code> 볼륨이 그렇게 남았었다). 한 PC 에 스택은 하나만.</p>
+<h3>R3. 네트워크·포트</h3>
+<ul>
+  <li>새 서비스·도구 컨테이너도 <b><code>network_mode: service:netns</code></b>. 독자 네트워크·Docker DNS 를 쓰지 않는다.</li>
+  <li>포트는 <b>netns 에만</b> <code>ports:</code> 로 연다. 다른 서비스에 <code>ports:</code> 를 두면 netns 를 쓰는 컨테이너라 오류가 난다.</li>
+  <li>형식은 <code>"127.0.0.1:1xxxx:&lt;내부 포트&gt;"</code>. 호스트 쪽은 <b>1xxxx</b> 로 해서 개발자가 호스트에서 돌리는 다른 것(8080 등)과 겹치지 않게 한다.</li>
+</ul>
+<h3>R4. 이미지 이름</h3>
+<ul>
+  <li>받는 이미지: <code>${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-&lt;앱&gt;:&lt;images.env 태그&gt;</code>. <code>latest</code> 없음.</li>
+  <li>개인이 만든 이미지: <code>pmh-dev/pmart-&lt;앱&gt;:dev</code> 처럼 <b>레지스트리 없는 로컬 이름</b>. <code>docker push</code> 금지.</li>
+</ul>
+<h3>R5. 설정·비밀</h3>
+<ul>
+  <li>서비스 주소·포트는 <b>pmart-config(config-server)</b> 에서 읽는다. Compose 에 주소를 하드코딩해 설정을 덮지 않는다(정말 필요하면 <code>config-home/&lt;앱&gt;-home.yml</code> 로 PR).</li>
+  <li>Spring 프로필은 <code>local,home</code>(Keycloak 을 켜면 employee-auth 만 <code>local,home,keycloak</code>).</li>
+  <li>비밀은 <code>environment:</code> 에 <b><code>${변수:-}</code> 로만</b> 적고 값은 <code>.env</code>/<code>SECRETS_DIR</code>. 키가 비면 그 기능만 꺼진다(결제는 기본 자동 승인 <code>test-auto</code>).</li>
+</ul>
+<h3>R6. DB</h3>
+<ul>
+  <li>공용 postgres(15432) 안에 <b>서비스마다 DB·계정</b>. 새 DB 가 필요하면 <code>runtime/init/init-db-home.sql</code> 에 추가(PR). 이미 만든 볼륨에는 그 SQL 을 psql 로 한 번 실행.</li>
+  <li>다른 서비스의 DB 에 접속하는 설정·스크립트를 만들지 않는다. 데이터는 API·이벤트로.</li>
+</ul>
+<h3>R7. 기동 순서</h3>
+<p>앱은 <code>depends_on: { config-server: service_started, postgres: service_healthy, kafka: service_healthy }</code> + <code>restart: on-failure:5</code>. 이게 없으면 Flyway 가 postgres 준비 전에 실패해 재시작 5번을 다 써 버린다(실제로 겪음).</p>
+<h3>R8. 메모리</h3>
+<ul>
+  <li>힙: Native <code>APP_XMX</code> 기본 256m, JVM <code>JVM_XMX</code> 512m, Kafka·Connect 768m, ES 512m(<code>.env</code> 로 조정).</li>
+  <li>메모리를 늘리는 변경(인프라 추가, 힙 상한 올림, profile 에 앱 추가)은 <b>Docker 8GB(16GB PC)에서도 기능 profile 하나가 들어가는지</b> <code>measure-profiles.sh</code> 로 재고 PR 에 적는다.</li>
+</ul>
+<h3>R9. profile 을 바꾸려면</h3>
+<ol>
+  <li><code>profiles.txt</code> 의 그 앱 줄에 profile 이름을 더한다(새 profile 이면 <code>infra.yml</code> 인프라의 <code>profiles:</code> 에도).</li>
+  <li><code>./up.sh config --services</code> 로 무엇이 뜨는지 본다 → <code>measure-profiles.sh &lt;profile&gt;</code> 로 UP·메모리 확인.</li>
+  <li>근거(어떤 동기 호출 때문인지)와 실측값을 PR 에 적는다.</li>
+</ol>
+
+<h2 class="pb">6. 내가 고치는 서비스만 바꿔 끼우기</h2>
+<p>원칙(기획 §11): <b>고치지 않는 서비스는 Native 이미지</b>, <b>고치는 서비스만 JVM</b> 으로 띄운다. 고친 결과를 Native 로 확인하는 것은 빌드 PC(PC 6)에 요청한다.</p>
+
+<h3>방법 A(권장) — 소스로 만든 JAR 를 netns 안 JVM 컨테이너로 <span class="tag plan">제안</span></h3>
+<p>같은 이름의 서비스를 override 로 덮는다. 같은 localhost 안에 들어가므로 다른 서비스는 아무것도 바꾸지 않아도 이 서비스를 그대로 부르고, 이 서비스도 다른 서비스·DB·Kafka 를 <code>local</code> 설정 그대로 부른다.</p>
+<pre># 1) 백엔드에서 JAR 만들기(호스트, JDK 21)
+./gradlew :services:order-service:bootJar
+
+# 2) runtime/compose.dev.yml (개인 파일, Git 제외) — 예: order-service
+services:
+  netns:
+    ports: ["127.0.0.1:15005:5005"]            # IDE 원격 디버그(Attach, localhost:15005)
+  order-service:
+    image: eclipse-temurin:21-jdk               # 백엔드 Jib 베이스와 같은 계열(ADR-0028)
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        exec java -Xmx${JVM_XMX:-512m}
+        -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+        -jar $$(ls /app/*.jar | grep -v plain | head -1)
+        --spring.profiles.active=local,home
+    volumes: ["${BACKEND_DIR}/services/order-service/build/libs:/app:ro"]
+
+# 3) 그 서비스만 다시 띄우기
+COMPOSE_PROFILES=checkout ./up.sh up -d order-service
+#    코드를 고친 뒤: bootJar → 같은 명령으로 재시작(docker compose restart order-service)</pre>
+<ul class="small">
+  <li><code>${BACKEND_DIR}</code> 는 compose 가 채운다 → <code>runtime/.env</code> 에 <code>BACKEND_DIR=D:/development/pmart-project/pmart-backend</code> 처럼 적는다(슬래시 경로).</li>
+  <li>디버그 포트는 서비스마다 다르게(15005, 15006 …). 디버거를 붙이지 않으면 jdwp 줄은 빼도 된다.</li>
+  <li>JVM 은 Native 보다 메모리가 3~4배(400~450MiB) — 고치는 서비스 1~2개까지만 JVM 으로.</li>
+  <li>JVM 에서는 <code>@RefreshScope</code>·AOT 조건 Bean 이 원래대로 동작한다(Native 이미지는 빌드 때 굳음). Native 에서만 나는 문제는 방법 A 로 재현되지 않는다 → 마지막에 Native 로 확인(아래).</li>
+  <li>이미지로 굳히고 싶으면 백엔드 Jib: <code>./gradlew :services:order-service:jibDockerBuild -PcontainerRegistry=pmh-dev -PimageTag=dev</code> → <code>image: pmh-dev/pmart-order-service:dev</code>(push 금지, R4).</li>
+</ul>
+
+<h3>방법 B — IDE 에서 호스트로 직접 실행(bootRun) <span class="tag no">미정 · 권장하지 않음</span></h3>
+<ul>
+  <li>호스트 프로세스는 netns 안 localhost 에 들어갈 수 없다. 이 서비스가 쓰는 postgres(15432)·kafka(9092 EXTERNAL)·config-server(8888)·부르는 서비스 포트를 모두 <code>127.0.0.1</code> 로 열어야 하고,</li>
+  <li><b>반대로 다른 서비스가 이 서비스를 부르는 주소</b>(<code>localhost:8201</code>)는 컨테이너 안을 가리키므로 호스트에 닿지 않는다 → 호출받는 서비스는 이 방법으로 바꿀 수 없다.</li>
+  <li>그래서 "아무도 부르지 않는 끝 서비스"에서만 된다. 필요하면 열 포트 목록을 profile 별로 정해야 한다(사용자 결정).</li>
+</ul>
+
+<h3>고친 서비스를 Native 로 확인할 때</h3>
+<ol>
+  <li>백엔드에 커밋·push(개인 브랜치). 빌드 PC(PC 6) 세션에 서비스 이름·커밋을 알린다.</li>
+  <li>PC 6 이 <code>sync-runtime.sh</code> → <code>setup-workspace.sh</code> → <code>native-build.sh &lt;앱&gt;</code>(AOT <code>local,home</code>, 앱당 약 4~5분·최대 11.6GB) → 사용자 요청 시 <code>push.sh</code>.</li>
+  <li>담당자는 <code>git pull</code>(새 <code>images.env</code> 태그) → <code>compose.dev.yml</code> 에서 그 서비스 덮어쓰기를 지우고 → <code>./up.sh up -d</code>.</li>
+</ol>
+<div class="box warn small">Native 에서 자주 나는 것(실측): ① 리소스 파일 누락(예 게이트웨이 <code>user-type-allowlist.txt</code>) ② Spring 이 실행 중 만드는 JDK 프록시(<code>HttpServletRequest</code> 생성자 주입) ③ <code>@Transactional</code> 클래스를 <code>@Lazy</code> 로 또 주입 ④ 빌드 때 굳는 <code>@ConditionalOn…</code> Bean(설정만 바꿔서는 안 켜짐 → 다시 빌드). 새로 이런 코드를 쓰면 PR 에 적어 빌드 PC 가 미리 알게 한다.</div>
+
+<h2>7. 프론트·앱·시뮬레이터 연결</h2>
+<table>
+<tr><th>클라이언트</th><th>로컬 주소</th><th>상태</th></tr>
+<tr><td>백오피스 웹 5개(<code>web/*</code>, 5173~5177)</td><td><code>PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/&lt;앱&gt;</code></td><td><span class="tag no">미정</span> PC1 프론트가 local 프록시를 <code>PMART_GATEWAY</code> 로 받게 고치는 중(커밋 대기). 지금은 8080 고정</td></tr>
+<tr><td>Flutter 앱(고객·라이더·MFC)</td><td><code>--dart-define=PMART_API_BASE_URL=http://10.0.2.2:18080/api/v1</code>(에뮬레이터)</td><td>소셜 로그인은 서명 키 지문·콘솔 등록에 따른다. 라이더 앱 http 평문 설정 확인 필요</td></tr>
+<tr><td>mfc·cdc·rider 시뮬레이터</td><td><code>PMART_GATEWAY=http://localhost:18080</code>, <code>PMART_KEYCLOAK=http://localhost:18180</code> 등</td><td><b>기본값이 LAN 주소</b> — 환경변수 없이 띄우면 LAN 서비스를 부른다. 서비스 직접 호출(8501·8511·8601~8603)용 호스트 포트는 <span class="tag no">미정</span></td></tr>
+</table>
+
+<h2>8. 담당자 체크리스트</h2>
+<ol>
+  <li><code>git pull</code>(pmart-native) → <code>runtime/fetch-config.sh</code>(고정 config 받기) → <code>cp .env.example .env</code>(키는 있는 것만, <code>SECRETS_DIR=</code> 가능).</li>
+  <li><code>docker login</code>(익명 pull 횟수 제한 피하기 — 읽기 권한이면 충분).</li>
+  <li>남은 실메모리 확인: <code>powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)"</code> — 4GB 아래면 미룬다.</li>
+  <li><code>COMPOSE_PROFILES=&lt;내 profile&gt; ./up.sh up -d</code> → <code>./check-apps.sh</code> 로 모두 <code>UP</code>·재시작 0.</li>
+  <li><code>docker port pmart-home-netns-1</code> → 모두 <code>127.0.0.1:</code> 인지.</li>
+  <li><code>git status</code> 에 <code>.env</code>·<code>compose.dev.yml</code>·키 파일이 보이지 않는지.</li>
+  <li>끝나면 <code>./up.sh down</code>(볼륨은 남는다 — 데이터 초기화가 필요할 때만 <code>down -v</code>).</li>
+</ol>
+
+<h2>9. 문제 해결(겪은 것)</h2>
+<table>
+<tr><th>증상</th><th>원인·해결</th></tr>
+<tr><td><code>NoSuchMethodException ... isFlywaySpecificVersionOf</code></td><td>Native 에서 Flyway 가 진짜 DB 오류를 가린다 → <b>postgres 로그의 <code>FATAL</code></b> 을 먼저 본다(DB·계정 누락 등)</td></tr>
+<tr><td>앱이 재시작 5번 뒤 멈춤</td><td>postgres·kafka 준비 전 기동 → R7 의 <code>depends_on</code> 확인</td></tr>
+<tr><td>키를 넣었는데 기능이 꺼져 있음</td><td><code>SECRETS_DIR</code> 를 <code>runtime/.env</code> 에 적었는지(2026-11-28 <code>up.sh</code> 가 읽게 고침) · 파일 이름이 LAN <code>.secrets</code> 와 같은지 · Bean 조건이면 다시 빌드 필요</td></tr>
+<tr><td>sh 스크립트가 컨테이너 안에서 실패</td><td>CRLF 줄끝(Windows 에서 고친 파일) → LF 로</td></tr>
+<tr><td><code>docker login</code> 이 "non-TTY" 오류</td><td>Claude 세션의 <code>!</code> 명령은 입력을 못 받는다 → 따로 연 PowerShell 창에서</td></tr>
+<tr><td>디스크가 모자람</td><td><code>docker image prune</code>·<code>builder prune</code> 뒤 Docker Desktop 종료 → <code>wsl --shutdown</code> → 관리자 diskpart <code>compact vdisk</code>(PC 6: 91.6→23.4GB). 압축 중 Docker Desktop 이 다시 켜지면 "파일 사용 중"</td></tr>
+</table>
+
+<h2>10. 아직 안 된 것 · 결정 필요</h2>
+<ul>
+  <li><span class="tag plan">제안</span> <code>compose.dev.yml</code> 을 <code>up.sh</code> 가 읽게(R1), 방법 A 예시를 실제 서비스 하나로 검증.</li>
+  <li><span class="tag no">미정</span> 시뮬레이터·스크립트용 서비스 직접 포트(auth 18501·rider-auth 18510·employee-auth 18511·cdc 18601~18603) 열기.</li>
+  <li><span class="tag no">미정</span> 시드·집 Keycloak 시험 직원·집 비밀 폴더(<code>docs/home-operation.md</code> §2, 초안). <code>setup</code> profile 에 api-gateway·employee-auth 를 넣을지(시드가 게이트웨이를 부른다).</li>
+  <li><span class="tag no">미정</span> 다시 빌드해야 켜지는 기능: 시험 고객 토큰(auth), <code>dev-token-exchange</code>(employee-auth), 사진 S3 4곳 — 첫 PC 6 빌드에서.</li>
+  <li>16GB PC 실측 없음(이 문서의 16GB 값은 추정). 업무 흐름(시드→로그인→주문→MFC→배송) 시험 전.</li>
+  <li>쌓인 백엔드 변경(빌드 전): customer-assistant 가 처음으로 Kafka 사용(ADR-0094) — <code>ai</code> profile 확인 필요.</li>
+</ul>
+
+<p class="small" style="margin-top:14px;border-top:1px solid #ccd;padding-top:5px">근거: <code>pmart-native</code> — <code>runtime/infra.yml</code>·<code>profiles.txt</code>·<code>gen-apps.sh</code>·<code>up.sh</code>, <code>docs/compose-profiles.md</code>(실측 §0·묶음 §3), <code>docs/pmart-home-native.md</code> §11, <code>docs/home-operation.md</code>, <code>docs/pc6-setup.md</code>, <code>docs/worklog/2026-11-28.md</code>(PC 6 실측). 서비스 포트는 pmart-config <code>c55aaa9</code> 의 <code>-local.yml</code>. 백엔드 Jib 설정 <code>build-logic/.../pmart.container-image.gradle.kts</code>(ADR-0028).</p>
+</body>
+</html>
