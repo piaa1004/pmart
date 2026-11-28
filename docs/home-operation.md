@@ -41,8 +41,10 @@
 
 ## 3. 클라이언트(pmart-clients)
 - **백오피스 웹 5개**(`web/backoffice`·`mfc-`·`hr-`·`cdc-`·`rider-backoffice`): `npm run dev:local` 은 `/api` 를 `http://localhost:8080` 으로 넘긴다(고정, 환경변수 없음). 집 게이트웨이는 호스트 18080.
-  - 안 A(추천): 집 환경 게이트웨이 호스트 포트를 바꿀 수 있게(`PMART_GATEWAY_PORT`, PC 6 처럼 다른 스택이 없는 PC 는 8080). 이때 Keycloak 콜백(`http://localhost:18080/api/v1/employee-auth/logins/callback` — realm·`employee-auth-service-keycloak.yml`)도 같은 포트로 바꿔야 한다.
-  - 안 B: pmart-clients 에 local 게이트웨이 주소 환경변수를 넣어 달라고 클라이언트 쪽에 부탁.
+  - **정함(2026-11-28 사용자 승인, PC1 백엔드가 전함): 안 B** — PC1 프론트가 다섯 앱의 local 프록시를 `process.env.PMART_GATEWAY ?? 'http://localhost:8080'` 으로 바꾼다(lan 모드는 그대로). 커밋 번호는 PC1 백엔드가 전한다(**아직 안 들어옴**). 그 뒤 집에서는 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>`(포트 5173~5177).
+  - LAN 웹 배포(백엔드 `lan.sh web-sync` — PC 4 Nginx·https·SSH 전제)는 집에서 쓰지 않는다. 늘 켜 둔 화면(빌드 + Nginx 컨테이너, `/api` → 18080)이 필요하면 pmart-native 몫으로 따로 정한다(사용자 결정 전).
+  - (안 A — 게이트웨이 호스트 포트를 8080 으로 바꿀 수 있게 — 는 하지 않는다.)
+  - 라이더 백오피스 관제 지도: 카카오 콘솔 Web 플랫폼에 `http://localhost:<포트>` 등록(사용자).
   - 앱 복귀 주소(`http://localhost:5173~5177/auth/callback`)는 local 설정에 이미 있다. 게이트웨이 CORS 는 local 이 `5173·5174` 만 — 다른 백오피스는 프록시라 상관없을 것으로 본다(확인 필요).
 - **Flutter 앱**(`apps/customer_app`·`rider_app`·`mfc_app`): `--dart-define=PMART_API_BASE_URL=http://<호스트>:18080/api/v1`. 에뮬레이터는 호스트가 `10.0.2.2`. 로그인 키: `KAKAO_NATIVE_APP_KEY`·`NAVER_CLIENT_ID`·Google 서버 client ID(dart-define).
 
