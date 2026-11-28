@@ -2,3 +2,4 @@
 pmart:
   chunking:
     elasticsearch-url: http://es-search:9200
+    embedding-url: http://embedding-service:8516/api/v1/internal/embedding-jobs # 문서 반영 뒤 알림(ADR-0098, 같은 PC 2)

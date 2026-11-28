@@ -1,0 +1,6 @@
+# embedding-service local 프로필 — 개발자 PC(deploy/local 의 ES 9200, 로컬 pgvector). 임베딩은 fake. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15433/embedding_service
+    username: embedding_service
+    password: embedding_service
