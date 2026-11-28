@@ -63,7 +63,7 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 시드·시뮬레이터용 집 비밀 폴더(직원 비밀번호 파일·집 rider-auth 서명키)는 아직 없다 — `docs/home-operation.md` §2·§4(초안).
 
 ## 5-0. 같은 네트워크라서 주의할 것
-- 집 환경은 호스트 포트(18080 게이트웨이·18180 Keycloak·19411 zipkin)를 **모든 네트워크(0.0.0.0)** 에 연다 — PC 6 에서 띄우면 LAN 의 다른 PC 에서도 열린다(Keycloak 관리자 `admin/pmart-local` 포함). **첫 실행 전에 `127.0.0.1` 로만 열게 바꾸는 것을 권한다**(`runtime/infra.yml` netns `ports`, 결정 대기).
+- 집 환경은 호스트 포트(18080 게이트웨이·18180 Keycloak·19411 zipkin)를 **127.0.0.1 에만** 연다(2026-11-28 사용자 "아예 로컬 집환경 구현하자") — PC 6 안에서만 열리고 LAN 의 다른 PC 에서는 열리지 않는다(Keycloak 관리자·시험용 경로 보호). PC 1 에서 확인: localhost 18080 → 401·18180 → 302, 192.168.0.32(LAN 주소) → 응답 없음, Keycloak 직원 로그인 그대로 됨.
 - 시뮬레이터 3개는 주소 기본값이 **LAN**(`http://192.168.0.40:8080`, Keycloak `192.168.0.101:8180` 등)이다. PC 6 은 LAN 에 닿으므로 `PMART_GATEWAY`·`PMART_KEYCLOAK`·`PMART_EMPLOYEE_AUTH` 등을 빼먹으면 **LAN 서비스를 부른다** — 시뮬레이터는 늘 집 주소 환경변수와 함께 띄운다(`docs/home-operation.md` §4).
 - 키 파일은 PC1 백엔드가 네트워크로 옮겨 준다(PC 5 연결과 같은 방식, 2026-11-28 부탁). 무엇을 옮겼는지(파일 이름)는 일지에 적는다.
 

@@ -53,7 +53,7 @@
 | pmart-rider-simulation | `PMART_GATEWAY`, `PMART_KEYCLOAK`, `PMART_EMPLOYEE_AUTH`, `PMART_SECRETS_DIR`, `PMART_RIDER_ISSUER`(집 rider-auth 발급자 `http://localhost:8510`), `VITE_KAKAO_JS_KEY` | employee-auth 8511 |
 | pmart-cdc-simulation | `PMART_GATEWAY`, `PMART_KEYCLOAK`, `PMART_EMPLOYEE_AUTH`, `PMART_SECRETS_DIR`, `PMART_CDC_INVENTORY`·`PMART_CDC_OUTBOUND`(또는 `PMART_CDC_HOST`) | employee-auth 8511, cdc-inventory 8601, cdc-outbound 8603 |
 
-- **호스트에 열 포트(초안)**: netns 에 `127.0.0.1` 로만 — auth 18501, rider-auth 18510, employee-auth 18511, cdc-inventory 18601, cdc-location 18602, cdc-outbound 18603. 내부 경로(dev-tokens 등)가 있으니 PC 밖에는 열지 않는다(게이트웨이·Keycloak 도 `127.0.0.1` 로 바꾸는 것을 함께 결정).
+- **호스트에 열 포트(초안)**: netns 에 `127.0.0.1` 로만 — auth 18501, rider-auth 18510, employee-auth 18511, cdc-inventory 18601, cdc-location 18602, cdc-outbound 18603. 게이트웨이·Keycloak·zipkin 은 2026-11-28 부터 이미 `127.0.0.1` 에만 연다.
 - **라이더 토큰**: 시뮬레이터가 `PMART_SECRETS_DIR` 의 `rider-auth-signing-key.pem`·`rider-auth-signing-kid` 로 직접 서명한다(LAN rider-auth 와 같은 키). 집은 `rider-auth-service-home.yml` 에 고정 키(`pmart.rider-auth.signing.keys` — kid·private-key, `ephemeral: false`)를 두고 같은 키 파일을 집 비밀 폴더에 둔다. **LAN 키가 아니라 집에서 만든 키**로(만드는 스크립트). 설정만으로 되는지(Bean 조건) 확인 필요.
 - 시뮬레이터 비밀 폴더(`PMART_SECRETS_DIR`)는 §2-5 의 집 비밀 폴더를 같이 쓴다.
 

@@ -26,7 +26,7 @@ COMPOSE_PROFILES=checkout ./up.sh up -d # profile 은 runtime/profiles.txt
 ./check-apps.sh                         # 상태·헬스·기동 시간
 COMPOSE_PROFILES=checkout ./up.sh down  # 중지(데이터 유지, 지우려면 down -v)
 ```
-- 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability).
+- 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability). 호스트 포트는 **127.0.0.1 에만** 연다 — 그 PC 안에서만 열리고 같은 네트워크의 다른 PC 에서는 열리지 않는다(다른 PC 에서 봐야 하면 `runtime/infra.yml` netns `ports` 의 `127.0.0.1:` 을 지운다).
 - profile: `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `observability` `all`. 여러 개는 `COMPOSE_PROFILES=checkout,search`.
 - 직원 토큰: 기본은 Keycloak 없이 employee-auth `local` 의 `POST http://localhost:8511/api/v1/internal/dev-tokens`(같은 netns 안에서, `./keycloak-staff.sh` 가 대신 부른다).
 
