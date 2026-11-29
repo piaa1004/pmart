@@ -114,16 +114,17 @@ PC1 백엔드가 사용자 요청으로 전함. 배경: 개발·공부 환경 + 
 
 | | LAN(pc2) | **네이티브(로컬, PC 6 등)** |
 |---|---|---|
-| init | 한 번(2026-11-28), 데이터 유지, **정본은 Vault 안** | **처음 한 번 init**(결과 키·토큰을 로컬 파일로 — `.pmart-vault/` 처럼 저장소·데이터 볼륨 밖) — 또는 더 단순히 **켤 때마다 새로 init**(개발 모드처럼, 키 보관 불필요) |
+| init | 한 번(2026-11-28), 데이터 유지, **정본은 Vault 안** | **처음 한 번 init**(결과 키·토큰을 로컬 파일로 — `.pmart-vault/` 처럼 저장소·데이터 볼륨 밖). 2026-11-29 사용자 확인 |
 | unseal | 켤 때마다 `entrypoint-unseal.sh` 가 `<pmart-project>/.pmart-vault/unseal-keys-url`(드라이브 공유 링크 한 줄)에서 키를 받아 **메모리에서만** 씀 → 없으면 로컬 `unseal-keys` → 둘 다 없으면 손으로. 인터넷·드라이브가 안 되면 sealed → 3분 재시도 → 손으로 | 켤 때마다 **로컬 키 파일**(`.pmart-vault/unseal-keys`)로 — 같은 `entrypoint-unseal.sh` 를 링크 파일 없이 그대로 쓸 수 있다 |
-| 비밀 원본 | Vault 안 | **그 PC 의 평문 원본 파일**(Eum 도 `docker-compose/vault/file/` 평문 JSON + `keys.txt` 가 정본) → 필요하면 setup(정책·AppRole·마운트) + 원본 파일로 다시 넣기 |
+| 비밀 원본 | Vault 안 | **그 PC 의 평문 원본 파일**(Eum 도 `docker-compose/vault/file/` 평문 JSON + `keys.txt` 가 정본) → **켤 때마다** 원본 파일로 다시 채움(정본은 파일). 정책·AppRole·마운트는 setup. 2026-11-29 사용자 확인 |
 
 - 정석(문서용): Vault 는 원래 **init 한 번 + 재시작 때 unseal**(운영은 KMS·HSM·Transit auto-unseal). 매번 init·재주입은 개발·시험용(`vault server -dev`, Testcontainers).
 - 서비스는 어느 쪽이든 Vault 를 모른다 — config-server 만(`git,vault` 또는 목표 Vault-only). 순서: **Vault(풀림 확인) → config-server → 서비스.**
 - 로컬 규칙과 맞추기: 원본 비밀 파일·키 파일·토큰 파일은 **Git 밖**(`.pmart-vault/` 등, 지금 `D:\pmart-keys` 와 같은 취급), 값은 문서·일지에 남기지 않는다. 로컬 Vault 는 같은 PC 안이라 "LAN 없이 혼자 돈다"(CLAUDE.md)와 맞는다.
-- 로컬 Vault 를 켤 때마다 새로 init 하는 쪽을 고르면, config-server AppRole secret-id 도 매번 새로 생기므로 §2(`docs/vault.md`) 의 "쌓임" 걱정은 없다(데이터가 매번 새것). 한 번 init 쪽이면 secret-id 는 재사용한다.
+- init 은 한 번이라 Vault 데이터가 남는다 → config-server AppRole secret-id 는 **재사용**한다(`docs/vault.md` §2 "쌓임").
+- **Vault 는 항상 켜는 인프라**(2026-11-29 사용자 — 끄기 옵션 없음). 구현 순서: profile 구조(인프라 상시·앱만 profile)를 먼저 고쳐 Vault 없이 띄워 본 뒤 Vault 를 붙인다.
 
-- **로컬 환경에 넣으려면 바뀌는 것**(구현 전, `docs/vault.md` §3): ① `infra.yml` 에 vault(+ netns, 키 폴더 마운트) ② config-server 를 `local` 파일 저장소 → `git,vault`(28208a39e 이후 코드로 **Native 다시 빌드**) ③ config-server `depends_on` 에 Vault unsealed 확인 ④ Vault 를 안 켰을 때 지금 방식으로 돌아가는 길.
+- **로컬 환경에 넣으려면 바뀌는 것**(구현 전, `docs/vault.md` §3): ① `infra.yml` 에 vault(+ netns, 키 폴더 마운트) ② config-server 를 `local` 파일 저장소 → `git,vault`(28208a39e 이후 코드로 **Native 다시 빌드**) ③ config-server `depends_on` 에 Vault unsealed 확인. (Vault 는 항상 켜므로 끄고 돌리는 길은 만들지 않는다.)
 
 ## 5. 키·비밀
 - 외부 키(토스·카카오·카카오 모빌리티·octoverse·FCM 등)는 `runtime/.env` 또는 `SECRETS_DIR`(키 파일 폴더) — 목록은 `.env.example`. Git·저장소에 넣지 않는다.
