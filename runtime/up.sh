@@ -1,5 +1,5 @@
 #!/bin/bash
-# docker compose 래퍼. 사용: COMPOSE_PROFILES=checkout ./up.sh up -d   (compose 인자를 그대로 넘긴다)
+# docker compose 래퍼. 사용: COMPOSE_PROFILES=checkout ./up.sh up -d   (compose 인자를 그대로 넘긴다). 앱 묶음만 바꾸기: ./switch.sh <묶음>
 # - 이미지 태그는 앱마다 images.env(gen-apps.sh 가 apps.yml 에), 설정 커밋은 versions.env
 # - 외부 키는 runtime/.env(Git 제외, .env.example 참고) 또는 SECRETS_DIR(키 파일 폴더)에서 읽어 이 프로세스 환경변수로만 넘긴다(화면·파일에 남기지 않음)
 set -eu
@@ -35,9 +35,30 @@ fi
 if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-service-lan.yml ]; then
   export PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS="$(grep -oE "client-ids: *'[^']+'" pmart-config/auth-service-lan.yml | sed -E "s/client-ids: *'([^']+)'/\1/" || true)"
 fi
-# 직원 로그인 Keycloak 토글: COMPOSE_PROFILES 에 keycloak 을 더하면 Keycloak 컨테이너가 뜨고 employee-auth 가 Spring 프로필 keycloak 으로 뜬다
-# (설정 runtime/config-home/employee-auth-service-keycloak.yml). 끄면 local 그대로 — 브라우저 로그인은 CONFIG_REQUIRED, dev-tokens 는 그대로 된다
-case ",${COMPOSE_PROFILES:-}," in *,keycloak,*) export PMART_EMPLOYEE_AUTH_PROFILES=local,home,keycloak;; *) export PMART_EMPLOYEE_AUTH_PROFILES=local,home
-   # 끈 profile 의 컨테이너는 compose 가 내리지 않는다 → up 일 때 떠 있는 Keycloak 을 멈춘다(데이터는 postgres 의 keycloak DB 에 남는다)
-   [ "${1:-}" = up ] && docker stop pmart-home-keycloak-1 >/dev/null 2>&1 || true;; esac
+# 인프라는 기본으로 다 켠다(2026-11-29 사용자) — COMPOSE_PROFILES 는 앱 묶음만 고르면 된다.
+# 끄기: PMART_OFF=es,keycloak,zipkin,pgvector (셸 환경변수 또는 runtime/.env). 고른 묶음이 꼭 쓰는 것은 끄라고 해도 켠다
+# (search → es, ai → pgvector. 인프라 이름을 COMPOSE_PROFILES 에 직접 적거나 all 을 고른 경우도 켠다)
+if [ -z "${PMART_OFF+x}" ] && [ -f .env ]; then PMART_OFF="$(sed -n -E 's/^PMART_OFF=([^[:space:]#]*).*/\1/p' .env | tail -1)"; fi
+PMART_OFF="${PMART_OFF:-}"
+for n in ${PMART_OFF//,/ }; do
+  case $n in es|keycloak|zipkin|pgvector) ;; *) echo "PMART_OFF: 모르는 이름 '$n' (es keycloak zipkin pgvector)" >&2; exit 1;; esac
+done
+selected=",${COMPOSE_PROFILES:-},"
+has() { local p; for p in "$@"; do case "$selected" in *",$p,"*) return 0;; esac; done; return 1; }
+off() { case ",$PMART_OFF," in *",$1,"*) return 0;; esac; return 1; }
+add() { COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}$1"; }
+es_on=; kc_on=; stop=()
+if ! off es || has es search all; then es_on=1; add es; else stop+=(es-init elasticsearch); fi
+if ! off keycloak || has keycloak all; then kc_on=1; add keycloak; else stop+=(keycloak); fi
+if ! off zipkin || has zipkin observability all; then add zipkin; else stop+=(zipkin); fi
+if ! off pgvector || has pgvector ai all; then add pgvector; else stop+=(ai-postgres); fi
+# logstash(검색 색인)는 product-content 가 뜨는 묶음에서만 — 꺼져 있는 동안 사건은 Kafka 에 남아 다음에 따라잡는다
+if has indexer search all || { [ -n "$es_on" ] && has setup shop checkout delivery; }; then add indexer; else stop+=(logstash); fi
+# employee-auth: Keycloak 이 켜지면 Spring 프로필 keycloak(설정 config-home/employee-auth-service-keycloak.yml). 끄면 브라우저 로그인은 CONFIG_REQUIRED, dev-tokens 는 된다
+export PMART_EMPLOYEE_AUTH_PROFILES=local,home${kc_on:+,keycloak}
+# down 은 고른 묶음과 상관없이 전부 내린다
+if [ "${1:-}" = down ]; then COMPOSE_PROFILES=all; fi
+export COMPOSE_PROFILES
+# 끈 profile 의 컨테이너는 compose 가 내리지 않는다 → up 일 때 멈춘다(데이터는 볼륨에 남는다)
+if [ "${1:-}" = up ]; then for s in ${stop[@]+"${stop[@]}"}; do docker stop "pmart-home-$s-1" >/dev/null 2>&1 || true; done; fi
 exec docker compose -f infra.yml -f apps.yml "$@"

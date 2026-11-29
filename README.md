@@ -9,6 +9,8 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
 기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
+> **2026-11-29 구조 변경**: 인프라(postgres·kafka·connect·redis·s3·elasticsearch·pgvector·keycloak·zipkin)는 **기본으로 항상 켜고**, profile 은 **앱 묶음**만 고른다. 아래 표와 상태 줄의 메모리 값은 그 전(인프라를 묶음마다 켜던) 실측이다 — 새 구조 실측은 mfc 하나(anon 약 5.0GiB, PC 6, [`docs/compose-profiles.md` §3-0](docs/compose-profiles.md)). **[경고]** 16GB PC 기본값(Docker 8GB)에서는 끄기 옵션 `PMART_OFF` 를 쓴다.
+
 PC 메모리별(WSL2 는 `.wslconfig` 가 없으면 PC 메모리의 50% 를 Docker 에 준다):
 | PC | Docker 상한 | 쓰는 법 |
 |---|---|---|
@@ -25,19 +27,21 @@ cp .env.example .env                    # 키는 있는 것만(없으면 그 기
 docker login                            # 익명 pull 횟수 제한 피하기(ADR-0012)
 COMPOSE_PROFILES=checkout ./up.sh up -d # profile 은 runtime/profiles.txt
 ./check-apps.sh                         # 상태·헬스·기동 시간
-COMPOSE_PROFILES=checkout ./up.sh down  # 중지(데이터 유지, 지우려면 down -v)
+./switch.sh mfc                         # 인프라는 둔 채 앱 묶음만 바꾸기(예 mfc / shop,search)
+./up.sh down                            # 전부 중지(데이터 유지, 지우려면 down -v)
 ```
+- 끄기 옵션: `PMART_OFF=es,keycloak,zipkin,pgvector`(셸 또는 `runtime/.env`) — 필요한 것만 적는다. 고른 묶음이 꼭 쓰는 것은 켠다(`search` → elasticsearch, `ai` → pgvector). logstash(검색 색인)는 product-content 가 있는 묶음에서만 뜬다. compose 를 직접 부르지 말고 `up.sh` 를 쓴다.
 - 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability). 호스트 포트는 **127.0.0.1 에만** 연다 — 그 PC 안에서만 열리고 같은 네트워크의 다른 PC 에서는 열리지 않는다(다른 PC 에서 봐야 하면 `runtime/infra.yml` netns `ports` 의 `127.0.0.1:` 을 지운다).
 - profile: `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `observability` `all`. 여러 개는 `COMPOSE_PROFILES=checkout,search`.
 - 직원 토큰: 기본은 Keycloak 없이 employee-auth `local` 의 `POST http://localhost:8511/api/v1/internal/dev-tokens`(같은 netns 안에서, `./keycloak-staff.sh` 가 대신 부른다).
 
-### 직원 로그인 Keycloak 켜기(토글)
-브라우저로 직원 로그인(백오피스 화면)까지 해 보려면 profile 에 `keycloak` 을 더한다. 빼고 다시 `up` 하면 꺼진다(Keycloak 이 멈추고 employee-auth 는 `local` 로 돌아간다).
+### 직원 로그인 Keycloak (기본 켬)
+브라우저 직원 로그인(백오피스 화면)용 Keycloak 은 기본으로 뜬다. `PMART_OFF=keycloak` 으로 끄면 employee-auth 는 Keycloak 없이 뜬다.
 ```bash
-COMPOSE_PROFILES=mfc,keycloak ./up.sh up -d   # 직원 profile(mfc·cdc·backoffice·ai) + keycloak. Keycloak 기동 약 40초
+COMPOSE_PROFILES=mfc ./up.sh up -d             # 직원 profile(mfc·cdc·backoffice·ai). Keycloak 기동 약 40초
 ./keycloak-staff.sh                            # 시험 직원 계정 HOME-STAFF-1(역할 MD) — 역할·센터는 인자로: ./keycloak-staff.sh HOME-STAFF-2 <역할> <센터>
 python keycloak-login-test.py                  # 로그인 전체 확인: staff1@pmart.com / pmart-local → PMart 직원 토큰
-COMPOSE_PROFILES=mfc ./up.sh up -d             # 끄기
+PMART_OFF=keycloak COMPOSE_PROFILES=mfc ./up.sh up -d   # 끄기
 ```
 - 로그인 화면 `http://localhost:18180`(Keycloak, 관리 화면 `/admin` — admin / pmart-local). 시험 직원 `staff1@pmart.com`(HOME-STAFF-1)·`staff2@pmart.com`(HOME-STAFF-2), 비밀번호 `pmart-local`. 앱 콜백은 게이트웨이 `http://localhost:18080`, 앱 복귀 주소는 local 설정의 `http://localhost:5173~5177/auth/callback`.
 - 메모리 약 0.5GiB 더(실측 anon 494MiB, 캐시 포함 0.9GiB).

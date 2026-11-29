@@ -2,6 +2,8 @@
 # 모든 앱·인프라가 netns 의 네트워크를 함께 쓴다 → local 프로필의 localhost:<포트> 가 그대로 동작(설정 무수정).
 # 서비스 이름으로 적힌 주소(예 http://mfc-inventory-service:8301)는 gen-apps.sh 가 netns 의 extra_hosts 로 127.0.0.1 에 묶는다.
 # 이미지 태그는 앱마다 images.env — config-server 는 up.sh 가 CONFIG_SERVER_TAG 로 넘긴다.
+# 2026-11-29: 인프라는 기본으로 항상 켠다 — profile 은 앱 묶음을 고른다. profiles 가 붙은 인프라(es·keycloak·zipkin·pgvector)는
+# up.sh 가 기본으로 켜고 PMART_OFF 로 끈다. 그래서 compose 를 직접 부르지 말고 up.sh 를 쓴다.
 name: pmart-home
 services:
   netns:
@@ -10,7 +12,7 @@ services:
     # 호스트에 여는 포트는 여기만(1xxxx — 개발자 로컬 스택·PC 1 pmart-lan 과 겹치지 않게)
     # 127.0.0.1 에만 연다(2026-11-28 사용자 "아예 로컬 집환경 구현하자") — 같은 네트워크의 다른 PC 에서는 열리지 않는다
     # (Keycloak 관리자·시험용 경로 보호). 다른 PC 에서 봐야 하면 이 줄의 127.0.0.1: 을 지운다
-    ports: ["127.0.0.1:18080:8080", "127.0.0.1:19411:9411", "127.0.0.1:18180:8180"]   # 18080 게이트웨이, 19411 zipkin, 18180 Keycloak(profile keycloak 일 때만 응답)
+    ports: ["127.0.0.1:18080:8080", "127.0.0.1:19411:9411", "127.0.0.1:18180:8180"]   # 18080 게이트웨이, 19411 zipkin, 18180 Keycloak(끄지 않았을 때)
   postgres:
     image: postgres:17-alpine
     network_mode: service:netns
@@ -75,12 +77,11 @@ services:
   redis:   # 게이트웨이 rate limit, delivery-tracking
     image: redis:7-alpine
     network_mode: service:netns
-    profiles: [shop, checkout, delivery, mfc, cdc, backoffice, all]
   zipkin:
     image: openzipkin/zipkin:3
     network_mode: service:netns
     environment: { JAVA_OPTS: -Xmx256m }
-    profiles: [observability, all]
+    profiles: [zipkin, observability, all]
   s3:   # SeaweedFS mini 는 8888·8080 등을 써서 netns 밖에 두고 8333 만 socat 으로 잇는다(check 에서 겪음)
     image: chrislusf/seaweedfs:4.48
     environment: { S3_ACCESS_KEY: pmart-local-s3, S3_SECRET_KEY: pmart-local-s3-secret }
@@ -95,12 +96,10 @@ services:
         exec /entrypoint.sh mini -dir=/data -s3.config=/tmp/s3.json -admin.ui=false
         -s3.port.iceberg=0 -s3.port.lance=0 -bucket=pmart-product-content,pmart-customer,pmart-review,pmart-storefront,pmart-case,pmart-delivery-evidence,pmart-mfc-quality-evidence,pmart-rider
     volumes: [s3data:/data]
-    profiles: [setup, shop, checkout, delivery, search, mfc, backoffice, all]   # mfc(mfc-quality)·backoffice(case) 사진 저장 — 2026-11-28 home 프로필
   s3-forward:
     image: alpine/socat:1.8.0.3
     network_mode: service:netns
     command: ["TCP-LISTEN:8333,fork,reuseaddr", "TCP:s3:8333"]
-    profiles: [setup, shop, checkout, delivery, search, mfc, backoffice, all]   # mfc(mfc-quality)·backoffice(case) 사진 저장 — 2026-11-28 home 프로필
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.18.0
     network_mode: service:netns
@@ -108,7 +107,7 @@ services:
     environment: { discovery.type: single-node, xpack.security.enabled: "false", action.auto_create_index: "+pmart-logs-*,+.*,-*", ES_JAVA_OPTS: "${ES_HEAP:--Xms512m -Xmx512m}" }
     volumes: [esdata:/usr/share/elasticsearch/data]
     healthcheck: { test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:9200/"], interval: 5s, timeout: 3s, retries: 120 }
-    profiles: [search, all]
+    profiles: [es, search, all]
   es-init:
     image: curlimages/curl:8.14.1
     network_mode: service:netns
@@ -117,7 +116,7 @@ services:
     environment: { PMART_ES_INIT: search, PMART_ES_URL: "http://localhost:9200" }
     volumes: [./es-init.sh:/init/es-init.sh:ro, ./es-indices:/init/indices:ro]
     depends_on: { elasticsearch: { condition: service_healthy } }
-    profiles: [search, all]
+    profiles: [es, search, all]
   logstash:   # 상품 검색 색인 파이프라인(search-service 소유 search-index.conf, 고정 커밋). Kafka → ES, 콘텐츠 카드는 product-content(8102)
     image: docker.elastic.co/logstash/logstash:8.18.0
     network_mode: service:netns
@@ -130,8 +129,8 @@ services:
       LS_JAVA_OPTS: ${LOGSTASH_HEAP:--Xms256m -Xmx256m}
     volumes: [./logstash/search-index.conf:/usr/share/logstash/pipeline/search-index.conf:ro]
     depends_on: { kafka: { condition: service_healthy }, es-init: { condition: service_completed_successfully } }
-    profiles: [search, all]
-  keycloak:   # 직원 로그인(ADR-0054) — 토글: COMPOSE_PROFILES 에 keycloak 을 더한다(예 mfc,keycloak). up.sh 가 employee-auth 에 Spring 프로필 keycloak 을 붙인다
+    profiles: [indexer, search, all]   # product-content 가 뜨는 묶음에서만(up.sh) — 없으면 콘텐츠 사건이 DLT 로 빠져 색인에 상품명이 빈다
+  keycloak:   # 직원 로그인(ADR-0054) — 기본 켬(PMART_OFF=keycloak 으로 끔). 켜면 up.sh 가 employee-auth 에 Spring 프로필 keycloak 을 붙인다
     # realm 은 sync-runtime.sh 가 LAN realm 을 로컬용으로 바꾼 것(keycloak/import, 시험 직원 staff1·staff2@pmart.com / pmart-local). DB 는 공용 postgres 의 keycloak
     # 브라우저·토큰 iss = http://localhost:18180(KC_HOSTNAME), 서버끼리는 netns 안 localhost:8180(KC_HOSTNAME_BACKCHANNEL_DYNAMIC). 게이트웨이가 8080 이라 8180
     # 관리 화면 http://localhost:18180/admin (admin / pmart-local). 메일 서버가 없어 비밀번호 설정 메일·hr 계정 발급은 안 된다
@@ -158,12 +157,12 @@ services:
     depends_on: { postgres: { condition: service_healthy } }
     healthcheck: { test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3"], interval: 10s, timeout: 5s, retries: 30 }
     restart: on-failure
-    profiles: [keycloak]
+    profiles: [keycloak, all]
   ai-postgres:   # RAG 전용 PostgreSQL + pgvector(15433) — ai_assistant_service·customer_assistant_service
     image: pgvector/pgvector:pg17
     network_mode: service:netns
     command: ["postgres", "-p", "15433"]
     environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: ai_assistant_service, PGPORT: "15433" }
     volumes: [aipgdata:/var/lib/postgresql/data, ./init/init-customer-db.sql:/docker-entrypoint-initdb.d/10-customer-db.sql:ro]
-    profiles: [ai, all]
+    profiles: [pgvector, ai, all]
 volumes: { pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {} }

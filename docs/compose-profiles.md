@@ -118,6 +118,27 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 6. 백엔드 `init-db.sql`·`pmart-config` 사본·ES 색인 정의를 현재 것으로 다시 복사.
 7. **이미지 형태**: 기본은 check 와 같은 musl + scratch, 정적 링크가 안 되는 앱만 glibc + Distroless cc(2026-11-27). Distroless 로 돌리는 앱은 메모리를 따로 잰다.
 
+## 3-0. 2026-11-29 구조 — 인프라는 항상, profile 은 앱만
+사용자 결정. §3 표의 "인프라" 열과 §0 의 메모리 값은 그 전 구조 것이다.
+
+| 구분 | 대상 |
+|---|---|
+| 항상(끌 수 없음) | netns, postgres, kafka, connect(+registrar), redis, s3, config-server, auth-service |
+| 기본 켬, `PMART_OFF` 로 끔 | `es`(elasticsearch·es-init·logstash), `keycloak`, `zipkin`, `pgvector`(ai-postgres) |
+| 필요할 때만 | 메일 서버, Ollama(아직 없음) |
+| Vault | 항상 켜기로 정함 — **아직 미구현**(`docs/vault.md`) |
+
+- 고른 묶음이 꼭 쓰는 것은 끄라고 해도 켠다: `search` → es, `ai` → pgvector, `all` → 전부.
+- logstash 는 product-content 가 있는 묶음(setup·shop·checkout·delivery·search)에서만 — 없을 때 돌면 콘텐츠 사건이 `search-index.DLT` 로 빠져 색인에 상품명이 빈다. 꺼져 있는 동안 사건은 Kafka 에 남는다.
+- keycloak 이 켜지면 employee-auth 는 `local,home,keycloak`.
+- `api-gateway` 를 setup·search·ai 에도 넣었다.
+- 묶음 바꾸기: `runtime/switch.sh <묶음[,묶음]>`(인프라 컨테이너는 그대로).
+- 새 RAG 는 구현이 끝난 뒤 별도 `rag` profile.
+
+**실측(PC 6, 2026-11-29, 옛 이미지 `423e19f-cc55aaa9`, 쉬는 상태)**: mfc 13/13 UP·재시작 0, anon **5,087MiB**(앱 1,652 / 인프라 3,435), cgroup current 9,461MiB(캐시 포함). 인프라 anon: elasticsearch 1,019 · connect 805 · keycloak 551 · kafka 409 · postgres 220 · zipkin 201 · s3 146 · ai-postgres 4 · redis 2MiB. `switch.sh` 로 mfc → backoffice → mfc 전부 UP.
+- **[경고] 16GB PC 기본값(Docker 8GB)**: mfc 는 anon 이 들어가지만 여유가 적다. delivery 는 약 7.7GiB 로 **안 들어갈 것(추정)** → `PMART_OFF=es,keycloak,zipkin`(약 1.8GiB 줄어듦, 실측 합) 또는 `.wslconfig memory=10GB`(Windows 여유 약 6GB).
+- 아직 안 잰 것: logstash 가 뜨는 묶음, mfc 밖의 묶음, `PMART_OFF` 로 끈 상태, 8GB 상한에서의 기동.
+
 ## 3. 묶음 (profile)
 
 check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.txt` → `gen-apps.sh` → `apps.yml`). 여러 profile 을 함께 켜도 겹치는 서비스는 한 번만 뜨고, 묶음 사이의 선후를 스크립트로 풀 필요가 없다.
