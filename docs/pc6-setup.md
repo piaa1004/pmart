@@ -67,7 +67,7 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 서비스는 Vault 를 모른다.
 
 ### Vault 를 붙일 때 — LAN 에서 바뀐 방식(로컬은 **아직 미구현**)
-PC1 백엔드가 사용자 요청으로 전함(2026-11-29, 사용자 "eum 방식으로 해", 백엔드 커밋 **e14b8f191** — 전할 때 push 전). 정본: pmart-backend `docs/vault/vault-server.md` "자동 unseal" 절. Vault 이미지·데이터·secret-id 는 `docs/vault.md`.
+PC1 백엔드가 사용자 요청으로 전함(2026-11-29, 사용자 "eum 방식으로 해", 백엔드 커밋 **e14b8f191** — main 에 push 됨). 정본: pmart-backend `docs/vault/vault-server.md` "자동 unseal" 절. Vault 이미지·데이터·secret-id 는 `docs/vault.md`.
 
 - **왜**: Vault 는 재부팅·`docker restart`·stop→start·`up` 때마다 **sealed** 가 된다(마스터 키가 메모리에만).
 - **자동 unseal(Eum 방식)**: compose `entrypoint` = `/bin/sh /vault/entrypoint-unseal.sh` — 공식 이미지의 원래 `docker-entrypoint.sh` 로 서버를 띄운 뒤, **키 파일이 있으면 컨테이너가 시작될 때마다** 스스로 푼다. 키는 `vault write sys/unseal -` **표준입력**으로(명령 인자 아님 — 프로세스 목록에 안 보이게).
@@ -80,8 +80,15 @@ PC1 백엔드가 사용자 요청으로 전함(2026-11-29, 사용자 "eum 방식
   2. **config-server** — Spring 프로필 **`git,vault`**. Vault 가 **unsealed 여야** 비밀을 받는다. sealed 면 서비스 기동이 실패한다.
   3. **서비스** — 서비스는 Vault 를 모른다(**config-server 만 Vault 를 읽음**).
 - **주의**:
-  - 키 파일과 스냅샷이 같은 `pmart-project` 폴더 아래에 있다 → **그 폴더를 통째로 복사·압축·공유하지 않는다.**
+  - 키 파일과 스냅샷(`pmart-vault-backups`)이 같은 `pmart-project` 폴더 아래에 있다 → **그 폴더를 통째로 복사·압축·공유하지 않는다**(키 + 스냅샷 = Vault 전체).
   - 같은 PC 에 Vault 를 두면 `vault.sh unseal-keys-save` 를 직접 쓴다(PC 1 의 `vault-remote.sh` 는 pc2·ssh 전용).
+  - **폴더 권한**: `<드라이브>:\development\pmart-project` 는 드라이브 루트에서 권한을 물려받아 **모든 로그인 사용자가 수정**할 수 있다(pc2 에서 확인) → `.pmart-vault` 는 상속을 끊고 그 PC 사용자·SYSTEM 만(`unseal-keys-save` 가 `icacls … /inheritance:r /grant:r`). PC 6 이라면 `D:\development\pmart-project\.pmart-vault`.
+  - **받아들인 위험**: 그 PC 사용자·관리자, 디스크를 가져간 사람은 키를 읽을 수 있다.
+  - Eum 과 다른 점: Eum 은 키를 Vault 데이터 폴더(`/vault/data/keys.txt`)에 같이 둔다 — 우리는 데이터·저장소·스냅샷 **밖**에 두고 읽기 전용으로만 붙인다.
+  - 키를 바꾸면(rekey) `unseal-keys-save` 로 키 파일도 다시 쓴다. 자동 unseal 을 끄려면 키 파일을 지운다(다음 시작부터 손으로).
+  - `vault operator unseal` 은 표준입력을 받지 않아(터미널 필요) 스크립트는 `vault write sys/unseal -` 를 쓴다.
+- **백엔드 시험(정본 기준, 2026-11-29 PC 1 임시 Vault 1.21.4)**: `docker restart`·stop→start 모두 자동 unsealed, 키 파일 CRLF·키 1·3 조합도 됨, 프로세스 목록에 키 없음, 멈추기 신호에 정상 종료. 운영 Vault(pc2)에는 아직 적용 전(사용자가 키 파일 저장 → up 예정).
+- 정본과 대조: 2026-11-29 pmart-backend **e14b8f191**(main) `docs/vault/vault-server.md` "자동 unseal" 절과 맞춤.
 - **로컬 환경에 넣으려면 바뀌는 것**(결정·구현 전, `docs/vault.md` §3): ① `infra.yml` 에 vault(+ netns, 키 폴더 마운트) ② config-server 를 `local` 파일 저장소 → `git,vault`(28208a39e 이후 코드로 **Native 다시 빌드**) ③ config-server `depends_on` 에 Vault unsealed 확인 ④ Vault 를 안 켰을 때 지금 방식으로 돌아가는 길.
 
 ## 5. 키·비밀
