@@ -1,5 +1,5 @@
-# employee-auth-service — 집 환경 Keycloak 토글(Spring 프로필 keycloak). COMPOSE_PROFILES 에 keycloak 이 있으면 up.sh 가 local,keycloak 으로 띄운다.
-# 값은 LAN employee-auth-service-lan.yml 의 keycloak 블록을 집 주소로 바꾼 것. 비밀은 로컬 고정값(runtime/keycloak 의 realm 과 같은 값)
+# employee-auth-service — 로컬 환경 Keycloak 토글(Spring 프로필 keycloak). COMPOSE_PROFILES 에 keycloak 이 있으면 up.sh 가 local,keycloak 으로 띄운다.
+# 값은 LAN employee-auth-service-lan.yml 의 keycloak 블록을 로컬 주소로 바꾼 것. 비밀은 로컬 고정값(runtime/keycloak 의 realm 과 같은 값)
 pmart:
   employee-auth:
     keycloak:

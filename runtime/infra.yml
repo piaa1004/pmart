@@ -1,4 +1,4 @@
-# 집 PC 실행 인프라(pmart-native-check runtime/infra.yml 을 가져와 고침). 프로젝트 pmart-home.
+# 로컬 PC 실행 인프라(pmart-native-check runtime/infra.yml 을 가져와 고침). 프로젝트 pmart-home.
 # 모든 앱·인프라가 netns 의 네트워크를 함께 쓴다 → local 프로필의 localhost:<포트> 가 그대로 동작(설정 무수정).
 # 서비스 이름으로 적힌 주소(예 http://mfc-inventory-service:8301)는 gen-apps.sh 가 netns 의 extra_hosts 로 127.0.0.1 에 묶는다.
 # 이미지 태그는 앱마다 images.env — config-server 는 up.sh 가 CONFIG_SERVER_TAG 로 넘긴다.
@@ -68,7 +68,7 @@ services:
     image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:${CONFIG_SERVER_TAG:?images.env}
     network_mode: service:netns
     command: ["--spring.profiles.active=local", "-Xmx192m"]
-    # config-home: pmart-config 에 -local 파일이 없는 서비스의 집 환경 추가분(2026-11-28). 같은 파일이 정본에 생기면 정본을 쓴다(먼저 읽는 쪽이 이긴다)
+    # config-home: pmart-config 에 -local 파일이 없는 서비스의 로컬 환경 추가분(2026-11-28). 같은 파일이 정본에 생기면 정본을 쓴다(먼저 읽는 쪽이 이긴다)
     environment: { PMART_CONFIG_LOCAL_DIR: /config-repo, SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: "file:/config-repo/,file:/config-home/" }
     volumes: ["./pmart-config:/config-repo:ro", "./config-home:/config-home:ro"]
     restart: on-failure
@@ -132,7 +132,7 @@ services:
     depends_on: { kafka: { condition: service_healthy }, es-init: { condition: service_completed_successfully } }
     profiles: [search, all]
   keycloak:   # 직원 로그인(ADR-0054) — 토글: COMPOSE_PROFILES 에 keycloak 을 더한다(예 mfc,keycloak). up.sh 가 employee-auth 에 Spring 프로필 keycloak 을 붙인다
-    # realm 은 sync-runtime.sh 가 LAN realm 을 집용으로 바꾼 것(keycloak/import, 시험 직원 staff1·staff2@pmart.com / pmart-local). DB 는 공용 postgres 의 keycloak
+    # realm 은 sync-runtime.sh 가 LAN realm 을 로컬용으로 바꾼 것(keycloak/import, 시험 직원 staff1·staff2@pmart.com / pmart-local). DB 는 공용 postgres 의 keycloak
     # 브라우저·토큰 iss = http://localhost:18180(KC_HOSTNAME), 서버끼리는 netns 안 localhost:8180(KC_HOSTNAME_BACKCHANNEL_DYNAMIC). 게이트웨이가 8080 이라 8180
     # 관리 화면 http://localhost:18180/admin (admin / pmart-local). 메일 서버가 없어 비밀번호 설정 메일·hr 계정 발급은 안 된다
     image: quay.io/keycloak/keycloak:26.8.1

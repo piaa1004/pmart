@@ -1,7 +1,7 @@
 #!/bin/bash
 # Keycloak 토글을 켠 뒤 시험 직원 계정을 employee-auth 에 만든다(한 번, 다시 해도 역할·센터만 바뀐다).
 # realm 의 시험 직원(staff1·staff2@pmart.com / pmart-local)은 Keycloak 에만 있다. 로그인하면 employee-auth 가 pmart_operator_id 로
-# 계정을 찾으므로, dev-tokens(local 전용)로 같은 운영자 ID 의 ACTIVE 계정을 먼저 만든다. hr 계정 발급은 메일 서버가 없어 집에서는 못 쓴다.
+# 계정을 찾으므로, dev-tokens(local 전용)로 같은 운영자 ID 의 ACTIVE 계정을 먼저 만든다. hr 계정 발급은 메일 서버가 없어 로컬에서는 못 쓴다.
 # 사용: ./keycloak-staff.sh [운영자ID] [역할,역할] [센터,센터]     기본: HOME-STAFF-1 MD (센터 없음)
 #       예) ./keycloak-staff.sh HOME-STAFF-2 MFC_MANAGER MFC-GANGNAM
 # 역할은 employee-auth 설정 pmart.employee-auth.roles 안에서만(runtime/pmart-config/employee-auth-service.yml)

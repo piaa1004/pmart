@@ -24,7 +24,7 @@ for p in $(git -C "$B" ls-tree --name-only "$BSHA" services/search-service/src/m
   show "$p" > "$R/es-indices/$(basename "$p")"
 done
 
-# 1-1) 직원 로그인 Keycloak(토글 profile keycloak, 2026-11-28): LAN realm → 집 realm(scripts/home-realm.py), 로그인 화면 테마는 그대로
+# 1-1) 직원 로그인 Keycloak(토글 profile keycloak, 2026-11-28): LAN realm → 로컬 realm(scripts/home-realm.py), 로그인 화면 테마는 그대로
 rm -rf "$R/keycloak"; mkdir -p "$R/keycloak/import"
 show deploy/lan/keycloak/pmart-staff-realm.json | tr -d '\r' | python -X utf8 "$W/scripts/home-realm.py" > "$R/keycloak/import/pmart-staff-realm.json"
 for p in $(git -C "$B" ls-tree -r --name-only "$BSHA" deploy/lan/keycloak/themes/); do

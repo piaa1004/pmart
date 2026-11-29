@@ -25,7 +25,7 @@ inputs_hash() { ( cd "$W" && for f in $(ls -d patches/* builder/* runtime/Docker
   [ -f "$f" ] && { echo "== $f"; tr -d '
 ' < "$f"; }; done ) | sha1sum | cut -c1-7; }
 build_tag() { if is_jvm $1; then echo "${BACKEND_SHA:0:7}-c${CONFIG_SHA:0:7}-jvm"; else echo "${BACKEND_SHA:0:7}-c${CONFIG_SHA:0:7}-n$(inputs_hash $1)"; fi; }
-image()  { local t=${2:-$(cur_tag $1)}; [ -n "$t" ] || { echo "images.env 에 $1 이 없다" >&2; return 1; }; echo "$IMAGE_REGISTRY/pmart-native-$1:$t"; }   # 집 환경 이미지는 모두 이 저장소(LAN pmart-<app> 과 분리)
+image()  { local t=${2:-$(cur_tag $1)}; [ -n "$t" ] || { echo "images.env 에 $1 이 없다" >&2; return 1; }; echo "$IMAGE_REGISTRY/pmart-native-$1:$t"; }   # 로컬 환경 이미지는 모두 이 저장소(LAN pmart-<app> 과 분리)
 set_tag() { local a=$1 t=$2; touch "$IMAGES"
   if grep -q "^$a=" "$IMAGES"; then sed -i "s|^$a=.*|$a=$t|" "$IMAGES"; else echo "$a=$t" >> "$IMAGES"; fi; }
 # 백엔드 변경이 그 앱 이미지에 들어가는가: 그 앱 폴더, 공통(libraries·build-logic·gradle·루트 빌드 파일), 그 앱 API 계약(+ _common),
@@ -53,7 +53,7 @@ needs_build() { local a=$1 cur new ob oc; cur=$(cur_tag $a); new=$(build_tag $a)
   fi
   return 1; }
 is_jvm() { case " $JVM_APPS " in *" $1 "*) return 0;; esac; return 1; } # ADR-0053 OR-Tools 의존(sync-runtime 이 계산)
-# 집 환경에서 만들지 않는 앱: eureka(Native 미지원·집에서 안 씀), mail-provisioner(LAN 메일 서버 전용)
+# 로컬 환경에서 만들지 않는 앱: eureka(Native 미지원·로컬에서 안 씀), mail-provisioner(LAN 메일 서버 전용)
 is_skipped() { case $1 in eureka-server|mail-provisioner) return 0;; esac; return 1; }
 apps() { grep -vE '^\s*(#|$)' "$W/runtime/profiles.txt" | awk '{print $1}'; }   # config-server 는 infra
 need_versions() { [ -n "${BACKEND_SHA:-}" ] && [ -n "${CONFIG_SHA:-}" ] || { echo "runtime/versions.env 가 없다 — 먼저 scripts/sync-runtime.sh" >&2; exit 1; }; }

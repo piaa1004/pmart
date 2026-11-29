@@ -78,9 +78,9 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 - 브라우저로 직접 백오피스 화면(pmart-clients)까지는 아직 띄워 보지 않았다.
 - **hr 은 붙이지 않았다**: 계정 발급이 사서함(메일 서버·mail-provisioner) → Keycloak 사용자 순서라 메일 서버 없이는 끝나지 않는다. 또 hr 의 Keycloak 관리 클라이언트는 `@ConditionalOnExpression`(admin-base-url·client-secret) Bean 이라 Native 에서는 빌드할 때 굳는다 — 붙이려면 그 값을 준 AOT 로 hr 을 다시 빌드해야 한다.
 
-### home 프로필 — LAN 기능·운영 규칙을 집으로 (2026-11-28, 설정만)
+### home 프로필 — LAN 기능·운영 규칙을 로컬로 (2026-11-28, 설정만)
 - 모든 앱이 `local,home` 으로 뜬다(gen-apps.sh·up.sh, Keycloak 을 켜면 employee-auth 는 `local,home,keycloak`). 설정은 `runtime/config-home/<앱>-home.yml` 16개 — LAN `-lan.yml` 에서 주소·비밀이 아닌 기능·규칙을 가져왔다. 뒤 프로필이라 local 값을 이긴다(config-server 가 home 파일을 먼저 내려 주는 것 확인).
-- 설정만으로 켜지는 것(지금 이미지 그대로): payment `test-auto`(기본 켬, `PMART_PAYMENT_TEST_AUTO=false` 로 끔), mfc-inbound `dev-arrivals`·자동 보충(보충 CDC `CDC01`), 금칙어·욕설(case·delivery-execution), 본사 승인 기준(mfc-inventory·mfc-quality), 재가입 막는 기간, 배차 재시도, ETA 주기, storefront 탭, 검색 교정, 직원 역할 직접 수정·refresh 쿠키(CSRF 키는 집 고정값).
+- 설정만으로 켜지는 것(지금 이미지 그대로): payment `test-auto`(기본 켬, `PMART_PAYMENT_TEST_AUTO=false` 로 끔), mfc-inbound `dev-arrivals`·자동 보충(보충 CDC `CDC01`), 금칙어·욕설(case·delivery-execution), 본사 승인 기준(mfc-inventory·mfc-quality), 재가입 막는 기간, 배차 재시도, ETA 주기, storefront 탭, 검색 교정, 직원 역할 직접 수정·refresh 쿠키(CSRF 키는 로컬 고정값).
 - **다시 빌드해야 켜지는 것**(파일에 `[다시 빌드]` 표시, AOT 때 Bean 조건): auth `dev-customer-token`, employee-auth `dev-token-exchange`, 사진 저장 S3 4곳(case·delivery-execution·mfc-quality·rider). `native-build.sh` 는 이제 AOT 프로필 `local,home` 으로 빌드한다.
 - 외부 키: `runtime/.env` 또는 `SECRETS_DIR`(키 파일 폴더, 파일 이름은 LAN `.secrets` 와 같다) — 카카오·카카오 모빌리티·카카오 admin·octoverse·FCM·토스. 값은 up.sh 가 환경변수로만 넘긴다(Git·파일에 남기지 않음). 비면 그 기능만 꺼진다.
 - 가져오지 않은 것: api-gateway `lb://`(LAN 구조·Eureka), LAN 데이터 ID(프로모션 보상 ID, 시험 고객 계정 ID), Kafka `auto.offset.reset`·재출고 시작 시각(LAN 전환용 값), Ollama·의미 검색(별도 결정).
@@ -93,7 +93,7 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 - 이 PC 에서는 빌드 전에 pmart-lan 을 멈추고 Slack·Chrome 을 끄고, Windows 에서 바로 쓸 수 있는 메모리가 12GB 이상인 것을 확인했다.
 - 출발점: **`../pmart-native-check`** — 2026-11-06 백엔드 `3b97707` 기준 Native 빌드·실행 실측(36/36 빌드, 35 기동, claim 흐름 Native 4.0GB). 빌더·패치·스크립트·`netns` 실행 구조를 가져와 현재 백엔드에 맞춘다.
 - 근거: `docs/pmart-home-native.md`(기획), check 의 `REPORT.md`·`GUIDE-16GB-native-build-and-run.md`, 백엔드 `deploy/lan/.config-repo/*-base-url`(동기 호출), `docs/architecture/events.md`(이벤트).
-- 실행 대상: 팀원 집 PC 32GB(CLAUDE.md "실행 대상과 이 PC").
+- 실행 대상: 팀원 로컬 PC 32GB(CLAUDE.md "실행 대상과 이 PC").
 
 ## 1. 결정 (2026-11-27 사용자 "추천대로")
 
@@ -110,11 +110,11 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 | 컨테이너 | 빌드할 때 사용자가 컨테이너를 내린다(사용자 2026-11-27). Claude 는 묻지 않고 내리지 않는다 | 빌드 메모리 확보 |
 
 ## 2. check 이후 바뀐 것 (반영할 일)
-1. **앱 36 → 50개.** 새로 넣을 것: cdc-inbound·cdc-location·cdc-outbound·cdc-quality, transport-planning·transport-execution, fleet, hr, employee-auth, rider-auth, promotion, review, customer-assistant, mail-provisioner(집 환경에서는 띄우지 않음).
+1. **앱 36 → 50개.** 새로 넣을 것: cdc-inbound·cdc-location·cdc-outbound·cdc-quality, transport-planning·transport-execution, fleet, hr, employee-auth, rider-auth, promotion, review, customer-assistant, mail-provisioner(로컬 환경에서는 띄우지 않음).
 2. **골격이던 배송 서비스가 구현됨** → check 의 `skeleton` 묶음은 없앤다.
 3. **`@RefreshScope` 다시 찾기** — check 는 7개 서비스 9곳. 새 서비스에 생겼을 수 있다(check 가이드 §18 명령).
 4. **ADR-0053** — OR-Tools 2개를 Native 대상에서 빼는 장치(의존성으로 판정)를 빌드 스크립트에 넣는다.
-5. **eureka-server** — Native 미지원(등록 API 404), 집 환경은 쓰지 않으므로 빌드하지 않는다.
+5. **eureka-server** — Native 미지원(등록 API 404), 로컬 환경은 쓰지 않으므로 빌드하지 않는다.
 6. 백엔드 `init-db.sql`·`pmart-config` 사본·ES 색인 정의를 현재 것으로 다시 복사.
 7. **이미지 형태**: 기본은 check 와 같은 musl + scratch, 정적 링크가 안 되는 앱만 glibc + Distroless cc(2026-11-27). Distroless 로 돌리는 앱은 메모리를 따로 잰다.
 
@@ -164,7 +164,7 @@ runtime/
 ├── up.sh                        # 키를 환경변수로만 넘기는 compose 래퍼
 ├── check-apps.sh                # 떠 있는 앱의 상태·재시작·헬스·기동 시간
 ├── measure-profiles.sh <p...>   # profile 마다 콜드 스타트 → 헬스·메모리(logs/profile-memory.txt)
-├── config-home/                 # pmart-config 에 -local 파일이 없는 서비스의 집 환경 추가분(정본에 생기면 지운다)
+├── config-home/                 # pmart-config 에 -local 파일이 없는 서비스의 로컬 환경 추가분(정본에 생기면 지운다)
 ├── pmart-config/ (생성)         # 고정 커밋 사본 — Git 제외
 └── .env.example                 # BACKEND_SHA, PMART_CONFIG_REF, IMAGE_REGISTRY
 ```

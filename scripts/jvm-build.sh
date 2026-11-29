@@ -1,6 +1,6 @@
 #!/bin/bash
 # 사용: scripts/jvm-build.sh <app> — OR-Tools 서비스(ADR-0053)용 JVM 이미지. 원본 그대로인 복사본(pmart-backend-orig)에서 백엔드 방식(Jib, temurin 21) 그대로.
-# jibBuildTar = 로컬 tar 만(레지스트리 업로드 없음). 이름은 집 환경 저장소 $(image <app>) 로 바꾸고, Jib 이 붙인 LAN 이름(pmart-<app>)은 지운다 —
+# jibBuildTar = 로컬 tar 만(레지스트리 업로드 없음). 이름은 로컬 환경 저장소 $(image <app>) 로 바꾸고, Jib 이 붙인 LAN 이름(pmart-<app>)은 지운다 —
 # 실수로 LAN 저장소에 올리지 않기 위해서다.
 . "$(dirname "$0")/common.sh"; need_versions
 APP=${1:?앱 이름}; DIR=$(appdir $APP); mkdir -p "$W/logs" "$W/out"; LOG="$W/logs/$APP.jvm.log"
@@ -12,7 +12,7 @@ RC=$?; [ $RC -ne 0 ] && { echo "$(date '+%F %T') jvm $APP FAIL (logs/$(basename 
 OUT="$W/out/jvm-$APP"; rm -rf "$OUT"; mkdir -p "$OUT"
 docker run --rm -v $VOL_WORK:/work -v "$(winpath "$OUT"):/o" --entrypoint sh alpine/git -c "cp /work/pmart-backend-orig/$DIR/build/jib-image.tar /o/" || exit 3
 docker load -q -i "$OUT/jib-image.tar" >/dev/null && rm -rf "$OUT"
-# 라벨은 Jib 이 넣은 revision 을 쓰고, 집 환경 표시만 덧붙인다
+# 라벨은 Jib 이 넣은 revision 을 쓰고, 로컬 환경 표시만 덧붙인다
 printf 'FROM %s\nLABEL pmart.config.revision=%s pmart.runtime=jvm\n' "$LOCAL" "$CONFIG_SHA" | docker build -q -t "$IMG" - >/dev/null || exit 4
 docker rmi "$LOCAL" >/dev/null
 set_tag $APP $TAG

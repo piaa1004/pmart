@@ -44,7 +44,7 @@
 <h2>1. 목적과 범위</h2>
 <ul>
   <li>지금까지는 LAN PC 5대(<code>deploy/lan</code>)에 전체 서비스를 나눠 띄웠다. 앞으로는 <b>각 개발 담당자가 자기 PC 1대에서, 자기 업무 범위의 서비스만</b> Docker Compose 로 띄운다.</li>
-  <li>이 문서는 그 Compose 파일을 <b>어떻게 고르고·쓰고·바꿔 끼우는지</b>의 규칙이다. 바탕은 이미 동작하는 집 환경 <code>pmart-native/runtime</code>(프로젝트 이름 <code>pmart-home</code>)이다 — 새로 처음부터 만들지 않는다.</li>
+  <li>이 문서는 그 Compose 파일을 <b>어떻게 고르고·쓰고·바꿔 끼우는지</b>의 규칙이다. 바탕은 이미 동작하는 로컬 환경 <code>pmart-native/runtime</code>(프로젝트 이름 <code>pmart-home</code>)이다 — 새로 처음부터 만들지 않는다.</li>
   <li>바꾸는 것은 <b>물리 배치와 실행 방식뿐</b>이다. 도메인 책임·API 계약·Outbox/Inbox·Saga 구조는 그대로 둔다.</li>
   <li>LAN 5대 환경(<code>deploy/lan</code>)은 그대로 남는다. 로컬 환경은 LAN 서비스·LAN Config Server·Eureka·사설 CA·LAN 비밀 없이 <b>혼자 돈다</b>.</li>
 </ul>
@@ -75,7 +75,7 @@
 <ol>
   <li><b>서비스 간 직접 DB 접근 금지.</b> PostgreSQL 은 하나로 합쳤지만 서비스별 DB·계정·권한은 나눠 둔다.</li>
   <li><b>비밀값은 Git 에 넣지 않는다.</b> 키는 <code>runtime/.env</code> 또는 키 파일 폴더(<code>SECRETS_DIR</code>)에만. 커밋은 <code>.env.example</code> 만. LAN 비밀(<code>deploy/lan/.secrets</code>)과 섞지 않는다.</li>
-  <li><b>이미지 저장소</b>: 받는 이미지는 <code>docker.io/heeji4445/pmart-native-&lt;서비스&gt;</code> 뿐. 개인이 만든 이미지는 <b>로컬 이름</b>(<code>pmh-dev/…</code>)으로만 두고 <b>push 하지 않는다</b>. LAN 저장소 <code>pmart-&lt;서비스&gt;</code> 에는 절대 올리지 않는다.</li>
+  <li><b>이미지 저장소</b>: 공용 이미지는 빌드 PC 가 올린 <code>docker.io/heeji4445/pmart-native-&lt;서비스&gt;</code>. 개인이 만든 이미지는 <b>각자 본인 Docker Hub 계정</b>으로 올린다(2026-11-29 사용자 결정 — <code>IMAGE_REGISTRY=docker.io/&lt;본인 계정&gt;</code>, 저장소 이름 규칙은 미정). 공용 계정(heeji4445)의 토큰을 개인 PC 에 두지 않는다. LAN 저장소 <code>pmart-&lt;서비스&gt;</code> 에는 절대 올리지 않는다.</li>
   <li><b>호스트 포트는 <code>127.0.0.1</code> 에만</b> 연다(같은 네트워크의 다른 PC 에서 열리지 않게).</li>
   <li>원격 배포·LAN 환경 변경·운영 DB 변경 금지. 요청 없이 새 프레임워크·주 버전 변경 금지.</li>
 </ol>
@@ -89,7 +89,7 @@
 <tr><td><code>gen-apps.sh</code> → <code>apps.yml</code></td><td>profiles.txt 로 앱 서비스 정의를 만든다(<b>apps.yml 은 생성 파일, 직접 고치지 않음</b>)</td><td>—</td></tr>
 <tr><td><code>images.env</code> · <code>versions.env</code></td><td>앱마다 이미지 태그 / 백엔드·config 고정 커밋</td><td>빌드 PC 만</td></tr>
 <tr><td><code>up.sh</code></td><td>compose 래퍼. 키를 환경변수로만 넘기고 <code>docker compose -f infra.yml -f apps.yml</code> 실행</td><td>공용</td></tr>
-<tr><td><code>config-home/</code></td><td><code>&lt;앱&gt;-home.yml</code>(LAN 기능·운영 규칙을 집으로), 정본에 없는 <code>-local.yml</code></td><td>공용 — PR</td></tr>
+<tr><td><code>config-home/</code></td><td><code>&lt;앱&gt;-home.yml</code>(LAN 기능·운영 규칙을 로컬로), 정본에 없는 <code>-local.yml</code></td><td>공용 — PR</td></tr>
 <tr><td><code>.env</code>(Git 제외)</td><td>외부 키, <code>SECRETS_DIR</code>, 힙 크기</td><td><b>개인</b></td></tr>
 <tr><td><code>check-apps.sh</code> · <code>measure-profiles.sh</code></td><td>앱 상태·재시작·헬스 / 콜드 스타트·메모리(cgroup anon)</td><td>—</td></tr>
 </table>
@@ -159,7 +159,7 @@
 <h3>R4. 이미지 이름</h3>
 <ul>
   <li>받는 이미지: <code>${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-&lt;앱&gt;:&lt;images.env 태그&gt;</code>. <code>latest</code> 없음.</li>
-  <li>개인이 만든 이미지: <code>pmh-dev/pmart-&lt;앱&gt;:dev</code> 처럼 <b>레지스트리 없는 로컬 이름</b>. <code>docker push</code> 금지.</li>
+  <li>개인이 만든 이미지: 내 PC 에서만 쓰면 <code>pmh-dev/pmart-&lt;앱&gt;:dev</code> 처럼 <b>레지스트리 없는 로컬 이름</b>. 올릴 때는 <b>본인 Docker Hub 계정</b>(<code>docker.io/&lt;본인 계정&gt;/…</code>, 이름 규칙 미정) — 본인 계정으로 <code>docker login</code>.</li>
 </ul>
 <h3>R5. 설정·비밀</h3>
 <ul>
@@ -217,7 +217,7 @@ COMPOSE_PROFILES=checkout ./up.sh up -d order-service
   <li>디버그 포트는 서비스마다 다르게(15005, 15006 …). 디버거를 붙이지 않으면 jdwp 줄은 빼도 된다.</li>
   <li>JVM 은 Native 보다 메모리가 3~4배(400~450MiB) — 고치는 서비스 1~2개까지만 JVM 으로.</li>
   <li>JVM 에서는 <code>@RefreshScope</code>·AOT 조건 Bean 이 원래대로 동작한다(Native 이미지는 빌드 때 굳음). Native 에서만 나는 문제는 방법 A 로 재현되지 않는다 → 마지막에 Native 로 확인(아래).</li>
-  <li>이미지로 굳히고 싶으면 백엔드 Jib: <code>./gradlew :services:order-service:jibDockerBuild -PcontainerRegistry=pmh-dev -PimageTag=dev</code> → <code>image: pmh-dev/pmart-order-service:dev</code>(push 금지, R4).</li>
+  <li>이미지로 굳히고 싶으면 백엔드 Jib: <code>./gradlew :services:order-service:jibDockerBuild -PcontainerRegistry=pmh-dev -PimageTag=dev</code> → <code>image: pmh-dev/pmart-order-service:dev</code>(올릴 때는 본인 계정, R4).</li>
 </ul>
 
 <h3>방법 B — IDE 에서 호스트로 직접 실행(bootRun) <span class="tag no">미정 · 권장하지 않음</span></h3>
@@ -269,7 +269,7 @@ COMPOSE_PROFILES=checkout ./up.sh up -d order-service
 <ul>
   <li><span class="tag plan">제안</span> <code>compose.dev.yml</code> 을 <code>up.sh</code> 가 읽게(R1), 방법 A 예시를 실제 서비스 하나로 검증.</li>
   <li><span class="tag no">미정</span> 시뮬레이터·스크립트용 서비스 직접 포트(auth 18501·rider-auth 18510·employee-auth 18511·cdc 18601~18603) 열기.</li>
-  <li><span class="tag no">미정</span> 시드·집 Keycloak 시험 직원·집 비밀 폴더(<code>docs/home-operation.md</code> §2, 초안). <code>setup</code> profile 에 api-gateway·employee-auth 를 넣을지(시드가 게이트웨이를 부른다).</li>
+  <li><span class="tag no">미정</span> 시드·로컬 Keycloak 시험 직원·로컬 비밀 폴더(<code>docs/home-operation.md</code> §2, 초안). <code>setup</code> profile 에 api-gateway·employee-auth 를 넣을지(시드가 게이트웨이를 부른다).</li>
   <li><span class="tag no">미정</span> 다시 빌드해야 켜지는 기능: 시험 고객 토큰(auth), <code>dev-token-exchange</code>(employee-auth), 사진 S3 4곳 — 첫 PC 6 빌드에서.</li>
   <li>16GB PC 실측 없음(이 문서의 16GB 값은 추정). 업무 흐름(시드→로그인→주문→MFC→배송) 시험 전.</li>
   <li>쌓인 백엔드 변경(빌드 전): customer-assistant 가 처음으로 Kafka 사용(ADR-0094) — <code>ai</code> profile 확인 필요.</li>

@@ -1,11 +1,11 @@
-# employee-auth-service — 집 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 집으로 가져왔다.
+# employee-auth-service — 로컬 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 로컬로 가져왔다.
 # 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(up.sh).
 # [다시 빌드해야 켜진다] 아래 표시한 값은 Native 빌드(AOT) 때 Bean 을 만들지 정하는 조건이다 — 이 파일을 둔 뒤 그 앱을 다시 빌드한다(AOT_PROFILE=local,home).
 pmart:
   employee-auth:
     direct-role-edit: true
     refresh-cookie:
-      csrf-key: ${PMART_EMPLOYEE_AUTH_CSRF_KEY:pmart-local-home-employee-auth-csrf-key-32b}   # refresh 쿠키 앱이 있으면 32바이트 이상 필수 — 집 고정값
+      csrf-key: ${PMART_EMPLOYEE_AUTH_CSRF_KEY:pmart-local-home-employee-auth-csrf-key-32b}   # refresh 쿠키 앱이 있으면 32바이트 이상 필수 — 로컬 고정값
     apps:
       backoffice: { refresh-cookie: true }
       hr-backoffice: { refresh-cookie: true }

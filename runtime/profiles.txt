@@ -2,7 +2,7 @@
 # 묶는 기준: 동기 호출(REST) 대상은 같은 profile 에(CLAUDE.md "동기 호출 의존"). 이벤트 구독자는 빠져도 토픽에 남는다.
 # 공통(항상): netns·postgres·kafka·connect·connector-registrar·config-server(infra.yml) + auth-service(아래)
 # 여러 profile 을 함께 켜도 겹치는 서비스는 한 번만 뜬다: COMPOSE_PROFILES=checkout,search ./up.sh up -d
-# 집 환경에서 띄우지 않음: eureka-server(Native 미지원·Docker DNS 대신 netns), mail-provisioner(LAN 메일 서버 전용), Keycloak(직원 토큰은 employee-auth local dev-tokens)
+# 로컬 환경에서 띄우지 않음: eureka-server(Native 미지원·Docker DNS 대신 netns), mail-provisioner(LAN 메일 서버 전용), Keycloak(직원 토큰은 employee-auth local dev-tokens)
 # 2026-11-27 첫 판 — pmart-native-check(11-06) profile 표를 현재 50개 앱에 맞춤. 첫 실행에서 모두 UP 인지 다시 확인한다.
 auth-service                     -
 api-gateway                      shop checkout delivery mfc cdc backoffice all

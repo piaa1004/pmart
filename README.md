@@ -1,6 +1,6 @@
 # pmart-native
 
-PMart 백엔드를 **집 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
+PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md). 빌드·실행 방식은 `../pmart-native-check`(2026-11-06 실측)에서 가져왔다.
 
 > 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드해 Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 올렸다(공개). profile 9개(`all` 제외)를 띄워 앱이 모두 UP(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. 그 뒤 home 프로필(LAN 기능·운영 규칙)·Keycloak 토글·앱마다 태그를 넣었다 — 다음 빌드부터 반영. **이어서 하는 곳은 PC 6**: [`docs/pc6-setup.md`](docs/pc6-setup.md), 할 일은 [`docs/worklog/2026-11-28.md`](docs/worklog/2026-11-28.md) 맨 아래.

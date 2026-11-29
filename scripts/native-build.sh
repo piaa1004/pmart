@@ -8,7 +8,7 @@
 # 환경: MEMLIMIT(빌드 컨테이너 상한, 기본 14g·스왑 없음), XMX_OVERRIDE(native-image 힙), LOGTAG
 . "$(dirname "$0")/common.sh"; need_versions
 APP=${1:?앱 이름}; DIR=$(appdir $APP); mkdir -p "$W/logs" "$W/out"; LOG="$W/logs/$APP.native${LOGTAG:+.$LOGTAG}.log"
-is_skipped $APP && { echo "$APP: 집 환경에서 만들지 않는다(eureka·mail-provisioner)"; exit 2; }
+is_skipped $APP && { echo "$APP: 로컬 환경에서 만들지 않는다(eureka·mail-provisioner)"; exit 2; }
 is_jvm $APP && { echo "$APP: OR-Tools 의존 → Native 금지(ADR-0053). scripts/jvm-build.sh 를 쓴다"; exit 2; }
 MEM=${MEMLIMIT:-14g}
 LINK=${LINK:-$([ -f "$W/scripts/native-args/$APP.dynamic" ] && echo dynamic || echo static)}

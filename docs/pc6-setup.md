@@ -1,12 +1,12 @@
 # PC 6 기본 환경 세팅
 
 > 상태: 2026-11-28 PC 1 에서 작성 — **PC 6 에서 아직 해 보지 않았다.** 해 보며 고치고 결과를 `docs/worklog/` 에 적는다.
-> PC 6(192.168.0.217) = **로컬 환경을 구현하는 PC — 프로젝트(LAN 5대 환경)에 참여하는 PC 가 아니다**(2026-11-28 사용자 확인). 같은 192.168.0.x 네트워크에 있지만 LAN 배포·LAN 설정 대상이 아니다. LAN 설정·LAN 비밀(`deploy/lan/.secrets`) 없이 집 Native 환경(이 저장소)을 **빌드하고** 띄우고, 그 위에서 백엔드·클라이언트·시뮬레이터 작업을 한다.
+> PC 6(192.168.0.217) = **로컬 환경을 구현하는 PC — 프로젝트(LAN 5대 환경)에 참여하는 PC 가 아니다**(2026-11-28 사용자 확인). 같은 192.168.0.x 네트워크에 있지만 LAN 배포·LAN 설정 대상이 아니다. LAN 설정·LAN 비밀(`deploy/lan/.secrets`) 없이 로컬 Native 환경(이 저장소)을 **빌드하고** 띄우고, 그 위에서 백엔드·클라이언트·시뮬레이터 작업을 한다.
 
 ## 1. 설치
 | 도구 | 판(PC 1 기준) | 쓰는 곳 |
 |---|---|---|
-| Windows 11 + WSL2 + **Docker Desktop** | Docker Desktop 4.93 | 집 환경 전체. C: 가 작으면 설정 → Resources → Disk image location 을 D: 로(PC 1 은 `D:\DockerDesktop`, 이미지·볼륨 약 50GB+) |
+| Windows 11 + WSL2 + **Docker Desktop** | Docker Desktop 4.93 | 로컬 환경 전체. C: 가 작으면 설정 → Resources → Disk image location 을 D: 로(PC 1 은 `D:\DockerDesktop`, 이미지·볼륨 약 50GB+) |
 | **Git for Windows**(Git Bash) | — | `runtime/*.sh` 는 Git Bash 에서 돌린다 |
 | Node.js | **22.12 이상**(pmart-clients `engines`), PC 1 은 24.21 | pmart-clients 웹, 시뮬레이터 3개 |
 | JDK 21 | PC 1 21.0.12 | pmart-backend(Gradle), 시드 `Seed.java` |
@@ -32,16 +32,16 @@ git clone https://github.com/code-and-pick/pmart-config.git pmart-backend/deploy
 ```
 | 저장소 | 용도 |
 |---|---|
-| pmart-native | 집 환경 실행(이미지·compose·설정·문서·일지) — 꼭 필요 |
+| pmart-native | 로컬 환경 실행(이미지·compose·설정·문서·일지) — 꼭 필요 |
 | pmart-backend | 백엔드 작업, 시드(`deploy/lan/seed`), Native 빌드 원본 |
 | pmart-clients | 백오피스 웹 5개(`web/*`)·Flutter 앱(`apps/*`) |
 | pmart-mfc-simulation · pmart-rider-simulation · pmart-cdc-simulation | 시뮬레이터 |
-| pmart-config(백엔드 안 `deploy/lan/.config-repo`) | 설정 정본. 집 환경 실행만 하면 `runtime/fetch-config.sh` 가 따로 받아서 없어도 된다 |
+| pmart-config(백엔드 안 `deploy/lan/.config-repo`) | 설정 정본. 로컬 환경 실행만 하면 `runtime/fetch-config.sh` 가 따로 받아서 없어도 된다 |
 | pmart-native-check | 받지 않는다(옛 검증 기록) |
 
-`deploy/lan/.secrets`(LAN 비밀)는 **PC 6 에 가져오지 않는다.** 집에 필요한 키는 §5.
+`deploy/lan/.secrets`(LAN 비밀)는 **PC 6 에 가져오지 않는다.** 로컬에 필요한 키는 §5.
 
-## 4. 집 환경 첫 실행
+## 4. 로컬 환경 첫 실행
 ```bash
 cd pmart-native/runtime
 ./fetch-config.sh                          # versions.env 의 CONFIG_SHA 로 pmart-config → runtime/pmart-config
@@ -59,12 +59,12 @@ COMPOSE_PROFILES=mfc ./up.sh down
 ## 5. 키·비밀
 - 외부 키(토스·카카오·카카오 모빌리티·octoverse·FCM 등)는 `runtime/.env` 또는 `SECRETS_DIR`(키 파일 폴더) — 목록은 `.env.example`. Git·저장소에 넣지 않는다.
 - 비면 그 기능만 꺼진다(결제는 기본 자동 승인 `test-auto`).
-- 고객·라이더는 **실제 소셜 계정**이 필요하다. 소셜 콘솔에 집 주소를 넣는 일은 사용자가 한다 — `docs/home-operation.md` §5.
-- 시드·시뮬레이터용 집 비밀 폴더(직원 비밀번호 파일·집 rider-auth 서명키)는 아직 없다 — `docs/home-operation.md` §2·§4(초안).
+- 고객·라이더는 **실제 소셜 계정**이 필요하다. 소셜 콘솔에 로컬 주소를 넣는 일은 사용자가 한다 — `docs/home-operation.md` §5.
+- 시드·시뮬레이터용 로컬 비밀 폴더(직원 비밀번호 파일·로컬 rider-auth 서명키)는 아직 없다 — `docs/home-operation.md` §2·§4(초안).
 
 ## 5-0. 같은 네트워크라서 주의할 것
-- 집 환경은 호스트 포트(18080 게이트웨이·18180 Keycloak·19411 zipkin)를 **127.0.0.1 에만** 연다(2026-11-28 사용자 "아예 로컬 집환경 구현하자") — PC 6 안에서만 열리고 LAN 의 다른 PC 에서는 열리지 않는다(Keycloak 관리자·시험용 경로 보호). PC 1 에서 확인: localhost 18080 → 401·18180 → 302, 192.168.0.32(LAN 주소) → 응답 없음, Keycloak 직원 로그인 그대로 됨.
-- 시뮬레이터 3개는 주소 기본값이 **LAN**(`http://192.168.0.40:8080`, Keycloak `192.168.0.101:8180` 등)이다. PC 6 은 LAN 에 닿으므로 `PMART_GATEWAY`·`PMART_KEYCLOAK`·`PMART_EMPLOYEE_AUTH` 등을 빼먹으면 **LAN 서비스를 부른다** — 시뮬레이터는 늘 집 주소 환경변수와 함께 띄운다(`docs/home-operation.md` §4).
+- 로컬 환경은 호스트 포트(18080 게이트웨이·18180 Keycloak·19411 zipkin)를 **127.0.0.1 에만** 연다(2026-11-28 사용자 "아예 로컬 집환경 구현하자") — PC 6 안에서만 열리고 LAN 의 다른 PC 에서는 열리지 않는다(Keycloak 관리자·시험용 경로 보호). PC 1 에서 확인: localhost 18080 → 401·18180 → 302, 192.168.0.32(LAN 주소) → 응답 없음, Keycloak 직원 로그인 그대로 됨.
+- 시뮬레이터 3개는 주소 기본값이 **LAN**(`http://192.168.0.40:8080`, Keycloak `192.168.0.101:8180` 등)이다. PC 6 은 LAN 에 닿으므로 `PMART_GATEWAY`·`PMART_KEYCLOAK`·`PMART_EMPLOYEE_AUTH` 등을 빼먹으면 **LAN 서비스를 부른다** — 시뮬레이터는 늘 로컬 주소 환경변수와 함께 띄운다(`docs/home-operation.md` §4).
 - 키 파일은 PC1 백엔드가 네트워크로 옮겨 준다(PC 5 연결과 같은 방식, 2026-11-28 부탁). 무엇을 옮겼는지(파일 이름)는 일지에 적는다.
 
 ## 5-1. Git 에 없어서 따로 옮기는 것
@@ -84,9 +84,9 @@ COMPOSE_PROFILES=mfc ./up.sh down
 
 - 웹 앱 5개는 Git 밖 파일이 없다. `dev:local` 프록시는 다섯 앱 모두 `/api → http://localhost:8080` 고정(바꿀 곳 `web/*/vite.config.ts` proxy 줄 5군데). → 2026-11-28 정함: PC1 프론트가 `PMART_GATEWAY` 환경변수를 받게 고친다(커밋 대기). 그 뒤 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>` — `docs/home-operation.md` §3.
 - 생성물은 PC 6 에서 다시 만든다: 웹 `npm run gen:api -w web/backoffice`, Flutter `dart tools/gen_api.dart`(옆 폴더에 `../pmart-backend` 필요).
-- Flutter 주소: `PMART_ENV=local` 기본값은 `10.0.2.2:8080`(에뮬레이터)·`localhost:8080` → 집은 `PMART_API_BASE_URL=http://10.0.2.2:18080/api/v1` 을 꼭 넣는다.
+- Flutter 주소: `PMART_ENV=local` 기본값은 `10.0.2.2:8080`(에뮬레이터)·`localhost:8080` → 로컬은 `PMART_API_BASE_URL=http://10.0.2.2:18080/api/v1` 을 꼭 넣는다.
 - http 평문: customer_app·mfc_app 은 debug 에서 허용(usesCleartextTraffic). **rider_app 은 설정이 없어 `http://10.0.2.2:18080` 이 막힐 수 있다**(PC 5 확인).
-- 소셜 SDK 로그인은 API 주소와 상관없고 **서명 지문**이 바뀔 때 깨진다. 카카오 지도 JS 키는 카카오 Web 플랫폼에 `http://localhost:<포트>`(5176 등)를 등록. 네이버는 패키지 기준이라 대개 그대로(리디렉트 define 만 확인). 서버 쪽 검증(Google aud·카카오·네이버 키)은 집 백엔드 설정이 하고, 서버가 인터넷에 나갈 수 있어야 한다.
+- 소셜 SDK 로그인은 API 주소와 상관없고 **서명 지문**이 바뀔 때 깨진다. 카카오 지도 JS 키는 카카오 Web 플랫폼에 `http://localhost:<포트>`(5176 등)를 등록. 네이버는 패키지 기준이라 대개 그대로(리디렉트 define 만 확인). 서버 쪽 검증(Google aud·카카오·네이버 키)은 로컬 백엔드 설정이 하고, 서버가 인터넷에 나갈 수 있어야 한다.
 
 ### 시뮬레이터
 | 무엇 | 위치 | 메모 |
@@ -94,14 +94,14 @@ COMPOSE_PROFILES=mfc ./up.sh down
 | 라이더 시뮬레이터 키 | `pmart-rider-simulation/.env.local`(VITE_KAKAO_JS_KEY) | 지도 |
 | 비밀 파일 폴더 | `PMART_SECRETS_DIR`(기본 `../pmart-backend/deploy/lan/.secrets`) | 읽는 파일 — mfc: `keycloak-claude-dev-password`·`keycloak-claude-mfc-wrk-password`·`keycloak-claude-mfc-sup(-bn/-cc/-mk/-sj)-password`·`keycloak-mfc-test-workers-password` / cdc: `keycloak-claude-cdc-sup-password`·`keycloak-cdc-test-workers-password` / rider: `rider-auth-signing-key.pem`·`rider-auth-signing-kid`·`keycloak-claude-mfc-wrk-password`·`keycloak-claude-dev-password` |
 
-- ⚠ 위 값은 **LAN Keycloak 비밀번호·LAN rider-auth 서명 키**다. 집 Keycloak·rider-auth 는 계정·키가 따로라 옮겨도 맞지 않는다 → **집 시드 계정·집 키로 같은 이름의 파일을 만든 집 비밀 폴더**를 `PMART_SECRETS_DIR` 로 가리킨다(`docs/home-operation.md` §2·§4, 아직 구현 전).
+- ⚠ 위 값은 **LAN Keycloak 비밀번호·LAN rider-auth 서명 키**다. 로컬 Keycloak·rider-auth 는 계정·키가 따로라 옮겨도 맞지 않는다 → **로컬 시드 계정·로컬 키로 같은 이름의 파일을 만든 로컬 비밀 폴더**를 `PMART_SECRETS_DIR` 로 가리킨다(`docs/home-operation.md` §2·§4, 아직 구현 전).
 - 라벨은 `PMART_LABELS_DIR`(기본 `../pmart-backend/deploy/lan/seed/labels`) — Git 에 있다.
 - 시뮬레이터가 디스크에 쓰는 상태 파일은 없다(프론트 확인). 브라우저 localStorage 는 새로 시작하면 된다.
 
 ### 백엔드·계정 (PC1 백엔드 세션 답, 2026-11-28)
 | 무엇 | 위치 | 메모 |
 |---|---|---|
-| 외부 키 원본 | `pmart-backend/deploy/lan/.secrets/` | **폴더째 옮기지 않는다** — 쓸 키만 골라 PC 6 키 폴더(`SECRETS_DIR`)로, 또는 집 전용 키를 새로 받는다. 목록: 토스·카카오(REST·JS·admin·rider admin)·카카오 모빌리티·네이버(customer·rider client secret)·octomo·Google(`google-oauth/` — rider installed client 등)·Firebase adminsdk JSON 2개(지금 쓰는 것은 pmart-123)·slack 웹훅(LAN 경보 — 집에는 필요 없음) |
+| 외부 키 원본 | `pmart-backend/deploy/lan/.secrets/` | **폴더째 옮기지 않는다** — 쓸 키만 골라 PC 6 키 폴더(`SECRETS_DIR`)로, 또는 로컬 전용 키를 새로 받는다. 목록: 토스·카카오(REST·JS·admin·rider admin)·카카오 모빌리티·네이버(customer·rider client secret)·octomo·Google(`google-oauth/` — rider installed client 등)·Firebase adminsdk JSON 2개(지금 쓰는 것은 pmart-123)·slack 웹훅(LAN 경보 — 로컬에는 필요 없음) |
 | 백엔드 local 실행 키 | `pmart-backend/deploy/local/.env`(Git 밖) | S3_ACCESS_KEY·S3_SECRET_KEY(SeaweedFS 컨테이너) — 서비스 `-local.yml` 의 고정값(`pmart-local-s3`)과 같은 값을 넣는다. 기능별로 PMART_KAKAO_REST_API_KEY·PMART_TOSS_*(비면 그 기능만 꺼짐) |
 | pmart-config clone | `pmart-backend/deploy/lan/.config-repo` | 백엔드 config-server local 은 git 이 아니라 파일을 읽는다(`PMART_CONFIG_LOCAL_DIR`, 기본 이 위치). 기본·-local 파일에는 `{cipher}` 가 없어 암호화 키가 필요 없다 |
 | 원본 자료(큼, Git 밖) | `C:\development\pmart-project\p마트 상품\`(6.1GB 상품 seed zip), `상품데이터 보정\`(2.5GB 사진 보정), `홈편성\`(팝업·스플래시 이미지), `고객앱 ui\`(시안) | **상품 사진·seed zip 은 Git·공개 저장소·운영에 올리지 않는다(사용자 규칙).** PC 6 으로 복사할지는 사용자가 정한다 |
@@ -110,13 +110,13 @@ COMPOSE_PROFILES=mfc ./up.sh down
 | 계정 | — | GitHub `code-and-pick` 읽기, Docker Hub **heeji4445** 개인 액세스 토큰(푸시할 때만 — §6) |
 
 - **필요 없는 것**(LAN 전용 — `.secrets/PC1-only-data.md` 의 대부분): 설정 암호화 키·salt, config deploy key·webhook, 토큰 서명 키 3종, 사설 CA·인증서, LAN DB·Keycloak·Eureka·S3·Grafana 비밀번호, 서비스 간 인증 비밀(`service-clients/`), SSH 키(`~/.ssh/pmart_lan.pem`·config), `registry.env`, `customer-token`(옛 15분 토큰).
-- **시드**: 데이터 파일은 모두 Git 안(`deploy/lan/seed` — seed-data.json·CSV·labels·seed-template-2026-11-24.json·wide-cells-2026-11-18.json, `docs/simulator/{cdc,mfc}/layout`). Git 밖은 **비밀번호 파일뿐**(Seed.java: keycloak-admin·seed-md·seed-approver·claude-dev, `*_test_workers.py`·`staff_auth.py`: 시험 계정) — 집 Keycloak 에 맞춰 새로 만든다. 인자로 받는 파일(apply_estimated_dimensions.py 의 barcodes·sources, cdc_stock.py `--skus-file`, category_sections_br94.py)은 사람이 넘긴다.
+- **시드**: 데이터 파일은 모두 Git 안(`deploy/lan/seed` — seed-data.json·CSV·labels·seed-template-2026-11-24.json·wide-cells-2026-11-18.json, `docs/simulator/{cdc,mfc}/layout`). Git 밖은 **비밀번호 파일뿐**(Seed.java: keycloak-admin·seed-md·seed-approver·claude-dev, `*_test_workers.py`·`staff_auth.py`: 시험 계정) — 로컬 Keycloak 에 맞춰 새로 만든다. 인자로 받는 파일(apply_estimated_dimensions.py 의 barcodes·sources, cdc_stock.py `--skus-file`, category_sections_br94.py)은 사람이 넘긴다.
 - **Seed.java 는 지금 안 돈다**(PC1 백엔드가 LAN Keycloak 에서 확인): 사용자 `seed-md`·`seed-approver` 를 짧은 아이디로 찾는데 Keycloak 아이디는 `seed-md@pmart.com`. 고칠지는 PC1 백엔드가 사용자에게 묻는다(백엔드 코드).
 - 옮기지 않아도 되는 것: 빌드 볼륨·빌더·Gradle 캐시(PC 6 이 새로 만듦), 생성 파일, mfc·cdc 시뮬레이터(Git 밖 파일 없음), 백오피스 `*-dist`(LAN 배포 결과).
 
 ### PC 6 에 옮긴 것 (2026-11-28 PC1 백엔드가 scp 로 — 사용자 승인, sha256 이 PC 1 과 같음, 값은 남기지 않음)
 PC 6 = `d603-14`, 192.168.0.217. 14개:
-- **`D:\pmart-keys\`** — 집 환경 `SECRETS_DIR` 로 가리킨다(`runtime/.env` 에 `SECRETS_DIR=D:/pmart-keys`): toss-secret-key, toss-client-key, kakao-rest-api-key, kakao-mobility-rest-api-key, kakao-admin-key.txt, kakao-rider-admin-key.txt, octomo-api-key.txt, pmart-123-firebase-adminsdk-fbsvc-*.json(8개). pmart-42b37 Firebase 키는 옮기지 않음(사용자 "아니" — 지금 쓰지 않는 옛 키).
+- **`D:\pmart-keys\`** — 로컬 환경 `SECRETS_DIR` 로 가리킨다(`runtime/.env` 에 `SECRETS_DIR=D:/pmart-keys`): toss-secret-key, toss-client-key, kakao-rest-api-key, kakao-mobility-rest-api-key, kakao-admin-key.txt, kakao-rider-admin-key.txt, octomo-api-key.txt, pmart-123-firebase-adminsdk-fbsvc-*.json(8개). pmart-42b37 Firebase 키는 옮기지 않음(사용자 "아니" — 지금 쓰지 않는 옛 키).
 - **clone 의 같은 경로**(Git 무시 대상): `pmart-clients/apps/customer_app/.secrets/customer.env`, `pmart-clients/apps/customer_app/android/app/google-services.json`, `pmart-clients/apps/rider_app/android/app/google-services.json`, `pmart-clients/.secrets/rider.env`(PC 5 판), `pmart-rider-simulation/.env.local`(VITE_KAKAO_JS_KEY + KAKAO_MOBILITY_REST_KEY, PC 5 판과 같음).
   - 확인할 것: 프론트 세션은 라이더 앱 키를 `apps/rider_app/.secrets/rider.env` 로 안내했는데 옮긴 위치는 `pmart-clients/.secrets/rider.env` 다 — 라이더 앱 빌드가 어느 경로를 읽는지 PC 6 에서 본다.
 - **`C:\Users\ds\.android\debug.keystore`** — 세 앱 서명(PC 1 과 같음 → 소셜 콘솔 그대로).
@@ -131,7 +131,7 @@ PC 6 = `d603-14`, 192.168.0.217. 14개:
 - 쓸 외부 키만(LAN `.secrets` 폴더째 아님), `pmart-backend/deploy/local/.env`(백엔드를 직접 돌릴 때)
 - PC 5 에서: `apps/rider_app/.secrets/rider.env` 등(라이더·rider-backoffice·cdc 클라이언트 담당)
 - 사용자 결정: 원본 자료(상품 seed zip·사진 등 8GB+)
-- 새로 만들 것(옮기지 않음): 집 비밀 폴더(집 Keycloak 시험 계정 비밀번호 파일·집 rider-auth 서명 키) — `docs/home-operation.md` §2·§4
+- 새로 만들 것(옮기지 않음): 로컬 비밀 폴더(로컬 Keycloak 시험 계정 비밀번호 파일·로컬 rider-auth 서명 키) — `docs/home-operation.md` §2·§4
 
 ## 6. 빌드도 PC 6 에서 (2026-11-28 사용자 결정)
 > "빌드도 PC6에서 하는게 낫겠다.. 그럼 빌드할때마다 pull 로 업데이트하고, 같은 아이디니까 바뀐 사항을 PC1 백엔드와 PC2 프론트 세션에서 보내올거야."
