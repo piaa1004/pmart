@@ -110,7 +110,13 @@ class _CartBody extends ConsumerWidget {
               ),
             ],
           ),
-        if (notice != null)
+        if (notice is NoticeSoldOutDeselected)
+          _SoldOutNoticeCard(
+            key: const ValueKey('cart-notice'),
+            count: notice.count,
+            onClose: controller.dismissNotice,
+          )
+        else if (notice != null)
           MaterialBanner(
             key: const ValueKey('cart-notice'),
             leading: const PmartLineIcon(PmartLineIcons.info),
@@ -500,6 +506,86 @@ class _EmptyCart extends ConsumerWidget {
   }
 }
 
+/// 품절·구매 불가 품목을 선택에서 뺐다는 안내 — 화면 폭 띠 대신 아래 목록과 같은 둥근 흰 카드(사용자 2026-11-29).
+class _SoldOutNoticeCard extends StatelessWidget {
+  const _SoldOutNoticeCard({
+    super.key,
+    required this.count,
+    required this.onClose,
+  });
+
+  final int count;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Material(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: scheme.error.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: PmartLineIcon(
+                  PmartLineIcons.alert,
+                  size: 18,
+                  color: scheme.error,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.cartNoticeSoldOutDeselected(count),
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.cartNoticeSoldOutKept,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('cart-notice-close'),
+                tooltip: l10n.cartDismiss,
+                onPressed: onClose,
+                icon: PmartLineIcon(
+                  PmartLineIcons.close,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 목록 머리: 보관 기한(서버 `expiresAt` 날짜만 보인다) · 선택 삭제.
 class _CartHeader extends ConsumerWidget {
   const _CartHeader({required this.state});
@@ -520,6 +606,11 @@ class _CartHeader extends ConsumerWidget {
     final selectable = visible.where((l) => l.purchasable || l.selected);
     final allSelected =
         selectable.isNotEmpty && selectable.every((l) => l.selected);
+    // 고를 수 있는 줄이 하나도 없고 모두 품절·판매 불가면 전체 선택 칸도 회색.
+    final allUnavailable =
+        selectable.isEmpty &&
+        visible.isNotEmpty &&
+        visible.every((l) => l.definitelyUnavailable);
     final controller = ref.read(cartControllerProvider.notifier);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 8, 14, 8),
@@ -529,6 +620,8 @@ class _CartHeader extends ConsumerWidget {
           Checkbox(
             key: const ValueKey('cart-select-all'),
             value: allSelected,
+            fillColor: _unavailableFill(context, allUnavailable),
+            side: _unavailableSide(context, allUnavailable),
             // 다른 변경이 처리 중이어도 누를 수 있다 — 끝나면 이어서 보낸다(결과 불명일 때만 막음).
             onChanged: (state.sync != CartSync.unknown && selectable.isNotEmpty)
                 ? (_) => controller.setAllSelectedWhenReady(!allSelected)
@@ -607,6 +700,17 @@ class _CartHeader extends ConsumerWidget {
     }
   }
 }
+
+/// 고를 수 없는(품절·판매 불가) 체크칸은 안쪽까지 회색으로 칠해 눌리지 않는 칸임을 보인다(사용자 2026-11-29).
+/// 아니면 null — 테마 기본 모양.
+WidgetStateProperty<Color?>? _unavailableFill(BuildContext context, bool on) =>
+    on
+    ? WidgetStatePropertyAll(Theme.of(context).colorScheme.outlineVariant)
+    : null;
+
+BorderSide? _unavailableSide(BuildContext context, bool on) => on
+    ? BorderSide(color: Theme.of(context).colorScheme.outlineVariant, width: 2)
+    : null;
 
 /// 서버 시각 → 서울 날짜 `YYYY-MM-DD`(표시 전용. 기한 판정에 쓰지 않는다).
 String seoulDate(DateTime instant) {
@@ -817,6 +921,9 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
     };
     final id = line.cartItemId;
     final shown = _pending ?? line.quantity;
+    // 품절·판매 불가가 확정된 줄만 회색. 결과 확인 중이라 잠깐 잠긴 것은 칠하지 않는다.
+    final greyed =
+        line.definitelyUnavailable && !(_selectTarget ?? line.selected);
     final scheme = theme.colorScheme;
     // 레퍼런스 5: [☐ 굵은 이름] / [사진 | 회색 이름·옵션, 빨간 재고 문구, 굵은 금액] / 오른쪽 [− N +] 상자 하나
     final stepIcon = scheme.onSurface;
@@ -835,6 +942,8 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
               Checkbox(
                 key: ValueKey('cart-select-$id'),
                 value: _selectTarget ?? line.selected,
+                fillColor: _unavailableFill(context, greyed),
+                side: _unavailableSide(context, greyed),
                 // 구매 불가 품목은 새로 고르는 것만 막는다. 이미 선택된 채 품절·미취급이 됐으면
                 // 해제는 할 수 있어야 한다(선택 합계에서 빼려면). 삭제는 언제나 가능.
                 // 다른 변경이 처리 중이어도 누를 수 있다(차례로 보냄). 결과 불명일 때만 막는다.

@@ -128,6 +128,11 @@ Future<void> quickAddProduct(
     return;
   }
   if (!context.mounted) return;
+  // 장바구니가 품절로 확정한 SKU 는 보내지 않는다 — "담았어요"를 띄우지 않는다.
+  if (ref.read(cartSoldOutSkusProvider).contains(option.sku)) {
+    say(l10n.cartLineSoldOut);
+    return;
+  }
   final inCart = cart.cart.lineForSku(option.sku);
   // 누를 때마다 1개씩 더 담는다(사용자 2026-11-18). 담기(AddItem)는 절대 수량이라, 이미 담긴 상품은
   // 서버가 준 담긴 수량 + 1 로 수량 변경을 보낸다(기대 버전이 붙어 그 사이 바뀌었으면 충돌로 거절된다).

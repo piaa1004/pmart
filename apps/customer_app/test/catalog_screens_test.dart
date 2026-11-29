@@ -1002,19 +1002,16 @@ void main() {
       await t.pumpAndSettle();
       await tapTile(t, 'P-0004');
 
-      // 담기는 아래 [구매하기] 시트(사용자 레퍼런스 2026-11-25) — 옵션 줄에 일시품절.
-      await t.tap(find.byKey(const ValueKey('product-buy')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('option-E-00000004')), findsOneWidget);
-      expect(find.textContaining('일시품절'), findsWidgets);
-      await t.tap(find.byKey(const ValueKey('add-inc-E-00000004')));
-      await t.pump();
+      // 아래 단추는 회색으로 잠긴 [다 팔렸어요] — 눌러도 담기 시트가 열리지 않는다(사용자 2026-11-29).
+      final buy = find.byKey(const ValueKey('product-buy'));
+      expect(t.widget<FilledButton>(buy).onPressed, isNull);
       expect(
-        t
-            .widget<FilledButton>(find.byKey(const ValueKey('add-to-cart')))
-            .onPressed,
-        isNull,
+        find.descendant(of: buy, matching: find.text('다 팔렸어요')),
+        findsOneWidget,
       );
+      await t.tap(buy);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add-to-cart')), findsNothing);
     });
 
     testWidgets('옵션이 하나뿐이면 그 한 줄(이름·가격·수량 칸)만 보인다', (t) async {

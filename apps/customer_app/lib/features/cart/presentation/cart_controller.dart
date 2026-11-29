@@ -10,6 +10,7 @@ import '../../auth/domain/auth.dart' show MemberSession;
 import '../../auth/presentation/auth_controller.dart';
 import '../data/cart_repository.dart';
 import '../data/mock_cart_repository.dart';
+import '../../catalog/domain/catalog.dart' show SaleState;
 import '../../checkout/domain/checkout.dart' show StockShortage;
 import '../domain/cart.dart';
 
@@ -131,6 +132,19 @@ bool hiddenAtCurrentAddress(
 
 final cartControllerProvider = AsyncNotifierProvider<CartController, CartState>(
   CartController.new,
+);
+
+/// 장바구니 조회가 품절로 확정한 SKU. 상품 목록·상세 조회가 아직 판매 중이라 해도(BR-114) 그 SKU 는 품절로 보이고
+/// 담기를 막는다. 장바구니에 담겨 있는 상품만 알 수 있다.
+final cartSoldOutSkusProvider = Provider<Set<String>>(
+  (ref) => {
+    for (final l
+        in ref.watch(cartControllerProvider).value?.cart.lines ??
+            const <CartLine>[])
+      if (l.saleState == SaleState.temporarilySoldOut ||
+          l.availability == LineAvailability.soldOut)
+        l.sku,
+  },
 );
 
 class CartController extends AsyncNotifier<CartState> {

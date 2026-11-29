@@ -34,6 +34,24 @@ class ProductTile {
     this.lowStockQty,
   });
 
+  /// 장바구니가 품절로 확정한 상품을 카드에도 품절로 보이기 위한 사본.
+  ProductTile asSoldOut() => ProductTile(
+    productId: productId,
+    name: name,
+    saleState: saleState,
+    imageUrl: imageUrl,
+    representativeSku: representativeSku,
+    basePrice: basePrice,
+    carried: carried,
+    rating: rating,
+    reviewCount: reviewCount,
+    badge: badge,
+    rank: rank,
+    unitPrice: unitPrice,
+    discount: discount,
+    soldOut: true,
+  );
+
   /// 목록 카드 품절(search 0.10.0 `SearchHit.availability`·storefront 0.13.0 `DisplayItem.availability` = SOLD_OUT —
   /// 그 센터가 취급하는 옵션이 모두 품절). UNKNOWN·null(센터 모름·조회 실패)은 false — 품절이라고 하지 않는다.
   /// 목록 순서는 바꾸지 않는다(백엔드 회신 2026-11-23 "거르지도 줄 세우지도 않는다").
@@ -450,6 +468,22 @@ class SaleOption {
     this.discount,
     this.lowStockQty,
   });
+
+  /// 장바구니가 품절로 확정한 옵션의 사본(상세·구매 시트).
+  SaleOption asSoldOut() => SaleOption(
+    sku: sku,
+    availability: Availability.soldOut,
+    label: label,
+    unitType: unitType,
+    unitsPerSku: unitsPerSku,
+    capacityLabel: capacityLabel,
+    basePrice: basePrice,
+    priceVersion: priceVersion,
+    priceNotSet: priceNotSet,
+    carried: carried,
+    unitPrice: unitPrice,
+    discount: discount,
+  );
 
   /// 기간 할인(pricing 0.3.0 `discount`). 없거나 모르면(discountAvailable=false) null — 정가만.
   final SaleDiscount? discount;

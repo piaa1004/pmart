@@ -279,16 +279,26 @@ void main() {
     // 서버에 선택 해제를 보내 확정된 결과로 그린다. 품목은 남아 있고 다시 고를 수 없다.
     expect(t.widget<Checkbox>(box).value, isFalse);
     expect(t.widget<Checkbox>(box).onChanged, isNull);
-    expect(find.byKey(const ValueKey('cart-line-ci-3')), findsOneWidget);
+    // 품절 줄의 칸은 회색으로 칠하고, 판매 중인 줄은 기본 모양.
+    expect(t.widget<Checkbox>(box).fillColor, isNotNull);
     expect(
-      find.text('품절·구매할 수 없는 상품 1개는 선택에서 뺐어요. 장바구니에는 남아 있어요.'),
-      findsOneWidget,
+      t
+          .widget<Checkbox>(find.byKey(const ValueKey('cart-select-ci-1')))
+          .fillColor,
+      isNull,
     );
+    expect(find.byKey(const ValueKey('cart-line-ci-3')), findsOneWidget);
+    expect(find.text('살 수 없는 상품 1개를 선택에서 뺐어요'), findsOneWidget);
+    expect(find.text('장바구니에는 그대로 담겨 있어요'), findsOneWidget);
     // 판매 중인 다른 품목의 선택은 건드리지 않는다.
     expect(
       t.widget<Checkbox>(find.byKey(const ValueKey('cart-select-ci-1'))).value,
       isTrue,
     );
+    // ✕ 로 닫는다.
+    await t.tap(find.byKey(const ValueKey('cart-notice-close')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cart-notice')), findsNothing);
   });
 
   testWidgets('1개에서 -는 삭제를 확인한다', (t) async {
@@ -367,6 +377,44 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('buy-sheet')), findsNothing);
     expect(find.text('장바구니에 담았어요'), findsOneWidget);
+  });
+
+  testWidgets('이미 담긴 상품을 상세에서 담으면 담긴 수량에 더한다', (t) async {
+    await t.pumpWidget(testApp(const [], cart: cart));
+    await t.pumpAndSettle();
+    await tapTile(t, 'P-0001'); // E-00000001 은 2개 담겨 있다
+    await t.tap(find.byKey(const ValueKey('product-buy')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-inc-E-00000001')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('add-to-cart')));
+    await t.pumpAndSettle();
+
+    final change = cart.changes.single as SetQuantity;
+    expect(change.cartItemId, 'ci-1');
+    expect(change.quantity, 3); // 1개로 바꾸지 않고 2 + 1
+  });
+
+  testWidgets('장바구니가 품절로 확정한 상품은 카드·상세도 품절, 담기를 열지 않는다(BR-114)', (t) async {
+    await t.pumpWidget(
+      testApp([
+        cartSoldOutSkusProvider.overrideWithValue({'E-00000002'}),
+      ], cart: cart),
+    );
+    await t.pumpAndSettle();
+    await tapTile(t, 'P-0002');
+
+    expect(
+      find.byKey(const ValueKey('product-sold-out-cover')),
+      findsOneWidget,
+    );
+    final buy = find.byKey(const ValueKey('product-buy'));
+    expect(t.widget<FilledButton>(buy).onPressed, isNull);
+    await t.tap(buy);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('buy-sheet')), findsNothing);
+    expect(find.text('장바구니에 담았어요'), findsNothing);
+    expect(cart.changes, isEmpty);
   });
 
   testWidgets('구매 시트: "최대 10개 구매 가능(1회당)"(BR-101) — 합이 상한이면 + 가 막힌다', (

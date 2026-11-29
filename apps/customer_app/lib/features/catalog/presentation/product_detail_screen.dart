@@ -26,6 +26,7 @@ import 'widgets/low_stock_toast.dart';
 import 'widgets/product_tile_card.dart';
 import 'home_providers.dart' show homeDeliveryOptionsProvider;
 import 'home_screen.dart' show BannerPager, DeliveryGuideSheet, HomeCouponRow;
+import '../../orders/presentation/orders_screens.dart' show reorderChange;
 import 'product_detail_sections.dart';
 import 'widgets/delivery_badges.dart';
 import '../../checkout/domain/checkout.dart' show DeliveryMode;
@@ -222,8 +223,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                 fontWeight: FontWeight.w800,
                               ),
                         ),
-                        onPressed: () => _openBuySheet(p),
-                        child: Text(l10n.productBuy),
+                        // 다 팔린 상품은 회색으로 잠근다 — 담기 시트를 열지 않는다(사용자 2026-11-29).
+                        onPressed: _soldOut(p) ? null : () => _openBuySheet(p),
+                        child: Text(
+                          _soldOut(p)
+                              ? l10n.productSoldOutCover
+                              : l10n.productBuy,
+                        ),
                       ),
                     ),
                   ),
@@ -292,6 +298,14 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     } finally {
       _jumping = false;
     }
+  }
+
+  /// 다 팔림 — 상품 조회가 품절이라 하거나, 장바구니가 모든 옵션을 품절로 확정했다(BR-114).
+  bool _soldOut(ProductDetail p) {
+    final inCart = ref.watch(cartSoldOutSkusProvider);
+    return p.cannotBuyReason == CannotBuyReason.soldOut ||
+        (p.options.isNotEmpty &&
+            p.options.every((o) => inCart.contains(o.sku)));
   }
 
   Future<void> _openBuySheet(ProductDetail p) =>
@@ -413,7 +427,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           );
     final banners = ref.watch(productPageBannersProvider).value ?? const [];
 
-    final soldOut = reason == CannotBuyReason.soldOut;
+    final soldOut = _soldOut(p);
     final before = <Widget>[
       // 사진(화면 폭 정사각형, 넓은 화면에서는 화면 높이 절반까지)
       LayoutBuilder(
@@ -826,10 +840,17 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
     final controller = ref.read(cartControllerProvider.notifier);
     setState(() => _busy = true);
     String? problem;
-    for (final e in _qty.entries.where((e) => e.value > 0).toList()) {
-      final outcome = await controller.submit(
-        AddItem(sku: e.key, quantity: e.value),
-      );
+    final soldOut = ref.read(cartSoldOutSkusProvider);
+    for (final e
+        in _qty.entries
+            .where((e) => e.value > 0 && !soldOut.contains(e.key))
+            .toList()) {
+      // 이미 담긴 SKU 는 담긴 수량에 더한다(사용자 2026-11-29). 담기(AddItem)는 절대 수량이라 있는 줄은
+      // SetQuantity(담긴 수량 + 고른 수량) — 앞 옵션이 반영된 최신 장바구니를 매번 다시 본다.
+      final cart = ref.read(cartControllerProvider).value?.cart;
+      final outcome = cart == null
+          ? null
+          : await controller.submit(reorderChange(cart, e.key, e.value));
       if (outcome is CartChangeApplied) {
         if (mounted) setState(() => _qty.remove(e.key));
         continue;
@@ -839,7 +860,8 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
         CartVersionConflict() => l10n.cartNoticeConflict,
         CartChangeUnknown() => l10n.cartChangeUnknown,
         CartChangeNotApplied() => l10n.cartNoticeNotApplied,
-        _ => null,
+        // 보내지 못했다(다른 변경 처리 중) — "담았어요"로 넘어가지 않는다.
+        _ => l10n.reorderBusy,
       };
       break;
     }
@@ -860,6 +882,7 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
     final cart = ref.watch(cartControllerProvider).value;
     final canChange = cart?.canChange ?? false;
     final total = _total;
+    final soldOut = ref.watch(cartSoldOutSkusProvider);
     return SafeArea(
       child: Column(
         key: const ValueKey('buy-sheet'),
@@ -892,7 +915,10 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
                 ),
               ),
               itemBuilder: (context, i) {
-                final o = p.options[i];
+                final option = p.options[i];
+                final o = soldOut.contains(option.sku)
+                    ? option.asSoldOut()
+                    : option;
                 final limit = p.purchaseLimitUnits;
                 return _BuyOptionRow(
                   product: p,

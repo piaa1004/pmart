@@ -380,8 +380,9 @@
   "cartNoticeConflict": "다른 곳에서 장바구니가 바뀌어 최신 내용으로 다시 불러왔어요. 다시 확인해 주세요.",
   "cartNoticeNotApplied": "변경이 반영되지 않았어요. 다시 시도해 주세요.",
   "cartNoticeReloadFailed": "최신 장바구니를 불러오지 못했어요. 보이는 내용은 직전 확인한 내용이에요.",
-  "cartNoticeSoldOutDeselected": "품절·구매할 수 없는 상품 {count}개는 선택에서 뺐어요. 장바구니에는 남아 있어요.",
+  "cartNoticeSoldOutDeselected": "살 수 없는 상품 {count}개를 선택에서 뺐어요",
   "@cartNoticeSoldOutDeselected": { "placeholders": { "count": { "type": "int" } } },
+  "cartNoticeSoldOutKept": "장바구니에는 그대로 담겨 있어요",
   "cartRejectLimit": "같은 상품은 낱개 기준 {limit}개까지 담을 수 있어요",
   "@cartRejectLimit": {
     "placeholders": {

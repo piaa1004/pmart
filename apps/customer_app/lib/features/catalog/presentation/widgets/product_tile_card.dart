@@ -8,6 +8,7 @@ import 'package:pmart_ui/pmart_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../../shared/providers.dart';
 import '../../domain/catalog.dart';
+import '../../../cart/presentation/cart_controller.dart';
 import 'discount_price.dart';
 import '../../../wishlist/presentation/wish_heart_button.dart';
 import 'quick_add_button.dart';
@@ -141,7 +142,7 @@ class RatingLine extends StatelessWidget {
   }
 }
 
-class ProductTileCard extends StatelessWidget {
+class ProductTileCard extends ConsumerWidget {
   const ProductTileCard({
     super.key,
     required this.tile,
@@ -191,9 +192,15 @@ class ProductTileCard extends StatelessWidget {
       MediaQuery.textScalerOf(context).scale(122).clamp(122, 270).toDouble();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final soldInCart = ref.watch(
+      cartSoldOutSkusProvider.select(
+        (skus) => skus.contains(this.tile.representativeSku),
+      ),
+    );
+    final tile = soldInCart ? this.tile.asSoldOut() : this.tile;
     final dimmed = !tile.canOfferAdd;
     final status = switch ((tile.saleState, tile.carried)) {
       (SaleState.temporarilySoldOut, _) => l10n.soldOutTemporarily,
