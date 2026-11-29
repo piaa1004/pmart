@@ -1,6 +1,6 @@
 # Vault — 로컬(네이티브) 환경 정본
 
-- 상태: 2026-11-29 첫 판. **로컬 환경에 Vault 를 아직 붙이지 않았다**(구현·실행 없음). 아래 §1·§2 는 PC1 백엔드가 사용자 요청으로 전해 온 내용을 옮긴 것이고, 근거는 pmart-backend 의 `deploy/vault/`·`docs/vault/pc1-vault-operations.md`·ADR-0100·0101.
+- 상태: 2026-11-29 첫 판. **로컬 환경에 Vault 를 아직 붙이지 않았다**(구현·실행 없음). 아래 §1·§2 는 PC1 백엔드가 사용자 요청으로 전해 온 내용을 옮긴 것이고, 근거는 pmart-backend 의 `deploy/vault/`·`docs/vault/vault-server.md`(Vault 구성·운영 정본, 옛 `pc1-vault-operations.md`)·ADR-0100·0101.
 - 배경·미결 결정(서버 위치, 못 닿을 때, `{cipher}` 등): `docs/handover/2026-11-28-vault.md`.
 - 값(unseal 키·root 토큰·secret-id·비밀)은 이 문서·Git·일지·세션 메시지에 넣지 않는다.
 
@@ -22,13 +22,13 @@
   - PC 밖으로 열 때만 그 PC 주소로 **인증서를 새로** 만든다(지금 인증서는 192.168.0.34 용). 로컬 환경 규칙상 호스트 포트는 `127.0.0.1` 에만(예 `127.0.0.1:18200:8200`).
 - **config-server**: `SPRING_PROFILES_ACTIVE=git,vault`, `PMART_VAULT_HOST`·`PMART_VAULT_PORT`(+ https/http)만 새 주소로. AppRole **`config-server`**(정책 `config-server-read`, IP 묶음 없음) 그대로.
   - ⚠ 로컬 config-server 는 지금 `--spring.profiles.active=local` + `native` 파일 저장소(`/config-repo`·`/config-home`)다. `git,vault` 로 바꾸는 것은 로컬 구조 변경이고, config-server 는 **Native 이미지라 28208a39e(vault 프로필·`VaultTrustStorePostProcessor`·spring.factories) 이후 코드로 다시 빌드**해야 한다(일지 2026-11-28 "28208a39e" 항목의 확인 항목).
-- **운영 스크립트**: 백엔드 `deploy/vault/vault-pc1.sh` 는 **pc2·ssh 전용**. 같은 PC 에서 Vault 를 돌리면 `deploy/vault/vault.sh` 를 직접 쓴다.
+- **운영 스크립트**: 백엔드 `deploy/vault/vault-remote.sh`(옛 이름 `vault-pc1.sh`) 는 **pc2·ssh 전용**. 같은 PC 에서 Vault 를 돌리면 `deploy/vault/vault.sh` 를 직접 쓴다.
 
 ---
 
 ## 2. config-server secret-id 는 만료 없음 → 발급할 때마다 Vault 데이터에 쌓인다
 
-- **결정(2026-11-29 사용자)**: config-server AppRole 의 `secret_id_ttl=0`(만료 없음). 이유: 같은 LAN 을 다시 못 갖출 수 있어 "90일 안에 재배포" 전제를 둘 수 없다. 백엔드 커밋 **780676f42**(앞의 #569 "90일" 을 대체).
+- **결정(2026-11-29 사용자)**: config-server AppRole 의 `secret_id_ttl=0`(만료 없음). 이유: 같은 LAN 을 다시 못 갖출 수 있어 "90일 안에 재배포" 전제를 둘 수 없다. 백엔드 커밋 **780676f42**(앞의 #569 "90일" 을 대체, main 에 들어감).
 - **쌓이는 곳**: Vault 서버 데이터 볼륨 **`pmart-vault_data`**(컨테이너 `/vault/file`, Raft).
 - **쌓이는 때 = secret-id 를 새로 발급할 때.**
   - LAN: render·`lan.sh deploy` 마다.
