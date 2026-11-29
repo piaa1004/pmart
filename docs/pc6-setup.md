@@ -71,7 +71,7 @@ LAN `deploy/lan/lan-power.sh start` 의 단계를 단일 PC 에 맞춘 것. **�
 
 | 단계 | LAN | 로컬 지금 |
 |---|---|---|
-| 1 관측(선택) | log-shipper·zipkin·prometheus·grafana | zipkin 만(`observability` profile) |
+| 1 관측(선택) | log-shipper·prometheus·grafana (zipkin 은 10단계로 — 아래 정정) | 없음 |
 | 2 저장소 | postgres(서비스별 DB), redis(게이트웨이·delivery-tracking), rag-pgvector(embedding) | postgres(공용 1개, DB·계정은 서비스별), redis(profile 별), ai-postgres(pgvector, `ai`) |
 | 3 Kafka | Bus·사건(공통 application-lan 이 거의 모든 앱에 Stream·Bus) | kafka 1노드 + connect·connector-registrar |
 | 4 중간 인프라 | keycloak, mailserver(hr→mail-provisioner), es(search·RAG), ollama(embedding), s3(필요 앱만) | keycloak(토글), es·logstash(`search`), s3. **mailserver·ollama 없음** |
@@ -80,7 +80,9 @@ LAN `deploy/lan/lan-power.sh start` 의 단계를 단일 PC 에 맞춘 것. **�
 | 7 eureka-server | 있음 | **없음**(Native 미지원 — netns 의 localhost 로 찾음) |
 | 8 인증 | auth(고객 — customer 호출), employee-auth(직원 — keycloak), rider-auth(라이더) | auth 는 늘, employee-auth·rider-auth 는 profile 에 따라 |
 | 9 업무 서비스 | 기능 조합 | profile(`docs/compose-profiles.md` §3·§3-1) |
-| 10 api-gateway → 웹·앱 | 있음 | 있음(호스트 `127.0.0.1:18080`) |
+| 10 api-gateway → 웹·앱, zipkin(입구·보조) | 있음 | api-gateway(호스트 `127.0.0.1:18080`), zipkin(`observability` profile) |
+
+- 정정(2026-11-29, PC1 백엔드 전달): LAN zipkin 은 저장소가 es 라 es 보다 먼저 켜면 unhealthy 로 기동이 멈춘다 → 마지막 그룹으로 옮겼다. 로컬 zipkin 은 저장소 설정이 없어(`runtime/infra.yml` — 메모리 저장) es 를 기다리지 않는다.
 
 - 로컬은 단계마다 따로 켜지 않고 `up.sh` 한 번에 compose `depends_on` 이 순서를 지킨다(앱 → config-server started + postgres·kafka healthy). api-gateway 도 앱과 같은 단계에서 뜬다 — LAN 처럼 "업무 서비스 다 뜬 뒤 게이트웨이" 를 지키려면 `depends_on` 을 더해야 한다(지금은 안 함, 게이트웨이는 요청 때 대상을 찾으므로 실측상 문제 없었음).
 
