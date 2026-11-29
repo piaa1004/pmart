@@ -4,5 +4,5 @@ pmart:
     elasticsearch-url: http://es-search:9200
     embedding-url: http://embedding-service:8516
     generation:
-      enabled: false # 2026-11-29 LAN 에서 25초 시간 초과(think=false 가 qwen3:4b 에 안 먹음) — 생성 방식 결정 전까지 끔
+      enabled: true # 2026-11-29 직원 범위만 답 생성(코드가 고객은 부르지 않음, ADR-0099)
       ollama-base-url: http://ollama:11434
