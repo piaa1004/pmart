@@ -1,4 +1,4 @@
-# promotion-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}. ADR-0029
+# promotion-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/promotion-service,lan. ADR-0029
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc2:15432/promotion_service'

@@ -1,4 +1,4 @@
-# order-orchestration-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# order-orchestration-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/order-orchestration-service,lan. ADR-0029·0101
 spring:
   # 오배송 재발송(2026-11-16): 사건 토픽을 처음 읽을 때 최신부터(그룹 오프셋이 생긴 뒤엔 안 쓰임). 시험 사본에는 넣지 않는다
   cloud:

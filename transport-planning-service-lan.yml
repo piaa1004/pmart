@@ -1,4 +1,4 @@
-# transport-planning-service lan 프로필(2026-11-26 #529·#530) — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# transport-planning-service lan 프로필(2026-11-26 #529·#530) — LAN 공유 개발 환경. 비밀값은 Vault config/transport-planning-service,lan. ADR-0029·0101
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc3:15432/transport_planning_service'

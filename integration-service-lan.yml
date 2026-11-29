@@ -1,5 +1,5 @@
 # integration-service lan 프로필 — PC 2(RAG 묶음과 같은 PC). 웹훅은 smee 채널 → docs-relay(같은 PC) → http://integration-service:8514/api/v1/internal/docs-webhook.
-# 비밀값은 {cipher}(원문 deploy/lan/.secrets/rag-docs-webhook-secret · rag-docs-github-token — GitHub 웹훅 id 717905801 Secret · fine-grained PAT 읽기 전용). ADR-0029·0095
+# 비밀값은 Vault config/integration-service,lan(원문 deploy/lan/.secrets/rag-docs-webhook-secret · rag-docs-github-token — GitHub 웹훅 id 717905801 Secret · fine-grained PAT 읽기 전용). ADR-0029·0095
 pmart:
   integration:
     docs:

@@ -1,4 +1,4 @@
-# customer-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# customer-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/customer-service,lan. ADR-0029·0101
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc2:15432/customer_service'

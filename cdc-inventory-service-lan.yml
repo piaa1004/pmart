@@ -1,4 +1,4 @@
-# cdc-inventory-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# cdc-inventory-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/cdc-inventory-service,lan. ADR-0029·0101
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc3:15432/cdc_inventory_service'

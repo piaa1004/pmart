@@ -1,4 +1,4 @@
-# cdc-inbound-service lan 프로필(2026-11-26 #520) — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# cdc-inbound-service lan 프로필(2026-11-26 #520) — LAN 공유 개발 환경. 비밀값은 Vault config/cdc-inbound-service,lan. ADR-0029·0101
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc3:15432/cdc_inbound_service'

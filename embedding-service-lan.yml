@@ -1,4 +1,4 @@
-# embedding-service lan 프로필 — PC 2(Ollama·rag-pgvector 와 같은 PC). 비밀값은 {cipher}. ADR-0029·0098
+# embedding-service lan 프로필 — PC 2(Ollama·rag-pgvector 와 같은 PC). 비밀값은 Vault config/embedding-service,lan. ADR-0029·0098
 spring:
   datasource:
     # RAG 전용 pgvector(같은 PC, LAN 미공개) — 계정 embedding_service 는 이 DB 에만(rag/rag-init-db.sh)

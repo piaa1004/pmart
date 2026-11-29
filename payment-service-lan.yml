@@ -1,4 +1,4 @@
-# payment-service lan 프로필 — pc2 PostgreSQL, 토스 결제위젯 테스트 키(비밀값은 {cipher}, 암호화: configCipher 태스크)
+# payment-service lan 프로필 — pc2 PostgreSQL, 토스 결제위젯 테스트 키(비밀값은 Vault config/payment-service,lan)
 spring:
   datasource:
     url: jdbc:postgresql://postgres-pc2:15432/payment_service

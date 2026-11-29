@@ -1,4 +1,4 @@
-# employee-auth-service lan 프로필 — LAN 공유 개발 환경(PC 5, ADR-0056). 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# employee-auth-service lan 프로필 — LAN 공유 개발 환경(PC 5, ADR-0056). 비밀값은 Vault config/employee-auth-service,lan. ADR-0029·0101
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc5:15432/employee_auth_service'

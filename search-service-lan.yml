@@ -1,4 +1,4 @@
-# search-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# search-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/search-service,lan. ADR-0029·0101
 pmart:
   search:
     # 의미 검색(ADR-0088, 2026-11-25 — 사용자 "빨간 라면"). RAG 묶음 ollama(pc2 같은 PC). enabled 가 아니면 지금 검색 그대로.

@@ -1,4 +1,4 @@
-# audit-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 {cipher}(암호화: ./gradlew :platform-services:config-server:configCipher). ADR-0029
+# audit-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/audit-service,lan. ADR-0029·0101
 spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc4:15432/audit_service'
