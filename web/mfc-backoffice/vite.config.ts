@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 // MFC 백오피스(백엔드 handoff mfc-backoffice/2026-11-15-request-mfc-backoffice). 로그인은 모든 모드에서 employee-auth-service(app=mfc-backoffice).
-// mode: `mock`(MSW — 로그인은 목 계정 버튼, Keycloak 없음) / `local`(게이트웨이 프록시) / `lan`(게이트웨이 주소로 직접, CORS).
+// mode: `mock`(MSW — 로그인은 목 계정 버튼, Keycloak 없음) / `gateway`(npm run dev:local — 게이트웨이 프록시, Vite 8 은 mode 이름 local 을 막아 gateway 로 2026-11-28) / `lan`(게이트웨이 주소로 직접, CORS).
 // 주소(백엔드 확정): 개발 http://localhost:5175, LAN https://192.168.0.40:8445 — 복귀 주소 <출처>/auth/callback 이 백엔드 허용 목록에 있다.
 
 export default defineConfig(({ mode }) => {
@@ -18,7 +18,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5175,
       strictPort: true,
-      proxy: mode === 'local' ? { '/api': 'http://localhost:8080' } : undefined,
+      // local 모드 게이트웨이 주소: PMART_GATEWAY(없으면 http://localhost:8080 — PC 6 집 Native 환경은 http://localhost:18080, 2026-11-28)
+      proxy: mode === 'gateway' ? { '/api': process.env.PMART_GATEWAY ?? 'http://localhost:8080' } : undefined,
     },
     test: {
       environment: 'jsdom',

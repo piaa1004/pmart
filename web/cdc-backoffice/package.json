@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode mock",
-    "dev:local": "vite --mode local",
+    "dev:local": "vite --mode gateway",
     "dev:lan": "vite --mode lan",
     "build": "tsc --noEmit -p tsconfig.app.json && vite build",
     "build:lan": "tsc --noEmit -p tsconfig.app.json && vite build --mode lan",

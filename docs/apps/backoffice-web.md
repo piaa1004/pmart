@@ -68,7 +68,8 @@ BO §7(≈L1492-1510)의 화면은 "업무 동선 제안"이다. 화면을 BO �
 백오피스는 Keycloak 주소를 갖지 않는다.
 목 모드에는 Keycloak 이 없어 로그인 화면의 목 계정 버튼이 `mock.<운영자 ID>` 티켓으로 복귀 주소를 연다(티켓 교환부터는 같은 코드 — 인사팀 백오피스와 같은 방식, `src/mocks/authHandlers.ts`).
 auth-service 의 운영자 로그인·비밀번호 변경·운영자 계정 API 는 백엔드가 2026-11-13 없앴고(`clients-notice-auth-operator-login-removed`), 이 앱의 그 코드(아이디·비밀번호 로그인, 운영자 계정 화면)도 같은 날 지웠다 — 직원 등록·권한은 인사팀 백오피스.
-실행 모드: `dev`(목) / `dev:local`(Vite 프록시 → localhost:8080 — 로컬에는 Keycloak 이 없어 화면 로그인은 안 된다, 직원 토큰은 백엔드 `dev-on-other-pcs.md` §1 의 dev-tokens) / `dev:lan`·`build:lan`(게이트웨이 `https://192.168.0.40:8443/api/v1` 직접, 브라우저는 `https://192.168.0.40` 으로 연다 — HTTP 80 은 2026-11-13 닫혀 HTTPS 로 넘어간다. 이름 `d603-16` 은 다른 PC 에서 IPv6 링크 로컬로 풀려 안 열림 — 2026-11-06). 빌드는 PC 4 에 직접 올리지 않고 백엔드가 `lan.sh publish-backoffice` 로 올린다.
+실행 모드: `dev`(목) / `dev:local`(Vite mode `gateway` — Vite 8 은 mode 이름 local 을 막는다, 프록시 → `PMART_GATEWAY` 기본 localhost:8080 — 로컬에는 Keycloak 이 없어 화면 로그인은 안 된다, 직원 토큰은 백엔드 `dev-on-other-pcs.md` §1 의 dev-tokens) / `dev:lan`·`build:lan`(게이트웨이 `https://192.168.0.40:8443/api/v1` 직접, 브라우저는 `https://192.168.0.40` 으로 연다 — HTTP 80 은 2026-11-13 닫혀 HTTPS 로 넘어간다. 이름 `d603-16` 은 다른 PC 에서 IPv6 링크 로컬로 풀려 안 열림 — 2026-11-06). 빌드는 PC 4 에 직접 올리지 않고 백엔드가 `lan.sh publish-backoffice` 로 올린다.
+- local 모드 게이트웨이 주소 = 환경변수 `PMART_GATEWAY`(기본 `http://localhost:8080`). 웹 다섯 앱(backoffice·hr·mfc·cdc·rider-backoffice) `vite.config.ts` 같음. PC 6 집 Native 환경은 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>`(2026-11-28). lan 모드는 프록시를 쓰지 않아 영향 없음.
 막힌 것: 이미지 인증(BR-25), 초안 목록(BR-26), 센터 목록(center-master 다음 작업 → 센터 ID 입력).
 
 ## 2-2. 업무 도우미 (정책·업무 절차 질의응답, 2026-11-04, BR-46 / 계약 1.1.0 반영 2026-11-06)
