@@ -144,6 +144,31 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 - 직원 토큰은 기본으로 employee-auth `local` 의 `dev-tokens` 로 받는다. 브라우저 직원 로그인이 필요하면 profile `keycloak` 을 더한다(§0 "직원 로그인 Keycloak 토글").
 - 위 표로 2026-11-28 profile 9개를 띄워 앱이 모두 UP 인 것을 확인했다(§0). 업무 흐름이 묶음 안에서 끝나는지는 아직 시험하지 않았다.
 
+## 3-1. 기능별 조합 — PC1 백엔드 전달(LAN 기준, 2026-11-29)과 지금 로컬 profile 비교
+
+> PC1 백엔드가 사용자 요청으로 전함: "서비스 기동 순서와 **기능별로 띄울 조합**을 pmart-native 저장소 문서에 남겨 주세요. 기능마다 다른 조합으로 열게 됩니다." 근거(그쪽): pmart-config `*.yml` 의 서비스 간 호출 주소(`lb://`·`http://`) — 코드 기본값으로만 부르는 의존(예 backoffice-bff)은 빠질 수 있어 기동 후 health·로그로 확인 필요. 정본 참고: pmart-backend `docs/architecture/service-map.md`, `deploy/lan/lan-power.sh`, `docs/vault/vault-server.md`. 기동 순서는 `docs/pc6-setup.md` §4-1.
+> **아직 `runtime/profiles.txt` 에 반영하지 않았다** — 아래 "차이" 를 보고 사용자가 정한다(묶음 기준 동기 호출 = 같은 profile, §3).
+
+**공통 기반(LAN)**: postgres·kafka·redis·Vault·config-server·eureka·api-gateway. 로컬은 netns·postgres·kafka·connect·config-server·auth(+ profile 마다 api-gateway·redis) — **eureka 없음**(Native 미지원, netns 의 localhost 로 대신), **Vault 아직 없음**(`docs/vault.md`), mail-provisioner 없음.
+
+| 기능 | LAN 조합(전달받은 그대로) | 지금 로컬 profile | 차이(로컬에 없는 것) |
+|---|---|---|---|
+| 고객 로그인·내 정보 | auth, customer(→ claim·order·delivery-serviceability 를 일부 화면에서) | `shop` | order·claim(=`checkout` 에만) |
+| 상품 조회·검색 | product, product-content, pricing, promotion, mfc-inventory(→ approval), storefront, search + es(색인은 Kafka·connect) | `shop` + `search` | approval(mfc-inventory 가 부름 — `setup`·`backoffice` 에만). search 는 별도 profile |
+| 장바구니 | 상품 조합 + cart | `shop` | 위와 같음 |
+| 주문·결제(TEST_AUTO) | 상품 조합 + customer, order, order-orchestration, payment, claim, audit, center-master, delivery-capacity, **delivery-dispatch**, fulfillment-routing, mfc-capacity(→ hr·mail-provisioner·mfc-inbound·mfc-location·mfc-quality), mfc-fulfillment — 가장 큼 | `checkout` | delivery-dispatch(JVM, `delivery` 에만), hr·mfc-inbound·mfc-location·mfc-quality(§3 의 "확인할 것" 과 같음), mail-provisioner(로컬 없음). 로컬 `checkout` 에는 notification 도 있음 |
+| 백오피스(직원) | keycloak, employee-auth, hr(→ mail-provisioner), backoffice-bff, approval, audit, case(→ order·delivery-dispatch), center-master + 그 화면의 업무 서비스 | `backoffice`(+ `keycloak` 토글) | order·delivery-dispatch(case 가 부름) |
+| MFC 현장 | mfc-inventory·location·quality·inbound·fulfillment·capacity, approval, pricing, center-master, hr, cdc-inventory·outbound(입고) | `mfc` | approval·pricing·cdc-outbound |
+| CDC·TMS | cdc-inventory·location·inbound·outbound·quality, product, fleet, transport-planning·execution | `cdc` | product |
+| 배송·라이더 | rider-auth, rider, delivery-serviceability·capacity·dispatch·execution·tracking(tracking 은 redis), center-master | `delivery`(= checkout 전체 + 배송) | (로컬이 더 큼 — 주문부터 이어 보려고 checkout 을 포함) |
+| 리뷰·알림 | review(→ customer·order·product-content·center-master), notification(→ order·review) | review=`shop`, notification=`checkout` | review 가 부르는 order 는 `checkout` 에만 |
+| 새 RAG | integration → chunking(es) → embedding(rag-pgvector·**ollama**) → rag-query(es·embedding). 옛 ai-assistant·customer-assistant 제외(ADR-0097) | 없음(지금 `ai` 는 옛 두 서비스) | 4개 모두 + es·rag-pgvector·ollama. 이미지도 아직 없음(빌드 전) |
+
+**정할 것(사용자)**
+1. LAN 조합을 그대로 새 profile 로 둘지(이름 예 `login`·`catalog`·`cart`·`order`·`staff`·`mfc-floor`·`cdc-tms`·`rider`·`review`·`rag`) / 지금 profile 에 "차이" 만 보탤지. 보태면 메모리가 늘어난다 → Docker 8GB 에서 profile 하나가 들어가는지 `measure-profiles.sh` 로 다시 잰다(CLAUDE.md).
+2. mail-provisioner·Ollama 를 로컬에 둘지(지금은 둘 다 없음 — hr 계정 발급·임베딩이 안 됨).
+3. 새 RAG 4개: Native 가능 여부는 첫 빌드에서 확인.
+
 ## 4. 파일 구성 (check 를 옮겨 와서)
 
 ```text
