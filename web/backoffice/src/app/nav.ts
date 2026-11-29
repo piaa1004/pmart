@@ -155,6 +155,8 @@ export const navGroups: readonly NavGroup[] = [
     visibleTo: 'ALL',
     items: [
       { to: '/assistant', label: m.nav.assistant },
+      // 문서 질문(새 운영자 RAG, rag-query 0.4.0 — 2026-11-29). 직원 누구나
+      { to: '/rag-search', label: m.nav.ragSearch },
       // 운영자 RAG 문서 관리(ai-assistant 1.4.0, ADR-0092 — 2026-11-28): 보기는 운영자 누구나, 고치기는 OPERATOR_ADMIN(화면 안에서)
       { to: '/assistant/documents', label: m.nav.knowledge },
     ],

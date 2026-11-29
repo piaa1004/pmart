@@ -26,6 +26,7 @@ import { customerHandlers } from './customerHandlers';
 import { deliveryStatsHandlers } from './deliveryStatsHandlers';
 import { reviewHandlers } from './reviewHandlers';
 import { knowledgeHandlers } from './knowledgeHandlers';
+import { ragSearchHandlers } from './ragSearchHandlers';
 
 /** 게이트웨이 공개 경로(계약 security: []) */
 const PUBLIC = [`${API_BASE}/employee-auth/tokens`, `${API_BASE}/employee-auth/tokens/refresh`];
@@ -64,5 +65,6 @@ export const handlers = [
   ...searchHandlers,
   ...storefrontHandlers,
   ...promotionHandlers,
+  ...ragSearchHandlers, // 문서 질문(rag-query 0.4.0, 2026-11-29)
   ...knowledgeHandlers, // 운영자 RAG 문서 관리·상담 도우미(ai-assistant 1.4.0, 2026-11-28)
 ];

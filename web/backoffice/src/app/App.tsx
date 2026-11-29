@@ -103,6 +103,8 @@ const NewKnowledgeDraftPage = lazy(() => import('../features/knowledge/Knowledge
 const KnowledgeDraftPage = lazy(() => import('../features/knowledge/KnowledgeEditPages').then((x) => ({ default: x.KnowledgeDraftPage })));
 const ProductListPage = lazy(() => import('../features/products/ProductListPage').then((x) => ({ default: x.ProductListPage })));
 
+const RagSearchPage = lazy(() => import('../features/ragSearch/RagSearchPage').then((x) => ({ default: x.RagSearchPage })));
+
 /** 업무 도우미: 목 모드는 draftMock(계약 모양), 실서버 모드(local·lan)는 게이트웨이의 ai-assistant-service(2026-11-09 LAN 배포). */
 const defaultAssistantPort = (api: Api): AssistantPort =>
   import.meta.env.VITE_PMART_ENV === 'mock' ? createDraftAssistantMock({ delayMs: 400 }) : createHttpAssistant(api);
@@ -452,6 +454,7 @@ const routes = [
       { path: 'riders/restriction-reviews', element: guarded(<RiderOpsMovedPage path="restriction-reviews" />) },
       { path: 'riders/:riderId', element: guarded(<RiderDetailPage />) },
       { path: 'delivery-help-requests', element: <Navigate to="/cases?kind=RIDER_HELP" replace /> }, // 도움요청 대기는 사건함으로(백엔드 알림 2026-11-16 §3)
+      { path: 'rag-search', element: guarded(<RagSearchPage />) },
       { path: 'assistant', element: guarded(<AssistantPage />) },
       { path: 'assistant/chats/:sessionId', element: guarded(<AssistantPage />) },
       { path: 'assistant/answers/:answerId', element: guarded(<AssistantAnswerPage />) },

@@ -183,6 +183,7 @@ export const messages = {
     zeroResults: '결과 없는 검색어',
     synonyms: '검색 동의어',
     homeLayout: '홈 진열 편성',
+    ragSearch: '문서 질문',
     assistant: '업무 도우미',
     knowledge: '문서 관리', // 2026-11-28 운영자 RAG 문서 관리(ADR-0092)
     customers: '고객', // 2026-11-20 고객 메뉴(bff 0.22.0)
@@ -4123,6 +4124,23 @@ export const messages = {
     ready: '필요한 칸을 모두 채웠어요.',
   },
 
+  /** 문서 질문(rag-query 0.4.0, 2026-11-29) */
+  ragSearch: {
+    title: '문서 질문',
+    mockBadge: '목 답변(실제 서버 답이 아님)',
+    questionLabel: '질문',
+    placeholder: '예: 반품 접수 기한은 어떻게 되나요?',
+    counter: (n: number, max: number) => `${n} / ${max}`,
+    send: '질문하기',
+    answer: '답변',
+    answerCaution: '참고용 — 근거를 확인하세요',
+    noGeneratedAnswer: '답변은 없고 근거 문서만 찾았어요',
+    notFound: '관련 문서를 찾지 못했습니다',
+    evidence: (n: number) => `근거 ${n}건`,
+    noBody: '이 근거는 본문을 받지 못했어요',
+    document: (id: string) => `문서 ${id}`,
+    documentType: { POLICY: '정책', REFERENCE: '참고 자료', APP_GUIDE: '앱 안내', FAQ: 'FAQ' } as const,
+  },
   assistant: {
     title: '업무 도우미',
     intro: '답변은 참고용, 근거 문서로 확인해요',

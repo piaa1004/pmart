@@ -192,6 +192,13 @@ auth-service 의 운영자 로그인·비밀번호 변경·운영자 계정 API 
 - 목 `mocks/piiAccessLogHandlers.ts`(7건 — 직원 3, 고객·라이더). 시험 `features/piiAccess/piiAccess.test.tsx`(8).
 - LAN 확인(2026-11-16 PC 2, `dev:lan`): test-cs-rider(CS_AGENT·RIDER_OPS) → 메뉴 없음, 주소로 열면 403 "이용할 수 없는 화면". claude-dev(OPERATOR_ADMIN) → 감사 묶음·목록 1건(11-15 상담원의 주문 연락처 보기, 주문 참조 → 주문 상세)·상세(화면·기록한 서비스 order-service·기록 ID), 거르기 — 날짜 11-15 1건·11-16 0건("없어요")·라이더 0건·주문 참조 1건·없는 직원 0건 모두 서버 결과대로.
 
+## 2-8. 문서 질문 (2026-11-29, rag-query 0.4.0 — 백엔드 요청 `backoffice/2026-11-29-request-operator-rag-search-screen.md`)
+- 경로 `/rag-search`(메뉴 업무 도우미 › 문서 질문, 모든 직원 — 권한은 서버 403). 코드 `src/features/ragSearch/`.
+- `POST /rag-searches`(질문 1~500자). 새 전송 = 새 Idempotency-Key, 결과 불명은 같은 키로만 재확인. 질문은 한 번씩 독립(대화 이력 없음).
+- 답(`answer`)은 "참고용 — 근거를 확인하세요" 표시와 근거를 함께 보인다. 근거가 비면 답이 와도 보이지 않는다. 답이 null 이면 근거만, `NO_ANSWER` 면 "관련 문서를 찾지 못했습니다".
+- 근거(최대 3): 문서 종류·`sectionPath`(제목)·`content`(본문, 마크다운 — HTML 해석 없음)·문서 ID. `decision` 등 진단 값은 보이지 않는다.
+- 옛 업무 도우미·문서 관리 메뉴는 그대로 두었다 — ai-assistant 는 2026-11-29 중지(백엔드 알림, `POST /assistant/questions` 503).
+
 ## 3. 기술 메모
 - 개발: Vite 프록시 `/api → http://localhost:8080` (CORS 없음, BR-04). 목은 MSW.
 - 모든 목록은 커서 페이지(`size`, `cursor`). 표·필터 상태는 URL 쿼리에 둔다(공유·새로고침 복원).
