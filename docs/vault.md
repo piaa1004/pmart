@@ -3,7 +3,7 @@
 - 상태: 2026-11-29 첫 판. **로컬 환경에 Vault 를 아직 붙이지 않았다**(구현·실행 없음). 아래 §1·§2 는 PC1 백엔드가 사용자 요청으로 전해 온 내용을 옮긴 것이고, 근거는 pmart-backend 의 `deploy/vault/`·`docs/vault/vault-server.md`(Vault 구성·운영 정본, 옛 `pc1-vault-operations.md`)·ADR-0100·0101.
 - 배경·미결 결정(서버 위치, 못 닿을 때, `{cipher}` 등): `docs/handover/2026-11-28-vault.md`.
 - 값(unseal 키·root 토큰·secret-id·비밀)은 이 문서·Git·일지·세션 메시지에 넣지 않는다.
-- **기동 순서·자동 unseal(Eum 방식, 백엔드 e14b8f191)**: `docs/pc6-setup.md` §4-1.
+- **기동 순서·자동 unseal·네이티브는 Eum 방식 결정(2026-11-29)**: `docs/pc6-setup.md` §4-1.
 
 ---
 
@@ -44,7 +44,7 @@
 ---
 
 ## 3. 로컬 환경에 붙이기 전에 정할 것(이 저장소)
-1. Vault 를 **로컬 PC 에 직접 띄울지**(§1, 스냅샷 복원 또는 새로) / **팀 공용 서버(LAN pc2)를 읽을지**(인수인계서 B안). 앞의 사용자 결정은 B안 — §1 은 같은 PC 로 옮길 때의 방법.
+1. ~~로컬 PC 에 직접 띄울지 / 팀 공용 서버(LAN pc2)를 읽을지~~ → **정함(2026-11-29 사용자): 네이티브(로컬)는 Eum 방식 — 그 PC 에 Vault 를 띄우고, 처음 한 번 init(키·토큰 로컬 파일) 또는 켤 때마다 새로 init, 비밀 원본은 그 PC 의 평문 파일. LAN 은 구글 드라이브 링크로 unseal.** 자세히: `docs/pc6-setup.md` §4-1 "결정". (앞의 B안 "팀 공용 서버" 는 LAN 쪽 이야기로 남는다.)
 2. config-server 를 `git,vault` 로 바꿀지(로컬 `local` 파일 저장소 구조 변경 + Native 다시 빌드) / `up.sh` 가 Vault 에서 읽어 환경변수로 넘기는 방식(앱 무변경)으로 갈지.
 3. Vault 를 안 켰을 때(또는 못 닿을 때) 지금처럼 `runtime/.env`·`SECRETS_DIR` 로 돌아가게 할지 — CLAUDE.md "LAN 없이 혼자 돈다" 원칙.
 4. 메모리: Vault 컨테이너는 수백 MB 로 **추정**(실측 없음) — Docker 8GB PC 에서 profile 하나와 같이 들어가는지 `measure-profiles.sh` 로 잰다.
