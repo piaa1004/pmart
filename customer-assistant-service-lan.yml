@@ -13,7 +13,6 @@ spring:
     # RAG 전용 pgvector(같은 PC, LAN 미공개) — 계정 customer_assistant_service 는 이 DB 에만(운영자용 DB 권한 없음)
     url: 'jdbc:postgresql://rag-pgvector:15433/customer_assistant_service'
     username: 'customer_assistant_service'
-    password: '{cipher}f2550b6193f9605952eef5e2470035ca59e4f0420d726b231935aa3556ed422381e9774b64c850700a47d1dca2d93a45ea54e4d72aace5f8df513df1eebb728532bb1d6651423fd688879a1691d16df5'
 pmart:
   assistant:
     knowledge:

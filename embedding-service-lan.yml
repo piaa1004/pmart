@@ -4,7 +4,6 @@ spring:
     # RAG 전용 pgvector(같은 PC, LAN 미공개) — 계정 embedding_service 는 이 DB 에만(rag/rag-init-db.sh)
     url: 'jdbc:postgresql://rag-pgvector:15433/embedding_service'
     username: 'embedding_service'
-    password: '{cipher}dde89397d7dde77d5c891a89d2cd42ab2fa9b8dac1133391e9921cea57da2a7979c6ceab5cc412bd0ccca9da7c355e5688844627b691484e8f58819d76062c0cf3b867a1c04a8a46326afffa95c9e25f'
 pmart:
   embedding:
     elasticsearch-url: http://es-search:9200 # 청크를 읽는 곳(chunking-service 가 넣은 rag-operator·rag-customer, PC 3)

@@ -3,5 +3,4 @@ spring:
   datasource:
     url: 'jdbc:postgresql://postgres-pc3:15432/transport_execution_service'
     username: 'pmart'
-    password: '{cipher}29eb4261f88151e247af86806e860a904c44358f8aa451229e5c6661766a668aa2ca9a5a94475f10d8e101b46b97e59bdcf5ae825a69c15c63c67bbb74d9fbff7e7ae41afa56c0045558aec968b87ef1' # fleet-service-lan 과 같은 pmart 자격
 # cdc-outbound·fleet·planning/execution 주소는 기본 파일의 같은 pc3 주소 그대로

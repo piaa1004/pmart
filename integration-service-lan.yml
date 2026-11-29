@@ -3,6 +3,4 @@
 pmart:
   integration:
     docs:
-      webhook-secret: '{cipher}d9afea1e063afd40fc451a14a73b60e05828b9b9f6e6b69ba3a93eefe3b3ea2f415f672004b96086a535ed8ed7c7506ecd2018c771bbb36d6ac5f5aeffd9b656873df83405dfa581ec025cbb5d7628efabfe6ffdc187340cd97410434e0d81a7'
-      github-token: '{cipher}d47ce6d6acc902206f586eebc0cda6528aab51dfac14dcc229c1da9788ccaa1f0a924c2ab8c265f30b47b116062c64d97fab7462af0686b8559b21dd1c109772fba0936f0c595457fd0562d8f3134f1619a99eccedf32fd505d0c5c0026e7a14222b5317508ee7b8d15d65f0ce5a6696'
       chunking-url: http://chunking-service:8515/api/v1/internal/documents # 같은 PC 2 의 chunking-service(ADR-0096)
