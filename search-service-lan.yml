@@ -7,6 +7,8 @@ pmart:
       enabled: true # 2026-11-25 products-v11 재색인·search-service 배포 뒤 켬
       ollama-base-url: http://ollama:11434
       embedding-model: qwen3-embedding:0.6b
+      embedding-num-gpu: 0 # 2026-11-29 RAG 서비스와 같은 실행 설정(CPU·2048) — 다르면 ollama 가 모델을 다시 불러와 검색어 임베딩이 1.5초를 넘는다
+      embedding-num-ctx: 2048
       tag-model: qwen3:4b
       query-instruction: "Instruct: Given a shopper's search query in a Korean online grocery store, retrieve products that match it
 Query: "
