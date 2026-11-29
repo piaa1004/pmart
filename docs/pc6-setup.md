@@ -82,7 +82,7 @@ COMPOSE_PROFILES=mfc ./up.sh down
 | rider-backoffice 환경 | VITE_KAKAO_JS_KEY(지도)·VITE_SIM_URL(시뮬레이터 주소) — env 파일 없음(LAN 은 vite.config 가 넣음) | 지도·시뮬레이터 연결 | PC 5 확인 |
 | 디자인 참고 | `docs/customer-app-design/`(83MB) | 시험에는 상관없음 | 디자인 작업 때만 |
 
-- 웹 앱 5개는 Git 밖 파일이 없다. `dev:local` 프록시는 다섯 앱 모두 `/api → http://localhost:8080` 고정(바꿀 곳 `web/*/vite.config.ts` proxy 줄 5군데). → 2026-11-28 정함: PC1 프론트가 `PMART_GATEWAY` 환경변수를 받게 고친다(커밋 대기). 그 뒤 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>` — `docs/home-operation.md` §3.
+- 웹 앱 5개는 Git 밖 파일이 없다. `dev:local` 프록시는 다섯 앱 모두 `/api → PMART_GATEWAY ?? http://localhost:8080`(pmart-clients `75ab809b`, 2026-11-29 — 그 전에는 8080 고정). → 2026-11-28 정함: PC1 프론트가 `PMART_GATEWAY` 환경변수를 받게 고친다(커밋 대기). 그 뒤 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>` — `docs/home-operation.md` §3.
 - 생성물은 PC 6 에서 다시 만든다: 웹 `npm run gen:api -w web/backoffice`, Flutter `dart tools/gen_api.dart`(옆 폴더에 `../pmart-backend` 필요).
 - Flutter 주소: `PMART_ENV=local` 기본값은 `10.0.2.2:8080`(에뮬레이터)·`localhost:8080` → 로컬은 `PMART_API_BASE_URL=http://10.0.2.2:18080/api/v1` 을 꼭 넣는다.
 - http 평문: customer_app·mfc_app 은 debug 에서 허용(usesCleartextTraffic). **rider_app 은 설정이 없어 `http://10.0.2.2:18080` 이 막힐 수 있다**(PC 5 확인).

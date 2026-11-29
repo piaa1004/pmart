@@ -41,7 +41,7 @@
 
 ## 3. 클라이언트(pmart-clients)
 - **백오피스 웹 5개**(`web/backoffice`·`mfc-`·`hr-`·`cdc-`·`rider-backoffice`): `npm run dev:local` 은 `/api` 를 `http://localhost:8080` 으로 넘긴다(고정, 환경변수 없음). 로컬 게이트웨이는 호스트 18080.
-  - **정함(2026-11-28 사용자 승인, PC1 백엔드가 전함): 안 B** — PC1 프론트가 다섯 앱의 local 프록시를 `process.env.PMART_GATEWAY ?? 'http://localhost:8080'` 으로 바꾼다(lan 모드는 그대로). 커밋 번호는 PC1 백엔드가 전한다(**아직 안 들어옴**). 그 뒤 로컬에서는 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>`(포트 5173~5177).
+  - **정함(2026-11-28 사용자 승인, PC1 백엔드가 전함): 안 B** — PC1 프론트가 다섯 앱의 local 프록시를 `process.env.PMART_GATEWAY ?? 'http://localhost:8080'` 으로 바꾼다(lan 모드는 그대로). **들어옴: pmart-clients `75ab809b`(2026-11-29)** — 함께 Vite 8 이 mode 이름 `local` 을 막아 `dev:local` 이 오류로 끝나던 것을 안쪽 mode `gateway` 로 바꿈(명령 이름 `dev:local` 은 그대로). 그 뒤 로컬에서는 `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>`(포트 5173~5177).
   - LAN 웹 배포(백엔드 `lan.sh web-sync` — PC 4 Nginx·https·SSH 전제)는 로컬에서 쓰지 않는다. 늘 켜 둔 화면(빌드 + Nginx 컨테이너, `/api` → 18080)이 필요하면 pmart-native 몫으로 따로 정한다(사용자 결정 전).
   - (안 A — 게이트웨이 호스트 포트를 8080 으로 바꿀 수 있게 — 는 하지 않는다.)
   - 라이더 백오피스 관제 지도: 카카오 콘솔 Web 플랫폼에 `http://localhost:<포트>` 등록(사용자).
