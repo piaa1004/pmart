@@ -3,6 +3,7 @@
 - 상태: 2026-11-29 첫 판. **로컬 환경에 Vault 를 아직 붙이지 않았다**(구현·실행 없음). 아래 §1·§2 는 PC1 백엔드가 사용자 요청으로 전해 온 내용을 옮긴 것이고, 근거는 pmart-backend 의 `deploy/vault/`·`docs/vault/vault-server.md`(Vault 구성·운영 정본, 옛 `pc1-vault-operations.md`)·ADR-0100·0101.
 - 배경·미결 결정(서버 위치, 못 닿을 때, `{cipher}` 등): `docs/handover/2026-11-28-vault.md`.
 - 값(unseal 키·root 토큰·secret-id·비밀)은 이 문서·Git·일지·세션 메시지에 넣지 않는다.
+- **기동 순서·자동 unseal(Eum 방식, 백엔드 e14b8f191)**: `docs/pc6-setup.md` §4-1.
 
 ---
 

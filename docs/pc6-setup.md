@@ -56,6 +56,34 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 게이트웨이 `http://localhost:18080`, Keycloak(켰을 때) `http://localhost:18180`.
 - 첫 항목으로 일지에 적을 것: PC 사양(메모리)·Docker VM 상한·`check-apps.sh` 결과·`measure-profiles.sh` 값.
 
+## 4-1. 기동 구조와 순서
+
+### 지금(Vault 없음) — 구현·실측(PC 6 mfc, 2026-11-28)
+`up.sh` 한 번이 아래 순서를 compose `depends_on` 으로 지킨다.
+1. **netns**(busybox) — 모든 컨테이너가 이 네트워크를 함께 쓴다(같은 localhost). 호스트 포트는 여기만, `127.0.0.1` 에만.
+2. **postgres**(15432, healthy 까지)·**kafka**(19092, healthy 까지) → connect(8083) → connector-registrar.
+3. **config-server**(8888) — Spring 프로필 `local`, **native 파일 저장소**(`runtime/pmart-config` 고정 커밋 + `runtime/config-home`). 비밀은 받지 않는다(로컬 고정값).
+4. **앱**(Native, `local,home`) — config-server 가 뜬 뒤 + postgres·kafka healthy 뒤. 외부 키는 `up.sh` 가 `runtime/.env`/`SECRETS_DIR` 에서 읽어 환경변수로.
+- 서비스는 Vault 를 모른다.
+
+### Vault 를 붙일 때 — LAN 에서 바뀐 방식(로컬은 **아직 미구현**)
+PC1 백엔드가 사용자 요청으로 전함(2026-11-29, 사용자 "eum 방식으로 해", 백엔드 커밋 **e14b8f191** — 전할 때 push 전). 정본: pmart-backend `docs/vault/vault-server.md` "자동 unseal" 절. Vault 이미지·데이터·secret-id 는 `docs/vault.md`.
+
+- **왜**: Vault 는 재부팅·`docker restart`·stop→start·`up` 때마다 **sealed** 가 된다(마스터 키가 메모리에만).
+- **자동 unseal(Eum 방식)**: compose `entrypoint` = `/bin/sh /vault/entrypoint-unseal.sh` — 공식 이미지의 원래 `docker-entrypoint.sh` 로 서버를 띄운 뒤, **키 파일이 있으면 컨테이너가 시작될 때마다** 스스로 푼다. 키는 `vault write sys/unseal -` **표준입력**으로(명령 인자 아님 — 프로세스 목록에 안 보이게).
+- **키 파일**: `<pmart-project>/.pmart-vault/unseal-keys` — 한 줄에 키 하나, **2개만**(3번째는 관리자 구글 드라이브). 컨테이너 `/vault/unseal` 에 읽기 전용(compose `${VAULT_UNSEAL_DIR:-../../../.pmart-vault}`).
+  - 저장소·데이터 볼륨(`/vault/file`)·스냅샷 폴더 **밖**에 둔다.
+  - 권한: 그 PC 사용자·SYSTEM 만(상속 끊음) — `vault.sh unseal-keys-save` 가 icacls 로 맞춘다.
+  - 파일이 없으면 자동 unseal 을 건너뛰고 로그 `[auto-unseal] 키 파일 없음` → 손으로 `vault.sh unseal`.
+- **기동 순서**:
+  1. **Vault** — `vault.sh up`. 키 파일이 있으면 스스로 풀림 → 로그 **`[auto-unseal] unsealed`** 확인.
+  2. **config-server** — Spring 프로필 **`git,vault`**. Vault 가 **unsealed 여야** 비밀을 받는다. sealed 면 서비스 기동이 실패한다.
+  3. **서비스** — 서비스는 Vault 를 모른다(**config-server 만 Vault 를 읽음**).
+- **주의**:
+  - 키 파일과 스냅샷이 같은 `pmart-project` 폴더 아래에 있다 → **그 폴더를 통째로 복사·압축·공유하지 않는다.**
+  - 같은 PC 에 Vault 를 두면 `vault.sh unseal-keys-save` 를 직접 쓴다(PC 1 의 `vault-remote.sh` 는 pc2·ssh 전용).
+- **로컬 환경에 넣으려면 바뀌는 것**(결정·구현 전, `docs/vault.md` §3): ① `infra.yml` 에 vault(+ netns, 키 폴더 마운트) ② config-server 를 `local` 파일 저장소 → `git,vault`(28208a39e 이후 코드로 **Native 다시 빌드**) ③ config-server `depends_on` 에 Vault unsealed 확인 ④ Vault 를 안 켰을 때 지금 방식으로 돌아가는 길.
+
 ## 5. 키·비밀
 - 외부 키(토스·카카오·카카오 모빌리티·octoverse·FCM 등)는 `runtime/.env` 또는 `SECRETS_DIR`(키 파일 폴더) — 목록은 `.env.example`. Git·저장소에 넣지 않는다.
 - 비면 그 기능만 꺼진다(결제는 기본 자동 승인 `test-auto`).

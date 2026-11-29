@@ -7,6 +7,7 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
+기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
 PC 메모리별(WSL2 는 `.wslconfig` 가 없으면 PC 메모리의 50% 를 Docker 에 준다):
 | PC | Docker 상한 | 쓰는 법 |
