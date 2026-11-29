@@ -3,3 +3,6 @@ pmart:
   rag-query:
     elasticsearch-url: http://es-search:9200
     embedding-url: http://embedding-service:8516
+    generation:
+      enabled: true
+      ollama-base-url: http://ollama:11434
