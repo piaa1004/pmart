@@ -1,4 +1,4 @@
-# pmart-rag-docs — PMart RAG 문서
+# pmart-rag-docs — PMart RAG 문서 teest
 
 운영 도우미(운영자 RAG, `ai-assistant-service`)와 고객 앱 AI 상담(고객 RAG, `customer-assistant-service`)이 답할 때 근거로 쓰는 문서입니다.
 2026-11-28 `pmart-backend` 의 `docs/rag/rag-docs/**`·`docs/business/customer-faq/**` 에서 옮겼습니다.
