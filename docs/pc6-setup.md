@@ -86,7 +86,14 @@ LAN `deploy/lan/lan-power.sh start` 의 단계를 단일 PC 에 맞춘 것. **�
 
 - 로컬은 단계마다 따로 켜지 않고 `up.sh` 한 번에 compose `depends_on` 이 순서를 지킨다(앱 → config-server started + postgres·kafka healthy). api-gateway 도 앱과 같은 단계에서 뜬다 — LAN 처럼 "업무 서비스 다 뜬 뒤 게이트웨이" 를 지키려면 `depends_on` 을 더해야 한다(지금은 안 함, 게이트웨이는 요청 때 대상을 찾으므로 실측상 문제 없었음).
 
-### Vault 를 붙일 때 — LAN 에서 바뀐 방식(로컬은 **아직 미구현**)
+### 로컬 Vault 구현(2026-11-30, **실행 확인 전** — config-server 다시 빌드 필요)
+`./up.sh up` 이 하는 순서: netns·vault 기동 → `vault-local.sh`(처음이면 init → unseal → `config/` 마운트·정책·AppRole → secret-id 재사용 → 비밀 다시 채움) → 나머지 기동(config-server 는 vault 가 풀려 healthy 일 때). 다시 켠 vault 컨테이너는 `entrypoint-unseal.sh` 가 `.pmart-vault/unseal-keys` 로 스스로 푼다.
+- 파일: `<pmart-project>/.pmart-vault/` — `init.json`·`unseal-keys`·`root-token`·`config-server/`(role-id·secret-id). Git 밖, 그 PC 사용자·SYSTEM 권한. **폴더를 지우면 Vault 데이터를 못 연다**(이때는 `down -v` 가 DB 까지 지우므로 `pmart-home_vaultdata` 볼륨만 지운다 — 비밀은 원본 파일에서 다시 채워진다).
+- 원본: `SECRETS_DIR` 키 파일 → 환경변수 → `runtime/.env`. 빌드 때(`build-all.sh`)는 채우지 않는다.
+- 호스트 포트는 열지 않는다(Vault UI 를 보려면 netns `ports` 에 `127.0.0.1:18200:8200` 을 더한다).
+- 위 "지금" 표의 "Vault 없음"·"`local` 파일 저장소"는 이 구현 전 상태다.
+
+### Vault 를 붙일 때 — LAN 에서 바뀐 방식(참고)
 PC1 백엔드가 사용자 요청으로 전함(2026-11-29, 사용자 "eum 방식으로 해", 백엔드 커밋 **e14b8f191** — main 에 push 됨). 정본: pmart-backend `docs/vault/vault-server.md` "자동 unseal" 절. Vault 이미지·데이터·secret-id 는 `docs/vault.md`.
 
 - **왜**: Vault 는 재부팅·`docker restart`·stop→start·`up` 때마다 **sealed** 가 된다(마스터 키가 메모리에만).

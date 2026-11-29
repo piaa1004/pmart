@@ -25,7 +25,7 @@ build() { local a=$1
 
 echo "== $(date '+%F %T') 시작 backend=${BACKEND_SHA:0:7} config=${CONFIG_SHA:0:7}" >> "$W/logs/summary.txt"
 build config-server || exit 1                          # AOT 에 config-server 가 필요하므로 가장 먼저(자신은 필요 없음)
-( cd "$W/runtime" && ./up.sh up -d netns config-server >/dev/null ) || exit 1
+( cd "$W/runtime" && PMART_VAULT_NO_SECRETS=1 ./up.sh up -d netns config-server >/dev/null ) || exit 1   # 빌드 때는 Vault 에 실제 비밀을 넣지 않는다(이미지 공개)
 for i in $(seq 1 60); do docker exec $NETNS wget -qO- -T 2 http://localhost:8888/actuator/health 2>/dev/null | grep -q UP && break; sleep 2; done
 docker exec $NETNS wget -qO- -T 2 http://localhost:8888/actuator/health 2>/dev/null | grep -q UP || { echo "config-server 가 UP 이 아니다"; exit 1; }
 for a in ${@:-$(apps)}; do [ $a = config-server ] || build $a; done

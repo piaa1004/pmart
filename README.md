@@ -30,6 +30,7 @@ COMPOSE_PROFILES=checkout ./up.sh up -d # profile 은 runtime/profiles.txt
 ./switch.sh mfc                         # 인프라는 둔 채 앱 묶음만 바꾸기(예 mfc / shop,search)
 ./up.sh down                            # 전부 중지(데이터 유지, 지우려면 down -v)
 ```
+- 비밀(2026-11-30, **실행 확인 전**): 로컬 Vault 가 항상 켜진다. `up` 때마다 `SECRETS_DIR`·`.env` 의 키를 Vault 에 다시 채우고 config-server 가 내려준다. Vault 키·토큰은 `<pmart-project>/.pmart-vault/`(Git 밖, 지우지 않는다). 자세히 `docs/pc6-setup.md` §4-1.
 - 끄기 옵션: `PMART_OFF=es,keycloak,zipkin,pgvector`(셸 또는 `runtime/.env`) — 필요한 것만 적는다. 고른 묶음이 꼭 쓰는 것은 켠다(`search` → elasticsearch, `ai` → pgvector). logstash(검색 색인)는 product-content 가 있는 묶음에서만 뜬다. compose 를 직접 부르지 말고 `up.sh` 를 쓴다.
 - 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability). 호스트 포트는 **127.0.0.1 에만** 연다 — 그 PC 안에서만 열리고 같은 네트워크의 다른 PC 에서는 열리지 않는다(다른 PC 에서 봐야 하면 `runtime/infra.yml` netns `ports` 의 `127.0.0.1:` 을 지운다).
 - profile: `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `observability` `all`. 여러 개는 `COMPOSE_PROFILES=checkout,search`.

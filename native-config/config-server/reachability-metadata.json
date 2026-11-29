@@ -1,0 +1,5 @@
+{
+  "reflection": [
+    { "type": { "proxy": [ "jakarta.servlet.http.HttpServletRequest" ] } }
+  ]
+}

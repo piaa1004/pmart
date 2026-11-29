@@ -19,18 +19,11 @@ grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
   jvm=""; case " ${JVM_APPS:-} " in *" $app "*) jvm=1;; esac
   env=()
   [ -n "$jvm" ] && env+=("SPRING_PROFILES_ACTIVE=local,home" "JAVA_TOOL_OPTIONS=-Xmx\${JVM_XMX:-512m}")
+  # 비밀 키는 여기 두지 않는다 — Vault → config-server(vault-local.sh). 환경변수로 주면 Vault 값보다 우선한다. 여기는 비밀이 아닌 값만
   case $app in
-    payment-service) env+=("PMART_TOSS_SECRET_KEY=\${PMART_TOSS_SECRET_KEY:-}" "PMART_TOSS_CLIENT_KEY=\${PMART_TOSS_CLIENT_KEY:-}" "PMART_PAYMENT_TEST_AUTO=\${PMART_PAYMENT_TEST_AUTO:-true}");;
-    delivery-serviceability-service) env+=("PMART_KAKAO_REST_API_KEY=\${PMART_KAKAO_REST_API_KEY:-}");;
-    auth-service) env+=("PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=\${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" "PMART_KAKAO_ADMIN_KEY=\${PMART_KAKAO_ADMIN_KEY:-}" "PMART_DEV_CUSTOMER_ACCOUNTS=\${PMART_DEV_CUSTOMER_ACCOUNTS:-}");;
-    # home 프로필(config-home/<앱>-home.yml)이 읽는 키 — 비면 그 기능만 꺼진다(2026-11-28)
-    rider-auth-service) env+=("PMART_KAKAO_RIDER_ADMIN_KEY=\${PMART_KAKAO_RIDER_ADMIN_KEY:-}");;
-    customer-service) env+=("PMART_OCTOMO_API_KEY=\${PMART_OCTOMO_API_KEY:-}");;
-    rider-service) env+=("PMART_OCTOMO_API_KEY=\${PMART_OCTOMO_API_KEY:-}" "PMART_RIDER_PHONE_REQUIRED=\${PMART_RIDER_PHONE_REQUIRED:-false}" "PMART_RIDER_LICENSE_HASH_KEY=\${PMART_RIDER_LICENSE_HASH_KEY:-pmart-local-home-rider-license-hash-key}");;
-    delivery-tracking-service) env+=("PMART_KAKAO_MOBILITY_REST_API_KEY=\${PMART_KAKAO_MOBILITY_REST_API_KEY:-}");;
-    notification-service) env+=("PMART_FCM_SERVICE_ACCOUNT_JSON=\${PMART_FCM_SERVICE_ACCOUNT_JSON:-}");;
-    search-service) env+=("PMART_SEARCH_SEARCHER_HASH_KEY=\${PMART_SEARCH_SEARCHER_HASH_KEY:-pmart-local-home-searcher-hash-key}");;
-    employee-auth-service) env+=("PMART_EMPLOYEE_AUTH_CSRF_KEY=\${PMART_EMPLOYEE_AUTH_CSRF_KEY:-pmart-local-home-employee-auth-csrf-key-32b}");;
+    payment-service) env+=("PMART_PAYMENT_TEST_AUTO=\${PMART_PAYMENT_TEST_AUTO:-true}");;
+    auth-service) env+=("PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=\${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" "PMART_DEV_CUSTOMER_ACCOUNTS=\${PMART_DEV_CUSTOMER_ACCOUNTS:-}");;
+    rider-service) env+=("PMART_RIDER_PHONE_REQUIRED=\${PMART_RIDER_PHONE_REQUIRED:-false}");;
   esac
   echo "  $app:"
   echo "    image: \${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-$app:$(tag $app)"

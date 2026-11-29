@@ -2,7 +2,7 @@
 # 빌드 PC 전용: 백엔드·pmart-config 커밋을 고정하고, 실행에 필요한 파일을 그 커밋에서 runtime/ 으로 가져온다.
 # 원본 저장소는 읽기만 한다(git rev-parse·show·ls-tree·archive). 커밋하지 않은 원본 변경은 들어가지 않는다.
 # 사용: scripts/sync-runtime.sh          (.env 의 BACKEND_DIR·BACKEND_REF·CONFIG_DIR·CONFIG_REF, 기본 HEAD)
-# 결과: runtime/versions.env(다음 빌드가 쓸 백엔드·config 커밋, 커밋한다 — 이미지 태그는 앱마다 runtime/images.env), runtime/init·connectors·es-indices·logstash(커밋), runtime/pmart-config(Git 제외)
+# 결과: runtime/versions.env(다음 빌드가 쓸 백엔드·config 커밋, 커밋한다 — 이미지 태그는 앱마다 runtime/images.env), runtime/init·connectors·es-indices·logstash·vault(커밋), runtime/pmart-config(Git 제외)
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 B=${BACKEND_DIR:?".env 에 BACKEND_DIR(백엔드 clone 경로)를 적는다"}
@@ -26,9 +26,15 @@ done
 
 # 1-1) 직원 로그인 Keycloak(토글 profile keycloak, 2026-11-28): LAN realm → 로컬 realm(scripts/home-realm.py), 로그인 화면 테마는 그대로
 rm -rf "$R/keycloak"; mkdir -p "$R/keycloak/import"
-show deploy/lan/keycloak/pmart-staff-realm.json | tr -d '\r' | python -X utf8 "$W/scripts/home-realm.py" > "$R/keycloak/import/pmart-staff-realm.json"
+show deploy/lan/keycloak/pmart-staff-realm.json | tr -d '\r' | python -X utf8 "$(winpath "$W/scripts/home-realm.py")" > "$R/keycloak/import/pmart-staff-realm.json"
 for p in $(git -C "$B" ls-tree -r --name-only "$BSHA" deploy/lan/keycloak/themes/); do
   f="$R/keycloak/${p#deploy/lan/keycloak/}"; mkdir -p "$(dirname "$f")"; show "$p" > "$f"
+done
+
+# 1-2) 로컬 Vault: 서버 설정·자동 unseal entrypoint·config-server 읽기 정책(백엔드 deploy/vault 그대로)
+rm -rf "$R/vault"; mkdir -p "$R/vault/config" "$R/vault/policies"
+for p in entrypoint-unseal.sh config/vault.hcl config/listener-local.hcl policies/config-server-read.hcl; do
+  show "deploy/vault/$p" > "$R/vault/$p"
 done
 
 # 2) ADR-0053: OR-Tools 의존 서비스 = JVM (판정은 의존성)
