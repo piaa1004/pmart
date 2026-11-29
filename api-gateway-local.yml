@@ -55,3 +55,4 @@ pmart:
       center-master-service: http://localhost:8507
       ai-assistant-service: http://localhost:8508
       customer-assistant-service: http://localhost:8509
+      rag-query-service: http://localhost:8517
