@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pmart_api_customer_assistant/pmart_api_customer_assistant.dart'
-    as api;
+import 'package:pmart_api_rag_query/pmart_api_rag_query.dart' as api;
 import 'package:pmart_ui/pmart_ui.dart';
 
 import 'package:customer_app/features/orders/presentation/orders_screens.dart'
@@ -16,7 +16,7 @@ import 'package:customer_app/features/support/presentation/inquiry_controller.da
 
 import 'support/app_harness.dart';
 
-/// 고객센터 AI 상담(customer-assistant-service 0.1.0) — 목 저장소 기준. 실서버·실제 답변 확인은 아니다.
+/// 고객센터 AI 상담 — 새 RAG(rag-query 0.5.0 `POST /rag-searches`, 2026-11-30) — 목 저장소 기준. 실서버 확인은 아니다.
 void main() {
   setUpAll(initPmartFormatting);
 
@@ -26,105 +26,108 @@ void main() {
   );
 
   group('계약 → 화면 모델', () {
-    Map<String, dynamic> base(Map<String, dynamic> extra) => {
-      'answerId': 'CANS-1',
-      'requestId': 'k-1',
-      'state': 'ANSWERED',
-      'answer': '답',
-      'citations': <Map<String, dynamic>>[],
-      'answerMode': 'GENERATIVE',
-      'askedAt': '2026-11-09T07:10:00Z',
-      ...extra,
-    };
+    ChatAnswer from(Map<String, dynamic> extra) => chatAnswerFromContract(
+      api.RagSearchResult.fromJson({
+        'exit': 'ES',
+        'answer': null,
+        'evidence': <Map<String, dynamic>>[],
+        'decision': <String, dynamic>{},
+        'embeddingCalls': 0,
+        'millis': <String, dynamic>{},
+        ...extra,
+      }),
+    );
 
-    test('주문 상태 답: 주문 카드·문의 연결을 옮긴다', () {
-      final a = chatAnswerFromContract(
-        api.CustomerAnswer.fromJson(
-          base({
-            'state': 'ORDER_STATUS',
-            'answerMode': 'ORDER_TEMPLATE',
-            'order': {
-              'orderId': 'ORD-1',
-              'status': 'PREPARING',
-              'statusLabel': '상품 준비 중',
-              'itemCount': 2,
-              'totalAmount': 12000,
-              'arrivalWindow': {
-                'date': '2026-11-09',
-                'start': '14:00',
-                'end': '15:00',
-              },
-            },
-            'handoff': {
-              'target': 'INQUIRY',
-              'message': '문의를 남겨 주세요',
-              'buttonLabel': '고객센터에 문의 남기기',
-              'orderId': 'ORD-1',
-            },
-          }),
-        ),
-      );
-      expect(a.state, ChatAnswerState.orderStatus);
-      expect(a.order!.statusLabel, '상품 준비 중');
-      expect(a.order!.arrivalStart, '14:00');
-      expect(a.handoff!.orderId, 'ORD-1');
-      expect(a.extractive, isFalse);
+    test('문서 질문: 답 없이 근거(sectionPath·content)를 옮긴다', () {
+      final a = from({
+        'exit': 'HYBRID',
+        'evidence': [
+          {
+            'chunkId': 'c1',
+            'documentId': 'd1',
+            'sectionPath': '포인트 > 적립',
+            'content': '본문',
+            'raw': 1,
+            'score': 1,
+          },
+          {
+            'chunkId': 'c2',
+            'documentId': 'd2',
+            'sectionPath': '포인트 > 사용',
+            'raw': 1,
+            'score': 1,
+          },
+        ],
+      });
+      expect(a.state, ChatAnswerState.evidence);
+      expect(a.answer, isNull);
+      expect([for (final e in a.evidence) e.title], ['포인트 > 적립', '포인트 > 사용']);
+      expect(a.evidence[0].content, '본문');
+      expect(a.evidence[1].content, isNull);
+      expect(a.ordersStatus, isNull);
     });
 
-    test('근거·발췌 표시, 없는 값은 비워 둔다', () {
-      final a = chatAnswerFromContract(
-        api.CustomerAnswer.fromJson(
-          base({
-            'answerMode': 'BASELINE_EXTRACTIVE',
-            'citations': [
-              {
-                'documentId': 'docs/business/customer-faq/02-cancel.md',
-                'title': '주문 취소',
-                'section': null,
-                'excerpt': '취소는 …',
-              },
-            ],
-          }),
-        ),
-      );
-      expect(a.extractive, isTrue);
-      expect(a.citations.single.title, '주문 취소');
-      expect(a.citations.single.section, isNull);
-      expect(a.order, isNull);
-      expect(a.recentOrders, isEmpty);
-      expect(a.handoff, isNull);
+    test('주문 질문: 정해진 문장·주문 상태·주문 칸을 옮긴다(없는 값은 비워 둔다)', () {
+      final a = from({
+        'exit': 'ORDER',
+        'answer': '주문번호 11112222(라면): 배송 중.',
+        'orders': {
+          'status': 'READY',
+          'asOf': null,
+          'items': [
+            {
+              'orderId': 'o-1',
+              'orderNumber': '11112222',
+              'status': 'IN_DELIVERY',
+              'statusLabel': '배송 중',
+              'productSummary': '라면 외 1건',
+              'arrivalStart': '2026-11-30T04:00:00Z',
+              'arrivalEnd': '2026-11-30T05:00:00Z',
+              'totalAmount': 18900,
+              'confirmedAt': null,
+            },
+            {'orderId': 'o-2', 'status': 'DELIVERED', 'statusLabel': '배송 완료'},
+          ],
+        },
+      });
+      expect(a.state, ChatAnswerState.order);
+      expect(a.answer, '주문번호 11112222(라면): 배송 중.');
+      expect(a.ordersStatus, ChatOrdersStatus.ready);
+      expect(a.orders[0].orderNumber, '11112222');
+      expect(a.orders[0].arrivalStart, DateTime.utc(2026, 11, 30, 4));
+      expect(a.orders[0].totalAmount, 18900);
+      expect(a.orders[1].orderNumber, isNull);
+      expect(a.orders[1].productSummary, isNull);
     });
 
-    test('상품 답(0.3.0 PRODUCT_INFO): 오류로 막지 않고 여러 줄 답을 그대로 옮긴다', () {
-      const text = '찾으신 상품이에요.\n- 국산콩 두부 · 2,500원 · 판매 중';
-      final a = chatAnswerFromContract(
-        api.CustomerAnswer.fromJson(
-          base({
-            'state': 'PRODUCT_INFO',
-            'answerMode': 'PRODUCT_TEMPLATE',
-            'answer': text,
-            'handoff': null,
-          }),
-        ),
+    test('NO_ANSWER·NO_MATCH·UNAVAILABLE', () {
+      expect(from({'exit': 'NO_ANSWER'}).state, ChatAnswerState.noAnswer);
+      expect(
+        from({
+          'exit': 'ORDER',
+          'orders': {'status': 'NO_MATCH', 'items': <Object>[]},
+        }).ordersStatus,
+        ChatOrdersStatus.noMatch,
       );
-      expect(a.state, ChatAnswerState.productInfo);
-      expect(a.answer, text);
-      expect(a.citations, isEmpty);
-      expect(a.handoff, isNull);
-      expect(a.extractive, isFalse);
+      expect(
+        from({
+          'exit': 'ORDER',
+          'orders': {'status': 'UNAVAILABLE', 'items': <Object>[]},
+        }).ordersStatus,
+        ChatOrdersStatus.unavailable,
+      );
+    });
+
+    test('모르는 exit·orders.status 값은 null(저장소가 계약 위반으로 던진다)', () {
+      expect(ChatAnswerState.fromWire('WHAT'), isNull);
+      expect(ChatOrdersStatus.fromWire('WHAT'), isNull);
     });
   });
 
   group('대화', () {
     ProviderContainer container(MockChatRepository repo) {
       final c = ProviderContainer(
-        overrides: [
-          chatRepositoryProvider.overrideWithValue(repo),
-          chatProcessingPolicyProvider.overrideWithValue((
-            interval: Duration.zero,
-            attempts: 2,
-          )),
-        ],
+        overrides: [chatRepositoryProvider.overrideWithValue(repo)],
       );
       addTearDown(c.dispose);
       return c;
@@ -133,24 +136,16 @@ void main() {
     test('질문마다 새 키, 답이 붙는다', () async {
       final repo = mock();
       final c = container(repo);
-      await c.read(chatProvider.notifier).ask('취소할 수 있나요?');
-      await c.read(chatProvider.notifier).ask('환불은요?');
+      await c.read(chatProvider.notifier).ask('포인트 적립 돼요?');
+      await c.read(chatProvider.notifier).ask('내 주문 언제 와요? #주문');
       final turns = c.read(chatProvider);
       expect(
         [for (final t in turns) t.status],
         [ChatTurnStatus.answered, ChatTurnStatus.answered],
       );
+      expect(turns[0].answer!.state, ChatAnswerState.evidence);
+      expect(turns[1].answer!.state, ChatAnswerState.order);
       expect(repo.sentKeys.toSet(), hasLength(2));
-    });
-
-    test('202 처리 중이면 같은 키로 다시 물어 답을 받는다(질문은 한 번만 센다)', () async {
-      final repo = mock(MockChatScenario.processingOnce);
-      final c = container(repo);
-      await c.read(chatProvider.notifier).ask('오래 걸리는 질문');
-      expect(c.read(chatProvider).single.status, ChatTurnStatus.answered);
-      expect(repo.sentKeys, hasLength(2));
-      expect(repo.sentKeys.toSet(), hasLength(1));
-      expect(repo.answered, 1);
     });
 
     test('응답을 잃으면 결과 불명 — 다시 확인은 같은 키', () async {
@@ -163,24 +158,6 @@ void main() {
       expect(c.read(chatProvider).single.status, ChatTurnStatus.answered);
       expect(repo.sentKeys.toSet(), hasLength(1));
       expect(repo.answered, 1);
-    });
-
-    test('주문을 고르면 같은 질문을 orderId 와 함께 새 키로 보낸다 → 주문 상태 답', () async {
-      final repo = mock(MockChatScenario.realtime);
-      final c = container(repo);
-      await c.read(chatProvider.notifier).ask('내 주문 어디쯤이에요?');
-      final first = c.read(chatProvider).single;
-      expect(first.answer!.state, ChatAnswerState.realtimeDataRequired);
-      final picked = first.answer!.recentOrders.first;
-      await c
-          .read(chatProvider.notifier)
-          .ask(first.question, orderId: picked.orderId);
-      final turns = c.read(chatProvider);
-      expect(turns, hasLength(2));
-      expect(turns[1].answer!.state, ChatAnswerState.orderStatus);
-      expect(turns[1].answer!.order!.orderId, picked.orderId);
-      expect(repo.sentOrderIds, [null, picked.orderId]);
-      expect(repo.sentKeys.toSet(), hasLength(2));
     });
 
     test('429 요청 제한은 거절 — 서버 안내 문장을 들고 있다', () async {
@@ -199,7 +176,6 @@ void main() {
       MockChatRepository repo, {
       MockInquiriesRepository? inquiries,
       bool login = true,
-      bool general = true,
     }) async {
       t.view
         ..physicalSize = const Size(400, 1600)
@@ -208,10 +184,6 @@ void main() {
       await t.pumpWidget(
         testApp([
           chatRepositoryProvider.overrideWithValue(repo),
-          chatProcessingPolicyProvider.overrideWithValue((
-            interval: Duration.zero,
-            attempts: 2,
-          )),
           if (inquiries != null)
             inquiriesRepositoryProvider.overrideWithValue(inquiries),
         ]),
@@ -229,10 +201,6 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('support-chat')));
       await t.pumpAndSettle();
-      if (login && general) {
-        await t.tap(find.byKey(const ValueKey('chat-topic-general')));
-        await t.pumpAndSettle();
-      }
     }
 
     Future<void> ask(WidgetTester t, String q) async {
@@ -248,45 +216,39 @@ void main() {
       expect(find.byKey(const ValueKey('chat-input')), findsNothing);
     });
 
-    testWidgets('답변만 보이고 근거는 보이지 않는다(서버가 근거를 줘도)', (t) async {
+    testWidgets('상담 종류·최근 주문 고르기 없이 바로 묻는다', (t) async {
       await open(t, mock());
-      await ask(t, '준비 중인 주문도 취소돼요?');
+      expect(find.byKey(const ValueKey('chat-topic-general')), findsNothing);
+      expect(find.byKey(const ValueKey('chat-topic-order')), findsNothing);
       expect(
-        find.byKey(const ValueKey('chat-answer-answered')),
+        t.widget<TextField>(find.byKey(const ValueKey('chat-input'))).enabled,
+        isTrue,
+      );
+    });
+
+    testWidgets('문서 질문: "관련 안내를 찾았어요" + 근거 카드(제목·마크다운 본문, 본문 없으면 안내)', (
+      t,
+    ) async {
+      await open(t, mock());
+      await ask(t, '포인트 적립 돼요?');
+      expect(
+        find.byKey(const ValueKey('chat-answer-evidence')),
         findsOneWidget,
       );
-      expect(find.textContaining('[목 답변]'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-citations')), findsNothing);
-      expect(find.textContaining('[목 근거]'), findsNothing);
-      expect(find.textContaining('근거 보기'), findsNothing);
+      expect(find.text('관련 안내를 찾았어요'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(2));
+      expect(find.text('[목] 포인트 > 적립'), findsOneWidget);
+      expect(find.byType(MarkdownBody), findsOneWidget);
+      expect(find.byType(Table), findsOneWidget); // 본문의 마크다운 표
+      expect(find.text('이 안내는 내용을 불러오지 못했어요'), findsOneWidget);
       expect(find.byKey(const ValueKey('chat-handoff')), findsNothing);
     });
 
-    testWidgets('상품 답(PRODUCT_INFO): 여러 줄 답을 줄바꿈 그대로, 근거·문의 연결 없이', (t) async {
-      await open(t, mock(MockChatScenario.productInfo));
-      await ask(t, '두부 있어요?');
-      expect(
-        find.byKey(const ValueKey('chat-answer-productInfo')),
-        findsOneWidget,
-      );
-      expect(
-        find.text(
-          '[목] 찾으신 상품이에요.\n- [목] 국산콩 두부 · 2,500원 · 판매 중\n- [목] 부침 두부 · 1,900원 · 품절',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('chat-citations')), findsNothing);
-      expect(find.byKey(const ValueKey('chat-handoff')), findsNothing);
-    });
-
-    testWidgets('근거 없음 → 문의 남기기: 질문이 본문 초안, origin 은 AI 상담', (t) async {
+    testWidgets('안내를 찾지 못하면 → 문의 남기기: 질문이 본문 초안, origin 은 AI 상담', (t) async {
       final inquiries = MockInquiriesRepository(latency: Duration.zero);
-      await open(t, mock(MockChatScenario.noGrounding), inquiries: inquiries);
+      await open(t, mock(MockChatScenario.noAnswer), inquiries: inquiries);
       await ask(t, '포인트는 언제 생기나요?');
-      expect(
-        find.byKey(const ValueKey('chat-answer-noGrounding')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('chat-no-answer')), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('chat-handoff')));
       await t.pumpAndSettle();
       expect(
@@ -306,57 +268,50 @@ void main() {
       expect(inquiries.lastOrigin?.wire, 'ASSISTANT_HANDOFF');
     });
 
-    testWidgets('주문이 필요한 질문: 최근 주문을 고르면 주문 상태 답', (t) async {
-      final repo = mock(MockChatScenario.realtime);
+    testWidgets('주문 질문: 서버 문장 + 주문 카드(주문번호·상태·상품·도착·금액), 누르면 주문 상세', (t) async {
+      final repo = mock(MockChatScenario.order);
       await open(t, repo);
-      await ask(t, '내 주문 어디쯤이에요?');
-      await t.tap(find.byKey(const ValueKey('chat-order-order-seed-4')).first);
-      await t.pumpAndSettle();
+      await ask(t, '내 주문 언제 와요?');
+      expect(find.byKey(const ValueKey('chat-answer-order')), findsOneWidget);
+      expect(find.textContaining('[목] 주문번호 11112222'), findsOneWidget);
+      final card = find.byKey(const ValueKey('chat-order-order-seed-4'));
+      expect(card, findsOneWidget);
+      for (final s in ['배송 중', '주문번호 11112222', '[목] 라면 외 1건', '18,900원']) {
+        expect(
+          find.descendant(of: card, matching: find.text(s)),
+          findsOneWidget,
+          reason: s,
+        );
+      }
       expect(
-        find.byKey(const ValueKey('chat-answer-orderStatus')),
+        find.descendant(of: card, matching: find.textContaining('도착 예정')),
         findsOneWidget,
       );
-      expect(repo.sentOrderIds, [null, 'order-seed-4']);
-    });
-
-    testWidgets('취소 같은 실행 요청: 최근 주문 카드 → 누르면 그 주문 상세(AI 는 취소하지 않는다)', (
-      t,
-    ) async {
-      final repo = mock(MockChatScenario.outOfScope);
-      await open(t, repo);
-      await ask(t, '주문 취소해 주세요');
-      expect(
-        find.byKey(const ValueKey('chat-answer-outOfScope')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('chat-action-orders')), findsOneWidget);
-      expect(
-        find.text('최근 주문이에요. 주문을 누르면 주문 상세에서 취소·반품을 신청할 수 있는지 볼 수 있어요.'),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('chat-handoff')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('chat-order-order-seed-4')).last);
+      await t.tap(card);
       await t.pumpAndSettle();
       expect(find.byType(OrderDetailScreen), findsOneWidget);
-      expect(repo.sentOrderIds, [null], reason: '카드를 눌러도 질문을 다시 보내지 않는다');
+      expect(repo.sentKeys, hasLength(1), reason: '카드를 눌러도 질문을 다시 보내지 않는다');
     });
 
-    testWidgets('실행 요청의 최근 주문 조회 실패는 오류 + 다시 시도', (t) async {
-      final repo = mock(MockChatScenario.outOfScope)
-        ..failNextRecentOrders = true;
-      await open(t, repo);
-      await ask(t, '환불해 주세요');
+    testWidgets('찾은 주문 없음: 서버 문장 그대로, 카드 없음', (t) async {
+      await open(t, mock(MockChatScenario.orderNoMatch));
+      await ask(t, '11119999 주문 어디예요?');
+      expect(find.textContaining('찾은 주문이 없어요'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('chat-action-orders-error')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('chat-action-orders-empty')),
+        find.byKey(const ValueKey('chat-orders-unavailable')),
         findsNothing,
       );
-      await t.tap(find.text('다시 시도').last);
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-action-orders')), findsOneWidget);
+      expect(find.byType(Card), findsNothing);
+    });
+
+    testWidgets('주문 조회 불가: 서버 문장 + 다시 묻기 안내(빈 결과로 보이지 않는다)', (t) async {
+      await open(t, mock(MockChatScenario.orderUnavailable));
+      await ask(t, '내 주문 언제 와요?');
+      expect(find.textContaining('주문 정보를 지금 가져오지 못했어요'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chat-orders-unavailable')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('요청 제한: 서버 안내 문장 + 문의 남기기 버튼', (t) async {
@@ -367,182 +322,6 @@ void main() {
       expect(find.byKey(const ValueKey('chat-handoff')), findsOneWidget);
     });
 
-    testWidgets('상담 종류를 고르기 전에는 입력할 수 없다(레퍼런스 2-1)', (t) async {
-      await open(t, mock(), general: false);
-      expect(find.byKey(const ValueKey('chat-topic-general')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-topic-order')), findsOneWidget);
-      expect(
-        t.widget<TextField>(find.byKey(const ValueKey('chat-input'))).enabled,
-        isFalse,
-      );
-      await t.tap(find.byKey(const ValueKey('chat-topic-general')));
-      await t.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('chat-topic-general-chosen')),
-        findsOneWidget,
-      );
-      expect(
-        t.widget<TextField>(find.byKey(const ValueKey('chat-input'))).enabled,
-        isTrue,
-      );
-    });
-
-    // 사용자 2026-11-20: "일반 문의"를 고른 뒤 상담종료를 눌러도 "일반 문의" 칸이 남았다.
-    testWidgets('상담종료: 대화와 고른 상담 종류 기록을 모두 비우고 처음 선택으로', (t) async {
-      await open(t, mock(), general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-general')));
-      await t.pumpAndSettle();
-      await ask(t, '배송비가 얼마예요?');
-      expect(
-        find.byKey(const ValueKey('chat-topic-general-chosen')),
-        findsOneWidget,
-      );
-
-      await t.tap(find.byKey(const ValueKey('chat-end')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('chat-end-ok')));
-      await t.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('chat-topic-general-chosen')),
-        findsNothing,
-      );
-      expect(find.text('배송비가 얼마예요?'), findsNothing);
-      expect(find.byKey(const ValueKey('chat-topic-general')), findsOneWidget);
-      expect(
-        t.widget<TextField>(find.byKey(const ValueKey('chat-input'))).enabled,
-        isFalse,
-      );
-    });
-
-    testWidgets('주문 건 문의: 최근 주문을 고르면 그 뒤 질문마다 orderId 를 붙인다(레퍼런스 2-4)', (
-      t,
-    ) async {
-      final repo = mock();
-      await open(t, repo, general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      expect(find.text('최근 주문이에요. 어떤 주문에 대해 문의하시나요?'), findsOneWidget);
-      expect(
-        t.widget<TextField>(find.byKey(const ValueKey('chat-input'))).enabled,
-        isFalse,
-      );
-      await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-1')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-topic-bar')), findsOneWidget);
-      // 고르면 바로 응답: 고른 주문 카드 + 안내 + 주문 상세(질문은 대신 보내지 않는다)
-      expect(
-        find.byKey(const ValueKey('chat-topic-order-ack')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('chat-order-order-seed-1')), findsOne);
-      expect(find.text('주문 상세 보기'), findsOneWidget);
-      expect(repo.sentKeys, isEmpty);
-      await ask(t, '언제 와요?');
-      await ask(t, '포장은요?');
-      expect(repo.sentOrderIds, ['order-seed-1', 'order-seed-1']);
-      expect(repo.sentKeys.toSet(), hasLength(2));
-
-      // 종류 바꾸기 → 처음 선택지로
-      await t.tap(find.byKey(const ValueKey('chat-topic-change')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-topic-order')), findsOneWidget);
-    });
-
-    testWidgets('대화는 한 줄 시간순: 주문 1 → 질문·답 → 종류 바꾸기 → 주문 2 는 앞 대화 아래에 쌓인다', (
-      t,
-    ) async {
-      await open(t, mock(), general: false);
-      double y(Finder f) => t.getTopLeft(f).dy;
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
-      await t.pumpAndSettle();
-      await ask(t, '첫 주문 언제 와요?');
-      final firstQuestion = find.text('첫 주문 언제 와요?');
-
-      await t.tap(find.byKey(const ValueKey('chat-topic-change')));
-      await t.pumpAndSettle();
-      // 다시 고르는 버튼은 앞 대화 아래(맨 끝)에 나온다.
-      expect(
-        y(find.byKey(const ValueKey('chat-topic-order')).last),
-        greaterThan(y(firstQuestion)),
-      );
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')).last);
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-1')).last);
-      await t.pumpAndSettle();
-      await ask(t, '두 번째 주문은요?');
-
-      // 앞에서 고른 주문 1 은 지워지지 않고 그 자리에 남는다.
-      final picks = find.byKey(const ValueKey('chat-topic-order-picked'));
-      expect(picks, findsNWidgets(2));
-      // 시스템 주문 ID 는 보이지 않고 주문 시각 · 상태로 구분한다(주문 1 = 상품 준비 중, 주문 2 = 배송 완료).
-      expect(
-        find.descendant(
-          of: picks.first,
-          matching: find.textContaining('상품 준비 중'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('order-seed'), findsNothing);
-      // 순서: 주문 1 고름 < 첫 질문 < 주문 2 고름 < 두 번째 질문
-      expect(y(picks.first), lessThan(y(firstQuestion)));
-      expect(y(firstQuestion), lessThan(y(picks.last)));
-      expect(y(picks.last), lessThan(y(find.text('두 번째 주문은요?'))));
-    });
-
-    testWidgets('주문을 고른 뒤 "주문 상세 보기" → 그 주문 상세', (t) async {
-      await open(t, mock(), general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('chat-topic-order-detail')));
-      await t.pumpAndSettle();
-      expect(find.byType(OrderDetailScreen), findsOneWidget);
-    });
-
-    testWidgets('최근 주문 조회 실패는 "주문 없음"이 아니라 오류 — 다시 시도', (t) async {
-      final repo = mock()..failNextRecentOrders = true;
-      await open(t, repo, general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-recent-error')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-recent-empty')), findsNothing);
-      await t.tap(find.byKey(const ValueKey('chat-recent-retry')));
-      await t.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('chat-recent-order-seed-4')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('최근 주문이 없으면 "최근 2일 내 주문이 확인되지 않습니다…" 뒤 바로 묻는다(레퍼런스 2-4-1)', (
-      t,
-    ) async {
-      final repo = mock()..noRecentOrders = true;
-      await open(t, repo, general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-recent-empty')), findsOneWidget);
-      expect(
-        find.text('최근 2일 내 주문이 확인되지 않습니다. 어떤 문의 사항이 있으신가요?'),
-        findsOneWidget,
-      );
-      // 다른 버튼 없이 바로 입력 — 주문 없이 보낸다.
-      await ask(t, '포인트는요?');
-      expect(repo.sentOrderIds, [null]);
-    });
-
-    testWidgets('2일보다 오래된 주문만 있으면 고를 주문으로 보이지 않고 같은 안내', (t) async {
-      final repo = mock()..onlyOldOrders = true;
-      await open(t, repo, general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-recent-order-old')), findsNothing);
-      expect(find.byKey(const ValueKey('chat-recent-empty')), findsOneWidget);
-    });
-
     testWidgets('응답 유실: "다시 확인"으로 같은 질문의 답을 받는다', (t) async {
       final repo = mock(MockChatScenario.lostOnce);
       await open(t, repo);
@@ -551,10 +330,21 @@ void main() {
       await t.tap(find.byKey(const ValueKey('chat-recheck')));
       await t.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('chat-answer-answered')),
+        find.byKey(const ValueKey('chat-answer-evidence')),
         findsOneWidget,
       );
       expect(repo.sentKeys.toSet(), hasLength(1));
+    });
+
+    testWidgets('상담종료: 대화를 비운다', (t) async {
+      await open(t, mock());
+      await ask(t, '포인트 적립 돼요?');
+      expect(find.byKey(const ValueKey('chat-evidence')), findsWidgets);
+      await t.tap(find.byKey(const ValueKey('chat-end')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('chat-end-ok')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat-evidence')), findsNothing);
     });
   });
 }

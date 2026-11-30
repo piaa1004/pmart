@@ -140,9 +140,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('문의는 로그인한 뒤에 남길 수 있어요'), findsOneWidget);
       expect(find.byKey(const ValueKey('inq-submit')), findsNothing);
-      // 초안 17 G-1: [로그인] [자주 묻는 질문 보기]
+      // 초안 17 G-1: [로그인] [자주 묻는 질문 보기] — 자주 묻는 질문은 2026-11-30 꺼 둠(옛 customer-assistant 중지)
       expect(find.byKey(const ValueKey('inq-guest-login')), findsOneWidget);
-      expect(find.byKey(const ValueKey('inq-guest-faq')), findsOneWidget);
+      expect(find.byKey(const ValueKey('inq-guest-faq')), findsNothing);
     });
 
     testWidgets('종류·내용을 채워야 보낼 수 있고(못 누를 땐 이유 한 줄), 접수되면 완료 화면 → 내 문의 내역', (

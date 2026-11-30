@@ -27,7 +27,11 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(
-      testApp([faqRepositoryProvider.overrideWithValue(faqs)]),
+      // 앱에서는 FAQ 입구를 꺼 뒀다(2026-11-30) — FAQ 화면 시험은 켜고 돈다.
+      testApp([
+        faqRepositoryProvider.overrideWithValue(faqs),
+        faqEnabledProvider.overrideWithValue(true),
+      ]),
     );
     await t.pumpAndSettle();
     await t.tap(find.text('마이페이지').last);

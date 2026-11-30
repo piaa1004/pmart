@@ -1,47 +1,32 @@
 import 'package:dio/dio.dart';
-import 'package:pmart_api_customer_assistant/pmart_api_customer_assistant.dart'
-    as api;
+import 'package:pmart_api_rag_query/pmart_api_rag_query.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/providers.dart' show sourceSystem;
 import '../domain/chat.dart';
 
-/// 고객센터 AI 상담(게이트웨이 `/api/v1/customer-assistant/**`). 실패는 [PmartFailure] 로 던진다.
+/// 고객센터 AI 상담 — 새 RAG(게이트웨이 `POST /api/v1/rag-searches`, rag-query 0.5.0). 실패는 [PmartFailure] 로 던진다.
 /// 질문·답변을 로그에 남기지 않는다.
 abstract interface class ChatRepository {
-  /// `POST /customer-assistant/questions`. 200 완료 또는 202 처리 중(`PROCESSING`)을 돌려준다.
-  /// 같은 키·같은 본문으로 다시 보내면 같은 답이다(요청 제한에 세지 않는다) — 응답을 잃었을 때 그렇게 다시 확인한다.
-  /// 403(비회원), 409 `IDEMPOTENCY_CONFLICT`, 422 `ORDER_NOT_FOUND`·`CONFIG_REQUIRED`, 429 `RATE_LIMITED`, 503.
-  Future<ChatAnswer> ask(
-    String question, {
-    String? orderId,
-    required IdempotencyKey key,
-  });
-
-  /// `GET /customer-assistant/recent-orders` — "주문 건에 대한 문의"에서 고를 본인 최근 주문(최근 확정 순, 최대 10).
-  /// 요청 제한에 세지 않는다. 403(비회원), 503(주문 조회 장애).
-  Future<List<ChatOrder>> recentOrders({int size = 5});
+  /// 회원 고객 토큰으로 묻는다(범위는 서버가 토큰으로 — 고객 안내 문서·자기 주문). 같은 키로 다시 보내면 같은 답.
+  /// 400 `VALIDATION_FAILED`(질문 없음·500자 초과), 403(비회원).
+  Future<ChatAnswer> ask(String question, {required IdempotencyKey key});
 }
 
 final class ApiChatRepository implements ChatRepository {
   ApiChatRepository(Dio dio)
-    : _api = api.PmartApiCustomerAssistant(dio: dio).getCustomerAssistantApi();
+    : _api = api.PmartApiRagQuery(dio: dio).getRagSearchesApi();
 
-  final api.CustomerAssistantApi _api;
+  final api.RagSearchesApi _api;
 
   @override
-  Future<ChatAnswer> ask(
-    String question, {
-    String? orderId,
-    required IdempotencyKey key,
-  }) async {
+  Future<ChatAnswer> ask(String question, {required IdempotencyKey key}) async {
     final res = await pmartGuard(
-      () => _api.askCustomerQuestion(
+      () => _api.ragSearchForUser(
         idempotencyKey: key.value,
         xSourceSystem: sourceSystem,
-        customerQuestion: api.CustomerQuestion(
+        ragSearchForUserRequest: api.RagSearchForUserRequest(
           question: question,
-          orderId: orderId,
         ),
         extra: commandOptions(key).extra,
       ),
@@ -50,53 +35,41 @@ final class ApiChatRepository implements ChatRepository {
       res.data ?? (throw UnknownResultFailure(requestId: key.value)),
     );
   }
-
-  @override
-  Future<List<ChatOrder>> recentOrders({int size = 5}) async {
-    final res = await pmartGuard(
-      () => _api.listRecentOrdersForChat(size: size),
-    );
-    final data = res.data ?? (throw const ContractViolationFailure('본문 없음'));
-    return [for (final o in data.items) chatOrderFromContract(o)];
-  }
 }
 
-ChatOrder chatOrderFromContract(api.OrderBrief o) => ChatOrder(
-  orderId: o.orderId,
-  statusLabel: o.statusLabel,
-  orderedAt: o.orderedAt,
-  itemCount: o.itemCount,
-  totalAmount: o.totalAmount,
-  arrivalDate: o.arrivalWindow?.date,
-  arrivalStart: o.arrivalWindow?.start,
-  arrivalEnd: o.arrivalWindow?.end,
-);
-
-ChatAnswer chatAnswerFromContract(api.CustomerAnswer a) => ChatAnswer(
-  answerId: a.answerId,
-  state:
-      ChatAnswerState.fromWire(a.state.value) ??
-      (throw ContractViolationFailure('state 값 이상: ${a.state.value}')),
-  answer: a.answer,
-  citations: [
-    for (final c in a.citations)
-      ChatCitation(title: c.title, section: c.section, excerpt: c.excerpt),
-  ],
-  order: switch (a.order) {
-    final api.OrderBrief o => chatOrderFromContract(o),
-    null => null,
-  },
-  recentOrders: [
-    for (final o in a.recentOrders ?? const <api.OrderBrief>[])
-      chatOrderFromContract(o),
-  ],
-  handoff: switch (a.handoff) {
-    final api.Handoff h => ChatHandoff(
-      message: h.message,
-      buttonLabel: h.buttonLabel,
-      orderId: h.orderId,
-    ),
-    null => null,
-  },
-  extractive: a.answerMode == api.AnswerMode.BASELINE_EXTRACTIVE,
-);
+ChatAnswer chatAnswerFromContract(api.RagSearchResult r) {
+  final state =
+      ChatAnswerState.fromWire(r.exit.value) ??
+      (throw ContractViolationFailure('exit 값 이상: ${r.exit.value}'));
+  final orders = r.orders;
+  return ChatAnswer(
+    state: state,
+    answer: r.answer,
+    evidence: [
+      for (final h in r.evidence)
+        ChatEvidence(title: h.sectionPath, content: h.content),
+    ],
+    ordersStatus: switch (orders) {
+      final o? =>
+        ChatOrdersStatus.fromWire(o.status.value) ??
+            (throw ContractViolationFailure(
+              'orders.status 값 이상: ${o.status.value}',
+            )),
+      null => null,
+    },
+    orders: [
+      for (final o
+          in orders?.items ?? const <api.RagSearchResultOrdersItemsInner>[])
+        ChatOrder(
+          orderId: o.orderId,
+          orderNumber: o.orderNumber,
+          statusLabel: o.statusLabel,
+          productSummary: o.productSummary,
+          arrivalStart: o.arrivalStart,
+          arrivalEnd: o.arrivalEnd,
+          totalAmount: o.totalAmount,
+          confirmedAt: o.confirmedAt,
+        ),
+    ],
+  );
+}

@@ -54,6 +54,8 @@ const services = <String, List<String>>{
   // 고객센터 문의(case 0.2.0 inquiries)·AI 상담(customer-assistant 0.1.0) — 백엔드 handoff 2026-11-09
   'case-service': ['customer', 'rider'],
   'customer-assistant-service': ['customer'],
+  // AI 상담 → 새 RAG(rag-query 0.5.0 POST /rag-searches, 회원 고객 토큰) — 백엔드 요청 2026-11-30 customer-rag-migration(사용자 "고객앱도 새 RAG 로")
+  'rag-query-service': ['customer'],
   'notification-service': ['customer', 'rider'],
   'delivery-tracking-service': ['customer', 'rider', 'mfc'],
   'delivery-dispatch-service': ['rider'],
@@ -264,6 +266,53 @@ void _patchGeneratedPackage(Directory out, String pkgName) {
   // lint 규칙 없이 컴파일 오류·경고만 본다(생성물 스타일은 고치지 않는다).
   File('${out.path}/analysis_options.yaml')
       .writeAsStringSync('# 생성물: lint 없음\n');
+  _hideDuplicateEnumExports(out, pkgName);
+}
+
+/// openapi-generator 7.26.0 보정: 두 스키마의 인라인 enum 이 같은 이름이 되면(예 case 0.x 의
+/// `Inquiry.misdeliveryState` 와 `InquiryMisdelivery.state` → 둘 다 `InquiryMisdeliveryStateEnum`)
+/// 패키지 대표 파일이 둘 다 export 해 컴파일이 깨진다(2026-11-30 customer_app 시험 컴파일 실패).
+/// 값이 같으면 뒤 파일 export 에 `hide` 를 붙인다. 값이 다르면 어느 쪽을 써야 할지 모르니 실패시킨다.
+void _hideDuplicateEnumExports(Directory out, String pkgName) {
+  final modelDir = Directory('${out.path}/lib/src/model');
+  if (!modelDir.existsSync()) return;
+  final enumRe = RegExp(r'^enum (\w+) \{([\s\S]*?)^\}', multiLine: true);
+  final firstFile = <String, String>{};
+  final firstValues = <String, String>{};
+  final hides = <String, List<String>>{}; // 파일 → 숨길 enum 이름
+  final files = modelDir.listSync().whereType<File>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  for (final f in files) {
+    final name = f.uri.pathSegments.last;
+    for (final m in enumRe.allMatches(f.readAsStringSync())) {
+      final e = m.group(1)!;
+      final values = RegExp(r"@JsonValue\(r'([^']*)'\)")
+          .allMatches(m.group(2)!)
+          .map((v) => v.group(1))
+          .join(',');
+      if (!firstFile.containsKey(e)) {
+        firstFile[e] = name;
+        firstValues[e] = values;
+      } else if (firstValues[e] == values) {
+        (hides[name] ??= []).add(e);
+      } else {
+        _fail('enum $e 이 ${firstFile[e]}·$name 에서 값이 다르다 — 계약 확인 필요');
+      }
+    }
+  }
+  if (hides.isEmpty) return;
+  final barrel = File('${out.path}/lib/$pkgName.dart');
+  var text = barrel.readAsStringSync();
+  for (final e in hides.entries) {
+    final line = "export 'package:$pkgName/src/model/${e.key}';";
+    if (!text.contains(line)) _fail('대표 파일에 export 줄이 없다: $line');
+    text = text.replaceFirst(
+      line,
+      "export 'package:$pkgName/src/model/${e.key}' hide ${e.value.join(', ')};",
+    );
+    stdout.writeln('  같은 이름 enum 숨김: ${e.key} hide ${e.value.join(', ')}');
+  }
+  barrel.writeAsStringSync(text);
 }
 
 /// openapi-generator 7.26.0 dart-dio(json_serializable) 버그 보정:

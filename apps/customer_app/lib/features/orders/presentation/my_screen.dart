@@ -12,6 +12,7 @@ import '../../profile/domain/profile.dart';
 import '../../profile/presentation/my_info_screen.dart' show myInfoSummary;
 import '../../profile/presentation/profile_avatar.dart';
 import '../../profile/presentation/profile_controller.dart';
+import '../../support/presentation/faq_screens.dart' show faqEnabledProvider;
 
 /// SCR-ACCOUNT-001(일부). 주문 내역·주소 관리·로그인/로그아웃 진입.
 String providerName(AppLocalizations l10n, SocialProvider p) => switch (p) {
@@ -338,12 +339,14 @@ class MyScreen extends ConsumerWidget {
               icon: PmartLineIcons.headset,
               onTap: () => context.push('/support'),
             ),
-            row(
-              l10n.faqTitle,
-              key: const ValueKey('my-faqs'),
-              icon: PmartLineIcons.info,
-              onTap: () => context.push('/support/faqs'),
-            ),
+            // 자주 묻는 질문은 꺼 둠(faqEnabledProvider — 옛 customer-assistant 중지, 2026-11-30)
+            if (ref.watch(faqEnabledProvider))
+              row(
+                l10n.faqTitle,
+                key: const ValueKey('my-faqs'),
+                icon: PmartLineIcons.info,
+                onTap: () => context.push('/support/faqs'),
+              ),
             row(
               l10n.termsTitle,
               key: const ValueKey('my-terms'),

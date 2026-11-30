@@ -5,24 +5,29 @@ import 'chat_repository.dart';
 
 /// 목이 질문마다 고르는 결과.
 enum MockChatScenario {
-  answered,
-  noGrounding,
-  realtime,
-  outOfScope,
-  productInfo,
+  /// 안내 문서를 찾음(답 문장 없이 근거만 — 고객).
+  evidence,
 
-  /// 첫 전송만 202 처리 중. 같은 키로 다시 보내면 완료.
-  processingOnce,
+  /// NO_ANSWER.
+  noAnswer,
+
+  /// ORDER · READY.
+  order,
+
+  /// ORDER · NO_MATCH.
+  orderNoMatch,
+
+  /// ORDER · UNAVAILABLE.
+  orderUnavailable,
 
   /// 서버는 답을 만들었는데 응답이 유실(첫 전송만).
   lostOnce,
   rateLimited,
-  configRequired,
 }
 
-/// ⚠ 화면 개발·시험용 목. 실제 AI 상담이 아니다 — 답변 문장은 지어낸 예시다.
-/// 계약의 뜻만 흉내 낸다: 같은 키 = 같은 답(다시 세지 않음), 주문을 고르면 ORDER_STATUS,
-/// 근거 없음·실행 요청은 문의 남기기 연결(handoff), 요청 제한 429.
+/// ⚠ 화면 개발·시험용 목. 실제 상담이 아니다 — 문서·주문은 지어낸 예시다.
+/// 계약(rag-query 0.5.0)의 뜻만 흉내 낸다: 같은 키 = 같은 답, 고객 문서 질문은 answer=null(근거만),
+/// 주문 질문은 정해진 문장 + 주문.
 final class MockChatRepository implements ChatRepository {
   MockChatRepository({
     this.latency = const Duration(milliseconds: 500),
@@ -34,189 +39,92 @@ final class MockChatRepository implements ChatRepository {
 
   /// 목 모드에서 질문에 넣어 결과를 고르는 꼬리표.
   static const tags = <String, MockChatScenario>{
-    '#근거없음': MockChatScenario.noGrounding,
-    '#주문': MockChatScenario.realtime,
-    '#취소': MockChatScenario.outOfScope,
-    '#상품': MockChatScenario.productInfo,
-    '#처리중': MockChatScenario.processingOnce,
+    '#근거없음': MockChatScenario.noAnswer,
+    '#주문없음': MockChatScenario.orderNoMatch,
+    '#주문장애': MockChatScenario.orderUnavailable,
+    '#주문': MockChatScenario.order,
     '#응답유실': MockChatScenario.lostOnce,
     '#제한': MockChatScenario.rateLimited,
-    '#색인없음': MockChatScenario.configRequired,
   };
 
   static MockChatScenario tagScript(String question) {
     for (final e in tags.entries) {
       if (question.contains(e.key)) return e.value;
     }
-    return MockChatScenario.answered;
+    return MockChatScenario.evidence;
   }
-
-  // 주문 시각은 지금 기준(채팅의 "최근 2일" 조건에 들도록 — 사용자 2026-11-23).
-  static List<ChatOrder> get _orders => [
-    ChatOrder(
-      orderId: 'order-seed-4',
-      statusLabel: '상품 준비 중',
-      orderedAt: DateTime.now().toUtc().subtract(const Duration(hours: 2)),
-      itemCount: 3,
-      totalAmount: 18900,
-      arrivalDate: '2026-11-15',
-      arrivalStart: '14:00',
-      arrivalEnd: '15:00',
-    ),
-    ChatOrder(
-      orderId: 'order-seed-1',
-      statusLabel: '배송 완료',
-      orderedAt: DateTime.now().toUtc().subtract(const Duration(hours: 30)),
-      itemCount: 2,
-      totalAmount: 9800,
-    ),
-  ];
-
-  static const _handoff = ChatHandoff(
-    message: '고객센터에 문의를 남겨 주시면 담당자가 확인한 뒤 답변드릴게요. 답변은 고객센터의 내 문의에서 확인할 수 있어요.',
-    buttonLabel: '고객센터에 문의 남기기',
-  );
 
   final _byKey = <String, ChatAnswer>{};
   final _lostOnce = <String>{};
-  var _seq = 0;
 
   /// 서버가 처리한 질문 수(같은 키 재전송은 세지 않는다)와 보낸 키.
   int answered = 0;
   final sentKeys = <String>[];
-  final sentOrderIds = <String?>[];
 
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);
 
-  /// 시험용: 다음 최근 주문 조회를 한 번 실패시킨다.
-  bool failNextRecentOrders = false;
-
-  /// 시험용: 최근 주문이 없는 고객.
-  bool noRecentOrders = false;
-
-  /// 시험용: 주문은 있지만 모두 2일보다 오래된 고객.
-  bool onlyOldOrders = false;
-
   @override
-  Future<List<ChatOrder>> recentOrders({int size = 5}) async {
-    await _wait();
-    if (failNextRecentOrders) {
-      failNextRecentOrders = false;
-      throw const ProblemFailure(
-        Problem(status: 503, code: 'DEPENDENCY_UNAVAILABLE'),
-      );
-    }
-    if (onlyOldOrders) {
-      return [
-        ChatOrder(
-          orderId: 'order-old',
-          statusLabel: '배송 완료',
-          orderedAt: DateTime.now().toUtc().subtract(const Duration(days: 3)),
-        ),
-      ];
-    }
-    return noRecentOrders ? const [] : _orders.take(size).toList();
-  }
-
-  @override
-  Future<ChatAnswer> ask(
-    String question, {
-    String? orderId,
-    required IdempotencyKey key,
-  }) async {
+  Future<ChatAnswer> ask(String question, {required IdempotencyKey key}) async {
     await _wait();
     sentKeys.add(key.value);
-    sentOrderIds.add(orderId);
     final saved = _byKey[key.value];
     if (saved != null) return saved; // 같은 키 = 같은 답(다시 세지 않는다)
     final scenario = _script(question);
-    switch (scenario) {
-      case MockChatScenario.rateLimited:
-        throw const ProblemFailure(
-          Problem(
-            status: 429,
-            code: ChatProblemCode.rateLimited,
-            detail: '[목] 질문이 너무 빨라요. 잠시 뒤에 다시 물어봐 주세요.',
-          ),
-        );
-      case MockChatScenario.configRequired:
-        throw const ProblemFailure(
-          Problem(status: 422, code: ChatProblemCode.configRequired),
-        );
-      default:
+    if (scenario == MockChatScenario.rateLimited) {
+      throw const ProblemFailure(
+        Problem(
+          status: 429,
+          code: ChatProblemCode.rateLimited,
+          detail: '[목] 질문이 너무 빨라요. 잠시 뒤에 다시 물어봐 주세요.',
+        ),
+      );
     }
-    _seq += 1;
     answered += 1;
-    final id = 'cans-mock-$_seq';
-    final ChatAnswer made;
-    if (orderId != null) {
-      final order = _orders.firstWhere(
-        (o) => o.orderId == orderId,
-        orElse: () => throw const ProblemFailure(
-          Problem(status: 422, code: ChatProblemCode.orderNotFound),
-        ),
-      );
-      made = ChatAnswer(
-        answerId: id,
-        state: ChatAnswerState.orderStatus,
-        answer: '[목] 고르신 주문은 지금 "${order.statusLabel}" 상태예요.',
-        order: order,
-        handoff: ChatHandoff(
-          message: _handoff.message,
-          buttonLabel: _handoff.buttonLabel,
-          orderId: orderId,
-        ),
-      );
-    } else {
-      made = switch (scenario) {
-        MockChatScenario.noGrounding => ChatAnswer(
-          answerId: id,
-          state: ChatAnswerState.noGrounding,
-          answer: '[목] 이 문의는 지금 바로 답변드리기 어려워요.',
-          handoff: _handoff,
-        ),
-        MockChatScenario.realtime => ChatAnswer(
-          answerId: id,
-          state: ChatAnswerState.realtimeDataRequired,
-          answer: '[목] 어떤 주문이 궁금하신가요?',
-          recentOrders: _orders,
-        ),
-        MockChatScenario.outOfScope => ChatAnswer(
-          answerId: id,
-          state: ChatAnswerState.outOfScope,
-          answer: '[목] AI 상담은 취소·환불을 직접 처리하지 않아요.',
-          handoff: _handoff,
-        ),
-        // 0.3.0 PRODUCT_INFO — 여러 줄 문장, 근거 없음, handoff 없음.
-        MockChatScenario.productInfo => ChatAnswer(
-          answerId: id,
-          state: ChatAnswerState.productInfo,
-          answer: '[목] 찾으신 상품이에요.\n- [목] 국산콩 두부 · 2,500원 · 판매 중\n- [목] 부침 두부 · 1,900원 · 품절',
-        ),
-        _ => ChatAnswer(
-          answerId: id,
-          state: ChatAnswerState.answered,
-          answer: '[목 답변] 상품 준비가 시작된 뒤에는 앱에서 취소할 수 없어요.',
-          citations: const [
-            ChatCitation(
-              title: '[목] 주문 취소',
-              section: '상품 준비가 시작된 뒤 취소 문의를 하면요?',
-              excerpt: '[목 근거] 이미 상품 준비가 시작되어 앱에서는 취소할 수 없어요.',
-            ),
-          ],
-        ),
-      };
-    }
+    final made = switch (scenario) {
+      MockChatScenario.noAnswer => const ChatAnswer(
+        state: ChatAnswerState.noAnswer,
+      ),
+      MockChatScenario.order => ChatAnswer(
+        state: ChatAnswerState.order,
+        answer:
+            '[목] 주문번호 11112222(목 라면 외 1건): 배송 중. 도착 예정 11월 30일 13:00~14:00.',
+        ordersStatus: ChatOrdersStatus.ready,
+        orders: [
+          ChatOrder(
+            orderId: 'order-seed-4',
+            orderNumber: '11112222',
+            statusLabel: '배송 중',
+            productSummary: '[목] 라면 외 1건',
+            arrivalStart: DateTime.utc(2026, 11, 30, 4),
+            arrivalEnd: DateTime.utc(2026, 11, 30, 5),
+            totalAmount: 18900,
+            confirmedAt: DateTime.utc(2026, 11, 30, 3, 10),
+          ),
+        ],
+      ),
+      MockChatScenario.orderNoMatch => const ChatAnswer(
+        state: ChatAnswerState.order,
+        answer: '[목] 찾은 주문이 없어요. 주문번호를 확인해 주세요.',
+        ordersStatus: ChatOrdersStatus.noMatch,
+      ),
+      MockChatScenario.orderUnavailable => const ChatAnswer(
+        state: ChatAnswerState.order,
+        answer: '[목] 주문 정보를 지금 가져오지 못했어요.',
+        ordersStatus: ChatOrdersStatus.unavailable,
+      ),
+      _ => const ChatAnswer(
+        state: ChatAnswerState.evidence,
+        evidence: [
+          ChatEvidence(
+            title: '[목] 포인트 > 적립',
+            content: '[목 안내] 배송 완료 뒤 결제 금액의 일부가 포인트로 쌓여요.\n\n| 항목 | 내용 |\n| --- | --- |\n| 예시 | 지어낸 값 |',
+          ),
+          ChatEvidence(title: '[목] 포인트 > 사용'),
+        ],
+      ),
+    };
     _byKey[key.value] = made;
-    if (scenario == MockChatScenario.processingOnce) {
-      // 이번만 처리 중으로 답한다. 같은 키로 다시 보내면 완료된 답이 간다.
-      return ChatAnswer(
-        answerId: id,
-        state: ChatAnswerState.processing,
-        answer: '',
-      );
-    }
     if (scenario == MockChatScenario.lostOnce && _lostOnce.add(key.value)) {
       throw UnknownResultFailure(requestId: key.value);
     }

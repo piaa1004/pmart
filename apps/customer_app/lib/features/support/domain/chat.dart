@@ -1,146 +1,114 @@
 import 'package:flutter/foundation.dart';
 
-/// 고객센터 AI 상담(customer-assistant-service 0.3.0, 백엔드 요청 2026-11-09 customer-chat-assistant).
-/// 회원만. 질문 하나씩 답한다(앞 질문을 기억하지 않는다). AI 상담은 취소·환불을 실행하지 않는다.
-/// 답변·근거는 서버 값 그대로 보인다 — 앱이 지어내지 않는다.
+/// 고객센터 AI 상담 — 새 RAG(rag-query-service 0.5.0 `POST /rag-searches`, 회원 고객 토큰).
+/// 백엔드 요청 2026-11-30 customer-rag-migration(사용자 "고객앱도 새 RAG 로"). 옛 customer-assistant 는 2026-11-29 중지.
+/// 질문 하나씩 답한다(대화 이력 없음 — 앞 질문을 기억하지 않는다). AI 상담은 취소·환불을 실행하지 않는다.
+/// - 문서 질문: 답 문장 없이(고객은 answer=null) 근거 안내 문서(최대 3)를 보인다.
+/// - 주문 질문: 서버가 정한 문장(모델 아님) + 주문 카드. 범위(자기 주문·숨긴 주문 제외)는 서버가 토큰으로 정한다.
+/// 답·근거·주문 상태 문구는 서버 값 그대로 — 앱이 지어내지 않는다.
 
 /// 계약 한도.
 const chatQuestionMax = 500;
 
-/// 계약 `CustomerAnswerState`. PROCESSING 은 202(처리 중)에서만 온다.
+/// 계약 `exit`.
 enum ChatAnswerState {
-  answered,
-  noGrounding,
-  realtimeDataRequired,
-  orderStatus,
+  /// ES·HYBRID — 안내 문서를 찾았다(고객은 답 문장 없이 근거만).
+  evidence,
 
-  /// 상품 가격·판매 여부 답(0.3.0, ADR-0083 — 여러 줄 답 문장만, 근거 문서 없음). ANSWERED 처럼 답을 그대로 보인다.
-  productInfo,
-  outOfScope,
-  processing;
+  /// NO_ANSWER — 관련 안내를 찾지 못했다.
+  noAnswer,
+
+  /// ORDER — 주문 질문(정해진 문장 + 주문).
+  order;
 
   /// 모르는 값은 null(계약 위반으로 다룬다 — 답으로 그리지 않는다).
   static ChatAnswerState? fromWire(String? wire) => switch (wire) {
-    'ANSWERED' => answered,
-    'NO_GROUNDING' => noGrounding,
-    'REALTIME_DATA_REQUIRED' => realtimeDataRequired,
-    'ORDER_STATUS' => orderStatus,
-    'PRODUCT_INFO' => productInfo,
-    'OUT_OF_SCOPE' => outOfScope,
-    'PROCESSING' => processing,
+    'ES' || 'HYBRID' => evidence,
+    'NO_ANSWER' => noAnswer,
+    'ORDER' => order,
     _ => null,
   };
 }
 
+/// 근거 안내 문서 한 조각(계약 `Hit`). [content] 는 마크다운(표가 섞일 수 있다), 없을 수 있다.
 @immutable
-class ChatCitation {
-  const ChatCitation({
-    required this.title,
-    required this.excerpt,
-    this.section,
-  });
+class ChatEvidence {
+  const ChatEvidence({required this.title, this.content});
 
+  /// 문서 위치(`sectionPath`, 예 "포인트 > 적립").
   final String title;
-  final String? section;
-  final String excerpt;
+  final String? content;
 }
 
-/// 주문 요약(서버가 응답 때마다 새로 읽은 값). 상태 이름은 서버 문구([statusLabel])를 그대로 보인다.
+/// 주문 질문의 결과 상태(계약 `orders.status`).
+enum ChatOrdersStatus {
+  ready,
+
+  /// 찾은 주문이 없다 — 서버 문장 그대로.
+  noMatch,
+
+  /// 주문을 지금 조회하지 못했다 — 0건으로 보이지 않는다(다시 묻기 안내).
+  unavailable;
+
+  static ChatOrdersStatus? fromWire(String? wire) => switch (wire) {
+    'READY' => ready,
+    'NO_MATCH' => noMatch,
+    'UNAVAILABLE' => unavailable,
+    _ => null,
+  };
+}
+
+/// 주문 요약(서버가 응답 때마다 새로 읽은 값). 상태 이름은 서버 문구([statusLabel], 주문 목록과 같음) 그대로.
 @immutable
 class ChatOrder {
   const ChatOrder({
     required this.orderId,
     required this.statusLabel,
-    this.orderedAt,
-    this.itemCount,
-    this.totalAmount,
-    this.arrivalDate,
+    this.orderNumber,
+    this.productSummary,
     this.arrivalStart,
     this.arrivalEnd,
+    this.totalAmount,
+    this.confirmedAt,
   });
 
   final String orderId;
+
+  /// 화면용 주문번호(8자리). 없으면 보이지 않는다(시스템 주문 ID 는 보이지 않는다).
+  final String? orderNumber;
   final String statusLabel;
-  final DateTime? orderedAt;
-  final int? itemCount;
+
+  /// 첫 상품 이름(+ 외 n건).
+  final String? productSummary;
+  final DateTime? arrivalStart;
+  final DateTime? arrivalEnd;
   final int? totalAmount;
-
-  /// 도착 예정 시간대(Asia/Seoul 벽시계 문자열 그대로 — 서버가 만든 값).
-  final String? arrivalDate;
-  final String? arrivalStart;
-  final String? arrivalEnd;
-}
-
-/// 고객센터 문의 남기기 연결.
-@immutable
-class ChatHandoff {
-  const ChatHandoff({required this.message, this.buttonLabel, this.orderId});
-
-  final String message;
-  final String? buttonLabel;
-  final String? orderId;
+  final DateTime? confirmedAt;
 }
 
 @immutable
 class ChatAnswer {
   const ChatAnswer({
-    required this.answerId,
     required this.state,
-    required this.answer,
-    this.citations = const [],
-    this.order,
-    this.recentOrders = const [],
-    this.handoff,
-    this.extractive = false,
+    this.answer,
+    this.evidence = const [],
+    this.ordersStatus,
+    this.orders = const [],
   });
 
-  final String answerId;
   final ChatAnswerState state;
-  final String answer;
-  final List<ChatCitation> citations;
-  final ChatOrder? order;
 
-  /// `REALTIME_DATA_REQUIRED` 일 때 고를 최근 주문.
-  final List<ChatOrder> recentOrders;
-  final ChatHandoff? handoff;
+  /// 답 문장. 고객의 문서 질문은 null(근거만), 주문 질문은 서버가 정한 문장.
+  final String? answer;
+  final List<ChatEvidence> evidence;
 
-  /// 안내 원문 발췌(`BASELINE_EXTRACTIVE`).
-  final bool extractive;
-}
-
-/// 상담 종류(레퍼런스 "채팅 상담 선택 — 일반 문의 / 주문 건에 대한 문의").
-/// 화면 안 구분일 뿐 서버에 보내지 않는다 — 주문 건이면 질문마다 `orderId` 를 붙인다.
-sealed class ChatTopic {
-  const ChatTopic();
-}
-
-/// 일반 문의(주문 없이 묻는다).
-final class ChatTopicGeneral extends ChatTopic {
-  const ChatTopicGeneral();
-}
-
-/// 주문 건에 대한 문의 — 아직 주문을 고르는 중.
-final class ChatTopicPickingOrder extends ChatTopic {
-  const ChatTopicPickingOrder();
-}
-
-/// 주문 건에 대한 문의를 골랐지만 최근 2일 안의 주문이 없다(레퍼런스 고객센터 2-4-1, 사용자 2026-11-23) —
-/// "최근 2일 내 주문이 확인되지 않습니다. 어떤 문의 사항이 있으신가요?" 뒤 바로 입력, 질문은 주문 없이 보낸다.
-final class ChatTopicNoRecentOrder extends ChatTopic {
-  const ChatTopicNoRecentOrder();
-}
-
-/// 주문 건에 대한 문의 — 고른 주문으로 묻는다.
-final class ChatTopicOrder extends ChatTopic {
-  const ChatTopicOrder(this.order);
-
-  final ChatOrder order;
+  /// 주문 질문일 때만. 주문 질문인데 없으면 조회 불가로 다룬다(빈 결과로 보이지 않는다).
+  final ChatOrdersStatus? ordersStatus;
+  final List<ChatOrder> orders;
 }
 
 abstract final class ChatProblemCode {
   static const rateLimited = 'RATE_LIMITED';
-  static const orderNotFound = 'ORDER_NOT_FOUND';
-  static const configRequired = 'CONFIG_REQUIRED';
 }
 
 /// 질문 한 번의 진행.
@@ -151,7 +119,7 @@ enum ChatTurnStatus {
   /// 서버가 거절했다(확정).
   rejected,
 
-  /// 답을 받았는지 모른다(타임아웃·5xx·처리 중) — 같은 키로만 다시 확인한다.
+  /// 답을 받았는지 모른다(타임아웃·5xx) — 같은 키로만 다시 확인한다.
   unknown,
 }
 
@@ -161,7 +129,6 @@ class ChatTurn {
     required this.id,
     required this.question,
     required this.status,
-    this.orderId,
     this.answer,
     this.rejectCode,
     this.rejectStatus,
@@ -171,13 +138,12 @@ class ChatTurn {
   /// 질문의 Idempotency-Key 값(화면 키로도 쓴다).
   final String id;
   final String question;
-  final String? orderId;
   final ChatTurnStatus status;
   final ChatAnswer? answer;
   final String? rejectCode;
   final int? rejectStatus;
 
-  /// 거절 때 서버가 준 안내 문장(요청 제한 — 백엔드: 그대로 보여도 된다).
+  /// 거절 때 서버가 준 안내 문장(요청 제한 — 그대로 보여도 된다).
   final String? serverDetail;
 
   ChatTurn copyWith({
@@ -189,7 +155,6 @@ class ChatTurn {
   }) => ChatTurn(
     id: id,
     question: question,
-    orderId: orderId,
     status: status ?? this.status,
     answer: answer ?? this.answer,
     rejectCode: rejectCode ?? this.rejectCode,

@@ -27,7 +27,7 @@ import '../../reviews/presentation/reviews_controller.dart'
 import '../../profile/presentation/profile_controller.dart'
     show profileProvider;
 import '../domain/inquiry.dart';
-import 'faq_screens.dart' show SupportFaqBlock;
+import 'faq_screens.dart' show SupportFaqBlock, faqEnabledProvider;
 import 'inquiry_controller.dart';
 import '../../../shared/notice.dart';
 
@@ -190,9 +190,8 @@ class _FullWidthLine extends StatelessWidget {
       maxWidth: MediaQuery.sizeOf(context).width,
       child: Divider(
         height: 1,
-        color: Theme.of(context).colorScheme.outlineVariant.withValues(
-          alpha: 0.6,
-        ),
+        color: Theme.of(context).colorScheme.outlineVariant
+            .withValues(alpha: 0.6),
       ),
     ),
   );
@@ -513,11 +512,11 @@ class _InquiryTile extends StatelessWidget {
 }
 
 /// 초안 18 H 빈 목록: 회색 원 + "남긴 문의가 없어요" + 안내 + [자주 묻는 질문] [문의 남기기].
-class _InquiriesEmpty extends StatelessWidget {
+class _InquiriesEmpty extends ConsumerWidget {
   const _InquiriesEmpty();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -561,18 +560,20 @@ class _InquiriesEmpty extends StatelessWidget {
             const SizedBox(height: 20),
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: const ValueKey('inquiries-empty-faq'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      backgroundColor: scheme.surface,
+                if (ref.watch(faqEnabledProvider)) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('inquiries-empty-faq'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: scheme.surface,
+                      ),
+                      onPressed: () => context.push('/support/faqs'),
+                      child: Text(l10n.faqTitle),
                     ),
-                    onPressed: () => context.push('/support/faqs'),
-                    child: Text(l10n.faqTitle),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: FilledButton(
                     key: const ValueKey('inquiry-new'),
@@ -2362,11 +2363,11 @@ class _InquiryDone extends ConsumerWidget {
 }
 
 /// 초안 17 G-1 비회원: 회색 사람 원 + "문의는 로그인한 뒤에 남길 수 있어요" + [로그인] + [자주 묻는 질문 보기].
-class _InquiryGuest extends StatelessWidget {
+class _InquiryGuest extends ConsumerWidget {
   const _InquiryGuest();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -2412,15 +2413,17 @@ class _InquiryGuest extends StatelessWidget {
               onPressed: () => context.push('/login'),
               child: Text(l10n.loginTitle),
             ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              key: const ValueKey('inq-guest-faq'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+            if (ref.watch(faqEnabledProvider)) ...[
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: const ValueKey('inq-guest-faq'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => context.push('/support/faqs'),
+                child: Text(l10n.inqSeeFaq),
               ),
-              onPressed: () => context.push('/support/faqs'),
-              child: Text(l10n.inqSeeFaq),
-            ),
+            ],
           ],
         ),
       ),
