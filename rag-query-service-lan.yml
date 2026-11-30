@@ -3,7 +3,48 @@ pmart:
   elasticsearch: # 검색 ES 인증(2026-11-30 보안 준비안 — 비밀번호는 Vault config/<앱>,lan 의 pmart.elasticsearch.password)
     username: pmart-rag-query
     ssl-bundle: es-search
+  # 상품 검색(ADR-0104 초안 3-2, 2026-11-30 — 사용자 "진행해줘"): 그림자 비교용으로 켬 — 게이트웨이는 아직 search-service. 값은 search-service 와 같은 값을
+  # 그대로 복사(검색 동작이 같아야 비교가 된다). 검색자 키(searcher-hash-key)는 일부러 넣지 않는다 — 비교 동안 검색 기록이 두 번 쌓이지 않게(전환 때 Vault)
+  search:
+    elasticsearch-url: https://es-search:9200
+    create-indices: false # 색인·별칭·동의어 집합은 es-init-search — rag-query 는 읽기만
+    copies:
+      enabled: true # 판매 가능 sku-availability·카테고리 search-categories(업무 API 없음)
+    low-stock-threshold: 10 # product-content low-stock-threshold 와 같은 값(사용자 "응")
+    correction:
+      few-results: 3
+    nutrition: # search-service.yml 과 같은 값(식품 표시기준 강조표시)
+      low-sugar-g: 5
+      low-sugar-ml: 2.5
+      low-sodium-mg: 120
+      high-protein-g: 11
+      high-protein-ml: 5.5
+    semantic: # search-service-lan 과 같은 검색 쪽 값(꼬리표 뒤 작업은 rag-query 에 없음). ollama 는 PC 2 를 IP 로
+      enabled: true
+      ollama-base-url: http://192.168.0.34:11434
+      embedding-model: qwen3-embedding:0.6b
+      embedding-num-gpu: 0
+      embedding-num-ctx: 2048
+      query-instruction: "Instruct: Given a shopper's search query in a Korean online grocery store, retrieve products that match it
+Query: "
+      similarity: 0.52
+      knn-boost: 3
+      knn-k: 20
+      query-timeout: PT1.5S
+      keep-alive: 24h
+  security:
+    permit-paths: # 기본 목록을 덮어쓰므로 actuator·error 도 다시. 상품 검색은 계약 security: [](비회원)
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /error
+      - /api/v1/search/products
   rag-query:
+    products: # 상품 검색 스위치·상품 전용 ES 계정(pmart-rag-product — 비밀번호는 Vault config/rag-query-service,lan 의 pmart.rag-query.products.elasticsearch.password)
+      enabled: true
+      elasticsearch:
+        username: pmart-rag-product
+        ssl-bundle: es-search
     elasticsearch-url: https://es-search:9200
     embedding-url: http://192.168.0.34:8516 # PC 2 embedding-service
     orders: # 주문 질문(ADR-0103 E-1) — 2026-11-30 켬(사용자 "다하면 적용시켜" — 백오피스 7fbe2eae 배포 뒤). 범위는 토큰으로만
