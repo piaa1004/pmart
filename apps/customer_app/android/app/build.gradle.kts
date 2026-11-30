@@ -6,6 +6,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// 생성 API 코드가 지금 계약과 같은지 빌드 시작 때 확인(다르면 다시 만들 명령을 찍음, 빌드는 막지 않음 — 2026-11-30)
+extra["pmartApp"] = "customer"
+apply(from = "../../../../tools/gen_check.gradle.kts")
+
 // flutter build/run 의 --dart-define(·from-file) 값(Base64 "KEY=VALUE" 를 쉼표로 이은 dart-defines 속성).
 val dartDefines: Map<String, String> =
     (project.findProperty("dart-defines") as String?)

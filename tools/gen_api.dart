@@ -3,9 +3,14 @@
 // 실행: 저장소 루트에서 `dart tools/gen_api.dart` (pub get 전에도 돌도록 dart:io 만 쓴다)
 //   --only=cart,order   일부 서비스만
 //   --no-build          build_runner 생략
+//   --check [--app=mfc] 만들지 않고, 이 PC 의 생성 코드가 지금 계약과 같은지만 본다(2026-11-30).
+//                       다르거나 없으면 다시 만들 명령을 알려 주고 종료 코드 1. 앱 Gradle 빌드가 시작할 때 부른다.
 //
 // 결과: packages/pmart_api/gen/<service>/ (서비스마다 패키지 하나, .gitignore 대상)
-//       contracts.lock (생성에 쓴 백엔드 커밋)
+//       gen/<service>/.pmart_contract.yaml·.pmart_common.yaml (만들 때 쓴 계약 사본 — --check 가 비교)
+//       contracts.lock (생성에 쓴 백엔드 커밋, 서비스별은 dart.serviceCommits)
+//
+// 생성 코드는 git 에 넣지 않는다 → PR 을 받은 PC 는 자기 PC 에서 다시 만들어야 한다(--check 가 알려 줌).
 //
 // 외부 클라이언트가 부르지 않는 경로(/internal, /webhooks, /actuator)는 생성 전에 걸러낸다.
 import 'dart:convert';
@@ -19,7 +24,8 @@ const backendDir = '../pmart-backend';
 // 백엔드 작업 폴더가 다른 커밋에 있을 때(웹 gen-api.mjs 와 같다): `git -C ../pmart-backend archive origin/main contracts` 를 푼
 // 폴더를 PMART_CONTRACTS_DIR, 그 커밋을 PMART_CONTRACTS_SHA 로. 백엔드 작업 폴더는 읽기만 한다.
 final contractsDir =
-    Platform.environment['PMART_CONTRACTS_DIR'] ?? '$backendDir/contracts/openapi';
+    Platform.environment['PMART_CONTRACTS_DIR'] ??
+    '$backendDir/contracts/openapi';
 const cacheDir = 'tools/.cache';
 const genDir = 'packages/pmart_api/gen';
 
@@ -78,8 +84,16 @@ Future<void> main(List<String> args) async {
   final build = !args.contains('--no-build');
 
   _ensureRoot();
+  if (args.contains('--check')) {
+    final app = args
+        .where((a) => a.startsWith('--app='))
+        .map((a) => a.substring('--app='.length))
+        .firstOrNull;
+    exit(_check(app: app, only: only));
+  }
   final sha =
-      Platform.environment['PMART_CONTRACTS_SHA'] ?? _git(['rev-parse', 'HEAD']);
+      Platform.environment['PMART_CONTRACTS_SHA'] ??
+      _git(['rev-parse', 'HEAD']);
   final dirty = _git(['status', '--porcelain', '--', 'contracts']).isNotEmpty;
   if (dirty) {
     stderr.writeln(
@@ -129,6 +143,9 @@ Future<void> main(List<String> args) async {
     ]);
     _patchGeneratedPackage(out, pkgName);
     _fixEnumDefaults(out);
+    // --check 가 비교할 계약 사본(걸러내기 전 원본 그대로)
+    source.copySync('${out.path}/$_stampContract');
+    File('$contractsDir/_common.yaml').copySync('${out.path}/$_stampCommon');
   }
 
   // contracts.lock 은 Dart("dart")·웹("web", tools/web-tools/gen-api.mjs) 생성이 함께 쓴다.
@@ -144,6 +161,15 @@ Future<void> main(List<String> args) async {
         'openapi-generator-cli $generatorVersion (dart-dio, json_serializable)',
     // --only 로 일부만 다시 만들었으면 나머지는 이전 커밋 기준일 수 있다.
     'regenerated': targets,
+    // 서비스마다 마지막으로 만든 백엔드 커밋(--only 로 일부만 만들어도 나머지는 앞 기록을 둔다)
+    'serviceCommits': {
+      for (final s in services.keys)
+        if (targets.contains(s))
+          s: sha
+        else if ((lock['dart'] as Map?)?['serviceCommits'] case final Map prev
+            when prev[s] != null)
+          s: prev[s],
+    },
     'services': {for (final s in services.keys) s: services[s]},
   };
   lockFile.writeAsStringSync(
@@ -308,6 +334,51 @@ String _sha1(File f) {
 }
 
 String get _flutter => Platform.isWindows ? 'flutter.bat' : 'flutter';
+
+const _stampContract = '.pmart_contract.yaml';
+const _stampCommon = '.pmart_common.yaml';
+
+/// 이 PC 의 생성 코드가 지금 계약 파일과 같은지 본다. 같으면 0, 아니면 1.
+/// [app] 이 있으면 그 앱이 쓰는 서비스만(customer·rider·mfc).
+int _check({String? app, required Set<String> only}) {
+  final targets = services.entries
+      .where((e) => app == null || e.value.contains(app))
+      .where((e) => only.isEmpty || only.contains(e.key))
+      .map((e) => e.key)
+      .toList();
+  final common = File('$contractsDir/_common.yaml').readAsStringSync();
+  final stale = <String, String>{};
+  for (final service in targets) {
+    final out = '$genDir/${shortName(service)}';
+    final contract = File('$out/$_stampContract');
+    final stampCommon = File('$out/$_stampCommon');
+    if (!File('$out/pubspec.yaml').existsSync()) {
+      stale[service] = '생성 코드 없음';
+    } else if (!contract.existsSync() || !stampCommon.existsSync()) {
+      stale[service] = '언제 만들었는지 기록 없음(2026-11-30 전에 만듦)';
+    } else if (contract.readAsStringSync() !=
+        File('$contractsDir/$service.yaml').readAsStringSync()) {
+      stale[service] = '계약이 바뀜';
+    } else if (stampCommon.readAsStringSync() != common) {
+      stale[service] = '_common.yaml 이 바뀜';
+    }
+  }
+  final who = app == null ? '' : ' ($app 앱)';
+  if (stale.isEmpty) {
+    stdout.writeln('gen_api --check$who: 생성 코드 ${targets.length}개가 지금 계약과 같다.');
+    return 0;
+  }
+  stdout.writeln('gen_api --check$who: 생성 API 코드가 지금 계약과 다르다 — 빌드가 깨질 수 있다.');
+  for (final e in stale.entries) {
+    stdout.writeln('  - ${shortName(e.key)}: ${e.value}');
+  }
+  stdout
+    ..writeln('  다시 만들기(저장소 루트에서):')
+    ..writeln(
+      '    dart tools/gen_api.dart --only=${stale.keys.map(shortName).join(',')}',
+    );
+  return 1;
+}
 
 void _ensureRoot() {
   if (!File('pubspec.yaml').existsSync() || !Directory('tools').existsSync()) {

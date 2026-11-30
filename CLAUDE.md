@@ -74,6 +74,7 @@ docs/                 # 설계 정본 (아래 문서 지도)
 # Flutter (Flutter 3.47.5 / Dart 3.13.4 확인됨)
 dart tools/gen_api.dart                           # 계약 → packages/pmart_api/gen/<service> 생성 (clone 직후 pub get 보다 먼저, ~6분)
 dart tools/gen_api.dart --only=cart,order         # 일부 서비스만
+dart tools/gen_api.dart --check --app=mfc         # 이 PC 의 생성 코드가 지금 계약과 같은지만(다르면 다시 만들 명령을 찍음). 생성 코드는 git 에 없어 PR 을 받은 PC 는 다시 만들어야 한다 — 앱 Gradle 빌드도 시작할 때 이걸 돌려 경고(tools/gen_check.gradle.kts, 2026-11-30)
 # 다른 계약 폴더로 만들 때: PMART_CONTRACTS_DIR=<폴더> PMART_CONTRACTS_SHA=<sha> dart tools/gen_api.dart (2026-11-26 #564)
 flutter pub get                                   # 루트 workspace
 cd apps/customer_app && flutter run --dart-define=PMART_ENV=mock   # 에뮬레이터면 --dart-define=PMART_ANDROID_EMULATOR=true

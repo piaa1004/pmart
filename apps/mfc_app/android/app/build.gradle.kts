@@ -6,6 +6,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// 생성 API 코드가 지금 계약과 같은지 빌드 시작 때 확인(다르면 다시 만들 명령을 찍음, 빌드는 막지 않음 — 2026-11-30)
+extra["pmartApp"] = "mfc"
+apply(from = "../../../../tools/gen_check.gradle.kts")
+
 // 목업 앱과 실서버 앱을 구별한다(사용자 2026-11-20 "목업 앱이랑 실서버 앱 구별이 안 돼").
 // flutter build 가 넘기는 --dart-define 값(base64, 쉼표로 이음)에서 PMART_ENV 를 읽는다 — 없으면 앱과 같이 mock.
 // 목업: 앱 ID 끝 .mock(실서버 앱과 따로 설치), 이름 "픽PDA 목업", 주황 바탕 아이콘, 로그인 복귀 주소 따로(실서버 로그인 때 고르기 창이 뜨지 않게).
