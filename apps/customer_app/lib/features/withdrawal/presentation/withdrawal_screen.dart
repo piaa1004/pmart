@@ -314,6 +314,8 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
                 l10n.wdNote1,
                 l10n.wdNote2,
                 l10n.wdNote3,
+                // 구글만 — 앱이 탈퇴 뒤 연결을 끊는다(사용자 2026-12-01 "구글만").
+                if (provider == SocialProvider.google) l10n.wdNoteGoogle,
               ]),
               const Divider(height: 24),
               Text(

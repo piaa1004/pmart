@@ -134,6 +134,18 @@ void main() {
     expect(repo.accessTokens.single, 'access-google');
   });
 
+  testWidgets('구글 가입자만 "알아 두세요"에 Google 연결 끊김 안내(사용자 2026-12-01)', (t) async {
+    const note = 'Google 계정과 PMart 연결도 끊겨요. 다시 가입하면 Google 정보 제공 동의를 다시 물어요';
+    await open(t, source: _GoogleWithAccess(), loginKey: 'login-google');
+    expect(find.text('• $note'), findsOneWidget);
+  });
+
+  testWidgets('카카오 가입자에게는 Google 연결 끊김 안내가 없다', (t) async {
+    await open(t);
+    expect(find.textContaining('Google 계정과 PMart'), findsNothing);
+    expect(find.text('• 다시 가입하면 새 계정으로 시작해요'), findsOneWidget);
+  });
+
   group('제공자 연결 끊기(백엔드 요청 2026-11-21 — 동의는 처음 가입 때만)', () {
     testWidgets('탈퇴가 받아들여지면 로그인 제공자에 연결 끊기를 부른다', (t) async {
       final source = MockSocialTokenSource();
