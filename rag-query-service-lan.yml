@@ -53,6 +53,9 @@ Query: "
       - /actuator/prometheus
       - /error
       - /api/v1/search/products
+      - /api/v1/search/suggestions # 2026-12-01 ADR-0106 — search-service 와 같게(공개)
+      - /api/v1/search/filters
+      - /api/v1/search/category-images
   rag-query:
     products: # 상품 검색 스위치·상품 전용 ES 계정(pmart-rag-product — 비밀번호는 Vault config/rag-query-service,lan 의 pmart.rag-query.products.elasticsearch.password)
       enabled: true
