@@ -111,6 +111,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 - 시험 직원 로그인: `<아이디>@pmart.com` / `pmart-local`(로컬 공개 시험값). 예 `mfcw-pp-01`(부산진구 피킹·포장), `mfcw-mk-qc-03`(목포 품질검사), `cdcw-fc-01`(칠곡 FC 피킹), 센터 관리자 `claude-mfc-sup-mk` 등. 사서함은 웹메일에서 같은 아이디로.
 - 승인 번호: LAN 원본 스크립트가 지어내지 않고 인자로 받는 것(CDC 위치·재고)은 로컬에서 실제 승인을 만들어 쓴다(`runtime/seed-cdc-approvals.py`, 번호는 `out/seed-cdc/approvals.env`). 안전량 승인 유형은 LAN 기록이 없어 추정(INITIAL_STOCK).
 - 부산진구 재고에는 `5-seed.sh` 의 시험 재고 70(7 SKU × 10)이 더해져 있을 수 있다(먼저 돌렸으면).
+- 업무 흐름 시험: 백엔드 LAN 확인 스크립트(`deploy/lan/checks/*_e2e.py`)도 `runtime/lan-seed.sh <스크립트>` 로 돌린다. 라이더 쪽은 `PMART_PIP=cryptography ./lan-seed.sh rider_backoffice_e2e.py`(라이더 시험 토큰을 로컬 서명키로 만든다 — 위 `rider-auth\`).
 
 ## 평소
 
@@ -143,7 +144,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 | 위치 | 들어 있는 것 | 누가 쓰나 | 정하는 곳 |
 |---|---|---|---|
 | `D:\pmart-keys\` | 외부 API 키 파일 12종 | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-D:/pmart-keys}"` |
-| `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) + 드라이브 링크·암호(`native-secrets-url`·`-pass`) | 열쇠는 처음 `2-up.sh` 때 저절로 생긴다. 링크·암호는 `0-keys-save.sh` 가 쓰고 `1-keys-fetch.sh` 가 읽는다 | `_common.sh` 의 `VAULT_DIR` — pmart-native 의 한 단계 위(저장소 밖. 저장소 안이면 멈춘다) |
+| `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) + 드라이브 링크·암호(`native-secrets-url`·`-pass`) + 라이더 토큰 서명키(`rider-auth\`, 로컬 전용) | 열쇠·라이더 서명키는 처음 `2-up.sh` 때 저절로 생긴다(서명키는 Vault → rider-auth, 같은 파일을 `lan-seed.sh` 가 라이더 확인 스크립트에 준다). 링크·암호는 `0-keys-save.sh` 가 쓰고 `1-keys-fetch.sh` 가 읽는다 | `_common.sh` 의 `VAULT_DIR` — pmart-native 의 한 단계 위(저장소 밖. 저장소 안이면 멈춘다) |
 | `pmart-native\runtime\.env` | (선택) 키 파일에 없는 값을 대신 줄 때 | `vault-local.sh` 가 키 파일 → 셸 환경변수 → `.env` 순서로 본다 | 각 PC 에서 직접(`.env.example` 참고) |
 
 비밀이 아닌 것(공개된 로컬 고정값): Keycloak 시험 계정 비밀번호 `pmart-local`, 로컬 config-server 계정, 로컬 전용 해시 키 3개(라이더 면허·검색·직원 CSRF — `vault-local.sh` 안의 기본값).

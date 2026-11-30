@@ -110,5 +110,23 @@ seed rider-service                   PMART_OCTOMO_API_KEY octomo-api-key.txt "" 
 seed notification-service            PMART_FCM_SERVICE_ACCOUNT_JSON 'fcm-service-account.json pmart-123-firebase-adminsdk-*.json' ""
 seed search-service                  PMART_SEARCH_SEARCHER_HASH_KEY search-searcher-hash-key pmart-local-home-searcher-hash-key
 seed employee-auth-service           PMART_EMPLOYEE_AUTH_CSRF_KEY employee-auth-csrf-key pmart-local-home-employee-auth-csrf-key-32b
+# 라이더 토큰 서명키(2026-12-01) — 로컬 전용, 처음 한 번 이 PC 에서 만들어 $VDIR/rider-auth 에 둔다(LAN 키 아님).
+# 설정(local 프로필)은 ephemeral 임시 키라 재시작마다 바뀌고 확인 스크립트가 시험 라이더 토큰을 만들 수 없다 → 고정 키를 Vault 에 속성 이름 그대로 넣는다
+# (config-home 에 yml 을 더하면 빌드 입력이 바뀌어 rider-auth 를 다시 빌드해야 한다). lan-seed.sh 가 같은 파일을 .secrets 로 복사해 rider_*_e2e.py 가 쓴다.
+if [ -z "${PMART_VAULT_NO_SECRETS:-}" ]; then
+  RK="$VDIR/rider-auth"
+  if [ ! -s "$RK/rider-auth-signing-key.pem" ]; then
+    mkdir -p "$RK"
+    # -out 은 쓰지 않는다: Windows openssl 이 MSYS 경로(/d/…)를 못 열고도 0 을 돌려준다(2026-12-01 실측) → 표준출력으로 받아 bash 가 쓴다
+    (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null > "$RK/rider-auth-signing-key.pem")
+    grep -q "BEGIN PRIVATE KEY" "$RK/rider-auth-signing-key.pem" 2>/dev/null || { rm -f "$RK/rider-auth-signing-key.pem"; die "openssl 로 라이더 서명키를 만들지 못했다(PKCS#8 PEM 아님)"; }
+    printf 'pmart-local-rider-%s' "$(date +%Y%m%d%H%M)" > "$RK/rider-auth-signing-kid"
+    echo "[vault] 라이더 서명키 새로 만듦($RK)"
+  fi
+  rp="config/rider-auth-service,home"; kid="pmart.rider-auth.signing.keys[0].kid=$(tr -d '\r\n' < "$RK/rider-auth-signing-kid")"
+  vt vault kv patch "$rp" "$kid" </dev/null >/dev/null 2>&1 || vt vault kv put "$rp" "$kid" </dev/null >/dev/null
+  vt vault kv patch "$rp" "pmart.rider-auth.signing.keys[0].private-key=-" < "$RK/rider-auth-signing-key.pem" >/dev/null
+  filled="$filled rider-auth-signing-key"; kid=
+fi
 unset VAULT_TOKEN
 echo "[vault] unsealed, 채운 필드:${filled:- 없음}"

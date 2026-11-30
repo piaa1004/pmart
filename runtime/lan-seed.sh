@@ -51,7 +51,13 @@ EOF
 fi
 d=deploy/lan/seed; [ -f "$S/$d/$1" ] || d=deploy/lan/checks
 [ -f "$S/$d/$1" ] || { echo "스크립트가 없다: $1"; exit 1; }
+# 라이더 시험 토큰 서명키 — 로컬 Vault 에 넣은 것과 같은 로컬 전용 키(vault-local.sh 가 만든다). rider_*_e2e.py 가 .secrets 에서 읽는다(2026-12-01)
+RK="${PMART_VAULT_DIR:-$(cd "$W/.." && pwd)/.pmart-vault}/rider-auth"
+[ -s "$RK/rider-auth-signing-key.pem" ] && { mkdir -p "$S/deploy/lan/.secrets"; cp "$RK/rider-auth-signing-key.pem" "$RK/rider-auth-signing-kid" "$S/deploy/lan/.secrets/"; }
+# PMART_PIP="cryptography" — 표준 라이브러리 밖 모듈이 필요한 스크립트(rider_*_e2e.py 는 cryptography)
+run=(timeout "${PMART_RUN_LIMIT:-480}" python -I "$d/$1" "${@:2}")
+[ -n "${PMART_PIP:-}" ] && run=(sh -c 'pip install -q --root-user-action=ignore --disable-pip-version-check $PMART_PIP && exec "$@"' sh "${run[@]}")
 envs=(); for v in $(env | grep -oE '^PMART_[A-Z_]+' | grep -vE '^PMART_(SEED_DIR|RUN_LIMIT|GATEWAY|INVENTORY)$' || true); do envs+=(-e "$v"); done
 docker run --rm --init --network container:$NETNS -v "$(winpath "$S"):/w" -w /w -e PYTHONIOENCODING=utf-8 -e PYTHONUNBUFFERED=1 \
-  -e PMART_GATEWAY=http://localhost:8080/api/v1 -e PMART_INVENTORY=http://localhost:8301/api/v1 "${envs[@]}" \
-  python:3.12-alpine timeout "${PMART_RUN_LIMIT:-480}" python -I "$d/$1" "${@:2}" || { rc=$?; { [ $rc = 124 ] || [ $rc = 143 ]; } && echo "[lan-seed] ${PMART_RUN_LIMIT:-480}초 — 여기서 멈춤. 같은 명령을 다시 돌리면 이어서 한다"; exit $rc; }
+  -e PMART_GATEWAY=http://localhost:8080/api/v1 -e PMART_INVENTORY=http://localhost:8301/api/v1 -e PMART_RIDER_ISSUER=http://localhost:8510 "${envs[@]}" \
+  python:3.12-alpine "${run[@]}" || { rc=$?; { [ $rc = 124 ] || [ $rc = 143 ]; } && echo "[lan-seed] ${PMART_RUN_LIMIT:-480}초 — 여기서 멈춤. 같은 명령을 다시 돌리면 이어서 한다"; exit $rc; }
