@@ -1,13 +1,11 @@
-// 업무 도우미 실서버 어댑터(ai-assistant-service 1.3.0) — 게이트웨이 응답을 MSW 로 흉내 낸다. 실서버 확인은 아니다.
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+// 옛 업무 도우미 실서버 어댑터(ai-assistant-service 1.3.0) — 게이트웨이 응답을 MSW 로 흉내 낸다. 실서버 확인은 아니다.
+// 2026-11-30 업무 도우미 화면은 새 RAG 로 바꿨고(AssistantPage.test), 이 어댑터는 상담 도우미(ConsultGuide)가 써서 남긴다.
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { ContractViolationFailure, ProblemFailure, UnknownResultFailure } from '@pmart/web-core';
 import { api, tokens } from '../../api/client';
 import { IdempotencyKey } from '../../api/command';
-import { App } from '../../app/App';
 import { problem } from '../../mocks/support';
 import { as } from '../../test/render';
 import { server } from '../../test/server';
@@ -187,43 +185,5 @@ describe('업무 도우미 실서버 어댑터', () => {
     await expect(port().deleteChat('S-1', key)).resolves.toBeUndefined();
     expect(sent[0]!.get('Idempotency-Key')).toBe(key.value);
     expect(sent[0]!.get('X-Source-System')).toBe('backoffice-web');
-  });
-});
-
-describe('업무 도우미 화면 + 실서버 어댑터', () => {
-  const history = () =>
-    server.use(http.get('*/api/v1/assistant/chat-sessions', () => HttpResponse.json({ items: [], page: { nextCursor: null, size: 20 } })));
-
-  it('생성 답변: 목 표시 없이 답·근거를 보이고 "근거를 꼭 확인" 안내를 붙인다(기준선 안내는 없음)', async () => {
-    history();
-    askHandler(() => HttpResponse.json(answered()));
-    render(<App memory initialPath="/assistant" initialToken={as.md} assistantPort={createHttpAssistant(api)} />);
-    const user = userEvent.setup();
-    await user.type(await screen.findByRole('textbox', { name: '질문' }), '결품이면 어떻게 하나요?');
-    await user.click(screen.getByRole('button', { name: '질문 보내기' }));
-    expect(await screen.findByTestId('answer-text')).toHaveTextContent('결품이면 대체 없이 부분 취소합니다.');
-    expect(screen.getByTestId('generative')).toHaveTextContent('근거 문서를 꼭 확인');
-    expect(screen.queryByTestId('baseline')).not.toBeInTheDocument();
-    expect(screen.queryByText('목 답변(실제 서버 답이 아님)')).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('citation')).toHaveLength(1);
-  });
-
-  it('202 처리 중 → "같은 요청으로 결과 확인"은 같은 키·같은 질문으로 POST 를 다시 보낸다(새 질의 아님)', async () => {
-    history();
-    const sent = askHandler(
-      () => HttpResponse.json(processing(), { status: 202, headers: { 'Retry-After': '3' } }),
-      () => HttpResponse.json(answered()),
-    );
-    render(<App memory initialPath="/assistant" initialToken={as.md} assistantPort={createHttpAssistant(api)} />);
-    const user = userEvent.setup();
-    await user.type(await screen.findByRole('textbox', { name: '질문' }), '결품이면 어떻게 하나요?');
-    await user.click(screen.getByRole('button', { name: '질문 보내기' }));
-    await waitFor(() => expect(sent).toHaveLength(1));
-    expect(screen.queryByTestId('answer-text')).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: '같은 요청으로 결과 확인' }));
-    expect(await screen.findByTestId('answer-text')).toBeInTheDocument();
-    expect(sent).toHaveLength(2);
-    expect(sent[1]!.headers.get('Idempotency-Key')).toBe(sent[0]!.headers.get('Idempotency-Key'));
-    expect(sent[1]!.body).toEqual(sent[0]!.body);
   });
 });

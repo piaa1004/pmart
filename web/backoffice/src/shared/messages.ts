@@ -4159,6 +4159,9 @@ export const messages = {
     questionPlaceholder: '예: 반품 접수 기한은 어떻게 되나요?',
     counter: (n: number, max: number) => `${n} / ${max}`,
     send: '질문 보내기',
+    // 2026-11-30 새 RAG(대화 기록 없음)
+    oneShot: '질문은 하나씩 답해요 — 앞 질문을 기억하지 않아요. 주문번호 8자리를 넣으면 볼 수 있는 주문의 상태도 알려 줘요.',
+    historyPending: '새 업무 도우미에는 아직 대화 기록·채팅 목록이 없어요(서버 준비 중). 이 화면을 떠나면 대화가 지워져요.',
     newQuestion: '새 질문',
     asking: '답변을 찾는 중이에요',
     unknownBody: '아직 확인 중이에요. 같은 질문으로 다시 확인해요',

@@ -86,12 +86,23 @@ function Evidence({ hit, index }: { readonly hit: Hit; readonly index: number })
   );
 }
 
+export type RagResult = Result;
+
 function ResultView({ question, result }: { readonly question: string; readonly result: Result }) {
-  // 문서 답은 근거가 하나도 없으면 답이 와도 보이지 않는다(주문 답은 근거 없이 주문 카드로)
-  const notFound = result.exit === 'NO_ANSWER' || result.evidence.length === 0;
   return (
     <div className="space-y-4" data-testid="rag-result">
       <p className="whitespace-pre-wrap text-sm font-semibold">{`Q. ${question}`}</p>
+      <RagAnswer result={result} />
+    </div>
+  );
+}
+
+/** 새 RAG 답 한 건(문서 답·근거·주문 답). 업무 도우미 대화창도 이것으로 그린다(2026-11-30). */
+export function RagAnswer({ result }: { readonly result: Result }) {
+  // 문서 답은 근거가 하나도 없으면 답이 와도 보이지 않는다(주문 답은 근거 없이 주문 카드로)
+  const notFound = result.exit === 'NO_ANSWER' || result.evidence.length === 0;
+  return (
+    <div className="space-y-4">
       {result.exit === 'ORDER' ? (
         <OrderView result={result} />
       ) : notFound ? (

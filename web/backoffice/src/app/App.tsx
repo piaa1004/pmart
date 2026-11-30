@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createBrowserRouter, createMemoryRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 
 import { AssistantProvider } from '../features/assistant/AssistantContext';
-import { AssistantAnswerPage, AssistantPage } from '../features/assistant/AssistantPage';
+import { AssistantPage } from '../features/assistant/AssistantPage';
 import { createDraftAssistantMock } from '../features/assistant/draftMock';
 import { createHttpAssistant } from '../features/assistant/httpAssistant';
 import type { AssistantPort } from '../features/assistant/port';
@@ -454,10 +454,12 @@ const routes = [
       { path: 'riders/restriction-reviews', element: guarded(<RiderOpsMovedPage path="restriction-reviews" />) },
       { path: 'riders/:riderId', element: guarded(<RiderDetailPage />) },
       { path: 'delivery-help-requests', element: <Navigate to="/cases?kind=RIDER_HELP" replace /> }, // 도움요청 대기는 사건함으로(백엔드 알림 2026-11-16 §3)
+      // 업무 도우미: 기존 화면 + 새 RAG(2026-11-30). 새 RAG 에 없는 옛 채팅·답변 다시 보기 주소는 업무 도우미로 보낸다.
+      // 문서 질문(/rag-search)은 업무 도우미와 같은 일이라 메뉴에서 빼고 주소만 남김.
       { path: 'rag-search', element: guarded(<RagSearchPage />) },
       { path: 'assistant', element: guarded(<AssistantPage />) },
-      { path: 'assistant/chats/:sessionId', element: guarded(<AssistantPage />) },
-      { path: 'assistant/answers/:answerId', element: guarded(<AssistantAnswerPage />) },
+      { path: 'assistant/chats/:sessionId', element: <Navigate to="/assistant" replace /> },
+      { path: 'assistant/answers/:answerId', element: <Navigate to="/assistant" replace /> },
       // 운영자 RAG 문서 관리(ai-assistant 1.4.0 + approval 0.7.0 RAG_DOCUMENT, ADR-0092 — 2026-11-28)
       { path: 'assistant/documents', element: guarded(<KnowledgeDocumentsPage />) },
       { path: 'assistant/documents/view', element: guarded(<KnowledgeDocumentPage />) },

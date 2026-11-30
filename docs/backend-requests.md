@@ -122,6 +122,7 @@
 | BR-112 | 보통 | 고객 | 할인 탭 할인율 버튼(전체·50% 초과·40%·30%·20%) — `GET /search/products` 에 `minDiscountRate`(대표 SKU 할인율 이상), total 은 거른 수. 앱은 목 모드에서만 버튼(`ProductQuery.minDiscountRate`, 실서버 미전송). 요청서 `docs/handoff/customer-app/2026-11-26-backend-sale-rate-filter-and-click-ranking.md` | 요청서 백엔드 세션(PC1 백엔드)에 전달 2026-11-26(앱: 목만) |
 | BR-113 | 보통 | 고객 | 랭킹 탭 "다른 사람들도 많이 눌러 봤어요 · 최근 3시간 클릭 많은 상품" 목록 API + 집계 시각 — 앱은 목 모드에서만(인기순 앞 6개 목 데이터), 실서버는 구획 없음. 같은 요청서 | 요청서 백엔드 세션(PC1 백엔드)에 전달 2026-11-26(앱: 목만) |
 | BR-114 | 높음 | 고객 | 상품 목록·상세의 품절 판정이 장바구니와 다름 — 장바구니는 `shippableAvailable`, product-content(→search·storefront)는 `available` 을 봐서 장바구니 품절 상품이 목록·상세에서 판매 중. 요청서 `docs/handoff/customer-app/2026-11-29-backend-sold-out-mismatch.md` | LAN 배포 2026-11-29(ad8b5eb07, product-content 0.11.1·cart 0.7.0) — 회신 `clients/customer-app/2026-11-29-reply-br114-sold-out-mismatch.md`. 남음: 앱이 422 `details` 의 availableQty 읽기, "취급 OFF 품절"은 서버 추후 |
+| BR-115 | 높음 | 고객·BO | 새 RAG(rag-query 0.5.0)에 옛 도우미 서비스(ai-assistant 1.5.0·customer-assistant 0.6.0, 11-29 중지) 기능 API — 대화 이력·이어 묻기, 답변 다시 보기, 고객 FAQ·FAQ 의견, 상담 도우미, 문서 관리+승인, (결정 필요) 최근 주문 고르기·고객 답 문장. 앱은 해당 입구 숨김. 요청서 `docs/handoff/all/2026-11-30-backend-rag-missing-apis.md` | 요청(2026-11-30, PC1 백엔드에 전달) |
 
 ---
 

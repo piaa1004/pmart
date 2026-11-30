@@ -197,7 +197,11 @@ auth-service 의 운영자 로그인·비밀번호 변경·운영자 계정 API 
 - `POST /rag-searches`(질문 1~500자). 새 전송 = 새 Idempotency-Key, 결과 불명은 같은 키로만 재확인. 질문은 한 번씩 독립(대화 이력 없음).
 - 답(`answer`)은 "참고용 — 근거를 확인하세요" 표시와 근거를 함께 보인다. 근거가 비면 답이 와도 보이지 않는다. 답이 null 이면 근거만, `NO_ANSWER` 면 "관련 문서를 찾지 못했습니다".
 - 근거(최대 3): 문서 종류·`sectionPath`(제목)·`content`(본문, 마크다운 — HTML 해석 없음)·문서 ID. `decision` 등 진단 값은 보이지 않는다.
-- 옛 업무 도우미·문서 관리 메뉴는 2026-11-30 메뉴에서 숨겼다(사용자 "숨겨 일단") — ai-assistant 는 2026-11-29 중지(백엔드 알림, `POST /assistant/questions` 503). 화면·경로(`/assistant`·`/assistant/documents`)는 남겨 둠 — 새 RAG 에 문서 관리 API 가 생기면 다시 연다. 메뉴 묶음 "업무 도우미"에는 문서 질문만.
+- **2026-11-30 업무 도우미 = 기존 화면 + 새 RAG**(사용자 "업무 도우미 교체하지 말고 기존 화면을 쓰라고"): `/assistant`(메뉴 업무 도우미)는 옛 모양 그대로(왼쪽 대화창·아래 질문 칸, 오른쪽 "내 채팅" 칸) 질문만 `POST /rag-searches` 로. 답은 위 문서 질문과 같은 표시(`RagAnswer` — 문서 답·근거·주문 답)를 말풍선 자리에.
+  - 새 RAG 에 없는 것(채팅 목록·이어 묻기·답변 다시 보기·지우기)은 뺐다 — 대화는 이 화면에 있는 동안만, 질문은 하나씩 독립(화면에 안내). 오른쪽 칸은 "아직 대화 기록·채팅 목록이 없어요(서버 준비 중)". 옛 주소 `/assistant/chats/:id`·`/assistant/answers/:id` → `/assistant`. 질문 500자(계약).
+  - 문서 질문(`/rag-search`)은 같은 일이라 메뉴에서 뺐다(주소는 남김). 문서 관리(`/assistant/documents`)는 메뉴 숨김 그대로 — ai-assistant 2026-11-29 중지.
+  - 옛 어댑터(`features/assistant/` 의 port·httpAssistant·AnswerView)는 상담 접수 옆 상담 도우미(ai-assistant consult-guides — 역시 중지)가 써서 남겼다.
+  - 필요한 API(대화 기록 등)는 백엔드에 요청: `docs/handoff/all/2026-11-30-backend-rag-missing-apis.md`.
 - **주문 답(2026-11-30, rag-query 0.5.0 — 백엔드 요청 `backoffice/2026-11-30-request-rag-search-order-answers.md`, ADR-0103 E-1)**: 질문에 주문번호 8자리가 있으면 서버가 `exit: 'ORDER'`(근거 빈 배열)로 답한다. 범위는 서버가 토큰으로 정한다(화면은 거르지 않음).
   - 답 문장(`answer`, 서버가 정한 문장 — 모델 답 아님)을 "주문 답"으로, "참고용" 꼬리표 없이 보인다. `orders.status`: `READY` → 주문 카드(주문번호·`statusLabel`·`productSummary`·도착 예정·금액, 기준 시각 `asOf`) · `NO_MATCH` → 서버 문장 그대로 · `UNAVAILABLE`(또는 `orders` 없음) → 서버 문장 + "잠시 뒤 다시 질문해 주세요". "관련 문서를 찾지 못했습니다"로 보이지 않는다.
   - 주문 카드 → 주문 상세 링크는 범위 밖.

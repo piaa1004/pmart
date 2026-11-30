@@ -153,11 +153,11 @@ export const navGroups: readonly NavGroup[] = [
     id: 'assistant',
     label: m.nav.group.assistant,
     visibleTo: 'ALL',
-    // 옛 업무 도우미(/assistant)·문서 관리(/assistant/documents)는 메뉴에서 숨김(사용자 2026-11-30 "숨겨 일단") —
-    // ai-assistant 가 2026-11-29 중지돼 동작하지 않는다. 화면·경로는 남겨 둠(새 RAG 에 문서 관리 API 가 생기면 다시 연다).
+    // 문서 관리(/assistant/documents, ai-assistant 11-29 중지)는 메뉴에서 숨김(사용자 2026-11-30 "숨겨 일단") — 화면·경로는 남겨 둠.
     items: [
-      // 문서 질문(새 운영자 RAG, rag-query 0.5.0 — 2026-11-29·30). 직원 누구나
-      { to: '/rag-search', label: m.nav.ragSearch },
+      // 업무 도우미: 기존 화면을 새 RAG(rag-query 0.5.0 — 문서 답·주문 답)로(사용자 2026-11-30 "기존 화면을 쓰라고"). 직원 누구나.
+      // 같은 일을 하던 "문서 질문"(/rag-search)은 메뉴에서 뺐다.
+      { to: '/assistant', label: m.nav.assistant },
     ],
   },
 ];
