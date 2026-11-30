@@ -1,5 +1,6 @@
 // FAQ 답 의견 집계(2026-11-23 — customer-assistant 0.4.0 BR-91, 백엔드 알림 backoffice/2026-11-23-notice-faq-feedback-stats, 사용자 "화면 만들 거 있으면 진행해").
-// - `GET /customer-assistant/faq-feedback` — FAQ 마다 "도움이 됐어요/안 됐어요" 수와 마지막 의견 시각. 서버가 고칠 필요가 큰 순으로 준다(그 순서 그대로).
+// 2026-12-01: 옛 customer-assistant(11-29 중지) 대신 새 RAG rag-query 0.8.0 `GET /rag-faq-feedback`(BR-115 ④, 같은 응답 모양 — 사용자 "너가 바로 반영해").
+// - `GET /rag-faq-feedback` — FAQ 마다 "도움이 됐어요/안 됐어요" 수와 마지막 의견 시각. 서버가 고칠 필요가 큰 순으로 준다(그 순서 그대로).
 //   고객마다 마지막 값만 센다. 의견 글은 없다. 질문이 바뀌어 지금 색인에 없는 FAQ 는 category·question 이 null("지금 FAQ 에 없음").
 // - 도움 비율 = helpful / (helpful + notHelpful) — 표시만, 분모 0 이면 "—"(BO-28). 역할: CS_AGENT·OPERATOR_ADMIN(메뉴도 그 둘에게만).
 import { useQuery } from '@tanstack/react-query';
@@ -21,8 +22,8 @@ export const helpfulRate = (helpful: number, notHelpful: number) => {
 export function FaqFeedbackPage() {
   const api = useApi();
   const query = useQuery({
-    queryKey: ['customer-assistant', 'faq-feedback'],
-    queryFn: () => request('GET', api.customerAssistant.GET('/customer-assistant/faq-feedback', {})),
+    queryKey: ['rag-query', 'faq-feedback'],
+    queryFn: () => request('GET', api.ragQuery.GET('/rag-faq-feedback', {})),
   });
   return (
     <section className="space-y-4" data-testid="faq-feedback">

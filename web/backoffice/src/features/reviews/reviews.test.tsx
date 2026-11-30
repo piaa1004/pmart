@@ -114,7 +114,7 @@ describe('리뷰 신고', () => {
   });
 });
 
-describe('FAQ 답 의견', () => {
+describe('FAQ 답 의견(rag-query 0.8.0 GET /rag-faq-feedback)', () => {
   it('서버 순서 그대로, 도움 비율은 표시만(분모 0 이면 —), 없어진 FAQ 는 "지금 FAQ 에 없음"', async () => {
     renderAt('/faq-feedback', as.cs);
     const rows = await screen.findAllByTestId('faq-feedback-row');
@@ -128,7 +128,7 @@ describe('FAQ 답 의견', () => {
   });
 
   it('못 읽으면 0 건이 아니라 오류', async () => {
-    server.use(http.get(`${API_BASE}/customer-assistant/faq-feedback`, () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 503, code: 'DEPENDENCY_UNAVAILABLE' }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
+    server.use(http.get(`${API_BASE}/rag-faq-feedback`, () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 503, code: 'DEPENDENCY_UNAVAILABLE' }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
     renderAt('/faq-feedback', as.admin);
     expect(await screen.findByRole('button', { name: /다시/ })).toBeInTheDocument();
     expect(screen.queryByText('아직 받은 의견이 없어요.')).not.toBeInTheDocument();

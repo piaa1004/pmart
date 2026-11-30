@@ -136,7 +136,8 @@ export const reviewHandlers = [
     });
   }),
 
-  http.get(`${API_BASE}/customer-assistant/faq-feedback`, ({ request }) => {
+  // rag-query 0.8.0 `GET /rag-faq-feedback`(2026-12-01 — 옛 customer-assistant 경로 대신, 같은 응답)
+  http.get(`${API_BASE}/rag-faq-feedback`, ({ request }) => {
     const denied = deny(request);
     if (denied) return denied;
     return HttpResponse.json({
