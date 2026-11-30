@@ -1,4 +1,8 @@
 # rag-query-service lan 프로필 — PC 4(2026-11-30 pc2 → pc4, 사용자 — pc2 메모리). embedding·ollama 는 PC 2 를 IP 로(이름은 같은 PC 에서만 풀린다). ES 는 es-search(PC 3). ADR-0029·0099
+spring:
+  datasource: # 2026-12-01 BR-115 — 같은 PC(pc4) 공용 postgres, DB 는 lan.sh deploy 가 만든다. 비밀번호는 Vault config/rag-query-service,lan 의 spring.datasource.password(공용 DB 비밀번호)
+    url: 'jdbc:postgresql://postgres-pc4:15432/rag_query_service'
+    username: 'pmart'
 pmart:
   elasticsearch: # 검색 ES 인증(2026-11-30 보안 준비안 — 비밀번호는 Vault config/<앱>,lan 의 pmart.elasticsearch.password)
     username: pmart-rag-query

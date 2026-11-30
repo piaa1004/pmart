@@ -1,4 +1,9 @@
 # rag-query-service local 프로필 — 개발자 PC. ADR-0029
+spring:
+  datasource: # 2026-12-01 BR-115 — FAQ 의견(deploy/local init-db 의 rag_query_service)
+    url: jdbc:postgresql://localhost:15432/rag_query_service
+    username: pmart
+    password: pmart-local
 pmart:
   rag-query:
     elasticsearch-url: http://localhost:9200
