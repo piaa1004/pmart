@@ -294,6 +294,40 @@ void main() {
     expect(key('start-address'), findsOneWidget);
   });
 
+  testWidgets('주소 없는 새 가입(휴대폰 확인까지): 번호 확인 → 내 정보 → 주소 입력', (t) async {
+    final secure = MemoryKeyValueStore();
+    await secure.write('pmart.start.welcome', 'at=x');
+    await t.pumpWidget(
+      testApp(
+        [],
+        address: _EmptyAddressRepository(),
+        auth: MockAuthRepository(latency: Duration.zero)
+          ..requireIdentity = true,
+        startGate: true,
+        secure: secure,
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(key('login-naver'));
+    await t.pumpAndSettle();
+    for (final c in MockAuthRepository.requiredConsents) {
+      await t.ensureVisible(key('consent-$c'));
+      await t.tap(key('consent-$c'));
+      await t.pump();
+    }
+    await t.tap(key('consent-submit'));
+    await t.pumpAndSettle();
+    await t.enterText(key('id-phone'), '01012345678');
+    await t.pump();
+    await t.tap(key('id-next'));
+    await t.pumpAndSettle();
+    await t.tap(key('id-sent'));
+    await t.pumpAndSettle();
+
+    expect(find.text('내 정보 등록'), findsOneWidget);
+    expect(key('start-address'), findsNothing);
+  });
+
   testWidgets('비회원 주소에 상세 주소가 없어도 로그인하면 그대로 회원 주소로(BR-106)', (t) async {
     final secure = MemoryKeyValueStore();
     await secure.write('pmart.start.welcome', 'at=x');
