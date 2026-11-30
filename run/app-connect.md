@@ -1,0 +1,54 @@
+# 폰 앱(고객·라이더·MFC)을 로컬 환경에 붙이기 — `8-app.sh`
+
+로컬 환경의 포트(게이트웨이 18080·Keycloak 18180)는 **이 PC 의 127.0.0.1 에만** 열려 있다(2026-11-28 사용자 결정 — 같은 네트워크의 다른 기기에서는 안 열린다).
+그래서 폰은 와이파이만으로는 못 붙고, **adb 로 연결한 뒤 `adb reverse`** 로 폰의 `localhost:18080`·`18180` 을 이 PC 로 넘긴다. PC 설정은 바꾸지 않는다.
+
+| 방법 | 권장 | 메모 |
+|---|---|---|
+| **무선 디버깅**(Android 11 이상) | **권장** | 케이블 없이 실제 폰. 소셜 로그인(카카오·구글)이 에뮬레이터보다 덜 막히고, 에뮬레이터 메모리(2~4GB)를 아낀다 |
+| USB | 무선이 안 될 때 | 폰이 Android 10 이하이거나 무선이 자꾸 끊길 때. 명령은 같다(`connect` 만 빼고) |
+| 에뮬레이터 | 폰이 없을 때 | 같은 방법(`adb reverse`). `10.0.2.2` 주소는 쓰지 않는다 — 직원 로그인 화면이 안 열린다(pmart-clients `docs/operations/local-native-env.md`) |
+
+> 2026-12-01 기준 이 흐름(무선 디버깅 + adb reverse + 로컬 고객 로그인)은 **아직 실제로 해 보지 않았다.** 처음 해 볼 때 결과를 일지에 적는다.
+
+## 1. 준비 (PC 에 한 번)
+- **Flutter** — PC 6 에는 있다(`D:\development\Tools\flutter`).
+- **Android SDK(adb 포함)** — PC 6 에는 **아직 없다**. Android Studio 를 설치하면 SDK·adb·에뮬레이터가 같이 생긴다(앱 빌드에 SDK 가 필요하다). 설치 뒤 `flutter doctor --android-licenses` 로 라이선스 동의.
+- **pmart-clients** clone — `<pmart-project>\pmart-clients`(다른 곳이면 `PMART_CLIENTS_DIR=`).
+- **앱 키 파일**(각자 파일, Git 밖 — 값은 문서·대화에 남기지 않는다): 고객앱 `pmart-clients\apps\customer_app\.secrets\customer.env`(소셜 로그인 키 등). 라이더·MFC 앱은 키 파일 없이 빌드한다(PC1 프론트 확인 2026-12-01). 스크립트가 있으면 붙이고 없으면 빼고 빌드한다.
+- **API 생성 코드**(`pmart-clients\packages\pmart_api\gen`)는 Git 에 없어 PC 마다 만든다. `8-app.sh` 가 빌드 전에 `dart tools/gen_api.dart --check --app=<앱>`(1~2초)으로 보고, 없거나 계약과 다르면 전부 다시 만든다(**처음 약 6분**). 자세히 pmart-clients `docs/operations/update-old-pc.md`. PC 6 에는 아직 없다.
+
+## 2. 폰 준비 (한 번)
+1. 설정 → 휴대전화 정보 → 빌드 번호 7번 눌러 **개발자 옵션** 켜기.
+2. 개발자 옵션 → **무선 디버깅** 켜기(폰과 PC 가 같은 와이파이).
+3. 무선 디버깅 → **페어링 코드로 기기 페어링** → 화면의 `IP:포트`(페어링용)와 6자리 코드:
+   ```bash
+   cd <pmart-project>/pmart-native/run
+   ./8-app.sh pair 192.168.0.xx:4xxxx      # 코드를 물어본다
+   ```
+4. 무선 디버깅 화면 맨 위의 `IP 주소 및 포트`(페어링 포트와 **다름**):
+   ```bash
+   ./8-app.sh connect 192.168.0.xx:3xxxx
+   ```
+
+## 3. 앱 설치·실행 (쓸 때마다)
+```bash
+./2-up.sh shop                 # 로그인·상품 화면까지(주문까지는 checkout, 배송까지는 delivery)
+./8-app.sh customer            # 포트 연결 + 빌드 → 설치 → 실행(처음 몇 분). 이 창에 앱 로그. Ctrl+C 로 빠져도 앱은 폰에 남는다
+./8-app.sh customer install    # 설치만(실행·로그 없이)
+```
+- 다른 앱: `./8-app.sh rider`, `./8-app.sh mfc`(직원 로그인 — Keycloak 18180 을 폰 크롬이 연다).
+- 이미 설치했으면 다음부터는 `./8-app.sh connect …`(폰을 다시 켰다면) → `./8-app.sh reverse` 만 하고 폰에서 앱을 연다.
+
+## 4. 고객 계정
+고객 계정은 **소셜 로그인으로만** 생긴다(auth-service 에 로컬 가짜 로그인 없음). 앱에서 한 번 로그인하면 `CU-…` 고객 ID 가 생긴다 → 그 ID 로 주문·결제·취소·배송·오배송 시험(일지 참고).
+- 앱이 카카오·구글에서 받은 토큰을 로컬 auth-service 가 확인하므로 **PC 에 인터넷이 필요**하다. 카카오 서버 키는 `D:\pmart-keys` → Vault 로 들어간다.
+
+## 5. 안 될 때
+| 증상 | 확인 |
+|---|---|
+| 앱이 "응답 없음"·연결 실패 | `./8-app.sh status` — 기기가 `device` 인지, 포트 연결 둘이 있는지. 없으면 `./8-app.sh connect …` → `./8-app.sh reverse`. 이 PC 에서 `./3-status.sh` 로 묶음이 떠 있는지 |
+| 폰을 다시 켰다·무선 디버깅이 꺼졌다 | 포트가 바뀐다 — 무선 디버깅 화면의 새 `IP:포트` 로 `connect`, 그리고 `reverse`(페어링은 다시 안 해도 된다) |
+| 기기가 둘 이상(에뮬레이터 + 폰) | `PMART_ADB_SERIAL=<adb devices 의 이름> ./8-app.sh customer` |
+| `adb 가 없다` | §1 Android SDK |
+| 직원 로그인 화면(mfc 앱)이 안 열림 | `reverse` 에 18180 이 있는지, 묶음에 Keycloak 이 떠 있는지 |

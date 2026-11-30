@@ -123,6 +123,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 | `./5-seed.sh nostock` | 재고 단계 없이 다시(재고는 이미 있는 SKU 를 건너뛰므로 보통은 그냥 `./5-seed.sh`) |
 | `./7-sim.sh mfc\|cdc\|rider` | 시뮬레이터를 로컬 환경에 붙여 `npm run dev` 로 켠다(컨테이너 아님 — 그 창에서 돌고 **Ctrl+C 로 끈다**). 처음이면 `npm ci` |
 | `./7-sim.sh stop [mfc\|cdc\|rider]` | 창을 닫았거나 남은 시뮬레이터를 포트(5180·5181·5182)로 찾아 하위 프로세스까지 끈다. `./9-down.sh` 는 시뮬레이터를 끄지 않는다 |
+| `./8-app.sh pair\|connect\|customer\|rider\|mfc\|reverse\|status` | 폰(무선 디버깅·USB)·에뮬레이터를 adb 로 붙이고 포트 연결(`adb reverse` 18080·18180) + 앱 빌드·설치 — **안내 [`app-connect.md`](app-connect.md)** |
 | `./9-down.sh` | 끄기. 데이터(DB·Vault·검색 색인)는 남는다 |
 
 - 묶음: `setup` `shop` `checkout` `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all` (여러 개는 쉼표로. 자세히 `docs/compose-profiles.md` §3)
