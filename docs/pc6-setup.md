@@ -56,6 +56,8 @@ COMPOSE_PROFILES=mfc ./up.sh down
 - 게이트웨이 `http://localhost:18080`, Keycloak(켰을 때) `http://localhost:18180`.
 - 첫 항목으로 일지에 적을 것: PC 사양(메모리)·Docker VM 상한·`check-apps.sh` 결과·`measure-profiles.sh` 값.
 
+> **2026-12-01**: 실제 실행·시험 데이터는 `run/README.md`(새 PC 순서 `1-keys-fetch` → `2-up setup,backoffice,mfc,mail,cdc` → `6-seed-all`), 상태·남은 일은 `docs/handover/2026-12-01-pc6.md`. 아래 4-1 의 "지금(Vault 없음)"·"실행 확인 전" 표기는 11-28~29 기록이다 — 로컬 Vault 는 11-30 실행 확인됨.
+
 ## 4-1. 기동 구조와 순서
 
 ### 지금(Vault 없음) — 구현·실측(PC 6 mfc, 2026-11-28)

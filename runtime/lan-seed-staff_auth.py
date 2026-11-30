@@ -96,6 +96,8 @@ def kc_username(name):
 
 
 def _defaults(username):
+    if username in LOCAL_ADMINS:   # claude-dev = LAN 관리자(OPERATOR_ADMIN) — backoffice_views_check 등이 역할을 주지 않고 쓴다
+        return LOCAL_ADMINS[username]
     u = username.lower()
     if "mfc-sup" in u or u.startswith("mfcw") and "sup" in u:
         return ["MFC_SUPERVISOR"], MFCS
@@ -103,7 +105,7 @@ def _defaults(username):
         return ["CDC_SUPERVISOR"], CDCS
     if "tms" in u or "fleet" in u or "transport" in u:
         return ["TRANSPORT_PLANNER"], CDCS
-    if u in ("claude-dev", "admin", "claude-approver") or "hr" in u:
+    if u in ("admin", "claude-approver") or "hr" in u:
         return ["HR_ADMIN", "MD"], MFCS + CDCS   # claude-approver = LAN 인사 관리자(mfc/cdc_test_workers 가 직원 등록에 쓴다)
     return ["MFC_SUPERVISOR"], MFCS
 
@@ -126,8 +128,17 @@ def local_staff_token(operator_id, roles, centers=None, employee_auth=EMPLOYEE_A
     return (b.get("tokens") or b)["accessToken"]
 
 
+# LAN 시험 작업자 계정 → 로컬에 인사 등록된 같은 역할의 작업자(Keycloak 로그인으로 진짜 직원 토큰 — MFC 작업 배정은 등록된 작업자만 받는다)
+LOCAL_ALIASES = {"claude-mfc-wrk": "claude-mfc-wrk"}   # 로컬에도 LAN 과 같이 인사 등록(lan-seed-e2e_worker.py — 모든 업무)
+
+
 def staff_token(username, roles=None, centers=None):
     """(토큰, 운영자 ID) — LAN staff_auth.staff_token 과 같은 모양."""
+    if username in LOCAL_ALIASES:
+        tok, op = _exchange(LOCAL_ALIASES[username], "pmart-local")
+        if not tok:
+            raise SystemExit(f"로컬 작업자 {LOCAL_ALIASES[username]} 로그인 실패 — 먼저 ./lan-seed.sh e2e_worker.py(mail 묶음 필요)")
+        return tok, op
     if roles is None:
         roles, dc = _defaults(username)
         centers = centers if centers is not None else dc

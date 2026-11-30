@@ -157,7 +157,8 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 | `search` | 검색 색인·조회 | product, product-content, search | elasticsearch(+es-init), logstash, s3 |
 | `ai` | 운영자·고객 RAG | ai-assistant, customer-assistant, employee-auth | ai-postgres(pgvector 15433). Ollama 없음(local = 해시 임베딩) |
 | `observability` | 분산 추적 | — | zipkin |
-| `all` | 전체 | 47개 앱(eureka·mail-provisioner 제외) | 모두 |
+| `mail` | 직원 계정 발급(2026-11-30) — 인사 등록 → 사서함 → Keycloak → 안내 메일 | mail-provisioner | mailserver(docker-mailserver 16.0.1, 검사 끔, 512m)·mail-accounts-init·roundcube(웹메일 127.0.0.1:18190) — **이 묶음만 켜질 때 뜬다**(상시 인프라 아님) |
+| `all` | 전체 | 48개 앱(eureka 제외) | 모두 |
 
 - check 의 `claim` profile 은 `checkout` 에 합쳤다 — order-orchestration 이 claim 을 동기로 부른다(시스템 자동 전체 취소).
 - 확인할 것: mfc-capacity 가 동기로 부르는 mfc-inbound·mfc-location 은 checkout·delivery 에 없다(작업자 "다음 작업 받기"·피킹 순서 용). 주문 흐름에서 필요하면 넣는다.
