@@ -73,10 +73,11 @@ services:
     network_mode: service:netns
     entrypoint: ["/bin/sh", "/vault/entrypoint-unseal.sh"]   # 다시 켤 때 키 파일로 스스로 푼다
     command: ["server"]
-    environment: { VAULT_ADDR: "http://127.0.0.1:8200", VAULT_API_ADDR: "http://127.0.0.1:8200", SKIP_SETCAP: "true" }
+    # cluster 포트 8201 → 8291: netns 를 같이 쓰는 order-service(8201)와 겹침(2026-12-01, vault-home/listener-netns.hcl)
+    environment: { VAULT_ADDR: "http://127.0.0.1:8200", VAULT_API_ADDR: "http://127.0.0.1:8200", VAULT_CLUSTER_ADDR: "http://127.0.0.1:8291", SKIP_SETCAP: "true" }
     volumes:
       - ./vault/config/vault.hcl:/vault/config/vault.hcl:ro
-      - ./vault/config/listener-local.hcl:/vault/config/listener.hcl:ro
+      - ./vault-home/listener-netns.hcl:/vault/config/listener.hcl:ro
       - ./vault/entrypoint-unseal.sh:/vault/entrypoint-unseal.sh:ro
       - ./vault/policies:/vault/policies:ro
       - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vault/unseal:ro   # unseal-keys — Git·데이터 볼륨 밖
