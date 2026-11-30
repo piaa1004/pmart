@@ -53,7 +53,7 @@ needs_build() { local a=$1 cur new ob oc; cur=$(cur_tag $a); new=$(build_tag $a)
   fi
   return 1; }
 is_jvm() { case " $JVM_APPS " in *" $1 "*) return 0;; esac; return 1; } # ADR-0053 OR-Tools 의존(sync-runtime 이 계산)
-# 로컬 환경에서 만들지 않는 앱: eureka(Native 미지원·로컬에서 안 씀), mail-provisioner(LAN 메일 서버 전용)
-is_skipped() { case $1 in eureka-server|mail-provisioner) return 0;; esac; return 1; }
+# 로컬 환경에서 만들지 않는 앱: eureka(Native 미지원·로컬에서 안 씀). mail-provisioner 는 2026-11-30 부터 만든다(mail 묶음)
+is_skipped() { case $1 in eureka-server) return 0;; esac; return 1; }
 apps() { grep -vE '^\s*(#|$)' "$W/runtime/profiles.txt" | awk '{print $1}'; }   # config-server 는 infra
 need_versions() { [ -n "${BACKEND_SHA:-}" ] && [ -n "${CONFIG_SHA:-}" ] || { echo "runtime/versions.env 가 없다 — 먼저 scripts/sync-runtime.sh" >&2; exit 1; }; }

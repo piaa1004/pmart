@@ -22,7 +22,9 @@ TEST_STAFF = [
 ]
 
 r = json.load(sys.stdin)
-r.pop("smtpServer", None)
+# 메일(2026-11-30 사용자 "a로"): LAN 과 같은 SMTP(인증·TLS 없음, no-reply@pmart.com) — 주소만 같은 netns 의 메일 서버(mail 묶음)
+r["smtpServer"] = {"host": "localhost", "port": "25", "from": "no-reply@pmart.com", "fromDisplayName": "PMart",
+                   "ssl": "false", "starttls": "false", "auth": "false"}
 for c in r["clients"]:
     if c.get("secret") == "__PMART_KEYCLOAK_EMPLOYEE_AUTH_SECRET__":
         c["secret"] = EMPLOYEE_AUTH_SECRET

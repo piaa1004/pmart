@@ -2,10 +2,15 @@
 # 빌더(GraalVM CE 25, Oracle Linux 9 · glibc 2.34)가 만든 실행 파일은 debian12(glibc 2.36) 위에서 돈다.
 # native-build.sh 가 빌드 직후 필요한 공유 라이브러리와 glibc 판을 검사한다.
 # libz 는 distroless cc 에 없어서 debian12 에서 가져온다(실행 파일이 쓰지 않으면 무시된다, 약 100KB).
+# libfreetype(+libpng·brotli)는 AWT 글꼴(libfontmanager)용 — AWT 를 쓰는 앱(product-content·review·storefront, 2026-11-30). 안 쓰는 앱은 무시된다(약 1MB)
 FROM debian:12-slim AS libs
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends libfreetype6 >/dev/null && rm -rf /var/lib/apt/lists/*
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=libs /usr/lib/x86_64-linux-gnu/libz.so.1* /usr/lib/x86_64-linux-gnu/
+COPY --from=libs /usr/lib/x86_64-linux-gnu/libfreetype.so.6* /usr/lib/x86_64-linux-gnu/libpng16.so.16* /usr/lib/x86_64-linux-gnu/libbrotlidec.so.1* /usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1* /usr/lib/x86_64-linux-gnu/
 ARG APP
 COPY --chmod=755 ${APP} /app
-# nonroot(65532) 사용자, /tmp 는 distroless 에 있다
-ENTRYPOINT ["/app", "-Duser.timezone=UTC", "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=/tmp"]
+# GraalVM 이 실행 파일 옆에 만든 JDK 공유 라이브러리(AWT 등). 실행 파일과 같은 폴더여야 찾는다. 없으면 빈 폴더
+COPY lib/ /
+# nonroot(65532) 사용자, /tmp 는 distroless 에 있다. AWT 는 화면 없이(headless)
+ENTRYPOINT ["/app", "-Duser.timezone=UTC", "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=/tmp", "-Djava.awt.headless=true"]

@@ -90,6 +90,8 @@ WSL2 는 `.wslconfig` 가 없으면 **PC 메모리의 50%** 를 Docker VM 상한
 ## 작업 방식
 - **작업 일지 `docs/worklog/YYYY-MM-DD.md`**(규칙·형식은 `docs/worklog/README.md`) — 커밋할 때 같은 커밋에 항목을 넣는다. 다른 PC 로 옮길 때 인수인계 문서다(2026-11-28 PC 1 → PC 6).
 - 다른 에이전트(서브에이전트·Agent·Workflow·fork)를 쓰지 않는다(백엔드 저장소의 사용자 결정 2026-11-21). 조사·구현·검토 모두 지금 세션에서 직접 한다.
+- **명령은 백그라운드로 돌리지 않고 포그라운드로 돌린다**(2026-11-30 사용자 "백그라운드에서 하지말고 앞으로 포그라운드에서 해줘"). 빌드·데이터 넣기처럼 오래 걸리는 것도 같다.
+  한 번에 10분(도구 한도)을 넘을 일은 나눠서 돌린다 — 예: `build-all.sh <앱 몇 개>` 씩, seed 는 `STEPS=` 단계별로.
 - 무거운 작업(gradle 빌드, `nativeCompile`, 여러 컨테이너 기동) 전에 남은 실메모리를 본다:
   `powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)"` (MB). 4GB 아래면 미루고 알린다.
 - Native 빌드는 한 번에 하나씩(빌드 하나 최대 11.6GB, 앱당 3.5~5.8분 — check 실측). 빌드 컨테이너 메모리 상한을 둔다.

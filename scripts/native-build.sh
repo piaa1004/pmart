@@ -30,9 +30,17 @@ OUT="$W/out/$APP"; rm -rf "$OUT"; mkdir -p "$OUT"
 docker run --rm -v $VOL_WORK:/work -v "$(winpath "$OUT"):/out" $BUILDER -c '
   set -e; B=/work/pmart-backend/'"$DIR"'/build/native/nativeCompile/'"$APP"'
   libs=$(objdump -p "$B" | awk "/NEEDED/{print \$2}")
+  mkdir -p /out/lib
   if [ -z "$libs" ]; then echo "libs: 없음(정적) → scratch"; echo scratch > /out/.base; cp "$B" /out/ && chmod 755 /out/'"$APP"'; exit 0; fi
   echo distroless > /out/.base
-  bad=$(echo "$libs" | grep -vE "^(libc|libm|libpthread|libdl|librt|libz|libgcc_s|libstdc\+\+|ld-linux-x86-64)\.so" || true)
+  # GraalVM 이 실행 파일 옆에 만든 JDK 공유 라이브러리(AWT 의 libawt·libjavajpeg 등 — 실행 중 dlopen). 실행 파일과 같은 폴더(/)에 둔다(2026-11-30)
+  #   libawt_xawt.so(X11 화면용)는 넣지 않는다 — 서버는 headless 라 libawt_headless 를 쓴다. libfontmanager 의 libfreetype 은 Dockerfile.distroless 가 debian12 에서
+  for so in $(dirname "$B")/*.so; do [ -f "$so" ] || continue; case "$(basename "$so")" in libawt_xawt.so) continue;; esac; cp "$so" /out/lib/; libs="$libs
+$(objdump -p "$so" | awk "/NEEDED/{print \$2}")"; done
+  echo "옆 라이브러리: $(ls /out/lib | tr "
+" " ")"
+  libs=$(echo "$libs" | grep -v "^$" | grep -vxF -f <(ls /out/lib) | sort -u)
+  bad=$(echo "$libs" | grep -vE "^(libc|libm|libpthread|libdl|librt|libz|libgcc_s|libstdc\+\+|ld-linux-x86-64|libfreetype)\.so" || true)
   glibc=$(objdump -T "$B" | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -uV | tail -1)
   echo "libs: $(echo $libs) / max $glibc"
   [ -z "$bad" ] || { echo "실행 이미지에 없는 라이브러리: $bad" >&2; exit 5; }

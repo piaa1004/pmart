@@ -7,6 +7,8 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
+
+> **가장 쉬운 길: [`run/`](run/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `D:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
 기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
 > **2026-11-29 구조 변경**: 인프라(postgres·kafka·connect·redis·s3·elasticsearch·pgvector·keycloak·zipkin)는 **기본으로 항상 켜고**, profile 은 **앱 묶음**만 고른다. 아래 표와 상태 줄의 메모리 값은 그 전(인프라를 묶음마다 켜던) 실측이다 — 새 구조 실측은 mfc 하나(anon 약 5.0GiB, PC 6, [`docs/compose-profiles.md` §3-0](docs/compose-profiles.md)). **[경고]** 16GB PC 기본값(Docker 8GB)에서는 끄기 옵션 `PMART_OFF` 를 쓴다.

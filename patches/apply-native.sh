@@ -67,4 +67,48 @@ lazy_fix services/cdc-inventory-service/src/main/java/com/pmart/cdc/inventory/ap
 left=$(git grep -n 'annotation.Lazy\|@Lazy' -- 'services/*/src/main/*.java' 'libraries/*/src/main/*.java' 'platform-services/*/src/main/*.java' | grep -vE ':[0-9]+:[[:space:]]*(\*|//)' || true)
 [ -z "$left" ] || { echo "$left" >&2; die "새 @Lazy 주입이 있다 — Native 에서 같은 오류가 나는지 보고 위 목록에 넣는다"; }
 
+# 5) com.pmart 의 record 전부를 JSON 직렬화용으로 리플렉션 등록(2026-11-30, 로컬 업무 흐름 시험에서 겪음)
+#    RequestIdempotency(common-messaging)가 처리 결과를 ObjectMapper 로 쓰고(resultType 으로 다시 읽는다) — 컨트롤러 응답 타입이 아닌
+#    내부 record(예: approval ApprovalStore$ChangeRequestRow)는 AOT 가 몰라 Native 에서
+#    "Record components not available for record class …" → 500. 서비스마다 찾지 않고 AOT 때 클래스패스의 record 를 모두 등록한다.
+d=libraries/common-messaging/src/main
+[ -d "$d/java/com/pmart/common/messaging" ] || die "폴더 없음: $d/java/com/pmart/common/messaging"
+mkdir -p "$d/java/com/pmart/nativehints" "$d/resources/META-INF/spring"
+cat > "$d/java/com/pmart/nativehints/PmartRecordBindingHints.java" <<'EOF'
+package com.pmart.nativehints;
+
+import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+
+/** [pmart-native 작업 복사본 전용] com.pmart 의 record 를 Jackson 직렬화·역직렬화용으로 등록한다(Native). */
+public class PmartRecordBindingHints implements RuntimeHintsRegistrar {
+  @Override
+  public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+    ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+    scanner.addIncludeFilter((reader, factory) -> "java.lang.Record".equals(reader.getClassMetadata().getSuperClassName()));
+    BindingReflectionHintsRegistrar binding = new BindingReflectionHintsRegistrar();
+    for (var candidate : scanner.findCandidateComponents("com.pmart")) {
+      try {
+        binding.registerReflectionHints(hints.reflection(), Class.forName(candidate.getBeanClassName(), false, classLoader));
+      } catch (Throwable ignored) {
+        // 클래스패스에 없는 의존을 가진 record 는 건너뛴다
+      }
+    }
+    // Flyway 가 DB 연결 오류를 가릴 때 sqlExceptions 의 static isFlywaySpecificVersionOf 를 리플렉션으로 부른다 — 없으면 진짜 오류 대신
+    // NoSuchMethodException 으로 죽는다(2026-11-30 볼륨을 지운 첫 기동에서 겪음)
+    ClassPathScanningCandidateComponentProvider flyway = new ClassPathScanningCandidateComponentProvider(false);
+    flyway.addIncludeFilter((reader, factory) -> true);
+    for (var candidate : flyway.findCandidateComponents("org.flywaydb.core.internal.exception.sqlExceptions")) {
+      hints.reflection().registerType(org.springframework.aot.hint.TypeReference.of(candidate.getBeanClassName()),
+          org.springframework.aot.hint.MemberCategory.INVOKE_PUBLIC_METHODS, org.springframework.aot.hint.MemberCategory.INVOKE_DECLARED_METHODS);
+    }
+  }
+}
+EOF
+f="$d/resources/META-INF/spring/aot.factories"
+grep -q PmartRecordBindingHints "$f" 2>/dev/null || printf 'org.springframework.aot.hint.RuntimeHintsRegistrar=com.pmart.nativehints.PmartRecordBindingHints\n' >> "$f"
+echo "record 힌트: $d/java/com/pmart/nativehints/PmartRecordBindingHints.java"
+
 echo "apply-native: 완료 ($(git diff --stat | tail -1))"

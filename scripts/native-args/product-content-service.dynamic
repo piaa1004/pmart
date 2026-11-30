@@ -1,0 +1,1 @@
+# AWT·ImageIO(이미지 줄이기·검사)는 정적(musl)에서 libawt 를 못 불러온다(2026-11-30 seed 에서 겪음) → glibc 동적 + Distroless cc
