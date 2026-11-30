@@ -107,6 +107,22 @@ class ChatAnswer {
   final List<ChatOrder> orders;
 }
 
+/// 상담 종류(레퍼런스 "채팅 상담 선택 — 일반 문의 / 주문 건에 대한 문의"). 화면 안 구분일 뿐 서버에 보내지 않는다.
+sealed class ChatTopic {
+  const ChatTopic();
+}
+
+/// 일반 문의.
+final class ChatTopicGeneral extends ChatTopic {
+  const ChatTopicGeneral();
+}
+
+/// 주문 건에 대한 문의. 새 RAG 에는 최근 주문 목록 API 가 없어(BR-115 #7) 주문을 고르는 대신
+/// "주문번호나 상품을 함께 적어 달라"고 안내하고 바로 묻는다(사용자 2026-11-30 "추천으로 살려줘").
+final class ChatTopicOrder extends ChatTopic {
+  const ChatTopicOrder();
+}
+
 abstract final class ChatProblemCode {
   static const rateLimited = 'RATE_LIMITED';
 }

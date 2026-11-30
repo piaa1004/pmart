@@ -176,6 +176,7 @@ void main() {
       MockChatRepository repo, {
       MockInquiriesRepository? inquiries,
       bool login = true,
+      bool general = true,
     }) async {
       t.view
         ..physicalSize = const Size(400, 1600)
@@ -201,6 +202,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('support-chat')));
       await t.pumpAndSettle();
+      if (login && general) {
+        await t.tap(find.byKey(const ValueKey('chat-topic-general')));
+        await t.pumpAndSettle();
+      }
     }
 
     Future<void> ask(WidgetTester t, String q) async {
@@ -216,15 +221,43 @@ void main() {
       expect(find.byKey(const ValueKey('chat-input')), findsNothing);
     });
 
-    testWidgets('상담 종류·최근 주문 고르기 없이 바로 묻는다', (t) async {
-      await open(t, mock());
-      expect(find.byKey(const ValueKey('chat-topic-general')), findsNothing);
-      expect(find.byKey(const ValueKey('chat-topic-order')), findsNothing);
-      expect(
-        t.widget<TextField>(find.byKey(const ValueKey('chat-input'))).enabled,
-        isTrue,
-      );
-    });
+    testWidgets(
+      '상담 종류를 고르기 전에는 입력할 수 없다(레퍼런스 2-1) — 일반 문의를 고르면 내 말풍선으로 남고 입력',
+      (t) async {
+        await open(t, mock(), general: false);
+        expect(find.text('일반 문의'), findsOneWidget);
+        expect(find.text('주문 건에 대한 문의'), findsOneWidget);
+        TextField input() =>
+            t.widget<TextField>(find.byKey(const ValueKey('chat-input')));
+        expect(input().enabled, isFalse);
+        expect(input().decoration!.hintText, '먼저 상담 종류를 골라 주세요');
+        await t.tap(find.byKey(const ValueKey('chat-topic-general')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('chat-topic-general-chosen')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('chat-topic-order')), findsNothing);
+        expect(input().enabled, isTrue);
+      },
+    );
+
+    testWidgets(
+      '주문 건에 대한 문의: 주문번호·상품을 적어 달라는 안내 뒤 바로 묻는다(최근 주문 API 없음 — BR-115)',
+      (t) async {
+        final repo = mock(MockChatScenario.order);
+        await open(t, repo, general: false);
+        await t.tap(find.byKey(const ValueKey('chat-topic-order')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('chat-topic-order-chosen')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('주문번호나 상품 이름을 함께 적어 주세요'), findsOneWidget);
+        await ask(t, '라면 주문 언제 와요?');
+        expect(find.byKey(const ValueKey('chat-answer-order')), findsOneWidget);
+      },
+    );
 
     testWidgets('문서 질문: "관련 안내를 찾았어요" + 근거 카드(제목·마크다운 본문, 본문 없으면 안내)', (
       t,
@@ -336,7 +369,7 @@ void main() {
       expect(repo.sentKeys.toSet(), hasLength(1));
     });
 
-    testWidgets('상담종료: 대화를 비운다', (t) async {
+    testWidgets('상담종료: 대화와 고른 상담 종류 기록을 모두 비우고 처음 선택으로', (t) async {
       await open(t, mock());
       await ask(t, '포인트 적립 돼요?');
       expect(find.byKey(const ValueKey('chat-evidence')), findsWidgets);
@@ -345,6 +378,11 @@ void main() {
       await t.tap(find.byKey(const ValueKey('chat-end-ok')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('chat-evidence')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('chat-topic-general-chosen')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('chat-topic-general')), findsOneWidget);
     });
   });
 }

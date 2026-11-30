@@ -83,3 +83,47 @@ class ChatController extends Notifier<List<ChatTurn>> {
 final chatProvider = NotifierProvider<ChatController, List<ChatTurn>>(
   ChatController.new,
 );
+
+/// 상담 종류. null = 아직 고르지 않음(입력 칸을 막고 두 버튼을 보인다). 계정이 바뀌면 처음으로.
+class ChatTopicController extends Notifier<ChatTopic?> {
+  @override
+  ChatTopic? build() {
+    ref.watch(sessionProvider);
+    return null;
+  }
+
+  void chooseGeneral() => _settle(const ChatTopicGeneral());
+
+  void chooseOrder() => _settle(const ChatTopicOrder());
+
+  void reset() => state = null;
+
+  /// 정해진 종류는 대화 기록에도 남긴다 — 그때까지의 질문 수 자리에(한 줄 시간순으로 그린다).
+  void _settle(ChatTopic topic) {
+    ref.read(chatTopicLogProvider.notifier).add((
+      topic: topic,
+      at: ref.read(chatProvider).length,
+    ));
+    state = topic;
+  }
+}
+
+final chatTopicProvider = NotifierProvider<ChatTopicController, ChatTopic?>(
+  ChatTopicController.new,
+);
+
+/// 대화 중 고른 상담 종류(시간순). [at] = 고를 때까지 있던 질문 수 — 그 질문들 뒤에 그린다. 계정이 바뀌면 비운다.
+typedef ChatLoggedTopic = ({ChatTopic topic, int at});
+
+class ChatTopicLog extends Notifier<List<ChatLoggedTopic>> {
+  @override
+  List<ChatLoggedTopic> build() {
+    ref.watch(sessionProvider);
+    return const [];
+  }
+
+  void add(ChatLoggedTopic entry) => state = [...state, entry];
+}
+
+final chatTopicLogProvider =
+    NotifierProvider<ChatTopicLog, List<ChatLoggedTopic>>(ChatTopicLog.new);

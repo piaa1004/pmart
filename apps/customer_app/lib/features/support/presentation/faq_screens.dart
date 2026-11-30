@@ -42,8 +42,9 @@ final faqProvider = FutureProvider.autoDispose.family<Faq, String>(
 
 /// 자주 묻는 질문 입구(마이·고객센터·문의 내역)를 보일지. 2026-11-30 꺼 둠 — FAQ 는 옛 customer-assistant
 /// (`/customer-assistant/faqs`, 11-29 중지)를 쓰고 새 RAG 에는 대신할 API 가 없다(백엔드 요청 customer-rag-migration).
-/// 화면·경로(`/support/faqs`)는 남겨 둔다 — API 가 생기면 true 로(FAQ 화면 시험은 이 값을 true 로 덮어 돈다).
-final faqEnabledProvider = Provider<bool>((_) => false);
+/// 2026-11-30 사용자 "살려" — 다시 켬(서버가 없으면 FAQ 화면은 "불러오지 못했어요"로 보인다, 빈 목록 아님).
+/// 새 RAG 의 FAQ API 는 백엔드 요청(BR-115 #3). 끌 일이 생기면 false.
+final faqEnabledProvider = Provider<bool>((_) => true);
 
 /// 고객센터 메인의 FAQ 구역(레퍼런스 고객센터 메인): 검색칸 · "자주 묻는 질문 >" · 분류 칩.
 /// 비회원은 FAQ 를 볼 수 없어(서버 403) 구역을 두지 않는다.
