@@ -121,10 +121,13 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 | `./3-status.sh` | 앱 상태(재시작 횟수·헬스·기동 시간)와 메모리 |
 | `./4-staff.sh login [앱]` | 브라우저 대신 직원 로그인을 끝까지 시험 |
 | `./5-seed.sh nostock` | 재고 단계 없이 다시(재고는 이미 있는 SKU 를 건너뛰므로 보통은 그냥 `./5-seed.sh`) |
+| `./7-sim.sh mfc\|cdc\|rider` | 시뮬레이터를 로컬 환경에 붙여 `npm run dev` 로 켠다(컨테이너 아님 — 그 창에서 돌고 **Ctrl+C 로 끈다**). 처음이면 `npm ci` |
+| `./7-sim.sh stop [mfc\|cdc\|rider]` | 창을 닫았거나 남은 시뮬레이터를 포트(5180·5181·5182)로 찾아 하위 프로세스까지 끈다. `./9-down.sh` 는 시뮬레이터를 끄지 않는다 |
 | `./9-down.sh` | 끄기. 데이터(DB·Vault·검색 색인)는 남는다 |
 
 - 묶음: `setup` `shop` `checkout` `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all` (여러 개는 쉼표로. 자세히 `docs/compose-profiles.md` §3)
 - `mail` 묶음(2026-11-30): 메일 서버(docker-mailserver)·mail-provisioner·웹메일. **새 직원을 등록할 때만** 켠다 — 꺼져 있으면 계정 발급이 재시도하다 실패한다. 이미 만든 직원의 로그인·작업에는 필요 없다
+- 시뮬레이터(`7-sim.sh`, 2026-12-01): `<pmart-project>\pmart-{mfc,cdc,rider}-simulation` 을 고치지 않고 환경변수만 로컬로(게이트웨이 18080·Keycloak 18180·employee-auth 18511·고객 auth 18501·cdc-inventory 18601·cdc-outbound 18603 — 모두 127.0.0.1). 비밀 폴더는 `<pmart-project>\.pmart-vault\sim-secrets`(시험 직원 비밀번호 `pmart-local` + 로컬 라이더 서명키, 켤 때마다 다시 만듦). 이 PC 에서만 열린다(`--host 127.0.0.1`). 먼저 띄울 묶음: mfc → `mfc`(주문 넣기는 `checkout` 도), cdc → `cdc`, rider → `delivery`
 - 직원 로그인 앱: `backoffice` `hr-backoffice` `mfc-backoffice` `rider-backoffice` `cdc-backoffice`
 - 주소(이 PC 에서만): 게이트웨이 http://localhost:18080 · Keycloak http://localhost:18180 · 웹메일 http://localhost:18190(mail 묶음)
 
