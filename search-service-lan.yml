@@ -51,13 +51,21 @@ spring:
   cloud:
     # 주문 검색 투영 소비(2026-11-30) — 기본 프로필의 approvalEvents 에 더한다(빠지면 켜도 소비하지 않는다).
     function:
-      definition: approvalEvents;orderSearchEvents
+      definition: approvalEvents;orderSearchEvents;availabilityEvents;categoryEvents
     stream:
       bindings:
         orderSearchEvents-in-0:
           destination: order.order.v1
           # 검색 전용 소비 그룹 — 처음 켤 때 남은 7일치부터 읽는다(earliest). 다시 만들 때는 이 그룹 위치만 처음으로
           group: search-service-order-projection
+        # 상품 검색 ES First 단계 2(2026-11-30, 사용자 "추천대로"): 판매 가능 사본 sku-availability — SkuAvailabilityChanged 만 쓰고 나머지 재고 사건은 넘김
+        availabilityEvents-in-0:
+          destination: mfc.inventory.v1
+          group: search-service-availability-copy
+        # 카테고리 사본 search-categories — CategoryChanged(TREE)면 지금 발효 판 트리·패널을 다시 읽음, 나머지 상품 사건은 넘김
+        categoryEvents-in-0:
+          destination: commerce.product.v1
+          group: search-service-category-copy
   ssl:
     bundle:
       pem:

@@ -16,3 +16,6 @@ pmart:
     dummy-sku-size: true
     # InventorySnapshotPublished 주기(2026-11-08). 비우면 발행 안 함 — 구독자(replenishment·demand-planning)는 아직 없고 LAN 확인용으로만 켬
     snapshot-interval: PT1H
+    # 판매 가능 수량 발행(IV-11, 2026-11-30 — 사용자 "추천대로" 30초): 센터별 전 SKU 를 /internal/availability 와 같은 계산으로, 바뀐 것만
+    # SkuAvailabilityChanged(구독 search 판매 가능 사본). 비우면 발행 안 함
+    availability-publish-interval: PT30S
