@@ -294,6 +294,49 @@ void main() {
     expect(key('start-address'), findsOneWidget);
   });
 
+  testWidgets('비회원 주소가 있는 새 가입: 내 정보 뒤 주소 화면 없이 그 주소가 배달 주소로(사용자 2026-12-01)', (
+    t,
+  ) async {
+    final secure = MemoryKeyValueStore();
+    await secure.write('pmart.start.welcome', 'at=x');
+    final empty = _EmptyAddressRepository();
+    final guest = await t.runAsync(
+      () => empty.addGuest(
+        const AddressDraft(
+          roadAddress: '부산 부산진구 중앙대로 672',
+          detailAddress: '12층',
+        ),
+        key: IdempotencyKey.generate(),
+      ),
+    );
+    final store = GuestAddressStore(secure);
+    await store.add(guest!.addressId);
+    await store.select(guest.addressId);
+    await t.pumpWidget(
+      testApp([], address: empty, startGate: true, secure: secure),
+    );
+    await t.pumpAndSettle();
+    await t.tap(key('login-naver'));
+    await t.pumpAndSettle();
+    for (final c in MockAuthRepository.requiredConsents) {
+      await t.ensureVisible(key('consent-$c'));
+      await t.tap(key('consent-$c'));
+      await t.pump();
+    }
+    await t.tap(key('consent-submit'));
+    await t.pumpAndSettle();
+    expect(find.text('내 정보 등록'), findsOneWidget);
+    await t.enterText(key('info-real-name'), '김피마');
+    await t.pump();
+    await t.tap(key('info-save'));
+    await t.pumpAndSettle();
+
+    expect(key('start-address'), findsNothing);
+    final book = await t.runAsync(empty.book);
+    expect(book!.addresses, hasLength(1));
+    expect(book.shoppingAddress?.roadAddress, '부산 부산진구 중앙대로 672');
+  });
+
   testWidgets('주소 없는 새 가입(휴대폰 확인까지): 번호 확인 → 내 정보 → 주소 입력', (t) async {
     final secure = MemoryKeyValueStore();
     await secure.write('pmart.start.welcome', 'at=x');
