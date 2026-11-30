@@ -7,6 +7,11 @@ pmart:
     # 업무 검색 투영(ADR-0103 C1, 2026-11-30 — 사용자 "추천안으로 5·6단계 진행해줘"): order.order.v1 → 주문 검색 색인 order-search(pc3, es-init-search 가 만듦).
     # 상품 검색 계정과 따로인 투영 전용 계정(order-search* 읽기·쓰기만) — 비밀번호는 Vault config/search-service,lan 의 pmart.search.projection.elasticsearch.password.
     # 끄려면 enabled: false 로 바꾸고 재시작(상품 검색만 남는다). 소비는 아래 spring.cloud.stream 바인딩 orderSearchEvents-in-0.
+    # 상품 검색 ES First 3-1(2026-11-30, 사용자 "진행해줘"·임계값 "응"): 판매 가능은 sku-availability, 카테고리·필터 패널은 search-categories 를
+    # 읽는다(업무 API 대신). 끄면(false) product-content·product-service API 로 돌아간다. "N개 남음" 임계값은 product-content low-stock-threshold 와 같은 값
+    copies:
+      enabled: true
+    low-stock-threshold: 10
     projection:
       enabled: true
       order-alias: order-search
