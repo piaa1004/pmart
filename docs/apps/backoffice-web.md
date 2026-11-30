@@ -201,7 +201,7 @@ auth-service 의 운영자 로그인·비밀번호 변경·운영자 계정 API 
 - **주문 답(2026-11-30, rag-query 0.5.0 — 백엔드 요청 `backoffice/2026-11-30-request-rag-search-order-answers.md`, ADR-0103 E-1)**: 질문에 주문번호 8자리가 있으면 서버가 `exit: 'ORDER'`(근거 빈 배열)로 답한다. 범위는 서버가 토큰으로 정한다(화면은 거르지 않음).
   - 답 문장(`answer`, 서버가 정한 문장 — 모델 답 아님)을 "주문 답"으로, "참고용" 꼬리표 없이 보인다. `orders.status`: `READY` → 주문 카드(주문번호·`statusLabel`·`productSummary`·도착 예정·금액, 기준 시각 `asOf`) · `NO_MATCH` → 서버 문장 그대로 · `UNAVAILABLE`(또는 `orders` 없음) → 서버 문장 + "잠시 뒤 다시 질문해 주세요". "관련 문서를 찾지 못했습니다"로 보이지 않는다.
   - 주문 카드 → 주문 상세 링크는 범위 밖.
-  - 계약 0.5.0 이 백엔드 main 에 오기 전이라 `RagSearchPage.tsx` 에 요청서 필드로 타입을 적었다(`RagOrderItem`·`RagOrders`). 오면 `gen:api` 후 generated 타입으로 바꾼다.
+  - 타입은 generated `RagSearchResult`(계약 0.5.0, 백엔드 45954c045). `orders`·`asOf` 와 주문 항목의 orderId·status·statusLabel 밖 칸은 모두 null 일 수 있다 → 없으면 "-".
 
 ## 3. 기술 메모
 - 개발: Vite 프록시 `/api → http://localhost:8080` (CORS 없음, BR-04). 목은 MSW.

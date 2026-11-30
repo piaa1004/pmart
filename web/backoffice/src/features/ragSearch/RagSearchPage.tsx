@@ -15,25 +15,10 @@ import { text, when, won } from '../../shared/ops';
 
 const MAX_QUESTION = 500; // 계약 maxLength
 
+type Result = components['schemas']['RagSearchResult'];
 type Hit = components['schemas']['Hit'];
-// rag-query 0.5.0 주문 답(ADR-0103 E-1, 백엔드 요청 clients/backoffice/2026-11-30-request-rag-search-order-answers).
-// 계약 0.5.0 이 백엔드 main 에 오기 전이라 요청서 필드로 적었다 — 오면 generated 의 RagSearchResult 로 바꾸고 이 타입을 지운다.
-export type RagOrderItem = {
-  orderId: string;
-  orderNumber: string | null;
-  status: string;
-  statusLabel: string;
-  productSummary: string | null;
-  arrivalStart: string | null;
-  arrivalEnd: string | null;
-  totalAmount: number | null;
-  confirmedAt: string | null;
-};
-export type RagOrders = { status: 'READY' | 'NO_MATCH' | 'UNAVAILABLE'; items: RagOrderItem[]; asOf: string | null };
-type Result = Omit<components['schemas']['RagSearchResult'], 'exit'> & {
-  exit: components['schemas']['RagSearchResult']['exit'] | 'ORDER';
-  orders?: RagOrders | null;
-};
+// rag-query 0.5.0 주문 답(ADR-0103 E-1, 백엔드 요청 clients/backoffice/2026-11-30-request-rag-search-order-answers)
+type RagOrderItem = NonNullable<Result['orders']>['items'][number];
 
 function OrderCard({ item }: { readonly item: RagOrderItem }) {
   const arrival = item.arrivalStart || item.arrivalEnd ? `${when(item.arrivalStart)} ~ ${when(item.arrivalEnd)}` : m.none;
@@ -149,8 +134,7 @@ export function RagSearchPage() {
   const [question, setQuestion] = useState('');
   const [sent, setSent] = useState('');
   const ask = useCommand(({ q }: { q: string }, key) =>
-    // 0.5.0 계약 전: 응답을 주문 칸까지 있는 타입으로 본다(위 Result)
-    request('POST', api.ragQuery.POST('/rag-searches', { ...commandParams(key), body: { question: q } })) as Promise<Result>,
+    request('POST', api.ragQuery.POST('/rag-searches', { ...commandParams(key), body: { question: q } })),
   );
   const trimmed = question.trim();
   const canSend = trimmed.length > 0 && !ask.busy; // 진행 중·결과 불명이면 새로 보내지 않는다(같은 키 재확인만)

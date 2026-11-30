@@ -155,9 +155,9 @@
     }
   },
   "web": {
-    "backendCommit": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+    "backendCommit": "338cfbb2a3654de74b6fc77ccd3fcfa54fef8c8c",
     "backendContractsDirty": false,
-    "generatedAt": "2026-11-29T23:08:12.643Z",
+    "generatedAt": "2026-11-30T08:43:33.711Z",
     "generator": "openapi-typescript 7.13.0 (TS 5.9)",
     "services": [
       "_internal-dead-letters",

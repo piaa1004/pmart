@@ -20,7 +20,7 @@ const hit = (n: number, heading: string, documentType: 'POLICY' | 'FAQ') => ({
   score: 10 - n,
 });
 
-// rag-query 0.5.0 주문 답(계약 main 반영 전 — 백엔드 요청 2026-11-30-request-rag-search-order-answers).
+// rag-query 0.5.0 주문 답(백엔드 요청 2026-11-30-request-rag-search-order-answers).
 // 질문에 8자리 주문번호가 있으면 주문 답: 00000000 → 찾은 주문 없음, 99999999 → 조회 불가, 그 밖 → 주문 하나(지어낸 값).
 function orderAnswer(orderNo: string) {
   const base = { exit: 'ORDER', evidence: [], decision: {}, embeddingCalls: 0, millis: { total: 5 } };
