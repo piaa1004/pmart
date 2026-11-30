@@ -1,25 +1,12 @@
 {
   "dart": {
-    "backendCommit": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+    "backendCommit": "acc970cb2f7b5f8e39919bfe7c429fe1fcf7f15e",
     "backendContractsDirty": false,
-    "generatedAt": "2026-11-30T02:53:38.601450Z",
+    "generatedAt": "2026-11-30T08:23:40.322247Z",
     "generator": "openapi-generator-cli 7.26.0 (dart-dio, json_serializable)",
     "regenerated": [
-      "customer-service",
-      "cart-service",
-      "product-content-service",
-      "pricing-service",
       "search-service",
-      "storefront-service",
-      "delivery-serviceability-service",
-      "delivery-capacity-service",
-      "order-service",
-      "promotion-service",
-      "order-orchestration-service",
-      "payment-service",
-      "claim-service",
-      "review-service",
-      "customer-assistant-service"
+      "order-service"
     ],
     "serviceCommits": {
       "auth-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
@@ -29,11 +16,11 @@
       "product-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "product-content-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "pricing-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "search-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+      "search-service": "acc970cb2f7b5f8e39919bfe7c429fe1fcf7f15e",
       "storefront-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-serviceability-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-capacity-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "order-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+      "order-service": "acc970cb2f7b5f8e39919bfe7c429fe1fcf7f15e",
       "promotion-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "order-orchestration-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "payment-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
