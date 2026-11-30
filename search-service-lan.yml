@@ -4,6 +4,15 @@ pmart:
     username: pmart-search-service
     ssl-bundle: es-search
   search:
+    # 업무 검색 투영(ADR-0103 C1, 2026-11-30 — 사용자 "추천안으로 5·6단계 진행해줘"): order.order.v1 → 주문 검색 색인 order-search(pc3, es-init-search 가 만듦).
+    # 상품 검색 계정과 따로인 투영 전용 계정(order-search* 읽기·쓰기만) — 비밀번호는 Vault config/search-service,lan 의 pmart.search.projection.elasticsearch.password.
+    # 끄려면 enabled: false 로 바꾸고 재시작(상품 검색만 남는다). 소비는 아래 spring.cloud.stream 바인딩 orderSearchEvents-in-0.
+    projection:
+      enabled: true
+      order-alias: order-search
+      elasticsearch:
+        username: pmart-search-projection
+        ssl-bundle: es-search
     # 의미 검색(ADR-0088, 2026-11-25 — 사용자 "빨간 라면"). RAG 묶음 ollama(pc2 같은 PC). enabled 가 아니면 지금 검색 그대로.
     # 꼬리표는 천천히(사용자 "한번에 만드는 수를 줄여 천천히 채워") — 2분마다 4개, 고객 상담 챗봇과 CPU 를 나눈다
     semantic:
@@ -36,6 +45,16 @@ Query: "
     correction:
       few-results: 3
 spring:
+  cloud:
+    # 주문 검색 투영 소비(2026-11-30) — 기본 프로필의 approvalEvents 에 더한다(빠지면 켜도 소비하지 않는다).
+    function:
+      definition: approvalEvents;orderSearchEvents
+    stream:
+      bindings:
+        orderSearchEvents-in-0:
+          destination: order.order.v1
+          # 검색 전용 소비 그룹 — 처음 켤 때 남은 7일치부터 읽는다(earliest). 다시 만들 때는 이 그룹 위치만 처음으로
+          group: search-service-order-projection
   ssl:
     bundle:
       pem:
