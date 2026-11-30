@@ -45,6 +45,9 @@ Query: "
     correction:
       few-results: 3
 spring:
+  datasource: # 2026-11-30 D-1 — 비밀번호는 Vault config/search-service,lan 의 spring.datasource.password(공용 DB 비밀번호)
+    url: 'jdbc:postgresql://postgres-pc2:15432/search_service'
+    username: 'pmart'
   cloud:
     # 주문 검색 투영 소비(2026-11-30) — 기본 프로필의 approvalEvents 에 더한다(빠지면 켜도 소비하지 않는다).
     function:

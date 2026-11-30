@@ -1,4 +1,9 @@
 # search-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource: # 2026-11-30 D-1 — 백필 실행 기록
+    url: jdbc:postgresql://localhost:15432/search_service
+    username: pmart
+    password: pmart-local
 pmart:
   search:
     elasticsearch-url: http://localhost:9200
