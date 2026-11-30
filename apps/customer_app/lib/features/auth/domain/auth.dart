@@ -269,10 +269,14 @@ final class SocialCredential {
     this.accountLabel,
     this.profileImageUrl,
     this.accessToken,
+    this.silent = false,
   });
 
   final String token;
   final String? accountLabel;
+
+  /// 창 없이 지난번 계정으로 받았다(고객이 고르지 않음) — 서버가 다른 계정이라 하면 창을 띄워 다시 고르게 한다.
+  final bool silent;
 
   /// 구글 탈퇴 재인증 때만 — 서버가 구글 연결을 끊는 데 쓰는 OAuth 접근 토큰(customer 0.18.0 BR-105). 로그 금지.
   final String? accessToken;

@@ -288,6 +288,7 @@ final class _WithPhoto implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
+    bool silentFirst = false,
   }) async =>
       SocialCredential('token-${provider.name}', profileImageUrl: photo);
 

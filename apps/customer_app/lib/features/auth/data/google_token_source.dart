@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../domain/auth.dart';
 import 'auth_repository.dart';
+import 'google_quiet_reauth.dart';
 
 /// Google 서버(웹) 클라이언트 ID. Android Google Sign-In 은 이 값을 줘야 ID 토큰을 주고, 토큰의 `aud` 가 이 값이다.
 /// 비밀값이 아니다(백엔드 handoff 2026-10-30 고객 Google 로그인 §2, ADR-0019). client secret 은 앱에 두지 않는다.
@@ -39,9 +40,13 @@ final class GoogleSocialTokenSource implements SocialTokenSource {
   GoogleSocialTokenSource({
     GoogleSignIn? signIn,
     this.serverClientId = googleServerClientId,
-  }) : _signIn = signIn ?? GoogleSignIn.instance;
+    GoogleQuietReauth quietReauth = androidGoogleQuietReauth,
+  }) : _signIn = signIn ?? GoogleSignIn.instance,
+       // ignore: prefer_initializing_formals — 이름 있는 인자를 비공개 필드로
+       _quietReauth = quietReauth;
 
   final GoogleSignIn _signIn;
+  final GoogleQuietReauth _quietReauth;
   final String serverClientId;
   Future<void>? _initialized;
 
@@ -49,6 +54,7 @@ final class GoogleSocialTokenSource implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
+    bool silentFirst = false,
   }) async {
     // 서버는 Google 만 지원한다(ADR-0019). 화면도 Google 버튼만 보인다.
     if (provider != SocialProvider.google) throw const SocialProviderDown();
@@ -56,6 +62,28 @@ final class GoogleSocialTokenSource implements SocialTokenSource {
       await (_initialized ??= _signIn.initialize(
         serverClientId: serverClientId,
       ));
+      // 탈퇴 재인증(구글만): 먼저 창 없이 이 앱에 연결된 계정으로(사용자 2026-12-01). 못 받으면 계정 선택 창 한 번.
+      // google_sign_in 의 attemptLightweightAuthentication 은 실패하면 스스로 계정 시트를 띄워 창이 2번 떴다 —
+      // 자동 선택 한 단계만 부른다([androidGoogleQuietReauth]). 고객이 시트를 닫으면 canceled → 여기서 멈춘다.
+      if (silentFirst) {
+        GoogleQuietCredential? quiet;
+        try {
+          quiet = await _quietReauth(serverClientId);
+        } on GoogleSignInException catch (e) {
+          if (e.code == GoogleSignInExceptionCode.canceled) return null;
+          quiet = null;
+        } on Object {
+          quiet = null;
+        }
+        if (quiet != null) {
+          return SocialCredential(
+            quiet.idToken,
+            accountLabel: quiet.email,
+            accessToken: withdrawal ? quiet.accessToken : null,
+            silent: true,
+          );
+        }
+      }
       final account = await _signIn.authenticate();
       if (googleServerAuthCodeTest && !kReleaseMode) {
         await _probeServerAuthCode(account);

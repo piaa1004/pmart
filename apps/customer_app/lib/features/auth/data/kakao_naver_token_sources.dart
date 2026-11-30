@@ -51,6 +51,7 @@ final class KakaoSocialTokenSource implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
+    bool silentFirst = false,
   }) async {
     if (provider != SocialProvider.kakao) throw const SocialProviderDown();
     try {
@@ -184,6 +185,7 @@ final class NaverSocialTokenSource implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
+    bool silentFirst = false,
   }) async {
     if (provider != SocialProvider.naver) throw const SocialProviderDown();
     if (clientId.isEmpty) throw const SocialProviderMisconfigured();
@@ -260,7 +262,10 @@ final class RoutingSocialTokenSource implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
-  }) => _of(provider).obtain(provider, withdrawal: withdrawal);
+    bool silentFirst = false,
+  }) =>
+      _of(provider)
+          .obtain(provider, withdrawal: withdrawal, silentFirst: silentFirst);
 
   @override
   Future<SocialCredential?> obtainSilently(SocialProvider provider) =>
