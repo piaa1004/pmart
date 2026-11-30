@@ -1,8 +1,44 @@
 # rag-query-service lan 프로필 — PC 2(embedding-service 옆). ES 는 es-search(PC 3). ADR-0029·0099
 pmart:
+  elasticsearch: # 검색 ES 인증(2026-11-30 보안 준비안 — 비밀번호는 Vault config/<앱>,lan 의 pmart.elasticsearch.password)
+    username: pmart-rag-query
+    ssl-bundle: es-search
   rag-query:
-    elasticsearch-url: http://es-search:9200
+    elasticsearch-url: https://es-search:9200
     embedding-url: http://embedding-service:8516
     generation:
       enabled: true # 2026-11-29 직원 범위만 답 생성(코드가 고객은 부르지 않음, ADR-0099)
       ollama-base-url: http://ollama:11434
+spring:
+  ssl:
+    bundle:
+      pem:
+        es-search: # 검색 ES HTTPS 신뢰 — LAN 루트 CA(공개값). ES 접속에만 쓴다(보안 준비안, 2026-11-30)
+          truststore:
+            certificate: |
+              -----BEGIN CERTIFICATE-----
+              MIIEbjCCAtagAwIBAgIUTYt7okZ8mTcxWRf8ATEpxwtztOUwDQYJKoZIhvcNAQEL
+              BQAwPTEWMBQGA1UECgwNUE1hcnQgTEFOIERldjEjMCEGA1UEAwwaUE1hcnQgTEFO
+              IERldiBSb290IENBIDIwMjYwHhcNMjYxMTEyMDkzMjQyWhcNMzYxMTA5MDkzMjQy
+              WjA9MRYwFAYDVQQKDA1QTWFydCBMQU4gRGV2MSMwIQYDVQQDDBpQTWFydCBMQU4g
+              RGV2IFJvb3QgQ0EgMjAyNjCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+              ALUwRr9C06O1yBXIrw8VJs6g/KkNNS2anBw0zt0ZoZYqMuwZ69yUHMjTMgojiQzD
+              2CEB6k8/gWw90nTBPtQxLaqidEDKgmmSts264US2LnBoSyMFyoDcJ/qL9Dg48AK6
+              qjoZIHjvknpGBAZwqb+vasIIDzfRdygSZGYn2GZ+sDv/iX4in8h2QbLtcYFCwI1Y
+              ZM0xcuH6T7DCtEE5mLeaKx8GAd3ltan5sas18G6t5rE9zZnuWz5B8YyeeG4MGDu3
+              sRyIhchqyPqSXcj6Q0yopQFirfctYziTGdiAjRFiMBOFi+oOatplWdadFGeDmi6b
+              2PeGSgp4frMLCA6QrNbYUyzfi2NfQhPJwxIhJCqfgsaUajPSPHRznPwmJe+DKZsE
+              fSggb2/qtXO4UhOuAfWhRZ4x3x+T96sktuOLvO8wRv1LTBARLK8iha9pFVlVbDx7
+              gjesUdeIrWQetVQuRVJNVLcIWC4g1rEQkdgY58B61qw1zfTb6Z82zl4hZnhUBCFf
+              8wIDAQABo2YwZDAfBgNVHSMEGDAWgBTBt9iMiqdDMeZnUABza3mDSCubaTASBgNV
+              HRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUwbfYjIqn
+              QzHmZ1AAc2t5g0grm2kwDQYJKoZIhvcNAQELBQADggGBAHbye+YCRvBoCM/5Kgxw
+              XNBGMwaedpgjdVKeoL2e+PJ3KSMX23QRz5jerOU365BY/WuKTXgejEa/Zas+S4zU
+              bJPSM55AMFTubQrGxyoQzDnCsamiP07EOzd95b3RbeyLMe05MTjpDuUBCULDnwPu
+              pxu22ZP8Hw74zgNbsQ5ClEl8vexanNbGWX4z9AZGyUwvZXlPvNgLhm/utcelreMK
+              qCFz4IFXdmBL09LiVCMlWoeBDD6NrTGjswVuEolk7GWxnM7um2pltqCD3ATa3dcm
+              flWL+zJeD/rBNwEpUGNM4u/vphThqq80OmMj/SRxM5HAmGASaU5Mt8LKhUBaA29W
+              r7wtXIpsdCCEZfSVlzJaiTukUS38PV2TwqCFzxopYrmf8ULmU7eWZFXErpKYQ6Ms
+              cE5TgXmvLY41HPkJDK9F0ZvcWQNOJqpLKvrKjf+jfz9qpNwmYrju5QUCKquEnfHm
+              zLoVClVLqplri2DWRXynHWygNlZAMWE0brv3VVRbY55KOA==
+              -----END CERTIFICATE-----
