@@ -11,9 +11,10 @@ pmart:
     copies:
       enabled: true # 판매 가능 sku-availability·카테고리 search-categories(업무 API 없음)
     low-stock-threshold: 10 # product-content low-stock-threshold 와 같은 값(사용자 "응")
-    judge: # 상품 충분성 판정(ADR-0104 3-3) — 2026-11-30 측정용 임시값(min-ratio 0.0 = 1위만 보고 키워드 결과를 받음, 비율별 판정은 헤더 숫자로 계산). 실제 값은 측정표 뒤 사용자 결정
+    judge: # 상품 충분성 판정(ADR-0104 3-3) — 2026-11-30 측정(docs/rag/verification/2026-11-30/product-search-eval/judge-measure.md: 0.4~1.0 같음) 뒤 사용자 "응 진행해줘" → 추천 0.6
       top-k: 5
-      min-ratio: 0.0
+      min-ratio: 0.6
+    availability-max-delay: PT2M # 판매 가능 최신성(지시서 §7.4) — 센터 확인 신호가 2분 넘게 없으면 STALE·모두 UNKNOWN(사용자 "너가 말한대로")
     correction:
       few-results: 3
     nutrition: # search-service.yml 과 같은 값(식품 표시기준 강조표시)
