@@ -79,9 +79,6 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
   /// 구글 탈퇴 재인증 때 받은 접근 토큰(BR-105) — 같은 탈퇴 재전송에 같이 쓴다. 로그 금지.
   String? _accessToken;
 
-  /// [_token] 을 창 없이 지난번 계정으로 받았다(고객이 고르지 않음).
-  bool _silent = false;
-
   Future<Withdrawal?> _reauthAndSend(
     Future<Withdrawal> Function(
       SocialProvider provider,
@@ -101,45 +98,28 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
       _error = null;
     });
     try {
-      // 구글은 먼저 창 없이 지난번 계정으로(사용자 2026-12-01). 그 계정이 가입한 계정이 아니면(403) 계정 선택 창으로 한 번 더.
-      for (var pick = false; ; pick = true) {
-        if (_token == null) {
-          final credential = await ref
-              .read(socialTokenSourceProvider)
-              // 네이버는 서버가 교환 뒤 앱 연결을 끊는다(auth 0.11.0, BR-74).
-              .obtain(provider, withdrawal: true, silentFirst: !pick);
-          _token = credential?.token;
-          // 구글은 접근 토큰도 — 서버가 연결을 끊는다(BR-105). 없으면 없이.
-          _accessToken = credential?.accessToken;
-          _silent = credential?.silent ?? false;
-        }
-        final token = _token;
-        if (token == null) return null; // 로그인 화면을 닫음
-        final key = _key ??= IdempotencyKey.generate();
-        try {
-          Withdrawal w;
-          try {
-            w = await send(provider, token, key);
-          } on UnknownResultFailure {
-            w = await send(provider, token, key);
-          }
-          _key = null;
-          _token = null;
-          _accessToken = null;
-          return w;
-        } on ProblemFailure catch (f) {
-          if (!_silent ||
-              f.problem.code !=
-                  WithdrawalProblemCode.reauthenticationMismatch) {
-            rethrow;
-          }
-          // 서버가 답했다(다른 계정) — 고객이 고르게 새 키·새 토큰으로.
-          _key = null;
-          _token = null;
-          _accessToken = null;
-          _silent = false;
-        }
+      if (_token == null) {
+        final credential = await ref
+            .read(socialTokenSourceProvider)
+            // 네이버는 서버가 교환 뒤 앱 연결을 끊는다(auth 0.11.0, BR-74).
+            .obtain(provider, withdrawal: true);
+        _token = credential?.token;
+        // 구글은 접근 토큰도 — 서버가 연결을 끊는다(BR-105). 없으면 없이.
+        _accessToken = credential?.accessToken;
       }
+      final token = _token;
+      if (token == null) return null; // 로그인 화면을 닫음
+      final key = _key ??= IdempotencyKey.generate();
+      Withdrawal w;
+      try {
+        w = await send(provider, token, key);
+      } on UnknownResultFailure {
+        w = await send(provider, token, key);
+      }
+      _key = null;
+      _token = null;
+      _accessToken = null;
+      return w;
     } on SocialProviderDown {
       _error = l10n.wdReauthFailed;
     } on SocialProviderMisconfigured {

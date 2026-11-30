@@ -134,70 +134,6 @@ void main() {
     expect(repo.accessTokens.single, 'access-google');
   });
 
-  group('구글 재인증은 창 없이 먼저(사용자 2026-12-01)', () {
-    testWidgets('창 없이 받은 토큰으로 바로 탈퇴 — 계정 선택 창 없음', (t) async {
-      final source = _GoogleSilent();
-      final (:repo, profile: _) = await open(
-        t,
-        source: source,
-        loginKey: 'login-google',
-      );
-      await t.tap(key('wd-agree'));
-      await t.pump();
-      await t.tap(key('wd-submit'));
-      await t.pumpAndSettle();
-      // 로그인 1번(창) + 탈퇴 재인증 1번(창 없이 먼저).
-      expect(source.calls, [(silentFirst: false), (silentFirst: true)]);
-      expect(repo.requestKeys, hasLength(1));
-      expect(member(t), isFalse);
-    });
-
-    testWidgets('창 없이 고른 계정이 다른 계정이면(403) 계정 선택 창으로 한 번 더, 새 키로', (t) async {
-      final source = _GoogleSilent();
-      final repo = MockWithdrawalRepository(latency: Duration.zero)
-        ..failNext = const ProblemFailure(
-          Problem(
-            status: 403,
-            code: WithdrawalProblemCode.reauthenticationMismatch,
-          ),
-        );
-      await open(t, repo: repo, source: source, loginKey: 'login-google');
-      await t.tap(key('wd-agree'));
-      await t.pump();
-      await t.tap(key('wd-submit'));
-      await t.pumpAndSettle();
-      expect(source.calls.skip(1), [(silentFirst: true), (silentFirst: false)]);
-      expect(repo.requestKeys, hasLength(2));
-      expect(repo.requestKeys.toSet(), hasLength(2));
-      expect(key('wd-error'), findsNothing);
-      expect(member(t), isFalse);
-    });
-
-    testWidgets('고객이 고른 계정도 다르면(403) 안내하고 멈춘다', (t) async {
-      const mismatch = ProblemFailure(
-        Problem(
-          status: 403,
-          code: WithdrawalProblemCode.reauthenticationMismatch,
-        ),
-      );
-      final repo = MockWithdrawalRepository(latency: Duration.zero)
-        ..failNext = mismatch;
-      // 계정 선택 창에서 고른 계정도 다르다 — 그 뒤 접수도 403.
-      final source = _GoogleSilent(onPick: () => repo.failNext = mismatch);
-      await open(t, repo: repo, source: source, loginKey: 'login-google');
-      await t.tap(key('wd-agree'));
-      await t.pump();
-      await t.tap(key('wd-submit'));
-      await t.pumpAndSettle();
-      expect(repo.requestKeys, hasLength(2));
-      expect(
-        t.widget<Text>(key('wd-error')).data,
-        '이 계정에 연결된 Google 계정으로 다시 로그인해 주세요',
-      );
-      expect(member(t), isTrue);
-    });
-  });
-
   group('제공자 연결 끊기(백엔드 요청 2026-11-21 — 동의는 처음 가입 때만)', () {
     testWidgets('탈퇴가 받아들여지면 로그인 제공자에 연결 끊기를 부른다', (t) async {
       final source = MockSocialTokenSource();
@@ -414,7 +350,6 @@ final class _CancelAfterFirst implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
-    bool silentFirst = false,
   }) async => _calls++ == 0 ? SocialCredential('token-${provider.name}') : null;
 
   @override
@@ -429,39 +364,6 @@ final class _CancelAfterFirst implements SocialTokenSource {
   }
 }
 
-/// 구글: [SocialTokenSource.obtain] 의 silentFirst 를 적고, 그러면 창 없이 받은 토큰을 준다.
-/// 로그인(첫 호출) 뒤 창으로 고를 때마다 [onPick].
-final class _GoogleSilent implements SocialTokenSource {
-  _GoogleSilent({this.onPick});
-
-  final void Function()? onPick;
-  final calls = <({bool silentFirst})>[];
-
-  @override
-  Future<void> abandonSignup(SocialProvider provider) async {}
-
-  @override
-  Future<SocialCredential?> obtain(
-    SocialProvider provider, {
-    bool withdrawal = false,
-    bool silentFirst = false,
-  }) async {
-    if (!silentFirst && calls.isNotEmpty) onPick?.call();
-    calls.add((silentFirst: silentFirst));
-    return SocialCredential(
-      'token-${provider.name}-${calls.length}',
-      silent: silentFirst,
-    );
-  }
-
-  @override
-  Future<SocialCredential?> obtainSilently(SocialProvider provider) async =>
-      null;
-
-  @override
-  Future<void> forget(SocialProvider provider, {bool revoke = false}) async {}
-}
-
 /// 구글: 탈퇴 재인증이면 접근 토큰도 준다.
 final class _GoogleWithAccess implements SocialTokenSource {
   @override
@@ -471,7 +373,6 @@ final class _GoogleWithAccess implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
-    bool silentFirst = false,
   }) async => SocialCredential(
     'token-${provider.name}',
     accessToken: withdrawal ? 'access-${provider.name}' : null,

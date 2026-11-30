@@ -27,7 +27,6 @@ final class MockSocialTokenSource implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
-    bool silentFirst = false,
   }) async {
     if (down.contains(provider)) throw const SocialProviderDown();
     if (cancelled.contains(provider)) return null;

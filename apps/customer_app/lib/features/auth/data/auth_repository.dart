@@ -12,12 +12,9 @@ import '../domain/auth.dart';
 abstract interface class SocialTokenSource {
   /// 제공자 장애면 [SocialProviderDown] 을 던진다.
   /// [withdrawal] = 회원 탈퇴·철회 재인증(auth 0.11.0 BR-74) — 네이버는 서버가 교환 뒤 앱 연결을 끊는다.
-  /// [silentFirst] = 창 없이 지난번 계정으로 먼저 받아 보고, 안 되면 평소 로그인 창(구글만 — 사용자 2026-12-01
-  /// "탈퇴 때 카카오처럼 계정 선택 창 없이"). 창 없이 받았으면 [SocialCredential.silent].
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
-    bool silentFirst = false,
   });
 
   /// 조용한 재로그인(화면 없이). 세션이 끝났을 때 먼저 시도한다(백엔드 요청 2026-11-02 세션 만료 §3-2).

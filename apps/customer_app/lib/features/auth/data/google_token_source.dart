@@ -49,7 +49,6 @@ final class GoogleSocialTokenSource implements SocialTokenSource {
   Future<SocialCredential?> obtain(
     SocialProvider provider, {
     bool withdrawal = false,
-    bool silentFirst = false,
   }) async {
     // 서버는 Google 만 지원한다(ADR-0019). 화면도 Google 버튼만 보인다.
     if (provider != SocialProvider.google) throw const SocialProviderDown();
@@ -57,19 +56,8 @@ final class GoogleSocialTokenSource implements SocialTokenSource {
       await (_initialized ??= _signIn.initialize(
         serverClientId: serverClientId,
       ));
-      // 먼저 창 없이 지난번 계정으로(탈퇴 재인증 — 사용자 2026-12-01). 안 되면 계정 선택 창.
-      GoogleSignInAccount? quiet;
-      if (silentFirst) {
-        try {
-          quiet = await _signIn.attemptLightweightAuthentication();
-        } on Object {
-          quiet = null;
-        }
-        if (quiet?.authentication.idToken?.isEmpty ?? true) quiet = null;
-      }
-      final silent = quiet != null;
-      final account = quiet ?? await _signIn.authenticate();
-      if (!silent && googleServerAuthCodeTest && !kReleaseMode) {
+      final account = await _signIn.authenticate();
+      if (googleServerAuthCodeTest && !kReleaseMode) {
         await _probeServerAuthCode(account);
       }
       final idToken = account.authentication.idToken;
@@ -94,7 +82,6 @@ final class GoogleSocialTokenSource implements SocialTokenSource {
         idToken,
         accountLabel: account.email,
         accessToken: accessToken,
-        silent: silent,
       );
     } on GoogleSignInException catch (e) {
       return googleSignInFailure(e.code);
