@@ -1,11 +1,11 @@
 {
   "dart": {
-    "backendCommit": "2a331d7f3a15cc841f217e4fe11e3af04f3af269",
+    "backendCommit": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
     "backendContractsDirty": false,
-    "generatedAt": "2026-11-30T21:26:33.086853Z",
+    "generatedAt": "2026-11-30T22:20:45.099294Z",
     "generator": "openapi-generator-cli 7.26.0 (dart-dio, json_serializable)",
     "regenerated": [
-      "rag-query-service"
+      "mfc-inventory-service"
     ],
     "serviceCommits": {
       "auth-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
@@ -13,9 +13,9 @@
       "customer-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "cart-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "product-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "product-content-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+      "product-content-service": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
       "pricing-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "search-service": "acc970cb2f7b5f8e39919bfe7c429fe1fcf7f15e",
+      "search-service": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
       "storefront-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-serviceability-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-capacity-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
@@ -27,7 +27,7 @@
       "review-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "case-service": "534134cd971c29f2f50133357f84f2cd244951f3",
       "customer-assistant-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "rag-query-service": "2a331d7f3a15cc841f217e4fe11e3af04f3af269",
+      "rag-query-service": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
       "notification-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-tracking-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-dispatch-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
@@ -39,7 +39,7 @@
       "mfc-capacity-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "mfc-inbound-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "mfc-quality-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "mfc-inventory-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+      "mfc-inventory-service": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
       "cdc-outbound-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "transport-execution-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82"
     },
@@ -158,9 +158,9 @@
     }
   },
   "web": {
-    "backendCommit": "640878a6ca689821ebda52cf820ef2a9169326f4",
+    "backendCommit": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
     "backendContractsDirty": false,
-    "generatedAt": "2026-11-30T22:06:20.065Z",
+    "generatedAt": "2026-11-30T22:13:06.381Z",
     "generator": "openapi-typescript 7.13.0 (TS 5.9)",
     "services": [
       "_internal-dead-letters",
