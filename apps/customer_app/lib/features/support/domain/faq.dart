@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// 자주 묻는 질문(customer-assistant 0.2.0 `GET /customer-assistant/faqs`). 고객 AI 상담과 같은 원문이다.
+/// 자주 묻는 질문(rag-query 0.8.0 `GET /rag-faqs` — 옛 customer-assistant 와 같은 모양). 고객 AI 상담과 같은 원문이다.
 /// 회원 고객만(비회원 403). 답([answer])은 마크다운이다.
 @immutable
 class Faq {
@@ -13,7 +13,7 @@ class Faq {
     this.myFeedback,
   });
 
-  /// 내가 남긴 답 의견(customer-assistant 0.4.0 BR-91): true 도움이 되었어요 · false 수정이 필요해요 · null 안 남김/모름.
+  /// 내가 남긴 답 의견(BR-91, 새 RAG BR-115 ④):true 도움이 되었어요 · false 수정이 필요해요 · null 안 남김/모름.
   final bool? myFeedback;
 
   final String faqId;

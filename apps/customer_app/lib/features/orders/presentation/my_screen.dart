@@ -339,7 +339,7 @@ class MyScreen extends ConsumerWidget {
               icon: PmartLineIcons.headset,
               onTap: () => context.push('/support'),
             ),
-            // 자주 묻는 질문은 꺼 둠(faqEnabledProvider — 옛 customer-assistant 중지, 2026-11-30)
+            // 자주 묻는 질문(faqEnabledProvider — 새 RAG /rag-faqs, 2026-12-01)
             if (ref.watch(faqEnabledProvider))
               row(
                 l10n.faqTitle,

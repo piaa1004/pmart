@@ -531,7 +531,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'chat',
             builder: (_, _) => const ChatScreen(),
           ),
-          // 자주 묻는 질문(customer-assistant 0.2.0). 검색어·분류는 쿼리로.
+          // 자주 묻는 질문(새 RAG rag-query `/rag-faqs`, 2026-12-01). 검색어·분류는 쿼리로.
           _slide(
             parentNavigatorKey: rootNavigatorKey,
             path: 'faqs',

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart' show Dio, DioExceptionType;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -14,7 +16,7 @@ import 'package:customer_app/shared/providers.dart' show sourceSystem;
 
 import 'support/app_harness.dart';
 
-/// 자주 묻는 질문(customer-assistant 0.2.0, 백엔드 알림 2026-11-18 gap-a §8). 목 모드.
+/// 자주 묻는 질문(2026-12-01 부터 새 RAG rag-query 0.8.0 `/rag-faqs` — 옛 customer-assistant 와 같은 응답). 목 모드.
 void main() {
   setUpAll(initPmartFormatting);
 
@@ -281,7 +283,7 @@ void main() {
     expect(faqs.queries, isEmpty);
   });
 
-  test('API: GET /customer-assistant/faqs?q=&category=', () async {
+  test('API: GET /rag-faqs?q=&category=(새 RAG, BR-115)', () async {
     final adapter = FakeAdapter(
       (_, _) async => const FakeReply(
         200,
@@ -311,9 +313,56 @@ void main() {
     );
     final list = await ApiFaqRepository(dio).list(q: '취소', category: 'CANCEL');
     final sent = adapter.requests.single;
-    expect(sent.path, endsWith('/customer-assistant/faqs'));
+    expect(sent.uri.path, '/api/v1/rag-faqs');
     expect(sent.uri.queryParameters, {'q': '취소', 'category': 'CANCEL'});
     expect(list.items.single.answer, '**A**');
     expect(list.categories.single.count, 1);
   });
+
+  test(
+    'API: GET /rag-faqs/{faqId} · POST /rag-faqs/{faqId}/feedback',
+    () async {
+      final adapter = FakeAdapter(
+        (o, _) async => o.method == 'GET'
+            ? const FakeReply(
+                200,
+                body: {
+                  'faqId': 'cancel-0123456789',
+                  'category': 'cancel',
+                  'categoryTitle': '주문 취소',
+                  'question': 'Q',
+                  'answer': 'A',
+                  'myFeedback': null,
+                },
+              )
+            : const FakeReply(
+                200,
+                body: {'faqId': 'cancel-0123456789', 'helpful': false},
+              ),
+      );
+      final Dio dio = createPmartDio(
+        baseUrl: 'http://test.invalid/api/v1',
+        sourceSystem: sourceSystem,
+        tokens: TokenStore(MemoryKeyValueStore()),
+        refresher: (_) async => null,
+        adapter: adapter,
+        delay: (_) async {},
+      );
+      final repo = ApiFaqRepository(dio);
+      final faq = await repo.get('cancel-0123456789');
+      expect(faq.myFeedback, isNull);
+      final key = IdempotencyKey('k-faq-1');
+      final helpful = await repo.sendFeedback(
+        'cancel-0123456789',
+        helpful: false,
+        key: key,
+      );
+      expect(helpful, isFalse);
+      final [get, post] = adapter.requests;
+      expect(get.uri.path, '/api/v1/rag-faqs/cancel-0123456789');
+      expect(post.uri.path, '/api/v1/rag-faqs/cancel-0123456789/feedback');
+      expect(jsonDecode(post.data as String), {'helpful': false});
+      expect(post.headers['Idempotency-Key'], 'k-faq-1');
+    },
+  );
 }
