@@ -93,10 +93,7 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
       setState(() => _error = l10n.wdNoProvider);
       return null;
     }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _error = null);
     try {
       if (_token == null) {
         final credential = await ref
@@ -145,12 +142,27 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
       // 결과를 모른다(연결·시간 초과·5xx) — 접수됐다고도 안 됐다고도 하지 않는다. 같은 키로 다시 누를 수 있다.
       _error = l10n.wdTryLater;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // 오류 문구를 보인다. 단추 막기([_busy])는 부른 쪽이 흐름 끝까지 쥔다.
+      if (mounted) setState(() {});
     }
     return null;
   }
 
-  Future<void> _request() async {
+  /// 단추를 누른 순간부터 흐름이 끝날 때까지(주소 읽기 → 재인증 → 접수 → 연결 끊기 → 로그인 정보 지우기) 단추를 막는다 —
+  /// 전에는 재인증 앞뒤로 풀려 있어 탈퇴가 끝나기 전에 다시 눌러 계정 선택 창이 또 떴다(사용자 2026-12-01).
+  Future<void> _locked(Future<void> Function() run) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await run();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _request() => _locked(_requestUnlocked);
+
+  Future<void> _requestUnlocked() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -199,7 +211,10 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
     _refresh();
   }
 
-  Future<void> _revoke(Withdrawal current) async {
+  Future<void> _revoke(Withdrawal current) =>
+      _locked(() => _revokeUnlocked(current));
+
+  Future<void> _revokeUnlocked(Withdrawal current) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final w = await _reauthAndSend(

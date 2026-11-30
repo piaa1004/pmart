@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,6 +146,31 @@ void main() {
     await open(t);
     expect(find.textContaining('Google 계정과 PMart'), findsNothing);
     expect(find.text('• 다시 가입하면 새 계정으로 시작해요'), findsOneWidget);
+  });
+
+  testWidgets('탈퇴가 끝날 때까지 단추가 막혀 다시 눌러도 재인증 창을 또 띄우지 않는다(사용자 2026-12-01)', (
+    t,
+  ) async {
+    final source = _SlowForget();
+    await open(t, source: source);
+    await t.tap(key('wd-agree'));
+    await t.pump();
+    await t.tap(key('wd-submit'));
+    for (var i = 0; i < 50 && !source.forgetStarted; i++) {
+      await t.pump(const Duration(milliseconds: 10));
+    }
+    // 서버는 받아들였고 제공자 연결 끊기를 기다리는 중 — 아직 탈퇴 화면.
+    expect(source.forgetStarted, isTrue);
+    expect(key('wd-submit'), findsOneWidget);
+    expect(submitEnabled(t), isFalse);
+    await t.tap(key('wd-submit'), warnIfMissed: false);
+    await t.pump();
+    expect(source.obtains, 2); // 로그인 1 + 탈퇴 재인증 1
+
+    source.revoking.complete();
+    await t.pumpAndSettle();
+    expect(member(t), isFalse);
+    expect(source.obtains, 2);
   });
 
   group('제공자 연결 끊기(백엔드 요청 2026-11-21 — 동의는 처음 가입 때만)', () {
@@ -373,6 +400,36 @@ final class _CancelAfterFirst implements SocialTokenSource {
   @override
   Future<void> forget(SocialProvider provider, {bool revoke = false}) async {
     if (revoke) revoked = true;
+  }
+}
+
+/// 연결 끊기(탈퇴 뒤 revoke)가 [revoking] 이 끝날 때까지 걸리는 제공자. 재인증 횟수를 센다.
+final class _SlowForget implements SocialTokenSource {
+  final revoking = Completer<void>();
+  int obtains = 0;
+  bool forgetStarted = false;
+
+  @override
+  Future<void> abandonSignup(SocialProvider provider) async {}
+
+  @override
+  Future<SocialCredential?> obtain(
+    SocialProvider provider, {
+    bool withdrawal = false,
+  }) async {
+    obtains++;
+    return SocialCredential('token-${provider.name}-$obtains');
+  }
+
+  @override
+  Future<SocialCredential?> obtainSilently(SocialProvider provider) async =>
+      null;
+
+  @override
+  Future<void> forget(SocialProvider provider, {bool revoke = false}) async {
+    if (!revoke) return;
+    forgetStarted = true;
+    await revoking.future;
   }
 }
 
