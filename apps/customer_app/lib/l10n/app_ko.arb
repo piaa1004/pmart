@@ -2006,7 +2006,27 @@
   "chatTopicGeneral": "일반 문의",
   "chatTopicOrder": "주문 건에 대한 문의",
   "chatChooseTopicHint": "먼저 상담 종류를 골라 주세요",
-  "chatOrderAskGuide": "궁금한 주문의 주문번호나 상품 이름을 함께 적어 주세요. 예: \"라면 주문 언제 와요?\"",
+  "chatPickOrderPrompt": "최근 주문이에요. 어떤 주문에 대해 문의하시나요?",
+  "chatRecentOrdersFailed": "최근 주문을 불러오지 못했어요",
+  "chatNoRecentOrdersAsk": "최근 2일 내 주문이 확인되지 않습니다. 어떤 문의 사항이 있으신가요?",
+  "chatOrderPick": "{date} · {status}",
+  "@chatOrderPick": {
+    "placeholders": {
+      "date": { "type": "String" },
+      "status": { "type": "String" }
+    }
+  },
+  "chatOrderTopicBar": "{when} 주문에 대해 묻고 있어요",
+  "@chatOrderTopicBar": {
+    "placeholders": {
+      "when": { "type": "String" }
+    }
+  },
+  "chatTopicChange": "종류 바꾸기",
+  "chatOrderPickedPrompt": "이 주문에 대해 궁금한 점을 아래에 적어 주세요. 주문 취소·반품 신청은 주문 상세에서 할 수 있어요.",
+  "chatOrderDetail": "주문 상세 보기",
+  "chatOrderItems": "상품 {count}개",
+  "@chatOrderItems": {"placeholders": {"count": {"type": "int"}}},
   "inqPickOrder": "주문 고르기 (선택)",
   "inqPickOrderTitle": "어떤 주문에 대한 문의인가요?",
   "inqPickOrderEmpty": "주문 내역이 없어요",

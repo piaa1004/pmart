@@ -1,8 +1,8 @@
 {
   "dart": {
-    "backendCommit": "02b12441a2cdf870e946b3b183579596e629e98c",
+    "backendCommit": "2a331d7f3a15cc841f217e4fe11e3af04f3af269",
     "backendContractsDirty": false,
-    "generatedAt": "2026-11-30T20:53:19.266888Z",
+    "generatedAt": "2026-11-30T21:26:33.086853Z",
     "generator": "openapi-generator-cli 7.26.0 (dart-dio, json_serializable)",
     "regenerated": [
       "rag-query-service"
@@ -27,7 +27,7 @@
       "review-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "case-service": "534134cd971c29f2f50133357f84f2cd244951f3",
       "customer-assistant-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "rag-query-service": "02b12441a2cdf870e946b3b183579596e629e98c",
+      "rag-query-service": "2a331d7f3a15cc841f217e4fe11e3af04f3af269",
       "notification-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-tracking-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-dispatch-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// 고객센터 AI 상담 — 새 RAG(rag-query-service 0.5.0 `POST /rag-searches`, 회원 고객 토큰).
+/// 고객센터 AI 상담 — 새 RAG(rag-query-service `POST /rag-searches`, 회원 고객 토큰. 0.10.0 부터 고른 주문 `orderId`).
 /// 백엔드 요청 2026-11-30 customer-rag-migration(사용자 "고객앱도 새 RAG 로"). 옛 customer-assistant 는 2026-11-29 중지.
 /// 질문 하나씩 답한다(대화 이력 없음 — 앞 질문을 기억하지 않는다). AI 상담은 취소·환불을 실행하지 않는다.
 /// - 문서 질문: 답 문장 없이(고객은 answer=null) 근거 안내 문서(최대 3)를 보인다.
@@ -107,20 +107,62 @@ class ChatAnswer {
   final List<ChatOrder> orders;
 }
 
-/// 상담 종류(레퍼런스 "채팅 상담 선택 — 일반 문의 / 주문 건에 대한 문의"). 화면 안 구분일 뿐 서버에 보내지 않는다.
+/// "주문 건에 대한 문의"에서 고르는 최근 주문(rag-query 0.10.0 `GET /rag-recent-orders` OrderBrief).
+/// 시스템 주문 ID 는 고객에게 보이지 않는다 — 화면용 [orderNumber](8자리, 없을 수 있다)·주문 시각·상태로 구분한다.
+@immutable
+class ChatRecentOrder {
+  const ChatRecentOrder({
+    required this.orderId,
+    required this.statusLabel,
+    this.orderNumber,
+    this.orderedAt,
+    this.itemCount,
+    this.totalAmount,
+    this.arrivalDate,
+    this.arrivalStart,
+    this.arrivalEnd,
+  });
+
+  final String orderId;
+  final String? orderNumber;
+  final String statusLabel;
+  final DateTime? orderedAt;
+  final int? itemCount;
+  final int? totalAmount;
+
+  /// 도착 예정 시간대(Asia/Seoul 벽시계 문자열 그대로 — 서버가 만든 값).
+  final String? arrivalDate;
+  final String? arrivalStart;
+  final String? arrivalEnd;
+}
+
+/// 상담 종류(레퍼런스 "채팅 상담 선택 — 일반 문의 / 주문 건에 대한 문의").
+/// 주문 건이면 질문마다 고른 주문의 `orderId` 를 붙인다(rag-query 0.10.0, 2026-12-01 — 옛 customer-assistant 와 같은 흐름).
 sealed class ChatTopic {
   const ChatTopic();
 }
 
-/// 일반 문의.
+/// 일반 문의(주문 없이 묻는다).
 final class ChatTopicGeneral extends ChatTopic {
   const ChatTopicGeneral();
 }
 
-/// 주문 건에 대한 문의. 새 RAG 에는 최근 주문 목록 API 가 없어(BR-115 #7) 주문을 고르는 대신
-/// "주문번호나 상품을 함께 적어 달라"고 안내하고 바로 묻는다(사용자 2026-11-30 "추천으로 살려줘").
+/// 주문 건에 대한 문의 — 아직 주문을 고르는 중.
+final class ChatTopicPickingOrder extends ChatTopic {
+  const ChatTopicPickingOrder();
+}
+
+/// 주문 건에 대한 문의를 골랐지만 최근 2일 안의 주문이 없다(레퍼런스 고객센터 2-4-1, 사용자 2026-11-23) —
+/// "최근 2일 내 주문이 확인되지 않습니다. 어떤 문의 사항이 있으신가요?" 뒤 바로 입력, 질문은 주문 없이 보낸다.
+final class ChatTopicNoRecentOrder extends ChatTopic {
+  const ChatTopicNoRecentOrder();
+}
+
+/// 주문 건에 대한 문의 — 고른 주문으로 묻는다.
 final class ChatTopicOrder extends ChatTopic {
-  const ChatTopicOrder();
+  const ChatTopicOrder(this.order);
+
+  final ChatRecentOrder order;
 }
 
 abstract final class ChatProblemCode {
@@ -145,6 +187,7 @@ class ChatTurn {
     required this.id,
     required this.question,
     required this.status,
+    this.orderId,
     this.answer,
     this.rejectCode,
     this.rejectStatus,
@@ -154,6 +197,9 @@ class ChatTurn {
   /// 질문의 Idempotency-Key 값(화면 키로도 쓴다).
   final String id;
   final String question;
+
+  /// 주문 건 문의로 고른 주문(같은 키로 다시 보낼 때도 같은 주문).
+  final String? orderId;
   final ChatTurnStatus status;
   final ChatAnswer? answer;
   final String? rejectCode;
@@ -171,6 +217,7 @@ class ChatTurn {
   }) => ChatTurn(
     id: id,
     question: question,
+    orderId: orderId,
     status: status ?? this.status,
     answer: answer ?? this.answer,
     rejectCode: rejectCode ?? this.rejectCode,

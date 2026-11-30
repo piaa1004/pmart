@@ -3,6 +3,8 @@ import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/providers.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../checkout/presentation/checkout_controller.dart'
+    show clockProvider;
 import '../data/chat_repository.dart';
 import '../data/mock_chat_repository.dart';
 import '../domain/chat.dart';
@@ -26,14 +28,19 @@ class ChatController extends Notifier<List<ChatTurn>> {
 
   bool get busy => state.any((t) => t.status == ChatTurnStatus.sending);
 
-  /// 질문을 보낸다. 보내는 중인 질문이 있으면 받지 않는다.
-  Future<void> ask(String question) async {
+  /// 질문을 보낸다. 보내는 중인 질문이 있으면 받지 않는다. [orderId] = 주문 건 문의로 고른 주문.
+  Future<void> ask(String question, {String? orderId}) async {
     final q = question.trim();
     if (q.isEmpty || busy) return;
     final key = IdempotencyKey.generate();
     state = [
       ...state,
-      ChatTurn(id: key.value, question: q, status: ChatTurnStatus.sending),
+      ChatTurn(
+        id: key.value,
+        question: q,
+        orderId: orderId,
+        status: ChatTurnStatus.sending,
+      ),
     ];
     await _send(key.value);
   }
@@ -63,7 +70,11 @@ class ChatController extends Notifier<List<ChatTurn>> {
     final repo = ref.read(chatRepositoryProvider);
     ChatTurn result;
     try {
-      final answer = await repo.ask(turn.question, key: IdempotencyKey(turnId));
+      final answer = await repo.ask(
+        turn.question,
+        orderId: turn.orderId,
+        key: IdempotencyKey(turnId),
+      );
       result = turn.copyWith(status: ChatTurnStatus.answered, answer: answer);
     } on ProblemFailure catch (f) {
       result = turn.copyWith(
@@ -94,7 +105,15 @@ class ChatTopicController extends Notifier<ChatTopic?> {
 
   void chooseGeneral() => _settle(const ChatTopicGeneral());
 
-  void chooseOrder() => _settle(const ChatTopicOrder());
+  /// 주문 건에 대한 문의 — 최근 주문을 고르게 한다(rag-query 0.10.0 `/rag-recent-orders`).
+  void chooseOrder() => state = const ChatTopicPickingOrder();
+
+  void pickOrder(ChatRecentOrder order) => _settle(ChatTopicOrder(order));
+
+  /// 최근 2일 안의 주문이 없다 — 주문을 고르는 중일 때만 넘어간다.
+  void noRecentOrder() {
+    if (state is ChatTopicPickingOrder) _settle(const ChatTopicNoRecentOrder());
+  }
 
   void reset() => state = null;
 
@@ -127,3 +146,20 @@ class ChatTopicLog extends Notifier<List<ChatLoggedTopic>> {
 
 final chatTopicLogProvider =
     NotifierProvider<ChatTopicLog, List<ChatLoggedTopic>>(ChatTopicLog.new);
+
+/// "주문 건에 대한 문의"에서 고를 주문 — 서버가 준 최근 주문 중 **주문한 지 2일(48시간) 안**인 것만
+/// (레퍼런스 고객센터 2-4·2-4-1 "최근 2일 내 주문", 사용자 2026-11-23). 주문 시각을 모르면 빼지 않는다.
+/// 실패는 오류로 남는다(빈 목록으로 바꾸지 않는다).
+final chatRecentOrdersProvider =
+    FutureProvider.autoDispose<List<ChatRecentOrder>>((ref) async {
+      final all = await ref.watch(chatRepositoryProvider).recentOrders();
+      final now = ref.watch(clockProvider)();
+      return [
+        for (final o in all)
+          if (o.orderedAt == null ||
+              now.difference(o.orderedAt!) <= chatRecentOrderWindow)
+            o,
+      ];
+    });
+
+const chatRecentOrderWindow = Duration(days: 2);

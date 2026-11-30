@@ -26,8 +26,8 @@ enum MockChatScenario {
 }
 
 /// ⚠ 화면 개발·시험용 목. 실제 상담이 아니다 — 문서·주문은 지어낸 예시다.
-/// 계약(rag-query 0.5.0)의 뜻만 흉내 낸다: 같은 키 = 같은 답, 고객 문서 질문은 answer=null(근거만),
-/// 주문 질문은 정해진 문장 + 주문.
+/// 계약(rag-query 0.10.0)의 뜻만 흉내 낸다: 같은 키 = 같은 답, 고객 문서 질문은 answer=null(근거만),
+/// 주문 질문은 정해진 문장 + 주문, 고른 주문(orderId)으로 방법을 물으면 문서 답 + 그 주문 상태.
 final class MockChatRepository implements ChatRepository {
   MockChatRepository({
     this.latency = const Duration(milliseconds: 500),
@@ -54,20 +54,79 @@ final class MockChatRepository implements ChatRepository {
     return MockChatScenario.evidence;
   }
 
+  // 주문 시각은 지금 기준(채팅의 "최근 2일" 조건에 들도록 — 사용자 2026-11-23).
+  static List<ChatRecentOrder> get recent => [
+    ChatRecentOrder(
+      orderId: 'order-seed-4',
+      orderNumber: '11112222',
+      statusLabel: '상품 준비 중',
+      orderedAt: DateTime.now().toUtc().subtract(const Duration(hours: 2)),
+      itemCount: 3,
+      totalAmount: 18900,
+      arrivalDate: '2026-11-15',
+      arrivalStart: '14:00',
+      arrivalEnd: '15:00',
+    ),
+    ChatRecentOrder(
+      orderId: 'order-seed-1',
+      orderNumber: '33334444',
+      statusLabel: '배송 완료',
+      orderedAt: DateTime.now().toUtc().subtract(const Duration(hours: 30)),
+      itemCount: 2,
+      totalAmount: 9800,
+    ),
+  ];
+
   final _byKey = <String, ChatAnswer>{};
   final _lostOnce = <String>{};
 
-  /// 서버가 처리한 질문 수(같은 키 재전송은 세지 않는다)와 보낸 키.
+  /// 서버가 처리한 질문 수(같은 키 재전송은 세지 않는다)와 보낸 키·주문.
   int answered = 0;
   final sentKeys = <String>[];
+  final sentOrderIds = <String?>[];
+
+  /// 시험용: 다음 최근 주문 조회를 한 번 실패시킨다.
+  bool failNextRecentOrders = false;
+
+  /// 시험용: 최근 주문이 없는 고객.
+  bool noRecentOrders = false;
+
+  /// 시험용: 주문은 있지만 모두 2일보다 오래된 고객.
+  bool onlyOldOrders = false;
 
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);
 
   @override
-  Future<ChatAnswer> ask(String question, {required IdempotencyKey key}) async {
+  Future<List<ChatRecentOrder>> recentOrders({int size = 5}) async {
+    await _wait();
+    if (failNextRecentOrders) {
+      failNextRecentOrders = false;
+      throw const ProblemFailure(
+        Problem(status: 503, code: 'DEPENDENCY_UNAVAILABLE'),
+      );
+    }
+    if (onlyOldOrders) {
+      return [
+        ChatRecentOrder(
+          orderId: 'order-old',
+          statusLabel: '배송 완료',
+          orderedAt: DateTime.now().toUtc().subtract(const Duration(days: 3)),
+        ),
+      ];
+    }
+    return noRecentOrders ? const [] : recent.take(size).toList();
+  }
+
+  @override
+  Future<ChatAnswer> ask(
+    String question, {
+    String? orderId,
+    required IdempotencyKey key,
+  }) async {
     await _wait();
     sentKeys.add(key.value);
+    sentOrderIds.add(orderId);
     final saved = _byKey[key.value];
     if (saved != null) return saved; // 같은 키 = 같은 답(다시 세지 않는다)
     final scenario = _script(question);
@@ -113,14 +172,25 @@ final class MockChatRepository implements ChatRepository {
         answer: '[목] 주문 정보를 지금 가져오지 못했어요.',
         ordersStatus: ChatOrdersStatus.unavailable,
       ),
-      _ => const ChatAnswer(
+      _ => ChatAnswer(
         state: ChatAnswerState.evidence,
-        evidence: [
+        evidence: const [
           ChatEvidence(
             title: '[목] 포인트 > 적립',
             content: '[목 안내] 배송 완료 뒤 결제 금액의 일부가 포인트로 쌓여요.\n\n| 항목 | 내용 |\n| --- | --- |\n| 예시 | 지어낸 값 |',
           ),
           ChatEvidence(title: '[목] 포인트 > 사용'),
+        ],
+        // 0.10.0: 주문을 골라 방법·정책을 물으면 문서 답 + 그 주문의 지금 상태.
+        ordersStatus: orderId == null ? null : ChatOrdersStatus.ready,
+        orders: [
+          if (orderId != null)
+            ChatOrder(
+              orderId: orderId,
+              orderNumber: '11112222',
+              statusLabel: '상품 준비 중',
+              productSummary: '[목] 라면 외 2건',
+            ),
         ],
       ),
     };

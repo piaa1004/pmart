@@ -19,10 +19,10 @@ import '../domain/inquiry.dart' show InquiryOrigin;
 import 'chat_controller.dart';
 import 'inquiry_screens.dart' show InquiryFormArgs;
 
-/// 고객센터 AI 상담 — 새 RAG(rag-query 0.5.0, 2026-11-30). 화면 모양은 그대로(사용자 "새 화면 만들 필요 없다").
+/// 고객센터 AI 상담 — 새 RAG(rag-query, 2026-11-30). 화면 모양은 그대로(사용자 "새 화면 만들 필요 없다").
 /// 문서 질문은 관련 안내(근거 문서 카드), 주문 질문은 서버 문장 + 주문 카드. 서버 값 그대로 보인다.
 /// AI 상담은 취소·환불을 하지 않는다 — 안내를 찾지 못하면 "고객센터에 문의 남기기"로 잇는다.
-/// 옛 상담 종류 고르기(일반 / 주문 건)·최근 주문 고르기는 대신할 API 가 없어 뺐다(주문은 질문으로 — "내 주문 언제 와요?").
+/// 상담 종류(일반 / 주문 건) 고르기, 주문 건이면 최근 주문 고르기 → 질문마다 그 주문(0.10.0 `orderId`, 2026-12-01 되살림).
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
 
@@ -59,7 +59,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final q = _input.text.trim();
     if (q.isEmpty) return;
     _input.clear();
-    await ref.read(chatProvider.notifier).ask(q);
+    // 주문 건 문의면 질문마다 고른 주문을 붙인다.
+    final orderId = switch (ref.read(chatTopicProvider)) {
+      ChatTopicOrder(:final order) => order.orderId,
+      _ => null,
+    };
+    await ref.read(chatProvider.notifier).ask(q, orderId: orderId);
   }
 
   @override
@@ -72,8 +77,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final mock = ref.watch(envProvider) == PmartEnv.mock;
     final topic = ref.watch(chatTopicProvider);
     final log = ref.watch(chatTopicLogProvider);
-    // 종류를 고르기 전에는 입력을 막는다(레퍼런스 2-1).
-    final canType = topic != null;
+    // 종류를 고르기 전(또는 주문을 고르는 중)에는 입력을 막는다(레퍼런스 2-1).
+    final canType =
+        topic is ChatTopicGeneral ||
+        topic is ChatTopicOrder ||
+        topic is ChatTopicNoRecentOrder;
     ref.listen(chatProvider, (_, _) => _toEnd());
     ref.listen(chatTopicProvider, (_, _) => _toEnd());
     return Scaffold(
@@ -214,10 +222,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           if (e.at == i) _TopicSection(topic: e.topic),
                         if (i < turns.length) _Turn(turn: turns[i]),
                       ],
-                      if (topic == null) const _TopicSection(topic: null),
+                      if (topic == null || topic is ChatTopicPickingOrder)
+                        _TopicSection(topic: topic),
                     ],
                   ),
                 ),
+                if (topic case ChatTopicOrder(:final order))
+                  Container(
+                    key: const ValueKey('chat-topic-bar'),
+                    width: double.infinity,
+                    color: theme.colorScheme.surfaceContainer,
+                    padding: const EdgeInsets.only(left: 16, right: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            // 시스템 주문 ID 는 보이지 않는다(주문 시각, 없으면 상태).
+                            l10n.chatOrderTopicBar(_orderWhen(order)),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                        TextButton(
+                          key: const ValueKey('chat-topic-change'),
+                          onPressed: busy
+                              ? null
+                              : ref.read(chatTopicProvider.notifier).reset,
+                          child: Text(l10n.chatTopicChange),
+                        ),
+                      ],
+                    ),
+                  ),
                 SafeArea(
                   top: false,
                   child: Padding(
@@ -376,8 +410,7 @@ class _Turn extends ConsumerWidget {
 }
 
 /// 상담 종류 고르기(레퍼런스 2-1·2-4): 처음엔 오른쪽에 "일반 문의"·"주문 건에 대한 문의" 버튼,
-/// 고르면 내 말풍선으로 남는다. 주문 건이면 상담센터가 "주문번호나 상품을 함께 적어 달라"고 답한다
-/// (새 RAG 에 최근 주문 목록 API 가 없어 주문 버튼 대신 — BR-115 #7, 생기면 버튼을 다시 붙인다).
+/// 고르면 내 말풍선으로 남는다. 주문 건이면 최근 2일 주문을 버튼으로 골라(rag-query 0.10.0) 그 주문으로 묻는다.
 class _TopicSection extends ConsumerWidget {
   const _TopicSection({required this.topic});
 
@@ -417,22 +450,204 @@ class _TopicSection extends ConsumerWidget {
         l10n.chatTopicGeneral,
         const ValueKey('chat-topic-general-chosen'),
       ),
-      ChatTopicOrder() => Column(
+      ChatTopicPickingOrder() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          mine(l10n.chatTopicOrder, const ValueKey('chat-topic-order-chosen')),
+          const _RecentOrderPicker(),
+        ],
+      ),
+      // 레퍼런스 2-4-1: 최근 2일 주문이 없으면 안내 한 줄 뒤 바로 입력(주문 없이 보낸다).
+      ChatTopicNoRecentOrder() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           mine(l10n.chatTopicOrder, const ValueKey('chat-topic-order-chosen')),
           Align(
             alignment: Alignment.centerLeft,
             child: _Bubble(
-              key: const ValueKey('chat-topic-order-guide'),
+              key: const ValueKey('chat-recent-empty'),
               color: scheme.surfaceContainer,
-              child: Text(l10n.chatOrderAskGuide),
+              child: Text(l10n.chatNoRecentOrdersAsk),
+            ),
+          ),
+        ],
+      ),
+      ChatTopicOrder(:final order) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          mine(l10n.chatTopicOrder, const ValueKey('chat-topic-order-chosen')),
+          mine(
+            _orderPickLabel(l10n, order),
+            const ValueKey('chat-topic-order-picked'),
+          ),
+          // 고른 뒤 바로 응답한다(사용자 2026-11-16 "주문 고른 뒤 연결이 안 된다") — 고른 주문(서버 값) +
+          // 무엇을 물으면 되는지 + 주문 상세(취소·반품 신청은 거기서, 서버 판정). 질문을 대신 보내지는 않는다.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _Bubble(
+              key: const ValueKey('chat-topic-order-ack'),
+              color: scheme.surfaceContainer,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _RecentOrderCard(order: order),
+                  Text(l10n.chatOrderPickedPrompt),
+                  TextButton(
+                    key: const ValueKey('chat-topic-order-detail'),
+                    onPressed: () => context.push(
+                      '/orders/${Uri.encodeComponent(order.orderId)}',
+                    ),
+                    child: Text(l10n.chatOrderDetail),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 8),
         ],
       ),
     };
+  }
+}
+
+/// 고른 주문의 때(주문 시각, 없으면 상태) — 시스템 주문 ID 는 보이지 않는다.
+String _orderWhen(ChatRecentOrder o) => switch (o.orderedAt) {
+  final at? => formatSeoulDateTime(at),
+  null => o.statusLabel,
+};
+
+/// 주문 고르기 단추·고른 말풍선: 주문 시각 · 상태.
+String _orderPickLabel(AppLocalizations l10n, ChatRecentOrder o) =>
+    switch (o.orderedAt) {
+      final DateTime t => l10n.chatOrderPick(
+        formatSeoulDateTime(t),
+        o.statusLabel,
+      ),
+      null => o.statusLabel,
+    };
+
+/// 도착 예정 시간대(서울 날짜·시각 문자열) → 다른 화면과 같은 "11월 15일 (일) 오후 2:00~3:00". 읽지 못하면 null.
+String? _arrivalText(ChatRecentOrder o) {
+  final (d, s, e) = (o.arrivalDate, o.arrivalStart, o.arrivalEnd);
+  if (d == null || s == null || e == null) return null;
+  final start = DateTime.tryParse('${d}T$s:00+09:00');
+  final end = DateTime.tryParse('${d}T$e:00+09:00');
+  if (start == null || end == null) return null;
+  return '${formatSeoulDate(start)} ${formatSeoulWindow(start, end)}';
+}
+
+class _RecentOrderPicker extends ConsumerWidget {
+  const _RecentOrderPicker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final notifier = ref.read(chatTopicProvider.notifier);
+    final orders = ref.watch(chatRecentOrdersProvider);
+    final prompt = Align(
+      alignment: Alignment.centerLeft,
+      child: _Bubble(
+        color: theme.colorScheme.surfaceContainer,
+        child: Text(l10n.chatPickOrderPrompt),
+      ),
+    );
+    return switch (orders) {
+      // 2일 안의 주문이 없으면 안내로 넘어간다(그린 뒤 — 그리는 중엔 상태를 바꾸지 않는다).
+      AsyncData(:final value) when value.isEmpty => () {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          notifier.noRecentOrder();
+        });
+        return const SizedBox.shrink();
+      }(),
+      AsyncData(:final value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          prompt,
+          for (final o in value)
+            _ChoiceButton(
+              key: ValueKey('chat-recent-${o.orderId}'),
+              label: _orderPickLabel(l10n, o),
+              onTap: () => notifier.pickOrder(o),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+      // 조회 실패는 "주문 없음"으로 보이지 않는다.
+      AsyncError() => Align(
+        alignment: Alignment.centerLeft,
+        child: _Bubble(
+          key: const ValueKey('chat-recent-error'),
+          color: theme.colorScheme.errorContainer,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.chatRecentOrdersFailed),
+              TextButton(
+                key: const ValueKey('chat-recent-retry'),
+                onPressed: () => ref.invalidate(chatRecentOrdersProvider),
+                child: Text(l10n.chatRetry),
+              ),
+            ],
+          ),
+        ),
+      ),
+      _ => const Padding(
+        padding: EdgeInsets.all(8),
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+    };
+  }
+}
+
+/// 고른 최근 주문 카드(서버 값): 상태 · 주문번호 · 주문 시각·상품 수·금액 · 도착 예정.
+class _RecentOrderCard extends StatelessWidget {
+  const _RecentOrderCard({required this.order});
+
+  final ChatRecentOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall;
+    final parts = [
+      if (order.orderedAt case final t?) formatSeoulDateTime(t),
+      if (order.itemCount case final n?) l10n.chatOrderItems(n),
+      if (order.totalAmount case final a?) formatKrw(a),
+    ];
+    final arrival = switch (_arrivalText(order)) {
+      final w? => l10n.chatOrderArrival(w),
+      null => null,
+    };
+    return Card(
+      key: ValueKey('chat-recent-card-${order.orderId}'),
+      margin: const EdgeInsets.only(bottom: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              order.statusLabel,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (order.orderNumber case final n?)
+              Text(l10n.chatOrderNumber(n), style: small),
+            if (parts.isNotEmpty) Text(parts.join(' · '), style: small),
+            if (arrival != null) Text(arrival, style: small),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -532,6 +747,11 @@ class _Answer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l10n.chatNoAnswer, key: const ValueKey('chat-no-answer')),
+                if (answer.ordersStatus == ChatOrdersStatus.ready)
+                  for (final o in answer.orders) ...[
+                    const SizedBox(height: 8),
+                    _OrderCard(order: o),
+                  ],
                 _HandoffButton(question: turn.question),
               ],
             ),
@@ -544,6 +764,12 @@ class _Answer extends StatelessWidget {
                   const SizedBox(height: 8),
                   _EvidenceCard(evidence: e),
                 ],
+                // 0.10.0: 고른 주문으로 방법·정책을 물으면 그 주문의 지금 상태도 온다(READY 일 때만).
+                if (answer.ordersStatus == ChatOrdersStatus.ready)
+                  for (final o in answer.orders) ...[
+                    const SizedBox(height: 8),
+                    _OrderCard(order: o),
+                  ],
               ],
             ),
             // 주문 질문 — 서버가 정한 문장 그대로 + 주문 카드.
