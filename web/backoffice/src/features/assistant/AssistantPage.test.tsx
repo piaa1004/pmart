@@ -288,10 +288,13 @@ describe('업무 도우미 (계약 1.3.0 목)', () => {
     expect(screen.queryByRole('textbox', { name: '질문' })).not.toBeInTheDocument();
   });
 
-  it('메뉴는 권한과 관계없이 보인다(권한은 서버 판정)', async () => {
+  // 2026-11-30 사용자 "숨겨 일단": 옛 업무 도우미·문서 관리는 ai-assistant 중지(11-29)로 메뉴에서 숨김 — 묶음에는 문서 질문만.
+  it('메뉴: 옛 업무 도우미·문서 관리는 숨기고, 문서 질문은 권한과 관계없이 보인다(권한은 서버 판정)', async () => {
     const { port } = setup();
-    render(<App memory initialPath="/assistant" initialToken={as.center} assistantPort={port} />);
-    expect(await screen.findByRole('link', { name: '업무 도우미' })).toBeInTheDocument();
+    const { container } = render(<App memory initialPath="/rag-search" initialToken={as.center} assistantPort={port} />);
+    expect(await screen.findByRole('link', { name: '문서 질문' })).toHaveAttribute('href', '/rag-search');
+    expect(container.querySelector('a[href="/assistant"]')).toBeNull();
+    expect(container.querySelector('a[href="/assistant/documents"]')).toBeNull();
   });
 });
 
