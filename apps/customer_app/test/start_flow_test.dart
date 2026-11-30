@@ -257,6 +257,43 @@ void main() {
     expect(key('start-address'), findsNothing);
   });
 
+  testWidgets('주소 없는 새 가입: 내 정보(이름) 먼저, 저장한 뒤에 주소 입력(사용자 2026-12-01 "이름없음")', (
+    t,
+  ) async {
+    // 탈퇴 뒤 다시 가입처럼 — 회원 주소록이 비어 있다. 전에는 회원이 되자마자 주소 입력으로 옮겨 내 정보가 안 떴다.
+    final secure = MemoryKeyValueStore();
+    await secure.write('pmart.start.welcome', 'at=x');
+    await t.pumpWidget(
+      testApp(
+        [],
+        address: _EmptyAddressRepository(),
+        startGate: true,
+        secure: secure,
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(key('login-naver'));
+    await t.pumpAndSettle();
+    for (final c in MockAuthRepository.requiredConsents) {
+      await t.ensureVisible(key('consent-$c'));
+      await t.tap(key('consent-$c'));
+      await t.pump();
+    }
+    await t.tap(key('consent-submit'));
+    await t.pumpAndSettle();
+
+    expect(find.text('내 정보 등록'), findsOneWidget);
+    expect(key('start-address'), findsNothing);
+
+    await t.enterText(key('info-real-name'), '김피마');
+    await t.pump();
+    await t.tap(key('info-save'));
+    await t.pumpAndSettle();
+
+    expect(find.text('내 정보 등록'), findsNothing);
+    expect(key('start-address'), findsOneWidget);
+  });
+
   testWidgets('비회원 주소에 상세 주소가 없어도 로그인하면 그대로 회원 주소로(BR-106)', (t) async {
     final secure = MemoryKeyValueStore();
     await secure.write('pmart.start.welcome', 'at=x');

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/providers.dart';
+import '../../start/presentation/start_controller.dart'
+    show signupInfoPendingProvider;
 import '../data/auth_repository.dart';
 import '../data/google_token_source.dart';
 import '../data/kakao_naver_token_sources.dart';
@@ -580,6 +582,8 @@ class LoginFlowController extends Notifier<LoginFlow> {
         ? _who?.provider
         : null;
     if (outcome is LoginMember) {
+      // 새 계정이면 회원이 되기 전에 — 내 정보 단계 전에 라우터가 주소 입력으로 옮기지 않게(사용자 2026-12-01).
+      ref.read(signupInfoPendingProvider.notifier).set(outcome.newAccount);
       await ref
           .read(sessionProvider.notifier)
           .signIn(outcome, provider: _who?.provider, accountLabel: _who?.label);

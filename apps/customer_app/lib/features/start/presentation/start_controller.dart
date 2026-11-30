@@ -94,6 +94,9 @@ enum StartStep {
   /// 배달 주소가 하나도 없다 — 주소부터 받는다(회원·비회원 모두).
   address,
 
+  /// 막 가입한 회원이 내 정보(이름·닉네임)를 쓰는 중 — 지금 화면에 둔다(주소는 그 뒤에). [signupInfoPendingProvider].
+  signupInfo,
+
   /// 홈으로.
   ready,
 }
@@ -108,6 +111,21 @@ final logoutKeepingAddressProvider =
     NotifierProvider<LogoutKeepingAddress, bool>(LogoutKeepingAddress.new);
 
 class LogoutKeepingAddress extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}
+
+/// 막 가입했고 내 정보(이름·닉네임) 단계가 아직 끝나지 않았다. 그동안 주소록이 비어도 주소 입력 화면으로 보내지 않는다 —
+/// 전에는 새 계정(주소 없음)이 회원이 되자마자 라우터가 주소 입력으로 옮겨 로그인 화면이 닫히고 내 정보 화면이 열리지
+/// 않아 "이름없음" 회원이 됐다(사용자 2026-12-01 탈퇴 뒤 재가입). 로그인 결과가 정하고 내 정보 단계가 끝나면 끈다.
+final signupInfoPendingProvider = NotifierProvider<SignupInfoPending, bool>(
+  SignupInfoPending.new,
+);
+
+class SignupInfoPending extends Notifier<bool> {
   @override
   bool build() => false;
 
@@ -202,6 +220,10 @@ final startStepProvider = Provider<StartStep>((ref) {
   if (ref.watch(sessionUnverifiedProvider)) return StartStep.ready;
   final member = ref.watch(sessionProvider) is MemberSession;
   if (!member && !f.entryDone) return StartStep.entry;
+  // 막 가입 — 내 정보 단계가 끝날 때까지 지금 화면에.
+  if (member && ref.watch(signupInfoPendingProvider)) {
+    return StartStep.signupInfo;
+  }
   // 로그아웃 중 주소 옮기기가 끝날 때까지는 지금 화면에 둔다.
   if (ref.watch(logoutKeepingAddressProvider)) return StartStep.ready;
   final book = ref.watch(addressBookProvider);
@@ -267,6 +289,8 @@ String? startRedirect(
       return inStart ? '/' : null;
     case StartStep.loading:
       return (!resolved && location == '/') ? StartRoutes.splash : null;
+    case StartStep.signupInfo:
+      return null;
     case StartStep.welcome || StartStep.entry || StartStep.address:
       if (StartRoutes.side.contains(location) ||
           location.startsWith(StartRoutes.termsPrefix)) {

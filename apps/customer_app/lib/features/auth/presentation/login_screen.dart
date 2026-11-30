@@ -19,6 +19,7 @@ import '../../start/presentation/start_controller.dart'
     show
         StartRoutes,
         StartStep,
+        signupInfoPendingProvider,
         startStepProvider,
         lastLoginProviderNameProvider,
         leaveApp,
@@ -82,7 +83,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _waitStartSettled() async {
     final done = Completer<void>();
     void check(StartStep s) {
-      if (s == StartStep.ready && !done.isCompleted) done.complete();
+      if ((s == StartStep.ready || s == StartStep.signupInfo) &&
+          !done.isCompleted) {
+        done.complete();
+      }
     }
 
     final sub = ref.listenManual(
@@ -105,10 +109,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (newAccount) {
       // 회원이 되면 주소록·처음 단계가 잠깐 다시 정해지고 그때 라우터가 화면 목록을 다시 맞춘다 — 그 사이에 넣은
       // 화면은 빠질 수 있다(실기기 2026-11-26: "내 정보 등록"이 안 떠 로그인 버튼을 한 번 더 누르게 됨).
-      // 처음 단계가 끝나(ready) 한 프레임 지난 뒤에 연다.
-      await _waitStartSettled();
-      if (!mounted) return;
-      await context.push<bool>('/me/info?from=signup');
+      // 처음 단계가 자리 잡아(내 정보 단계 — 주소가 없어도 주소 입력으로 옮기지 않음) 한 프레임 지난 뒤에 연다.
+      final pending = ref.read(signupInfoPendingProvider.notifier);
+      try {
+        await _waitStartSettled();
+        if (!mounted) return;
+        await context.push<bool>('/me/info?from=signup');
+      } finally {
+        // 내 정보 단계 끝 — 이제 라우터가 다음(주소 입력 또는 홈)을 정한다.
+        pending.set(false);
+      }
     }
     if (!mounted) return;
     if (widget.entry) {
