@@ -89,9 +89,13 @@ async function main() {
   const services = readdirSync(contracts)
     .filter((f) => f.endsWith('.yaml') && !skip.has(f))
     .sort();
+  // 계약끼리 $ref 로 서로 가리킨다(예: rag-query → search-service, 2026-12-01) — 이름순으로 쓰며 바로 바꾸면 뒤 파일이 아직
+  // 캐시에 없다(빈 캐시 = 새 작업 폴더에서 처음 돌 때 실패). 먼저 모두 쓰고 나서 바꾼다.
+  for (const file of services) {
+    writeFileSync(join(cache, file), stripPaths(readFileSync(join(contracts, file), 'utf8'), excluded));
+  }
   for (const file of services) {
     const spec = join(cache, file);
-    writeFileSync(spec, stripPaths(readFileSync(join(contracts, file), 'utf8'), excluded));
     const ast = await openapiTS(pathToFileURL(spec), { alphabetize: true });
     const name = file.replace(/-service\.yaml$|\.yaml$/, '');
     writeFileSync(

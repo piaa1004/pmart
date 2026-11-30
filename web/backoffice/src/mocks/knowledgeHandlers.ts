@@ -241,22 +241,16 @@ const POLICY_FOR: Readonly<Record<string, readonly string[]>> = {
   OTHER: [],
 };
 
-function citation(documentId: string, sectionTitle: string, excerpt: string, n: number) {
+/** rag-query 0.11.0 ConsultEvidence(2026-12-01 — 옛 ai-assistant Citation 대신) */
+function evidence(documentId: string, sectionTitle: string, excerpt: string, n: number) {
   const doc = store.docs.get(documentId);
   const v = doc ? latest(doc) : null;
   return {
     chunkId: `${documentId}#${n}`,
     documentId,
-    path: documentId,
-    section: `${v?.title ?? ''} > ${sectionTitle}`,
-    authority: 'CONFIRMED',
-    lifecycleStatus: 'ACTIVE',
-    supersededBy: null,
-    proposedSupersededBy: [],
-    implementationEvidence: null,
-    documentVersion: v ? String(v.version) : null,
-    effectiveDate: null,
-    asOf: { snapshotId: store.reindex.lastSnapshotId ?? 'IDX-mock', sourceRevision: null, sourceDirty: false, indexedAt: store.reindex.finishedAt ?? timestamp() },
+    sectionPath: `${v?.title ?? ''} > ${sectionTitle}`,
+    heading: sectionTitle,
+    documentType: 'POLICY',
     excerpt,
   };
 }
@@ -380,8 +374,8 @@ export const knowledgeHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- 상담 도우미 ----
-  http.get(`${API_BASE}/assistant/consult-guides`, ({ request }) => {
+  // ---- 상담 도우미(rag-query 0.11.0 — 2026-12-01 옛 /assistant/consult-guides 에서 옮김) ----
+  http.get(`${API_BASE}/rag-consult-guides`, ({ request }) => {
     const who = operator(request);
     if (!who) return unauthorized();
     if (!isConsultRole(who.roles)) return problem(403, 'FORBIDDEN');
@@ -398,15 +392,14 @@ export const knowledgeHandlers = [
       return sections(latest(doc).content)
         // 배송이 출발한 주문이면 반품 안내 절을 앞에(목: 주문 상태로 순서만)
         .sort((a, b) => (orderStatus === 'IN_DELIVERY' ? Number(b.body.includes('출발')) - Number(a.body.includes('출발')) : 0))
-        .map((s, n) => citation(id, s.title, s.body, n + 1));
+        .map((s, n) => evidence(id, s.title, s.body, n + 1));
     });
     return HttpResponse.json({
       category,
       memberFound,
       orderStatus,
-      ...(idSection ? { identity: citation(idDoc!.documentId, idSection.title, idSection.body, 15) } : {}),
+      identity: idSection ? evidence(idDoc!.documentId, idSection.title, idSection.body, 15) : null,
       policies: policies.slice(0, 6),
-      indexSnapshotId: store.reindex.lastSnapshotId ?? 'IDX-mock',
     });
   }),
 ];

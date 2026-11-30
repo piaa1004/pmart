@@ -1,4 +1,5 @@
-// 상담 도우미 칸(ai-assistant 1.4.0 GET /assistant/consult-guides, ADR-0093 — 요청서 clients/backoffice/2026-11-28-request-cs-consult-assistant).
+// 상담 도우미 칸(rag-query 0.11.0 GET /rag-consult-guides, ADR-0093 — 2026-12-01 옛 ai-assistant /assistant/consult-guides 에서 옮김,
+// 요청서 clients/backoffice/2026-12-01-request-rag-consult-guide. 근거 = ConsultEvidence: 절 경로 sectionPath·문서 경로 documentId).
 // 상담원이 문의 종류를 고르는 순간 ① 본인 확인(운영자 RAG backoffice/05 제15조) ② 그 문의의 정책 근거를 먼저 보인다. 아무것도 실행하지 않는다.
 // - 보내는 것: 문의 종류·회원 조회 결과(화면 값)·주문 상태 이름뿐. 고객 ID·주문 번호·전화번호·주소는 보내지 않는다.
 // - 403 = 칸을 숨긴다. 503·그 밖 실패 = "지금 안내를 불러오지 못했어요"만 — 접수는 막지 않는다.
@@ -9,7 +10,7 @@ import { useState, type FormEvent } from 'react';
 
 import { ProblemFailure, request, type IdempotencyKey } from '@pmart/web-core';
 import { useCommand } from '@pmart/web-ui';
-import type { components } from '../../api/generated/ai-assistant';
+import type { components } from '../../api/generated/rag-query';
 import { SOURCE_SYSTEM } from '../../api/command';
 import { useApi } from '../../app/ApiContext';
 import { useSession } from '../../app/SessionContext';
@@ -23,7 +24,7 @@ import type { AssistantAnswer } from '../assistant/model';
 
 const m = messages.consultGuide;
 type Guide = components['schemas']['ConsultGuide'];
-type Citation = components['schemas']['Citation'];
+type Citation = components['schemas']['ConsultEvidence'];
 export type ConsultCategory = 'ORDER' | 'DELIVERY' | 'PAYMENT' | 'REFUND' | 'PRODUCT' | 'ACCOUNT' | 'OTHER';
 
 /** 상담 도우미를 부를 수 있는 역할(서버 설정 consult-guide.roles 기본값 — 그 밖 403 이면 숨김) */
@@ -56,7 +57,7 @@ export function ConsultGuidePanel({ category, memberFound, orderStatus }: { read
     queryFn: () =>
       request(
         'GET',
-        api.assistant.GET('/assistant/consult-guides', {
+        api.ragQuery.GET('/rag-consult-guides', {
           params: {
             header: { 'X-Source-System': SOURCE_SYSTEM },
             query: {
@@ -109,7 +110,7 @@ function GuideBody({ guide, category }: { readonly guide: Guide; readonly catego
       <div className="space-y-2 rounded-box border border-primary/30 bg-primary/5 px-3 py-2.5" data-testid="consult-identity">
         <p className="flex flex-wrap items-baseline gap-x-2 font-semibold">
           {m.identityTitle}
-          {guide.identity && <span className="text-xs font-normal text-base-content/55">{sectionTail(guide.identity.section)}</span>}
+          {guide.identity && <span className="text-xs font-normal text-base-content/55">{sectionTail(guide.identity.sectionPath)}</span>}
         </p>
         {memberFound !== null && memberFound !== undefined && (
           <p className="text-xs text-base-content/65" data-testid="consult-member">{memberFound ? m.memberFound : m.memberNotFound}</p>
@@ -151,12 +152,12 @@ function PolicyItem({ c }: { readonly c: Citation }) {
     <li>
       <details className="rounded-box border border-base-300" data-testid="consult-policy">
         <summary className="cursor-pointer px-3 py-2">
-          <span className="font-medium">{sectionTail(c.section) || c.path}</span>
-          {sectionHead(c.section) && <span className="ml-2 text-xs text-base-content/55">{sectionHead(c.section)}</span>}
+          <span className="font-medium">{sectionTail(c.sectionPath) || c.documentId}</span>
+          {sectionHead(c.sectionPath) && <span className="ml-2 text-xs text-base-content/55">{sectionHead(c.sectionPath)}</span>}
         </summary>
         <div className="border-t border-base-300 px-3 py-2">
           <Markdown source={c.excerpt ?? ''} className="text-xs" />
-          <p className="mt-2 break-all font-mono text-[11px] text-base-content/45">{c.path}</p>
+          <p className="mt-2 break-all font-mono text-[11px] text-base-content/45">{c.documentId}</p>
         </div>
       </details>
     </li>

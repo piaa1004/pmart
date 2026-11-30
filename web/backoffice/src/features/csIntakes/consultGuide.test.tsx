@@ -1,4 +1,4 @@
-// 상담 도우미 칸(ai-assistant 1.4.0 consult-guides, ADR-0093 — 요청서 2026-11-28-request-cs-consult-assistant)
+// 상담 도우미 칸(rag-query 0.11.0 rag-consult-guides — 2026-12-01 옮김, ADR-0093 — 요청서 2026-11-28-request-cs-consult-assistant)
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -9,7 +9,7 @@ import { server } from '../../test/server';
 import { as, renderAt } from '../../test/render';
 import { columnIsMember, rowIsCategory } from './ConsultGuide';
 
-const guideCalls = (sent: Request[]) => sent.filter((r) => new URL(r.url).pathname.endsWith('/assistant/consult-guides'));
+const guideCalls = (sent: Request[]) => sent.filter((r) => new URL(r.url).pathname.endsWith('/rag-consult-guides'));
 
 describe('상담 도우미 칸', () => {
   it('문의 종류를 고르기 전에는 부르지 않고, 고르면 본인 확인 표(그 종류 줄 강조)·정책 근거 — 개인정보·식별자는 보내지 않는다', async () => {
@@ -48,7 +48,7 @@ describe('상담 도우미 칸', () => {
 
   it('503 이면 "지금 안내를 불러오지 못했어요"만 — 접수 버튼은 그대로', async () => {
     const user = userEvent.setup();
-    server.use(http.get(`${API_BASE}/assistant/consult-guides`, () => HttpResponse.json({ code: 'DEPENDENCY_UNAVAILABLE', status: 503 }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
+    server.use(http.get(`${API_BASE}/rag-consult-guides`, () => HttpResponse.json({ code: 'DEPENDENCY_UNAVAILABLE', status: 503 }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
     renderAt('/cs-intakes/new', as.cs);
     await user.selectOptions(await screen.findByLabelText('분류'), '환불');
     expect(await screen.findByTestId('consult-guide-failed')).toHaveTextContent('지금 안내를 불러오지 못했어요');
@@ -57,7 +57,7 @@ describe('상담 도우미 칸', () => {
 
   it('403 이면 칸을 숨긴다', async () => {
     const user = userEvent.setup();
-    server.use(http.get(`${API_BASE}/assistant/consult-guides`, () => HttpResponse.json({ code: 'FORBIDDEN', status: 403 }, { status: 403, headers: { 'content-type': 'application/problem+json' } })));
+    server.use(http.get(`${API_BASE}/rag-consult-guides`, () => HttpResponse.json({ code: 'FORBIDDEN', status: 403 }, { status: 403, headers: { 'content-type': 'application/problem+json' } })));
     renderAt('/cs-intakes/new', as.cs);
     await user.selectOptions(await screen.findByLabelText('분류'), '주문');
     await waitFor(() => expect(screen.queryByTestId('consult-guide')).not.toBeInTheDocument());
