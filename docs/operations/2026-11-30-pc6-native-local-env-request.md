@@ -30,6 +30,13 @@
 - PC 6 답(설정·compose 읽기만, 실제 응답은 안 받아 봄): 로그인 주소 호스트는 `http://localhost:18180`(issuer·`KC_HOSTNAME`). 토큰 `iss`·웹과 같은 주소라 10.0.2.2 로 바꾸지 않는 편이 맞다. 에뮬레이터도 adb reverse 가 되니 에뮬레이터·폰 모두 `adb reverse` 18080·18180 + `PMART_API_BASE_URL=http://localhost:18080/api/v1`(제안, 미시험). 복귀 `pmart-mfc://login` 은 공통 설정. 로컬 직원 로그인은 `COMPOSE_PROFILES` 에 keycloak 이 있어야 함. 직원 로그인 시험은 PC 6 이 백엔드 빌드 뒤 하고 결과를 알려 줌.
 - 적은 곳: `docs/operations/local-native-env.md` "직원 로그인" — 실행 명령을 위 방법 하나로 바꿈(10.0.2.2 방식 뺌).
 
+## PC 6 시험 결과 (2026-11-30, 메시지)
+- 로컬 Native(백엔드 1e70bed 새 이미지 + 로컬 Vault)에서 직원 로그인이 끝까지 됨 — 브라우저 대신 스크립트(`keycloak-login-test.py`)로 실측.
+  - 웹 5개: 로그인 시작 → Keycloak `http://localhost:18180/realms/pmart-staff/…` → 비밀번호 → 게이트웨이 콜백 `http://localhost:18080/api/v1/employee-auth/logins/callback` → `http://localhost:517x/auth/callback?ticket=…` → 티켓 교환 200.
+  - PDA(app=mfc, `pmart-mfc://login`): 같은 흐름, 콜백이 `pmart-mfc://login?ticket=…`. 로그인 주소 호스트는 실제 응답도 `localhost:18180`.
+  - → 폰·에뮬레이터 Custom Tab 은 18180(Keycloak)과 18080(콜백) 둘 다 닿아야 한다 = 문서의 `adb reverse` 18080·18180 이 맞다.
+- PC 6 이 안 한 것: 실제 Flutter 앱·브라우저 실행, 로그아웃·refresh 쿠키. 시험 계정은 PC 6 로컬 시험용.
+
 ## 확인
 - 확인함: debug·profile 설정 비교(위), 바꾼 XML 6개 형식이 맞는지, 복사한 인증서가 debug 것과 같은지.
 - 안 함: 세 앱 빌드·실행, LAN·로컬 환경에 실제로 붙여 보기(로컬은 PC 6 에서 시험).

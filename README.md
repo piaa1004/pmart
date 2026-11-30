@@ -100,6 +100,10 @@ MFC 현장 피킹·포장·인계, 입고·적치, 재고 실사 · DC 직원 �
 ## 시작하기
 
 Flutter 3.47, Node 24 가 필요합니다. clone 한 뒤 API 코드부터 만듭니다(백엔드 저장소를 옆 폴더에 둡니다).
+API 코드는 git 에 없어 **PR·pull 로 코드를 받은 뒤에도 다시 만들어야** 할 수 있습니다. 생성·확인·실행(목·LAN·로컬 Native) 방법:
+
+- 📱 Flutter 앱: [`apps/README.md`](apps/README.md)
+- 🖥️ 웹: [`web/README.md`](web/README.md)
 
 ```bash
 # Flutter
