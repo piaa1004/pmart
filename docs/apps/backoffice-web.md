@@ -198,6 +198,10 @@ auth-service 의 운영자 로그인·비밀번호 변경·운영자 계정 API 
 - 답(`answer`)은 "참고용 — 근거를 확인하세요" 표시와 근거를 함께 보인다. 근거가 비면 답이 와도 보이지 않는다. 답이 null 이면 근거만, `NO_ANSWER` 면 "관련 문서를 찾지 못했습니다".
 - 근거(최대 3): 문서 종류·`sectionPath`(제목)·`content`(본문, 마크다운 — HTML 해석 없음)·문서 ID. `decision` 등 진단 값은 보이지 않는다.
 - 옛 업무 도우미·문서 관리 메뉴는 그대로 두었다 — ai-assistant 는 2026-11-29 중지(백엔드 알림, `POST /assistant/questions` 503).
+- **주문 답(2026-11-30, rag-query 0.5.0 — 백엔드 요청 `backoffice/2026-11-30-request-rag-search-order-answers.md`, ADR-0103 E-1)**: 질문에 주문번호 8자리가 있으면 서버가 `exit: 'ORDER'`(근거 빈 배열)로 답한다. 범위는 서버가 토큰으로 정한다(화면은 거르지 않음).
+  - 답 문장(`answer`, 서버가 정한 문장 — 모델 답 아님)을 "주문 답"으로, "참고용" 꼬리표 없이 보인다. `orders.status`: `READY` → 주문 카드(주문번호·`statusLabel`·`productSummary`·도착 예정·금액, 기준 시각 `asOf`) · `NO_MATCH` → 서버 문장 그대로 · `UNAVAILABLE`(또는 `orders` 없음) → 서버 문장 + "잠시 뒤 다시 질문해 주세요". "관련 문서를 찾지 못했습니다"로 보이지 않는다.
+  - 주문 카드 → 주문 상세 링크는 범위 밖.
+  - 계약 0.5.0 이 백엔드 main 에 오기 전이라 `RagSearchPage.tsx` 에 요청서 필드로 타입을 적었다(`RagOrderItem`·`RagOrders`). 오면 `gen:api` 후 generated 타입으로 바꾼다.
 
 ## 3. 기술 메모
 - 개발: Vite 프록시 `/api → http://localhost:8080` (CORS 없음, BR-04). 목은 MSW.

@@ -46,6 +46,33 @@ describe('문서 질문', () => {
     expect(screen.queryByTestId('rag-evidence')).not.toBeInTheDocument();
   });
 
+  it('주문 답(ORDER)은 서버 문장과 주문 카드로 보인다', async () => {
+    await ask('주문 12345678 어디쯤이에요?');
+    const answer = await screen.findByTestId('rag-order-answer');
+    expect(answer).toHaveTextContent('주문번호 12345678(목 라면 외 1건): 배송 중');
+    const [card] = screen.getAllByTestId('rag-order');
+    expect(card).toHaveTextContent('주문번호 12345678');
+    expect(card).toHaveTextContent('배송 중');
+    expect(card).toHaveTextContent('목 라면 외 1건');
+    expect(card).toHaveTextContent('15,800');
+    expect(screen.queryByText('관련 문서를 찾지 못했습니다')).not.toBeInTheDocument();
+    expect(screen.queryByText('참고용 — 근거를 확인하세요')).not.toBeInTheDocument();
+  });
+
+  it('찾은 주문이 없으면 서버 문장 그대로, 카드는 없다', async () => {
+    await ask('00000000 주문');
+    expect(await screen.findByTestId('rag-order-answer')).toHaveTextContent('찾은 주문이 없어요');
+    expect(screen.queryByTestId('rag-order')).not.toBeInTheDocument();
+    expect(screen.queryByText('관련 문서를 찾지 못했습니다')).not.toBeInTheDocument();
+  });
+
+  it('주문 조회 불가면 서버 문장과 다시 시도 안내', async () => {
+    await ask('99999999 주문');
+    expect(await screen.findByTestId('rag-order-answer')).toHaveTextContent('주문 정보를 지금 가져오지 못했어요');
+    expect(screen.getByRole('alert')).toHaveTextContent('잠시 뒤 다시 질문해 주세요');
+    expect(screen.queryByTestId('rag-order')).not.toBeInTheDocument();
+  });
+
   it('근거가 비면 답이 와도 보이지 않는다', async () => {
     server.use(
       http.post(`${API_BASE}/rag-searches`, () =>

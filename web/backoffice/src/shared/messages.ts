@@ -4140,6 +4140,13 @@ export const messages = {
     noBody: '이 근거는 본문을 받지 못했어요',
     document: (id: string) => `문서 ${id}`,
     documentType: { POLICY: '정책', REFERENCE: '참고 자료', APP_GUIDE: '앱 안내', FAQ: 'FAQ' } as const,
+    orderAnswer: '주문 답',
+    orderUnavailable: '지금 주문을 조회하지 못했어요. 잠시 뒤 다시 질문해 주세요.',
+    orders: (n: number) => `주문 ${n}건`,
+    orderNumber: (no: string) => `주문번호 ${no}`,
+    asOf: (t: string) => `${t} 기준`,
+    arrival: '도착 예정',
+    amount: '금액',
   },
   assistant: {
     title: '업무 도우미',

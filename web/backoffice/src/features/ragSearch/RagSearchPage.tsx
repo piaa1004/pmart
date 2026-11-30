@@ -11,11 +11,80 @@ import { useApi } from '../../app/ApiContext';
 import { PageHeader } from '../../shared/admin';
 import { Markdown } from '../../shared/Markdown';
 import { messages as m } from '../../shared/messages';
+import { text, when, won } from '../../shared/ops';
 
 const MAX_QUESTION = 500; // 계약 maxLength
 
-type Result = components['schemas']['RagSearchResult'];
 type Hit = components['schemas']['Hit'];
+// rag-query 0.5.0 주문 답(ADR-0103 E-1, 백엔드 요청 clients/backoffice/2026-11-30-request-rag-search-order-answers).
+// 계약 0.5.0 이 백엔드 main 에 오기 전이라 요청서 필드로 적었다 — 오면 generated 의 RagSearchResult 로 바꾸고 이 타입을 지운다.
+export type RagOrderItem = {
+  orderId: string;
+  orderNumber: string | null;
+  status: string;
+  statusLabel: string;
+  productSummary: string | null;
+  arrivalStart: string | null;
+  arrivalEnd: string | null;
+  totalAmount: number | null;
+  confirmedAt: string | null;
+};
+export type RagOrders = { status: 'READY' | 'NO_MATCH' | 'UNAVAILABLE'; items: RagOrderItem[]; asOf: string | null };
+type Result = Omit<components['schemas']['RagSearchResult'], 'exit'> & {
+  exit: components['schemas']['RagSearchResult']['exit'] | 'ORDER';
+  orders?: RagOrders | null;
+};
+
+function OrderCard({ item }: { readonly item: RagOrderItem }) {
+  const arrival = item.arrivalStart || item.arrivalEnd ? `${when(item.arrivalStart)} ~ ${when(item.arrivalEnd)}` : m.none;
+  return (
+    <li className="space-y-1 px-5 py-4" data-testid="rag-order">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold tabular-nums">{m.ragSearch.orderNumber(item.orderNumber ?? item.orderId)}</span>
+        <span className="badge badge-sm badge-outline">{item.statusLabel}</span>
+      </div>
+      <p>{text(item.productSummary)}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+        <dt className="text-base-content/60">{m.ragSearch.arrival}</dt>
+        <dd className="tabular-nums">{arrival}</dd>
+        <dt className="text-base-content/60">{m.ragSearch.amount}</dt>
+        <dd className="tabular-nums">{won(item.totalAmount)}</dd>
+      </dl>
+    </li>
+  );
+}
+
+/** 주문 답: 서버가 정한 문장(모델 답이 아님)과 주문 카드. 찾은 주문 없음·조회 불가도 서버 문장 그대로. */
+function OrderView({ result }: { readonly result: Result }) {
+  const orders = result.orders;
+  const unavailable = !orders || orders.status === 'UNAVAILABLE';
+  return (
+    <>
+      <section className="space-y-2 rounded-box border border-base-300 bg-base-100 px-5 py-4 shadow-sm" data-testid="rag-order-answer">
+        <h2 className="font-semibold">{m.ragSearch.orderAnswer}</h2>
+        {result.answer && <p className="whitespace-pre-wrap">{result.answer}</p>}
+        {unavailable && (
+          <div role="alert" className="alert alert-warning">
+            {m.ragSearch.orderUnavailable}
+          </div>
+        )}
+      </section>
+      {orders?.status === 'READY' && orders.items.length > 0 && (
+        <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+          <div className="flex flex-wrap items-baseline gap-2 border-b border-base-300 px-5 py-3">
+            <h2 className="font-semibold">{m.ragSearch.orders(orders.items.length)}</h2>
+            {orders.asOf && <span className="text-xs text-base-content/60">{m.ragSearch.asOf(when(orders.asOf))}</span>}
+          </div>
+          <ul className="divide-y divide-base-300/60">
+            {orders.items.map((item) => (
+              <OrderCard key={item.orderId} item={item} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
 
 function Evidence({ hit, index }: { readonly hit: Hit; readonly index: number }) {
   const type = hit.documentType ? m.ragSearch.documentType[hit.documentType] : null;
@@ -33,12 +102,14 @@ function Evidence({ hit, index }: { readonly hit: Hit; readonly index: number })
 }
 
 function ResultView({ question, result }: { readonly question: string; readonly result: Result }) {
-  // 근거가 하나도 없으면 답이 와도 보이지 않는다
+  // 문서 답은 근거가 하나도 없으면 답이 와도 보이지 않는다(주문 답은 근거 없이 주문 카드로)
   const notFound = result.exit === 'NO_ANSWER' || result.evidence.length === 0;
   return (
     <div className="space-y-4" data-testid="rag-result">
       <p className="whitespace-pre-wrap text-sm font-semibold">{`Q. ${question}`}</p>
-      {notFound ? (
+      {result.exit === 'ORDER' ? (
+        <OrderView result={result} />
+      ) : notFound ? (
         <div role="status" data-state="empty" className="alert">
           {m.ragSearch.notFound}
         </div>
@@ -78,7 +149,8 @@ export function RagSearchPage() {
   const [question, setQuestion] = useState('');
   const [sent, setSent] = useState('');
   const ask = useCommand(({ q }: { q: string }, key) =>
-    request('POST', api.ragQuery.POST('/rag-searches', { ...commandParams(key), body: { question: q } })),
+    // 0.5.0 계약 전: 응답을 주문 칸까지 있는 타입으로 본다(위 Result)
+    request('POST', api.ragQuery.POST('/rag-searches', { ...commandParams(key), body: { question: q } })) as Promise<Result>,
   );
   const trimmed = question.trim();
   const canSend = trimmed.length > 0 && !ask.busy; // 진행 중·결과 불명이면 새로 보내지 않는다(같은 키 재확인만)
