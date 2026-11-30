@@ -70,6 +70,7 @@ Query: "
       enabled: true # 2026-11-29 직원 범위만 답 생성(코드가 고객은 부르지 않음, ADR-0099)
       ollama-base-url: http://192.168.0.34:11434 # PC 2 ollama(LAN 11434)
       think: true # 2026-11-30 사용자 "가로 일단 진행해줘" — 생각 단계 켬(측정 docs/rag/verification/2026-11-30/think-compare: 중앙 18.6초·최대 70.6초)
+      at-es-exit: true # 2026-12-01 사용자 "나로 할게"(작은 것부터 — (다) LAN 켜기): ES 에서 끝난 직원 질문에도 답(생각 단계 끔, 측정 10문항 답 8·중앙 1.5초). 고객은 그대로 근거만
       timeout: 75s # 생각 단계 켬에 맞춰 25s → 75s(사용자 결정). 게이트웨이 rag-query 85s
 spring:
   ssl:
