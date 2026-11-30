@@ -45,8 +45,8 @@ elif [ $s = rider ]; then echo "[경고] 로컬 라이더 서명키가 없다($R
 export PMART_GATEWAY=http://localhost:18080 PMART_KEYCLOAK=http://localhost:18180 PMART_EMPLOYEE_AUTH=http://localhost:18511 \
        PMART_CUSTOMER_AUTH=http://localhost:18501 PMART_RIDER_ISSUER=http://localhost:8510 \
        PMART_CDC_INVENTORY=http://localhost:18601 PMART_CDC_OUTBOUND=http://localhost:18603 \
-       PMART_SECRETS_DIR="$(cygpath -m "$SEC" 2>/dev/null || echo "$SEC")" \
-       PMART_LABELS_DIR="$(cygpath -m "$PROJ/pmart-seed/mfc/busanjin/labels" 2>/dev/null || echo "$PROJ/pmart-seed/mfc/busanjin/labels")"
+       PMART_SECRETS_DIR="$(cygpath -w "$SEC" 2>/dev/null || echo "$SEC")" \
+       PMART_LABELS_DIR="$(cygpath -w "$PROJ/pmart-seed/mfc/busanjin/labels" 2>/dev/null || echo "$PROJ/pmart-seed/mfc/busanjin/labels")"
 unset MSYS_NO_PATHCONV
 cd "$dir"
 [ -d node_modules ] || { echo "처음 — npm ci"; npm ci || exit 1; }

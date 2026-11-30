@@ -127,7 +127,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 
 - 묶음: `setup` `shop` `checkout` `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all` (여러 개는 쉼표로. 자세히 `docs/compose-profiles.md` §3)
 - `mail` 묶음(2026-11-30): 메일 서버(docker-mailserver)·mail-provisioner·웹메일. **새 직원을 등록할 때만** 켠다 — 꺼져 있으면 계정 발급이 재시도하다 실패한다. 이미 만든 직원의 로그인·작업에는 필요 없다
-- 시뮬레이터(`7-sim.sh`, 2026-12-01): `<pmart-project>\pmart-{mfc,cdc,rider}-simulation` 을 고치지 않고 환경변수만 로컬로(게이트웨이 18080·Keycloak 18180·employee-auth 18511·고객 auth 18501·cdc-inventory 18601·cdc-outbound 18603 — 모두 127.0.0.1). 비밀 폴더는 `<pmart-project>\.pmart-vault\sim-secrets`(시험 직원 비밀번호 `pmart-local` + 로컬 라이더 서명키, 켤 때마다 다시 만듦). 이 PC 에서만 열린다(`--host 127.0.0.1`). 먼저 띄울 묶음: mfc → `mfc`(주문 넣기는 `checkout` 도), cdc → `cdc`, rider → `delivery`
+- 시뮬레이터(`7-sim.sh`, 2026-12-01): `<pmart-project>\pmart-{mfc,cdc,rider}-simulation` 을 고치지 않고 환경변수만 로컬로(게이트웨이 18080·Keycloak 18180·employee-auth 18511·고객 auth 18501·cdc-inventory 18601·cdc-outbound 18603 — 모두 127.0.0.1). 비밀 폴더는 `<pmart-project>\.pmart-vault\sim-secrets`(시험 직원 비밀번호 `pmart-local` + 로컬 라이더 서명키, 켤 때마다 다시 만듦). 이 PC 에서만 열린다(`--host 127.0.0.1`). 먼저 띄울 묶음: mfc → `mfc`(주문 넣기는 `checkout` 도), cdc → `cdc`, rider → `delivery`. 시뮬레이터가 쓰는 관리자 계정(`claude-mfc-sup`·`claude-dev`·센터 관리자)은 `6-seed-all.sh staff` 끝의 `sim_accounts.py` 가 만든다(이미 데이터를 넣은 환경은 `cd ../runtime && ./lan-seed.sh sim_accounts.py` 한 번 — mail·backoffice 묶음 필요). 2026-12-01 PC 6 실측: 세 시뮬레이터 모두 토큰·게이트웨이 프록시·내부 경로·라벨 확인(화면 조작은 안 해 봄)
 - 직원 로그인 앱: `backoffice` `hr-backoffice` `mfc-backoffice` `rider-backoffice` `cdc-backoffice`
 - 주소(이 PC 에서만): 게이트웨이 http://localhost:18080 · Keycloak http://localhost:18180 · 웹메일 http://localhost:18190(mail 묶음)
 

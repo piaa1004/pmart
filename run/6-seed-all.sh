@@ -60,6 +60,9 @@ if has staff; then
   $L mfc_test_workers.py
   for c in mokpo sejong chuncheon busan-namgu; do $L mfc_test_workers.py --center $c; done
   $L cdc_test_workers.py
+  # 시뮬레이터(7-sim.sh)가 Keycloak 비밀번호로 쓰는 관리자 계정(claude-mfc-sup·claude-dev 등록, 센터 관리자 비밀번호) + 대기 중인 GRANT 승인(2026-12-01)
+  # GRANT 를 승인하지 않으면 인사 등록한 관리자·CDC 직원 토큰에 역할이 비어 있다 — backoffice 묶음(approval-service) 필요
+  $L sim_accounts.py
 fi
 
 if has cdc; then
