@@ -1,4 +1,4 @@
-# chunking-service lan 프로필 — PC 2(integration-service 옆). 색인은 검색 전용 ES(es-search, PC 3 — ADR-0038)에 RAG 별칭 둘(rag-operator·rag-customer). ADR-0029·0096
+# chunking-service lan 프로필 — PC 4(integration-service 옆, 2026-11-30 pc2 → pc4). 색인은 검색 전용 ES(es-search, PC 3 — ADR-0038)에 RAG 별칭 둘(rag-operator·rag-customer). ADR-0029·0096
 pmart:
   elasticsearch: # 검색 ES 인증(2026-11-30 보안 준비안 — 비밀번호는 Vault config/<앱>,lan 의 pmart.elasticsearch.password)
     username: pmart-chunking
@@ -6,7 +6,7 @@ pmart:
   chunking:
     elasticsearch-url: https://es-search:9200
     create-index: false # 2026-11-30 결정 E1 — RAG 색인은 es-init-search 가 만든다
-    embedding-url: http://embedding-service:8516/api/v1/internal/embedding-jobs # 문서 반영 뒤 알림(ADR-0098, 같은 PC 2)
+    embedding-url: http://192.168.0.34:8516/api/v1/internal/embedding-jobs # 문서 반영 뒤 알림(ADR-0098) — PC 2 embedding-service 를 IP 로(2026-11-30 pc4 로 옮김)
 spring:
   ssl:
     bundle:

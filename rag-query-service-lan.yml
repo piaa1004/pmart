@@ -1,14 +1,14 @@
-# rag-query-service lan 프로필 — PC 2(embedding-service 옆). ES 는 es-search(PC 3). ADR-0029·0099
+# rag-query-service lan 프로필 — PC 4(2026-11-30 pc2 → pc4, 사용자 — pc2 메모리). embedding·ollama 는 PC 2 를 IP 로(이름은 같은 PC 에서만 풀린다). ES 는 es-search(PC 3). ADR-0029·0099
 pmart:
   elasticsearch: # 검색 ES 인증(2026-11-30 보안 준비안 — 비밀번호는 Vault config/<앱>,lan 의 pmart.elasticsearch.password)
     username: pmart-rag-query
     ssl-bundle: es-search
   rag-query:
     elasticsearch-url: https://es-search:9200
-    embedding-url: http://embedding-service:8516
+    embedding-url: http://192.168.0.34:8516 # PC 2 embedding-service
     generation:
       enabled: true # 2026-11-29 직원 범위만 답 생성(코드가 고객은 부르지 않음, ADR-0099)
-      ollama-base-url: http://ollama:11434
+      ollama-base-url: http://192.168.0.34:11434 # PC 2 ollama(LAN 11434)
 spring:
   ssl:
     bundle:
