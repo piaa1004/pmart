@@ -20,6 +20,46 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
 
+### 꼭 필요한 것 — Git 으로 오지 않는 것 3개 (2026-12-01)
+clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤 때 저절로 생긴다.
+
+| # | 꼭 필요한 것 | 둘 곳 | 받는 법 | 없으면 |
+|---|---|---|---|---|
+| 1 | **외부 API 키 파일**(토스·카카오·octomo·FCM 등) | `D:\pmart-keys\`(다르면 `PMART_KEYS_DIR=`) | `launcher/0-keys-save.sh` → `1-keys-fetch.sh`(드라이브 묶음 — **링크·묶음 암호는 팀에서 따로 받는다**) | 그 기능만 안 된다(결제·주소 검색·푸시 등) |
+| 2 | **pmart-config 읽기 권한**(private 저장소) | `runtime/pmart-config/` 로 받아짐 | GitHub 계정 권한 → `runtime/fetch-config.sh` | config-server 가 못 떠 **아무것도 안 뜬다** |
+| 3 | **Docker Hub 로그인**(본인 계정) | — | `docker login` | 이미지 받기가 횟수 제한에 걸릴 수 있다 |
+
+#### `D:\pmart-keys\` 에 들어 있는 것 (파일 이름·용도만 — **값은 문서·대화·Git 에 남기지 않는다**)
+켤 때마다 `runtime/vault-local.sh` 가 이 폴더를 읽어 로컬 Vault(`config/<앱>,home`)에 넣는다. 빈 파일·없는 파일은 그 기능만 꺼진다(환경은 뜬다). 2026-12-01 정리: **로컬에서 실제로 쓰는 12개만** 둔다(= 드라이브 묶음 12개). 안 쓰던 것은 복사본 폴더로(아래).
+
+| 파일 | 쓰는 앱 | 기능 | 없으면 | 로컬에서 지금 |
+|---|---|---|---|---|
+| `toss-secret-key` · `toss-client-key` | payment-service | 토스 결제 | 실제 결제 승인이 안 된다(시험 자동 결제 `PMART_PAYMENT_TEST_AUTO` 는 기본 켬) | 씀 |
+| `kakao-rest-api-key` | delivery-serviceability-service | 주소 → 좌표, 배송 가능 지역 확인 | 주소 등록·배송 가능 확인 실패 | 씀 |
+| `kakao-mobility-rest-api-key` | delivery-tracking-service | 길찾기(카카오모빌리티) | 영향 없음 — 아직 읽는 코드 없음(설정 주석) | 넣어만 둠 |
+| `kakao-admin-key.txt` | auth-service | 고객 탈퇴 뒤 카카오 앱 연결 끊기 | 탈퇴 때 카카오 연결 끊기만 안 됨 | 씀 |
+| `kakao-rider-admin-key.txt` | rider-auth-service | 라이더 탈퇴 뒤 카카오 앱 연결 끊기 | 위와 같음(라이더) | 씀 |
+| `octomo-api-key.txt` | customer-service · rider-service | 휴대폰 번호 확인(OCTOMO 문자) — 고객·라이더 같은 키 | 번호 확인 단계 실패(월 무료 한도 1만 건 — 시험 때 아낀다) | 씀 |
+| `*-firebase-adminsdk-*.json` | notification-service | 앱 푸시(FCM 서비스 계정) | 푸시만 안 감 | 씀 |
+| `rag-db-embedding-password` | embedding-service | RAG 벡터 DB 계정 | — | RAG 앱을 넣을 때부터 |
+| `rag-docs-github-token` · `rag-docs-webhook-secret` · `rag-docs-smee-url` | integration-service | 문서 저장소(GitHub) 웹훅 → RAG 문서 갱신 | 문서 자동 갱신만 안 됨 | RAG 앱을 넣을 때부터 |
+
+- 받는 법: 12개 모두 `launcher/1-keys-fetch.sh`(드라이브 묶음). 값이 바뀌면 그 파일을 지우고 다시 받는다(이미 있는 파일은 덮어쓰지 않는다). 자세히 `launcher/README.md` "키는 어디서 오나".
+- **쓰지 않아 뺀 것**(2026-12-01, 사용자 "실제로 쓰는 것 기준으로, 기존 내용은 복사본 폴더에"): `es-search-*-password` 9개(LAN 검색 ES 계정 — 로컬 ES 는 인증을 켜지 않아 안 씀, 드라이브 묶음에 없고 PC 1 이 직접 옮겨 준 것)와 PC1 설명서 `README-pmart-key-pc6-ver3.md`. 정리 전 폴더 전체(22개)는 **`D:\pmart-keys-old-2026-12-01\`** 에 그대로 있다(해시 대조 일치). 로컬 ES 인증을 켜게 되면 거기서 다시 가져온다 — **복사본 폴더는 지우지 않는다.**
+- 로컬 공개 고정값(비밀 아님 — 파일 없어도 됨): 라이더 면허·검색·직원 CSRF 해시 키 3개는 `vault-local.sh` 기본값.
+
+#### 경우에 따라 필요한 것
+| # | 필요한 것 | 둘 곳 | 받는 법 | 언제 |
+|---|---|---|---|---|
+| 4 | 시험 데이터 원본 `pmart-seed\`(약 1GB) | `<pmart-project>\pmart-seed\` | 빌드 PC(PC 6)에서 폴더째 복사(Git 저장소 아님). 없으면 `pmart-backend` clone 에서 꺼낸다 | 시험 데이터를 넣을 때만 필요 |
+| 5 | 상품 일괄 등록 zip 4개 | `<pmart-project>\pmart-product-seed\` | 빌드 PC 에서 폴더째 복사 | 상품 504개 넣을 때만 필요 |
+| 6 | 고객앱 키 `customer.env` + Android Studio | `pmart-clients\apps\customer_app\.secrets\` | PC1 프론트 | 폰에 고객앱을 설치할 때만(`launcher/app-connect.md`) |
+
+- **저절로 생기는 것**(준비 안 함): `<pmart-project>\.pmart-vault\`(Vault 열쇠 — 처음 켤 때 생긴다. **생긴 뒤에는 지우지 않는다**), `runtime/apps.yml`, Docker 볼륨 `pmart-home_*`, `logs/`·`out/`, 시뮬레이터 `node_modules`(`npm ci`).
+- **선택**: `runtime/.env`(`cp .env.example .env` — 키 폴더가 `D:\pmart-keys` 가 아닐 때 `SECRETS_DIR=` 한 줄).
+- **빌드 PC 에만 있는 것 — 팀원은 필요 없다**: `pmart-native/.env`(빌드 설정), Docker 볼륨 `pmh-work`·`pmh-gradle`.
+- **다른 PC 에서 가져오지 않는다**: 남의 `.pmart-vault`(그 PC 의 Vault 볼륨 전용이라 쓸 수 없다)·`runtime/.env` 의 키 값·`D:\pmart-keys` 내용 — 키는 각자 드라이브 묶음에서 받는다.
+
 > **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `D:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
 기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
