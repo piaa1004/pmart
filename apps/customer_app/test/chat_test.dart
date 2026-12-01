@@ -10,6 +10,8 @@ import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_core/testing.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
+import 'package:customer_app/features/claims/presentation/claims_screens.dart'
+    show ClaimScreen;
 import 'package:customer_app/features/orders/presentation/orders_screens.dart'
     show OrderDetailScreen;
 import 'package:customer_app/features/support/data/chat_repository.dart';
@@ -104,6 +106,50 @@ void main() {
       expect(a.orders[0].totalAmount, 18900);
       expect(a.orders[1].orderNumber, isNull);
       expect(a.orders[1].productSummary, isNull);
+    });
+
+    test('클레임 진행(0.17): exit ORDER·orders 없음 — claims 상태·칸을 옮긴다', () {
+      final a = from({
+        'exit': 'ORDER',
+        'answer': '반품 1건 — 회수 중.',
+        'claims': {
+          'status': 'READY',
+          'asOf': '2026-12-01T07:00:00Z',
+          'items': [
+            {
+              'claimId': 'c-1',
+              'claimSeq': 1,
+              'orderNumber': '33334444',
+              'type': 'RETURN',
+              'typeLabel': '반품',
+              'state': 'COLLECTING',
+              'stateLabel': '회수 중',
+              'openedAt': '2026-12-01T05:10:00Z',
+              'returnDeadlineAt': '2026-12-08T05:10:00Z',
+              'refundState': null,
+              'refundLabel': null,
+              'productSummary': '우유 외 1건',
+            },
+          ],
+        },
+      });
+      expect(a.state, ChatAnswerState.order);
+      expect(a.ordersStatus, isNull);
+      expect(a.claimsStatus, ChatOrdersStatus.ready);
+      expect(a.claims.single.typeLabel, '반품');
+      expect(a.claims.single.stateLabel, '회수 중');
+      expect(
+        a.claims.single.returnDeadlineAt,
+        DateTime.utc(2026, 12, 8, 5, 10),
+      );
+      expect(a.claims.single.refundLabel, isNull);
+      expect(
+        from({
+          'exit': 'ORDER',
+          'claims': {'status': 'UNAVAILABLE', 'items': <Object>[]},
+        }).claimsStatus,
+        ChatOrdersStatus.unavailable,
+      );
     });
 
     test('NO_ANSWER·NO_MATCH·UNAVAILABLE', () {
@@ -445,6 +491,60 @@ void main() {
         find.byKey(const ValueKey('chat-orders-unavailable')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('클레임 진행(0.17): 서버 문장 + 클레임 카드, 조회 불가 안내 없음, 누르면 접수 상세', (
+      t,
+    ) async {
+      final repo = mock(MockChatScenario.claim);
+      await open(t, repo);
+      await ask(t, '반품 어떻게 됐어?');
+      expect(find.textContaining('[목] 반품 1건'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chat-orders-unavailable')),
+        findsNothing,
+      );
+      final card = find.byKey(const ValueKey('chat-claim-claim-seed-1'));
+      expect(card, findsOneWidget);
+      for (final s in ['반품 · 회수 중', '주문번호 33334444', '[목] 우유 외 1건', '환불 대기']) {
+        expect(
+          find.descendant(of: card, matching: find.text(s)),
+          findsOneWidget,
+          reason: s,
+        );
+      }
+      for (final s in ['접수 ', '회수 기한 ']) {
+        expect(
+          find.descendant(of: card, matching: find.textContaining(s)),
+          findsOneWidget,
+          reason: s,
+        );
+      }
+      await t.tap(card);
+      await t.pumpAndSettle();
+      expect(find.byType(ClaimScreen), findsOneWidget);
+      expect(repo.sentKeys, hasLength(1));
+    });
+
+    testWidgets('클레임 0건: 서버 문장만(카드·조회 불가 안내 없음)', (t) async {
+      await open(t, mock(MockChatScenario.claimNone));
+      await ask(t, '반품 어떻게 됐어?');
+      expect(find.textContaining('접수된 취소·반품·교환이 없어요'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('chat-orders-unavailable')),
+        findsNothing,
+      );
+      expect(find.byType(Card), findsNothing);
+    });
+
+    testWidgets('클레임 조회 불가: 서버 문장 + 다시 묻기 안내', (t) async {
+      await open(t, mock(MockChatScenario.claimUnavailable));
+      await ask(t, '반품 어떻게 됐어?');
+      expect(
+        find.byKey(const ValueKey('chat-orders-unavailable')),
+        findsOneWidget,
+      );
+      expect(find.byType(Card), findsNothing);
     });
 
     testWidgets('요청 제한: 서버 안내 문장 + 문의 남기기 버튼', (t) async {

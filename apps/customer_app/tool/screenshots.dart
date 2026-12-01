@@ -10,7 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:customer_app/features/auth/domain/auth.dart' show SocialProvider;
+import 'package:customer_app/features/auth/domain/auth.dart'
+    show SocialProvider;
 import 'package:customer_app/features/support/data/mock_inquiries_repository.dart';
 import 'package:customer_app/features/support/domain/inquiry.dart';
 import 'package:customer_app/features/support/presentation/inquiry_controller.dart'
@@ -29,7 +30,8 @@ import 'package:customer_app/l10n/gen/app_localizations.dart';
 
 import 'package:customer_app/app.dart';
 import 'package:customer_app/features/catalog/presentation/product_detail_sections.dart';
-import 'package:customer_app/features/catalog/presentation/catalog_providers.dart' show productDetailProvider;
+import 'package:customer_app/features/catalog/presentation/catalog_providers.dart'
+    show productDetailProvider;
 import 'package:customer_app/shared/cart_recommendations.dart';
 import 'package:customer_app/features/catalog/domain/catalog.dart';
 import 'package:customer_app/features/withdrawal/data/withdrawal_repository.dart';
@@ -2530,6 +2532,43 @@ void main() {
     await expectLater(
       find.byType(CustomerApp),
       matchesGoldenFile(File('$_dir/chat-no-recent.png').uri),
+    );
+  });
+  // AI 상담 취소·반품·교환 진행 카드(hybrid-query 0.17, 2026-12-02) — 일반 문의로 "반품 어떻게 됐어?".
+  testWidgets('chat-claims', (t) async {
+    if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');
+    await t.runAsync(_loadFonts);
+    t.view
+      ..physicalSize = const Size(1080, 2180)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final chat = MockChatRepository(latency: Duration.zero);
+    await t.pumpWidget(
+      testApp([chatRepositoryProvider.overrideWithValue(chat)]),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('마이페이지').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('my-login')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('login-kakao')));
+    await t.pumpAndSettle();
+    unawaited(
+      GoRouter.of(t.element(find.byType(Scaffold).first)).push('/support/chat'),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-topic-general')));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byKey(const ValueKey('chat-input')),
+      '반품 어떻게 됐어? #클레임',
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    await expectLater(
+      find.byType(CustomerApp),
+      matchesGoldenFile(File('$_dir/chat-claims.png').uri),
     );
   });
   // 상품 할인가(ADR-0082 4단계 — 목 요거트·토마토·저지방 우유): 검색 카드·상세·장바구니.

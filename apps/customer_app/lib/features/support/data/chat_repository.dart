@@ -109,5 +109,28 @@ ChatAnswer chatAnswerFromContract(api.RagSearchResult r) {
           confirmedAt: o.confirmedAt,
         ),
     ],
+    // 0.17: "반품 어떻게 됐어?" — 취소·반품·교환 진행(본인 것만, 서버가 토큰으로 정함)
+    claimsStatus: switch (r.claims) {
+      final c? =>
+        ChatOrdersStatus.fromWire(c.status.value) ??
+            (throw ContractViolationFailure(
+              'claims.status 값 이상: ${c.status.value}',
+            )),
+      null => null,
+    },
+    claims: [
+      for (final c
+          in r.claims?.items ?? const <api.RagSearchResultClaimsItemsInner>[])
+        ChatClaim(
+          claimId: c.claimId,
+          typeLabel: c.typeLabel,
+          stateLabel: c.stateLabel,
+          orderNumber: c.orderNumber,
+          openedAt: c.openedAt,
+          returnDeadlineAt: c.returnDeadlineAt,
+          refundLabel: c.refundLabel,
+          productSummary: c.productSummary,
+        ),
+    ],
   );
 }

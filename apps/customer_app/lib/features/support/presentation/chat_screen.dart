@@ -731,9 +731,12 @@ class _Answer extends StatelessWidget {
     final theme = Theme.of(context);
     final text = answer.answer?.trim() ?? '';
     // 주문 질문인데 주문 결과가 없으면 조회 불가로 다룬다(빈 결과로 보이지 않는다).
+    // 취소·반품·교환 진행 답(0.17)은 orders 가 없다 — 그때는 claims 로 판단한다.
     final unavailable =
         answer.state == ChatAnswerState.order &&
-        (answer.ordersStatus ?? ChatOrdersStatus.unavailable) ==
+        (answer.claimsStatus ??
+                answer.ordersStatus ??
+                ChatOrdersStatus.unavailable) ==
             ChatOrdersStatus.unavailable;
     return _Bubble(
       key: ValueKey('chat-answer-${answer.state.name}'),
@@ -787,6 +790,11 @@ class _Answer extends StatelessWidget {
                   for (final o in answer.orders) ...[
                     const SizedBox(height: 8),
                     _OrderCard(order: o),
+                  ],
+                if (answer.claimsStatus == ChatOrdersStatus.ready)
+                  for (final c in answer.claims) ...[
+                    const SizedBox(height: 8),
+                    _ClaimCard(claim: c),
                   ],
               ],
             ),
@@ -855,6 +863,52 @@ class _HandoffButton extends StatelessWidget {
     ),
     child: Text(AppLocalizations.of(context).chatHandoff),
   );
+}
+
+/// 취소·반품·교환 진행 카드(서버 값, 0.17): 종류·상태·주문번호·상품·접수·회수 기한·환불. 누르면 그 접수 상세(`/claims/:id`).
+/// 주문 카드와 같은 모양. 가능 여부는 단정하지 않는다(서버 문구 그대로).
+class _ClaimCard extends StatelessWidget {
+  const _ClaimCard({required this.claim});
+
+  final ChatClaim claim;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall;
+    String at(DateTime t) => '${formatSeoulDate(t)} ${formatSeoulTime(t)}';
+    return Card(
+      key: ValueKey('chat-claim-${claim.claimId}'),
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () =>
+            context.push('/claims/${Uri.encodeComponent(claim.claimId)}'),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.chatClaimTitle(claim.typeLabel, claim.stateLabel),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (claim.orderNumber case final n?)
+                Text(l10n.chatOrderNumber(n), style: small),
+              if (claim.productSummary case final p?) Text(p, style: small),
+              if (claim.openedAt case final t?)
+                Text(l10n.chatClaimOpenedAt(at(t)), style: small),
+              if (claim.returnDeadlineAt case final t?)
+                Text(l10n.chatClaimReturnDeadline(at(t)), style: small),
+              if (claim.refundLabel case final r?) Text(r, style: small),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 주문 카드(서버 값): 주문번호·상태·상품 요약·도착 예정·금액. 누르면 그 주문 상세.

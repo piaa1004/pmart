@@ -20,6 +20,15 @@ enum MockChatScenario {
   /// ORDER · UNAVAILABLE.
   orderUnavailable,
 
+  /// 취소·반품·교환 진행(0.17) · READY 1건.
+  claim,
+
+  /// 취소·반품·교환 진행 · READY 0건.
+  claimNone,
+
+  /// 취소·반품·교환 진행 · UNAVAILABLE.
+  claimUnavailable,
+
   /// 서버는 답을 만들었는데 응답이 유실(첫 전송만).
   lostOnce,
   rateLimited,
@@ -43,6 +52,9 @@ final class MockChatRepository implements ChatRepository {
     '#주문없음': MockChatScenario.orderNoMatch,
     '#주문장애': MockChatScenario.orderUnavailable,
     '#주문': MockChatScenario.order,
+    '#클레임없음': MockChatScenario.claimNone,
+    '#클레임장애': MockChatScenario.claimUnavailable,
+    '#클레임': MockChatScenario.claim,
     '#응답유실': MockChatScenario.lostOnce,
     '#제한': MockChatScenario.rateLimited,
   };
@@ -171,6 +183,34 @@ final class MockChatRepository implements ChatRepository {
         state: ChatAnswerState.order,
         answer: '[목] 주문 정보를 지금 가져오지 못했어요.',
         ordersStatus: ChatOrdersStatus.unavailable,
+      ),
+      // 0.17 클레임 진행 답: exit ORDER, orders 없음, claims.
+      MockChatScenario.claim => ChatAnswer(
+        state: ChatAnswerState.order,
+        answer: '[목] 반품 1건 — 회수 중, 환불 대기.',
+        claimsStatus: ChatOrdersStatus.ready,
+        claims: [
+          ChatClaim(
+            claimId: 'claim-seed-1',
+            typeLabel: '반품',
+            stateLabel: '회수 중',
+            orderNumber: '33334444',
+            productSummary: '[목] 우유 외 1건',
+            openedAt: DateTime.utc(2026, 12, 1, 5, 10),
+            returnDeadlineAt: DateTime.utc(2026, 12, 8, 5, 10),
+            refundLabel: '환불 대기',
+          ),
+        ],
+      ),
+      MockChatScenario.claimNone => const ChatAnswer(
+        state: ChatAnswerState.order,
+        answer: '[목] 접수된 취소·반품·교환이 없어요.',
+        claimsStatus: ChatOrdersStatus.ready,
+      ),
+      MockChatScenario.claimUnavailable => const ChatAnswer(
+        state: ChatAnswerState.order,
+        answer: '[목] 취소·반품·교환 진행을 지금 가져오지 못했어요.',
+        claimsStatus: ChatOrdersStatus.unavailable,
       ),
       _ => ChatAnswer(
         state: ChatAnswerState.evidence,

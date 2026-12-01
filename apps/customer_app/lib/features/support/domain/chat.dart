@@ -86,6 +86,35 @@ class ChatOrder {
   final DateTime? confirmedAt;
 }
 
+/// 취소·반품·교환 진행 한 건(hybrid-query 0.17 `claims.items` — 회원 본인·숨기지 않은 것, 접수 최근 순 최대 5).
+/// 상태·환불 문구는 서버 문구 그대로. 가능 여부를 앱이 단정하지 않는다.
+@immutable
+class ChatClaim {
+  const ChatClaim({
+    required this.claimId,
+    required this.typeLabel,
+    required this.stateLabel,
+    this.orderNumber,
+    this.openedAt,
+    this.returnDeadlineAt,
+    this.refundLabel,
+    this.productSummary,
+  });
+
+  final String claimId;
+
+  /// 취소·반품·교환.
+  final String typeLabel;
+  final String stateLabel;
+  final String? orderNumber;
+  final DateTime? openedAt;
+
+  /// 반품 회수 기한(서버 값).
+  final DateTime? returnDeadlineAt;
+  final String? refundLabel;
+  final String? productSummary;
+}
+
 @immutable
 class ChatAnswer {
   const ChatAnswer({
@@ -94,6 +123,8 @@ class ChatAnswer {
     this.evidence = const [],
     this.ordersStatus,
     this.orders = const [],
+    this.claimsStatus,
+    this.claims = const [],
   });
 
   final ChatAnswerState state;
@@ -105,6 +136,10 @@ class ChatAnswer {
   /// 주문 질문일 때만. 주문 질문인데 없으면 조회 불가로 다룬다(빈 결과로 보이지 않는다).
   final ChatOrdersStatus? ordersStatus;
   final List<ChatOrder> orders;
+
+  /// 취소·반품·교환 진행 질문일 때만(0.17 — exit ORDER, orders 없음). 상태 값은 orders 와 같은 3가지.
+  final ChatOrdersStatus? claimsStatus;
+  final List<ChatClaim> claims;
 }
 
 /// "주문 건에 대한 문의"에서 고르는 최근 주문(rag-query 0.10.0 `GET /rag-recent-orders` OrderBrief).
