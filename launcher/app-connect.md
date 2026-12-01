@@ -24,7 +24,10 @@ PC1 프론트 답(clients `f8b244c7`, 코드로 확인): **로컬 Native 전용 
 
 ## 1. 준비 (PC 에 한 번)
 - **Flutter** — PC 6 에는 있다(`D:\development\Tools\flutter`).
-- **Android SDK(adb 포함)** — PC 6 에는 **아직 없다**. Android Studio 를 설치하면 SDK·adb·에뮬레이터가 같이 생긴다(앱 빌드에 SDK 가 필요하다). 설치 뒤 `flutter doctor --android-licenses` 로 라이선스 동의.
+- **Android SDK(adb 포함)** — 앱 빌드에 필요하다. 에뮬레이터를 안 쓰면 **명령줄 SDK 만**으로 된다(Android Studio 불필요, 약 2.8GB):
+  - PC 6(2026-12-02 설치): `D:\development\Tools\android-sdk` — cmdline-tools(latest 16111833), platform-tools 37.0.3(adb), platforms android-36·android-37.0(고객앱 compileSdk 37), build-tools 37.0.0, NDK 28.2.13676358(Flutter 3.47 기본). 사용자 환경변수 `ANDROID_HOME` + PATH 에 `platform-tools`·`cmdline-tools\latest\bin`, `flutter config --android-sdk`. `flutter doctor` 이상 없음.
+  - 다른 PC 에서 같은 방법: Google 의 `commandlinetools-win-<번호>_latest.zip` 을 `<sdk>\cmdline-tools\latest` 로 풀고 `sdkmanager --package_file=<목록 파일>`(`.bat` 이라 `platforms;android-36` 처럼 `;` 가 든 이름을 인자로 주면 잘린다 — 파일로 넘긴다) → `flutter doctor --android-licenses`.
+  - Android Studio 를 깔면 SDK·adb·에뮬레이터가 같이 생긴다(에뮬레이터를 쓸 때).
 - **pmart-clients** clone — `<pmart-project>\pmart-clients`(다른 곳이면 `PMART_CLIENTS_DIR=`).
 - **앱 키 파일**(각자 파일, Git 밖 — 값은 문서·대화에 남기지 않는다): 고객앱 `pmart-clients\apps\customer_app\.secrets\customer.env`(토스·카카오·네이버 등 소셜 로그인 키), **라이더앱 `pmart-clients\.secrets\rider.env`**(저장소 루트의 `.secrets` — pmart-clients `docs/operations/pc5-rider-handover.md` 의 빌드 명령 `--dart-define-from-file=../../.secrets/rider.env`. 2026-12-01 사용자 "라이더앱은 키 파일 있어야 해" — 앞서 적은 "라이더 키 파일 없음"은 틀렸다). MFC 앱은 키 파일 없이. `8-app.sh` 는 `<앱 폴더>/.secrets/<앱>.env` → `pmart-clients/.secrets/<앱>.env` 순서로 찾아 있으면 붙인다.
 - **그 밖의 Git 밖 파일**(pmart-clients `docs/operations/pc-split.md`): 푸시 설정 `apps/customer_app/android/app/google-services.json`·`apps/rider_app/android/app/google-services.json`, 카카오 로그인 키 해시가 등록된 `~/.android/debug.keystore`(다른 keystore 로 빌드하면 카카오 로그인이 키 해시 불일치로 막힐 수 있다) — PC1 프론트에서 받는다.
