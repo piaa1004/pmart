@@ -32,6 +32,25 @@ describe('판매 상태', () => {
     view.stop();
   });
 
+  it('연달아 바꾸면 두 번째는 다시 읽은 행 버전(rowVersion)을 보낸다 — 승인 버전(version)을 보내 409 가 나던 것(2026-12-01)', async () => {
+    const user = userEvent.setup();
+    const view = renderAt('/products/P-00000001');
+    await screen.findByTestId('sale-state');
+    await user.type(screen.getByLabelText('사유'), '입고 지연');
+    await user.click(screen.getByRole('button', { name: '변경 요청' }));
+    await waitFor(() => expect(screen.getByTestId('sale-state')).toHaveTextContent('일시품절'));
+
+    await user.selectOptions(screen.getByLabelText('판매 상태'), 'ON_SALE');
+    await user.click(screen.getByRole('button', { name: '변경 요청' }));
+    await waitFor(() => expect(screen.getByTestId('sale-state')).toHaveTextContent('판매중'));
+
+    const sent = view.mutations('/sale-state-changes').map((r) => r.headers.get('X-Expected-Version'));
+    expect(sent).toEqual(['1', '2']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(db.products.get('P-00000001')?.version).toBe(1); // 승인 버전은 그대로
+    view.stop();
+  });
+
   it('OPERATOR_ADMIN 은 상품을 보지만 판매 상태 변경은 없다 — "MD 만 바꿀 수 있어요"', async () => {
     renderAt('/products/P-00000001', as.admin);
     await screen.findByTestId('sale-state');

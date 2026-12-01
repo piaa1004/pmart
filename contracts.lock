@@ -1,21 +1,19 @@
 {
   "dart": {
-    "backendCommit": "6f481c9f3d22d8558ce8eb3c9609cb7cc28f30cf",
+    "backendCommit": "53fbc1a3fd672d99412af0b4f2dcf91d2bb9420f",
     "backendContractsDirty": false,
-    "generatedAt": "2026-12-01T05:26:30.715614Z",
+    "generatedAt": "2026-12-01T07:23:10.542459Z",
     "generator": "openapi-generator-cli 7.26.0 (dart-dio, json_serializable)",
     "regenerated": [
-      "search-service",
-      "order-service",
-      "hybrid-query-service",
-      "mfc-inventory-service"
+      "product-service",
+      "hybrid-query-service"
     ],
     "serviceCommits": {
       "auth-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "employee-auth-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "customer-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "cart-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "product-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
+      "product-service": "53fbc1a3fd672d99412af0b4f2dcf91d2bb9420f",
       "product-content-service": "4be12b55b42cc9ca1424bc62bb153e0ef60c9a39",
       "pricing-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "search-service": "6f481c9f3d22d8558ce8eb3c9609cb7cc28f30cf",
@@ -30,7 +28,7 @@
       "review-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "case-service": "534134cd971c29f2f50133357f84f2cd244951f3",
       "customer-assistant-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "hybrid-query-service": "6f481c9f3d22d8558ce8eb3c9609cb7cc28f30cf",
+      "hybrid-query-service": "53fbc1a3fd672d99412af0b4f2dcf91d2bb9420f",
       "notification-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-tracking-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-dispatch-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
@@ -161,9 +159,9 @@
     }
   },
   "web": {
-    "backendCommit": "6f481c9f3d22d8558ce8eb3c9609cb7cc28f30cf",
+    "backendCommit": "53fbc1a3fd672d99412af0b4f2dcf91d2bb9420f",
     "backendContractsDirty": false,
-    "generatedAt": "2026-12-01T05:27:41.332Z",
+    "generatedAt": "2026-12-01T07:22:56.244Z",
     "generator": "openapi-typescript 7.13.0 (TS 5.9)",
     "services": [
       "_internal-dead-letters",

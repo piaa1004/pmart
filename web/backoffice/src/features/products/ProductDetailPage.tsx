@@ -52,6 +52,8 @@ function SaleStateChange({ product }: { readonly product: ProductDetail }) {
   const [approvalId, setApprovalId] = useState('');
   const [approvalBody, setApprovalBody] = useState<ChangeRequestBody | null>(null);
 
+  // X-Expected-Version 은 상품 행 버전(rowVersion, product 0.7.0) — 승인 버전(version)이 아니다. 판매 상태를 한 번 바꾸면 둘이
+  // 달라져 version 을 보내면 매번 409 였다(백엔드 알림 2026-12-01 product-sale-state-row-version). 바꾼 뒤 상세를 다시 읽어 새 rowVersion 을 쓴다.
   const change = useCommand(
     async (v: { saleState: SaleState; reason: string; approvalId: string; version: number | undefined }, key) => {
       const r = await settleCommand(
@@ -88,7 +90,7 @@ function SaleStateChange({ product }: { readonly product: ProductDetail }) {
           className="btn btn-primary btn-sm"
           disabled={change.busy || !reason.trim()}
           onClick={() =>
-            void change.run({ saleState, reason: reason.trim(), approvalId: stop ? approvalId.trim() : '', version: product.version })
+            void change.run({ saleState, reason: reason.trim(), approvalId: stop ? approvalId.trim() : '', version: product.rowVersion ?? undefined })
           }
         >
           {m.products.applyChange}

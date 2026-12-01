@@ -422,7 +422,8 @@ export const catalogHandlers = [
   }),
   http.get(`${API_BASE}/products/:id`, ({ params }) => {
     const p = db.products.get(String(params['id']));
-    return p ? HttpResponse.json(p) : problem(404, 'NOT_FOUND');
+    // product 0.7.0: 현재 조회에 행 버전(rowVersion) — 목 씨앗에 없으면 승인 버전과 같게 시작
+    return p ? HttpResponse.json({ ...p, rowVersion: p.rowVersion ?? p.version }) : problem(404, 'NOT_FOUND');
   }),
   http.get(`${API_BASE}/skus/:sku`, ({ params }) => {
     const s = [...db.products.values()].flatMap((p) => p.skus ?? []).find((x) => x.sku === params['sku']);
@@ -442,15 +443,17 @@ export const catalogHandlers = [
       const p = db.products.get(String(params['id']));
       if (!p) return problem(404, 'NOT_FOUND');
       if (!who.roles.includes('MD')) return problem(403, 'FORBIDDEN');
-      if (expectedVersion(request) !== undefined && expectedVersion(request) !== p.version) return problem(409, 'VERSION_CONFLICT');
+      // 서버처럼 행 버전(rowVersion)과 비교하고 행 버전만 올린다(승인 버전 version 은 그대로, product 0.7.0)
+      const rowVersion = p.rowVersion ?? p.version ?? 0;
+      if (expectedVersion(request) !== undefined && expectedVersion(request) !== rowVersion) return problem(409, 'VERSION_CONFLICT');
       if (body.saleState === 'SALE_STOPPED') {
         const a = body.approvalId ? db.approvals.get(body.approvalId) : undefined;
         if (!a || a.reviewState !== 'APPROVED' || a.targetRef !== `SALE-STATE:${p.productId}`) return problem(422, 'APPROVAL_REQUIRED');
         if (db.usedApprovals.has(a.approvalId ?? '')) return problem(409, 'INVALID_STATE');
         db.usedApprovals.add(a.approvalId ?? '');
       }
-      const version = (p.version ?? 0) + 1;
-      db.products.set(p.productId ?? '', { ...p, saleState: body.saleState, version, skus: (p.skus ?? []).map((s) => ({ ...s, saleState: body.saleState })) });
+      const version = rowVersion + 1;
+      db.products.set(p.productId ?? '', { ...p, saleState: body.saleState, rowVersion: version, skus: (p.skus ?? []).map((s) => ({ ...s, saleState: body.saleState })) });
       const result = { status: 'APPLIED', requestId: keyOf(request), version, occurredAt: timestamp() };
       db.commandResults.set(keyOf(request), result);
       return { status: 200, body: result };
