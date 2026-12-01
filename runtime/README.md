@@ -65,6 +65,16 @@ docker compose -f compose.shop.yml up -d --remove-orphans  # 평소 — 묶음 �
 docker compose -f compose.mfc.yml down --remove-orphans   # 어느 파일로 켰는지 모를 때 — 다른 묶음 앱까지 전부 내린다(데이터 유지)
 ```
 - **`down -v` 는 쓰지 않는다** — 데이터 볼륨(DB·Vault·검색 색인)이 지워진다.
+
+### 화면 — 묶음 파일로 켠 뒤 **덧붙여** 켠다(`--remove-orphans` 를 붙이지 않는다 — 붙이면 묶음 앱이 내려간다)
+| 화면 | 주소 | 같이 켤 묶음 | 켜기 | 그것만 끄기 |
+|---|---|---|---|---|
+| 백오피스 웹 5개(nginx) | `localhost:5173`~`5177` | 화면별 — `docs/web-containers.md` §4 | `docker compose -f compose.web.yml up -d` | `docker compose -f compose.web.yml rm -sf web` |
+| MFC 시뮬레이터 | `localhost:15180` | mfc | `docker compose -f compose.sim-mfc.yml up -d` | `docker compose -f compose.sim-mfc.yml rm -sf sim-mfc` |
+| 라이더 시뮬레이터 | `localhost:15181` | delivery | `docker compose -f compose.sim-rider.yml up -d` | `docker compose -f compose.sim-rider.yml rm -sf sim-rider` |
+| CDC 시뮬레이터 | `localhost:15182` | cdc | `docker compose -f compose.sim-cdc.yml up -d` | `docker compose -f compose.sim-cdc.yml rm -sf sim-cdc` |
+- 이 파일들에는 netns 와 그 화면 하나만 있다(인프라·앱은 묶음 파일 쪽). 시뮬레이터 비밀 폴더(`.pmart-vault/sim-secrets`)는 묶음 파일의 `vault-keys` 가 만든다.
+- 다른 묶음 파일로 다시 `up --remove-orphans` 하면 화면 컨테이너도 내려간다 → 다시 덧붙여 켠다. 2026-12-02 기동 시험 결과는 `docs/web-containers.md` §6·`docs/simulator-containers.md` §7.
 - 같은 일을 스크립트로: `../launcher/2-compose.sh <묶음>`(켜기 + UP 기다리기) · `../launcher/2-compose.sh down <묶음>`. 여러 묶음을 함께는 `../launcher/2-up.sh shop,mfc`.
 - 묶음마다 뜨는 앱·확인할 흐름: `../docs/compose-profiles.md` §3.
 

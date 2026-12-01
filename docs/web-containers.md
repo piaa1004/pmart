@@ -1,4 +1,4 @@
-# 백오피스 웹 컨테이너 (2026-12-01 — 파일 작성 완료, 이미지 빌드·기동 시험 전)
+# 백오피스 웹 컨테이너 (2026-12-01 작성, 2026-12-02 이미지 빌드·push·기동 시험 — §6)
 
 pmart-clients 의 백오피스 웹 5개(`web/backoffice`·`hr-`·`mfc-`·`rider-`·`cdc-backoffice`)를 개발 서버(`npm run dev:local`) 말고 **컨테이너로도** 띄운다.
 - 결정: 사용자 2026-12-01 "웹도 컨테이너로 띄울거야". 클라이언트 코드는 고치지 않는다(pmart-clients 는 읽기만).
@@ -90,3 +90,13 @@ PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/backoffice
 1. 이미지 빌드(사용자 지시 후): `scripts/web-build.sh`
 2. 기동 시험: backoffice 묶음 + 웹 → 5173 화면·직원 로그인(Keycloak 18180 → `/auth/callback`)·API 한 번 → mfc(5175) 쓰기 요청 1건(Origin 제거 확인)
 3. push(요청할 때) → `gen-compose.sh` 로 `compose.web.yml` 등 만들어 커밋
+
+## 6. 기동 시험 (2026-12-02, 실측)
+- 이미지 `pmart-native-web:f8b244c-b4b03ac0`(clients `f8b244c`, 계약 = 백엔드 `4b03ac0`) 126MB, 빌드 15s. push 함. `compose.web.yml`(netns + web 만).
+- 빌드에서 고친 것: rider-backoffice 는 gen:api 뒤 `node scripts/copy-generated.mjs` 로 타입을 자기 폴더에 복사한다 — Dockerfile 에 그 단계 추가(없으면 tsc `Cannot find module './generated/…'`).
+- `compose.backoffice.yml up -d --remove-orphans` → `compose.web.yml up -d`:
+  - 5173~5177 모두 200, 제목 통합백오피스·인사백오피스·MFC백오피스·라이더백오피스·DC백오피스. `/auth/callback` 같은 화면 주소도 200(SPA).
+  - `/api/v1/employee-auth/me` → 401(`WWW-Authenticate: Bearer` — 게이트웨이까지 감).
+  - **Origin 제거 확인**: `POST /api/v1/approvals` + `Origin: http://localhost:5175` — 게이트웨이(18080) 직접 **403**(CORS 거부), nginx(5175) 경유 **401**(통과, 로그인만 필요). → npm 개발 서버(§4-1, Origin 을 그대로 넘김)로 mfc·rider·cdc 의 쓰기 요청은 막힌다(프론트 확인과 같음).
+  - 메모리 12MiB(상한 128MiB).
+- 안 한 것: 브라우저로 직원 로그인(Keycloak 18180 → `/auth/callback`) 끝까지.

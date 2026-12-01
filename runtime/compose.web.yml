@@ -1,0 +1,184 @@
+# 생성 파일(gen-compose.sh) — 묶음 'web'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)
+# 덧붙여 켜는 파일 — 묶음 파일로 켠 뒤(runtime 폴더에서): docker compose -f compose.web.yml up -d   (--remove-orphans 를 붙이지 않는다 — 묶음 앱이 내려간다). 이것만 끄기: docker compose -f compose.web.yml rm -sf web
+name: pmart-home
+networks:
+  default:
+    name: pmart-home_default
+services:
+  netns:
+    command:
+      - sleep
+      - infinity
+    extra_hosts:
+      - auth-service:127.0.0.1
+      - api-gateway:127.0.0.1
+      - center-master-service:127.0.0.1
+      - approval-service:127.0.0.1
+      - backoffice-bff:127.0.0.1
+      - product-service:127.0.0.1
+      - product-content-service:127.0.0.1
+      - pricing-service:127.0.0.1
+      - promotion-service:127.0.0.1
+      - storefront-service:127.0.0.1
+      - delivery-serviceability-service:127.0.0.1
+      - mfc-inventory-service:127.0.0.1
+      - mfc-inbound-service:127.0.0.1
+      - cdc-inventory-service:127.0.0.1
+      - customer-service:127.0.0.1
+      - cart-service:127.0.0.1
+      - review-service:127.0.0.1
+      - order-service:127.0.0.1
+      - order-orchestration-service:127.0.0.1
+      - payment-service:127.0.0.1
+      - claim-service:127.0.0.1
+      - audit-service:127.0.0.1
+      - notification-service:127.0.0.1
+      - fulfillment-routing-service:127.0.0.1
+      - mfc-fulfillment-service:127.0.0.1
+      - mfc-capacity-service:127.0.0.1
+      - delivery-capacity-service:127.0.0.1
+      - rider-auth-service:127.0.0.1
+      - rider-service:127.0.0.1
+      - delivery-dispatch-service:127.0.0.1
+      - delivery-execution-service:127.0.0.1
+      - delivery-tracking-service:127.0.0.1
+      - employee-auth-service:127.0.0.1
+      - hr-service:127.0.0.1
+      - mfc-location-service:127.0.0.1
+      - mfc-quality-service:127.0.0.1
+      - cdc-location-service:127.0.0.1
+      - cdc-inbound-service:127.0.0.1
+      - cdc-outbound-service:127.0.0.1
+      - cdc-quality-service:127.0.0.1
+      - fleet-service:127.0.0.1
+      - transport-planning-service:127.0.0.1
+      - transport-execution-service:127.0.0.1
+      - case-service:127.0.0.1
+      - search-service:127.0.0.1
+      - hybrid-query-service:127.0.0.1
+      - embedding-service:127.0.0.1
+      - chunking-service:127.0.0.1
+      - integration-service:127.0.0.1
+      - ai-assistant-service:127.0.0.1
+      - customer-assistant-service:127.0.0.1
+      - mail-provisioner:127.0.0.1
+      - config-server:127.0.0.1
+    image: busybox:1.37
+    networks:
+      default: null
+    ports:
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18080"
+        target: 8080
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "19411"
+        target: 9411
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18180"
+        target: 8180
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18190"
+        target: 80
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18511"
+        target: 8511
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18501"
+        target: 8501
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18601"
+        target: 8601
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "18603"
+        target: 8603
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "15180"
+        target: 5180
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "15181"
+        target: 5181
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "15182"
+        target: 5182
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "5173"
+        target: 5173
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "5174"
+        target: 5174
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "5175"
+        target: 5175
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "5176"
+        target: 5176
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "5177"
+        target: 5177
+  web:
+    depends_on:
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-web:f8b244c-b4b03ac0
+    mem_limit: 128m
+    network_mode: service:netns
+    restart: unless-stopped
+volumes:
+  aipgdata:
+    name: pmart-home_aipgdata
+  esdata:
+    name: pmart-home_esdata
+  kafkadata:
+    name: pmart-home_kafkadata
+  mail-config:
+    name: pmart-home_mail-config
+  mail-data:
+    name: pmart-home_mail-data
+  mail-logs:
+    name: pmart-home_mail-logs
+  mail-state:
+    name: pmart-home_mail-state
+  pgdata:
+    name: pmart-home_pgdata
+  roundcube-data:
+    name: pmart-home_roundcube-data
+  s3data:
+    name: pmart-home_s3data
+  vaultdata:
+    name: pmart-home_vaultdata
+  vaultlogs:
+    name: pmart-home_vaultlogs

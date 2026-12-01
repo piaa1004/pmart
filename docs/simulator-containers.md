@@ -1,4 +1,4 @@
-# 시뮬레이터 컨테이너 (2026-12-01 — 파일 작성 완료, 이미지 빌드·기동 시험은 아래 §6)
+# 시뮬레이터 컨테이너 (2026-12-01 작성, 2026-12-02 이미지 빌드·push·기동 시험 — §7)
 
 시뮬레이터 3개(pmart-mfc·cdc·rider-simulation)를 지금의 `npm run dev`(`launcher/7-sim.sh`) 말고 **컨테이너로도** 띄울 수 있게 한다.
 - 결정: 사용자 2026-12-01 — "A안으로", "빌드가 끝난 후 작성", "시뮬레이션도 필요한 것만 띄우는 방식".
@@ -66,7 +66,7 @@
 
 - **달라진 점 ① 포트**: 컨테이너는 **15180·15181·15182**(1xxxx). 계획의 5180~5182 는 `npm run dev` 방식과 같은 호스트 포트라 둘을 같이 쓸 수 없어서 바꿨다.
 - **달라진 점 ② socat**: 라이더 시뮬레이터(`server/lanPolicy.ts`)와 MFC(`server/thisPc.ts`)는 **루프백(127.0.0.1)에서 온 요청만** 관제·토큰 발급을 허락한다. 컨테이너로 들어온 브라우저 요청은 Docker 게이트웨이 주소로 보여 막히므로, 컨테이너 안에서 socat 으로 한 번 받아 vite 가 127.0.0.1 로 보게 했다. 밖에서는 netns 의 127.0.0.1 포트로만 열려 이 PC 에서만 들어온다 — `npm run dev` 와 같은 범위.
-- 묶음별 compose 파일(`compose.<묶음>.yml`)에는 시뮬레이터가 없다 — `./7-sim.sh up <이름>` 또는 `COMPOSE_PROFILES=<묶음>,sim-<이름> ./up.sh up -d`.
+- 묶음별 compose 파일(`compose.<묶음>.yml`)에는 시뮬레이터가 없다 — 덧붙여 켜는 파일 `compose.sim-<이름>.yml`(2026-12-02, `runtime/README.md` §2-1), `./7-sim.sh up <이름>` 또는 `COMPOSE_PROFILES=<묶음>,sim-<이름> ./up.sh up -d`.
 
 사용:
 ```bash
@@ -76,3 +76,18 @@ cd launcher
 ./7-sim.sh status
 ./7-sim.sh down mfc
 ```
+
+## 7. 이미지 빌드·기동 시험 (2026-12-02, 실측)
+| 이미지 | 태그(시뮬레이터 커밋) | 크기 | 빌드 |
+|---|---|---|---|
+| sim-mfc | `c38ae86` | 532MB | 46s |
+| sim-cdc | `999ecf4` | 549MB | 14s |
+| sim-rider | `dd1eec7` | 762MB | 18s |
+- push 함. 덧붙여 켜는 compose 파일 `compose.sim-mfc·sim-cdc·sim-rider.yml`(netns + 그 시뮬레이터만).
+- 빌드에서 고친 것: `sim-build.sh`·`web-build.sh` 가 `/d/…` 경로를 Windows git 에 넘겨 실패(`common.sh` 의 `MSYS_NO_PATHCONV=1`) → `pwd -W`(D:/…). (전에 sim-build 가 안 됐던 것은 권한 확인 단계에서 막힌 것이고 이것과 별개.)
+- 비밀 폴더: compose 만으로 켤 수 있게 `vault-keys`(`runtime/vault-home/rider-key.sh`)가 `.pmart-vault/sim-secrets` 를 만든다(시험 비밀번호 10개 + 로컬 라이더 서명키·kid, 12개 — `7-sim.sh` make_secrets 와 같은 내용).
+- 하나씩 켬(묶음 파일 → 시뮬레이터 파일):
+  - **MFC**(mfc 묶음): 15180 200 「PMart MFC 가상 현장」. `POST /sim-auth/tokens {"account":"claude-mfc-wrk"}` → 토큰 발급(Keycloak·employee-auth 통과). 그 토큰으로 `/api/v1/tasks` → 400(mfcId 필요)·`?mfcId=MFC-BUSANJIN` → 403 — 게이트웨이·서비스까지 감(권한·조건 판단). 라벨 확인은 안 함.
+  - **CDC**(cdc 묶음): 15182 200 「PMart 칠곡 DC 가상 현장」. `claude-cdc-sup`·`cdcw-fc-01` 토큰 발급.
+  - **라이더**(delivery 묶음): 15181 200 「라이더 배송 관제 System」. `/sim-auth/status` riderSigning·observer·control 모두 true. `X-Sim-Rider: RD-sim-01` 로 `/api/v1/riders/me` → 404 **RIDER_NOT_FOUND** — 시뮬레이터가 서명한 라이더 토큰은 게이트웨이·rider-service 가 받았고, 로컬 DB 에 시뮬레이터 라이더(RD-sim-…)가 없다(시험 데이터 문제 — 라이더 시험 전에 넣어야 함).
+  - delivery 묶음 + sim-rider 컨테이너 합계 12.5GB(docker stats).
