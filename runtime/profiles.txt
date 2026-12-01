@@ -50,7 +50,13 @@ fleet-service                    cdc all
 transport-planning-service       cdc all
 transport-execution-service      cdc all
 case-service                     backoffice all
-search-service                   search all
+# 2026-12-01 RAG·검색 사본: 게이트웨이가 상품 검색·자동완성·필터·카테고리 이미지·최근 검색어·고객 주문 목록을 hybrid-query 로 보낸다(pmart-config db24632)
+# → hybrid-query 는 상품을 보는 묶음 모두에, 그 색인 사본(sku-availability·search-categories·order-search)을 채우는 search-service 도 함께
+search-service                   shop checkout delivery search all
+hybrid-query-service             shop checkout delivery search ai all
+embedding-service                ai all
+chunking-service                 ai all
+integration-service              ai all
 ai-assistant-service             ai all
 customer-assistant-service       ai all
 mail-provisioner                 mail all

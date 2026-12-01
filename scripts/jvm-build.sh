@@ -11,7 +11,8 @@ docker run --rm --name pmh-jvm-$APP -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gra
 RC=$?; [ $RC -ne 0 ] && { echo "$(date '+%F %T') jvm $APP FAIL (logs/$(basename "$LOG"))" | tee -a "$W/logs/summary.txt"; exit $RC; }
 OUT="$W/out/jvm-$APP"; rm -rf "$OUT"; mkdir -p "$OUT"
 docker run --rm -v $VOL_WORK:/work -v "$(winpath "$OUT"):/o" --entrypoint sh alpine/git -c "cp /work/pmart-backend-orig/$DIR/build/jib-image.tar /o/" || exit 3
-docker load -q -i "$OUT/jib-image.tar" >/dev/null && rm -rf "$OUT"
+docker load -q -i "$(winpath "$OUT/jib-image.tar")" >/dev/null || { echo "$(date '+%F %T') jvm $APP FAIL 이미지 읽기(docker load)" | tee -a "$W/logs/summary.txt"; exit 5; }   # MSYS_NO_PATHCONV=1 이라 Windows 경로로(2026-12-01 — /d/… 를 docker.exe 가 못 찾아 JVM 2개가 줄 없이 실패하던 원인)
+rm -rf "$OUT"
 # 라벨은 Jib 이 넣은 revision 을 쓰고, 로컬 환경 표시만 덧붙인다
 printf 'FROM %s\nLABEL pmart.config.revision=%s pmart.runtime=jvm\n' "$LOCAL" "$CONFIG_SHA" | docker build -q -t "$IMG" - >/dev/null || exit 4
 docker rmi "$LOCAL" >/dev/null

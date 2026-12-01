@@ -28,7 +28,8 @@ cd /c/development/pmart-project/pmart-native/launcher
 | `3-status.sh` | 아무 때 | 앱 상태·메모리·시뮬레이터 |
 | `4-staff.sh` | 필요할 때 | 시험 직원·로그인 확인 |
 | `5-seed.sh` · `6-seed-all.sh` | 처음 한 번 | 작은/전체 시험 데이터 |
-| `7-sim.sh` | 필요할 때 | 시뮬레이터(npm run dev) |
+| `7-sim.sh` | 필요할 때 | 시뮬레이터 — `./7-sim.sh mfc`(npm run dev, 5180~5182) 또는 **컨테이너** `./7-sim.sh up mfc`·`down mfc`(Node 없이, 15180~15182 — [`docs/simulator-containers.md`](../docs/simulator-containers.md)). 필요한 것만 하나씩 |
+| `7-web.sh up`·`down`·`status` | 필요할 때 | **백오피스 웹 5개 컨테이너**(빌드한 화면 + nginx) → 5173 backoffice · 5174 hr · 5175 mfc · 5176 rider · 5177 cdc — [`docs/web-containers.md`](../docs/web-containers.md). `npm run dev:local` 과 같은 포트라 하나만 |
 | `8-app.sh` + `app-connect.md` | 필요할 때 | 폰 앱 연결·설치 |
 | `9-down.sh` | 끌 때 | 전부 끄기(데이터 남음) |
 | `_common.sh` | — | 경로·공통 확인(직접 부르지 않음) |
@@ -100,7 +101,7 @@ docker logs --tail 100 pmart-home-<앱>-1          # 예: pmart-home-order-servi
 |---|---|---|
 | `0-keys-save.sh` · `1-keys-fetch.sh` | `native-secrets.sh save` · `fetch` | 백엔드 `deploy/vault/native-secrets.sh`(PC1 백엔드). 저장소 판에 `save` 가 없으면 이 폴더의 사본(`native-secrets.sh`) |
 | `2-up.sh` | `up.sh` → `vault-local.sh`, `check-apps.sh` | `runtime/` |
-| `2-compose.sh` | `up.sh up -d vault`(Vault 채우기) → `docker compose -f compose.<묶음>.yml`, `check-apps.sh` | `runtime/` |
+| `2-compose.sh` | `docker compose -f compose.<묶음>.yml`(Vault 준비도 파일 안), `check-apps.sh` | `runtime/` |
 | `3-status.sh` | `check-apps.sh`, `mem-snapshot.sh` | `runtime/` |
 | `4-staff.sh` | `keycloak-staff.sh`, `keycloak-login-test.py` | `runtime/` |
 | `5-seed.sh` | `seed-local.sh` → 백엔드 `deploy/lan/seed/Seed.java`(실행할 때 복사해 씀) + `seed-stock.py`(MFC 칸·재고) | `runtime/` |
@@ -155,7 +156,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 | `./9-down.sh` | 끄기. 데이터(DB·Vault·검색 색인)는 남는다 |
 
 - 묶음: `setup` `shop` `checkout` `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all` (여러 개는 쉼표로. 자세히 `docs/compose-profiles.md` §3)
-- **묶음별 docker compose 파일**(2026-12-01): `runtime/compose.<묶음>.yml` 11개 — 그 묶음의 앱 + 늘 켜는 인프라가 한 파일에 다 들어 있다(profiles 없음). 스크립트 없이 쓰려면 `runtime` 폴더에서 `./up.sh up -d vault`(처음·PC 재시작 뒤 — Vault 비밀 채우기) → `docker compose -f compose.shop.yml up -d --remove-orphans`(다른 묶음 앱은 내려가고 데이터는 남음). 끄기 `docker compose -f compose.shop.yml down`. 생성 파일이다 — 정본은 `infra.yml`·`profiles.txt`, `gen-compose.sh` 가 만든다. 이미지 태그는 커밋된(Docker Hub 에 올린) 판 — 자동으로 다시 만들지 않는다 — 빌드 중의 새 태그(아직 push 전)가 들어가지 않게, 이미지를 push 한 뒤 `runtime/gen-apps.sh && runtime/gen-compose.sh` 로 갱신해 그 판 `images.env` 와 함께 커밋한다(2026-12-01 사용자 "지금 빌드하는 거 기준 말고"). `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측)
+- **묶음별 docker compose 파일**(2026-12-01): 켜기·끄기 명령 전부는 [`runtime/README.md` §2-1](../runtime/README.md#2-1-묶음별-켜기끄기-명령-전부). `runtime/compose.<묶음>.yml` 11개 — 그 묶음의 앱 + 늘 켜는 인프라가 한 파일에 다 들어 있다(profiles 없음). 스크립트 없이 쓰려면 `runtime` 폴더에서 `docker compose -f compose.shop.yml up -d --remove-orphans`(첫 기동은 `compose.first.yml` — Vault 준비도 파일 안에서 돈다)(다른 묶음 앱은 내려가고 데이터는 남음). 끄기 `docker compose -f compose.shop.yml down`. 생성 파일이다 — 정본은 `infra.yml`·`profiles.txt`, `gen-compose.sh` 가 만든다. 이미지 태그는 커밋된(Docker Hub 에 올린) 판 — 자동으로 다시 만들지 않는다 — 빌드 중의 새 태그(아직 push 전)가 들어가지 않게, 이미지를 push 한 뒤 `runtime/gen-apps.sh && runtime/gen-compose.sh` 로 갱신해 그 판 `images.env` 와 함께 커밋한다(2026-12-01 사용자 "지금 빌드하는 거 기준 말고"). `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측)
 - `mail` 묶음(2026-11-30): 메일 서버(docker-mailserver)·mail-provisioner·웹메일. **새 직원을 등록할 때만** 켠다 — 꺼져 있으면 계정 발급이 재시도하다 실패한다. 이미 만든 직원의 로그인·작업에는 필요 없다
 - 시뮬레이터(`7-sim.sh`, 2026-12-01): `<pmart-project>\pmart-{mfc,cdc,rider}-simulation` 을 고치지 않고 환경변수만 로컬로(게이트웨이 18080·Keycloak 18180·employee-auth 18511·고객 auth 18501·cdc-inventory 18601·cdc-outbound 18603 — 모두 127.0.0.1). 비밀 폴더는 `<pmart-project>\.pmart-vault\sim-secrets`(시험 직원 비밀번호 `pmart-local` + 로컬 라이더 서명키, 켤 때마다 다시 만듦). 이 PC 에서만 열린다(`--host 127.0.0.1`). 먼저 띄울 묶음: mfc → `mfc`(주문 넣기는 `checkout` 도), cdc → `cdc`, rider → `delivery`. 시뮬레이터가 쓰는 관리자 계정(`claude-mfc-sup`·`claude-dev`·센터 관리자)은 `6-seed-all.sh staff` 끝의 `sim_accounts.py` 가 만든다(이미 데이터를 넣은 환경은 `cd ../runtime && ./lan-seed.sh sim_accounts.py` 한 번 — mail·backoffice 묶음 필요). 2026-12-01 PC 6 실측: 세 시뮬레이터 모두 토큰·게이트웨이 프록시·내부 경로·라벨 확인(화면 조작은 안 해 봄)
 - 직원 로그인 앱: `backoffice` `hr-backoffice` `mfc-backoffice` `rider-backoffice` `cdc-backoffice`
@@ -176,7 +177,11 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 
 | 위치 | 들어 있는 것 | 누가 쓰나 | 정하는 곳 |
 |---|---|---|---|
+<<<<<<< HEAD
 | `C:\pmart-keys\` | 외부 API 키 파일 12종 | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-C:/pmart-keys}"` |
+=======
+| `D:\pmart-keys\` | 외부 API 키 파일 12개(= 드라이브 묶음, 로컬에서 실제로 쓰는 것만 — 2026-12-01 정리). 파일별 용도는 최상위 `README.md` "`D:\pmart-keys\` 에 들어 있는 것" | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-D:/pmart-keys}"` |
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 | `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) + 드라이브 링크·암호(`native-secrets-url`·`-pass`) + 라이더 토큰 서명키(`rider-auth\`, 로컬 전용) | 열쇠·라이더 서명키는 처음 `2-up.sh` 때 저절로 생긴다(서명키는 Vault → rider-auth, 같은 파일을 `lan-seed.sh` 가 라이더 확인 스크립트에 준다). 링크·암호는 `0-keys-save.sh` 가 쓰고 `1-keys-fetch.sh` 가 읽는다 | `_common.sh` 의 `VAULT_DIR` — pmart-native 의 한 단계 위(저장소 밖. 저장소 안이면 멈춘다) |
 | `pmart-native\runtime\.env` | (선택) 키 파일에 없는 값을 대신 줄 때 | `vault-local.sh` 가 키 파일 → 셸 환경변수 → `.env` 순서로 본다 | 각 PC 에서 직접(`.env.example` 참고) |
 
@@ -235,7 +240,12 @@ C:\pmart-keys\   (키 파일 12개)
 | 폴더 | 무엇 | 지우면 |
 |---|---|---|
 | `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) — 처음 기동 때 자동으로 생긴다. `0-keys-save.sh` 의 링크·암호 파일도 여기 | Vault 데이터를 못 연다. 그때는 Docker 볼륨 `pmart-home_vaultdata` 만 지우고 다시 `2-up.sh`(새로 init, 키 파일에서 다시 채움) |
+<<<<<<< HEAD
 | `C:\pmart-keys\` | 외부 API 키 원본(묶음 12종) + `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정 — 묶음에 없음, 원본은 PC 1·LAN Vault) | 12종은 `1-keys-fetch.sh` 로 다시 받는다. `es-search-*` 는 묶음에 없어 PC 1 에서 다시 받아야 하므로 지우지 않는다 |
+=======
+| `D:\pmart-keys\` | 외부 API 키 원본 12개(= 드라이브 묶음) | `1-keys-fetch.sh` 로 다시 받는다 |
+| `D:\pmart-keys-old-2026-12-01\` | 2026-12-01 정리 전 키 폴더 전체(22개). `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정)는 이제 여기에만 있다 | 묶음에 없어 PC 1 에서 다시 받아야 하므로 **지우지 않는다** |
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 
 ## 문제가 생기면
 

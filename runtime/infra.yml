@@ -13,9 +13,14 @@ services:
     # 127.0.0.1 에만 연다(2026-11-28 사용자 "아예 로컬 집환경 구현하자") — 같은 네트워크의 다른 PC 에서는 열리지 않는다
     # (Keycloak 관리자·시험용 경로 보호). 다른 PC 에서 봐야 하면 이 줄의 127.0.0.1: 을 지운다
     ports: ["127.0.0.1:18080:8080", "127.0.0.1:19411:9411", "127.0.0.1:18180:8180", "127.0.0.1:18190:80",
-            "127.0.0.1:18511:8511", "127.0.0.1:18501:8501", "127.0.0.1:18601:8601", "127.0.0.1:18603:8603"]
+            "127.0.0.1:18511:8511", "127.0.0.1:18501:8501", "127.0.0.1:18601:8601", "127.0.0.1:18603:8603",
+            "127.0.0.1:15180:5180", "127.0.0.1:15181:5181", "127.0.0.1:15182:5182",
+            "127.0.0.1:5173:5173", "127.0.0.1:5174:5174", "127.0.0.1:5175:5175", "127.0.0.1:5176:5176", "127.0.0.1:5177:5177"]
     # 18080 게이트웨이, 19411 zipkin, 18180 Keycloak(끄지 않았을 때), 18190 웹메일(mail 묶음)
-    # 시뮬레이터용(launcher/7-sim.sh, 2026-12-01): 18511 employee-auth(시험 직원 토큰 교환) · 18501 auth(MFC 시뮬 주문 넣기) · 18601 cdc-inventory · 18603 cdc-outbound(CDC 시뮬 내부 경로)
+    # 백오피스 웹 컨테이너(web profile, 2026-12-01): 5173 backoffice · 5174 hr · 5175 mfc · 5176 rider · 5177 cdc — 직원 로그인 복귀 주소가 이 포트로 고정(백엔드 local 설정).
+    #   pmart-clients `npm run dev:local`(같은 포트)과 동시에는 못 쓴다 — 하나만 켠다
+    # 시뮬레이터 컨테이너(sim-* profile, 2026-12-01): 15180 MFC · 15181 라이더 · 15182 CDC — npm run dev 방식(5180~5182)과 같이 써도 겹치지 않게 1xxxx
+    # 시뮬레이터 npm run dev 용(launcher/7-sim.sh, 2026-12-01): 18511 employee-auth(시험 직원 토큰 교환) · 18501 auth(MFC 시뮬 주문 넣기) · 18601 cdc-inventory · 18603 cdc-outbound(CDC 시뮬 내부 경로)
   postgres:
     image: postgres:17-alpine
     network_mode: service:netns
@@ -71,7 +76,7 @@ services:
     environment: { CONNECT_URL: "http://localhost:8083", DB_HOST: localhost, DB_PORT: "15432", DB_USER: pmart, DB_PASSWORD: pmart-local, INTERVAL: "10" }
     volumes: [./connector-registrar.sh:/registrar/connector-registrar.sh:ro, ./connectors:/connectors:ro]
     restart: unless-stopped
-  vault:   # 비밀(2026-11-29 사용자: 항상 켬, config-server 만 읽는다). init·unseal·비밀 채우기는 vault-local.sh(up.sh 가 부른다). 호스트 포트 없음
+  vault:   # 비밀(2026-11-29 사용자: 항상 켬, config-server 만 읽는다). init·unseal·비밀 채우기는 아래 vault-setup(한 번 도는 컨테이너, 2026-12-01). 호스트 포트 없음
     image: hashicorp/vault:1.21.4   # Native 대상 아님(Go) — 공식 이미지. 설정·entrypoint 는 백엔드 deploy/vault(sync-runtime.sh 가 vault/ 로)
     network_mode: service:netns
     entrypoint: ["/bin/sh", "/vault/entrypoint-unseal.sh"]   # 다시 켤 때 키 파일로 스스로 푼다
@@ -89,6 +94,41 @@ services:
     mem_limit: 512m
     restart: unless-stopped
     healthcheck: { test: ["CMD-SHELL", "vault status >/dev/null 2>&1"], interval: 3s, timeout: 3s, retries: 100 }   # 풀려야 healthy
+  # Vault 준비(2026-12-01 사용자 "compose 파일로 기동, sh 말고") — up 때마다 한 번 돌고 끝난다. config-server 가 이것이 끝나기를 기다린다
+  # vault-keys: 로컬 라이더 서명키를 처음 한 번 만든다(openssl 이 있는 이미지 — ai-postgres 와 같은 pgvector 이미지를 빌려 쓴다)
+  vault-keys:
+    image: pgvector/pgvector:pg17
+    network_mode: none
+    entrypoint: ["/bin/sh", "/setup/rider-key.sh"]
+    environment: { PMART_VAULT_NO_SECRETS: "${PMART_VAULT_NO_SECRETS:-}" }
+    volumes: ["./vault-home/rider-key.sh:/setup/rider-key.sh:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}:/vdir"]
+    restart: "no"
+  # vault-setup: 처음 init(열쇠는 .pmart-vault — 지우지 않는다) → 풀기 → config/·정책·AppRole → 키 폴더(SECRETS_DIR)·환경변수로 비밀 다시 채우기
+  vault-setup:
+    image: hashicorp/vault:1.21.4
+    network_mode: service:netns
+    entrypoint: ["/bin/sh", "/setup/vault-setup.sh"]
+    environment:
+      PMART_VAULT_NO_SECRETS: "${PMART_VAULT_NO_SECRETS:-}"
+      # 키 파일에 없을 때 쓰는 값(셸 환경변수 또는 runtime/.env — compose 가 채운다). 비면 그 기능만 꺼진다
+      PMART_TOSS_SECRET_KEY: "${PMART_TOSS_SECRET_KEY:-}"
+      PMART_TOSS_CLIENT_KEY: "${PMART_TOSS_CLIENT_KEY:-}"
+      PMART_KAKAO_REST_API_KEY: "${PMART_KAKAO_REST_API_KEY:-}"
+      PMART_KAKAO_MOBILITY_REST_API_KEY: "${PMART_KAKAO_MOBILITY_REST_API_KEY:-}"
+      PMART_KAKAO_ADMIN_KEY: "${PMART_KAKAO_ADMIN_KEY:-}"
+      PMART_KAKAO_RIDER_ADMIN_KEY: "${PMART_KAKAO_RIDER_ADMIN_KEY:-}"
+      PMART_OCTOMO_API_KEY: "${PMART_OCTOMO_API_KEY:-}"
+      PMART_FCM_SERVICE_ACCOUNT_JSON: "${PMART_FCM_SERVICE_ACCOUNT_JSON:-}"
+      PMART_RIDER_LICENSE_HASH_KEY: "${PMART_RIDER_LICENSE_HASH_KEY:-}"
+      PMART_SEARCH_SEARCHER_HASH_KEY: "${PMART_SEARCH_SEARCHER_HASH_KEY:-}"
+      PMART_EMPLOYEE_AUTH_CSRF_KEY: "${PMART_EMPLOYEE_AUTH_CSRF_KEY:-}"
+    volumes:
+      - ./vault-home/vault-setup.sh:/setup/vault-setup.sh:ro
+      - ./vault/policies:/vault/policies:ro
+      - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vdir
+      - ${SECRETS_DIR:-D:/pmart-keys}:/keys:ro   # 외부 키 파일 폴더(launcher/1-keys-fetch.sh 가 채운다). 없으면 빈 폴더 — 그 기능만 꺼진다
+    depends_on: { vault: { condition: service_started }, vault-keys: { condition: service_completed_successfully } }
+    restart: "no"
   config-server:
     image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:${CONFIG_SERVER_TAG:?images.env}
     network_mode: service:netns
@@ -105,7 +145,7 @@ services:
       PMART_VAULT_CA_PEM: ""
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/config-server/"
     volumes: ["./pmart-config:/config-repo:ro", "./config-home:/config-home:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}/config-server:/run/secrets/config-server:ro"]
-    depends_on: { vault: { condition: service_healthy } }
+    depends_on: { vault: { condition: service_healthy }, vault-setup: { condition: service_completed_successfully } }
     restart: on-failure
   redis:   # 게이트웨이 rate limit, delivery-tracking
     image: redis:7-alpine
@@ -191,12 +231,12 @@ services:
     healthcheck: { test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3"], interval: 10s, timeout: 5s, retries: 30 }
     restart: on-failure
     profiles: [keycloak, all]
-  ai-postgres:   # RAG 전용 PostgreSQL + pgvector(15433) — ai_assistant_service·customer_assistant_service
+  ai-postgres:   # RAG 전용 PostgreSQL + pgvector(15433) — ai_assistant_service·customer_assistant_service·embedding_service
     image: pgvector/pgvector:pg17
     network_mode: service:netns
     command: ["postgres", "-p", "15433"]
     environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: ai_assistant_service, PGPORT: "15433" }
-    volumes: [aipgdata:/var/lib/postgresql/data, ./init/init-customer-db.sql:/docker-entrypoint-initdb.d/10-customer-db.sql:ro]
+    volumes: [aipgdata:/var/lib/postgresql/data, ./init/init-customer-db.sql:/docker-entrypoint-initdb.d/10-customer-db.sql:ro, ./init/init-ai-db-home.sql:/docker-entrypoint-initdb.d/20-ai-db-home.sql:ro]
     profiles: [pgvector, ai, all]
   # ---- 사내 메일(mail 묶음, 2026-11-30 사용자 "a로") — LAN deploy/lan/render.sh 의 mailserver·mail-accounts-init·roundcube 와 같게 ----
   # 직원 계정 발급(hr-service → mail-provisioner 사서함 → Keycloak 사용자 → 비밀번호 설정 메일)이 끝까지 가게 한다. 도메인 pmart.com 은
@@ -260,4 +300,51 @@ services:
     mem_limit: 256m
     restart: unless-stopped
     profiles: [mail, all]
+  # ---- 백오피스 웹 5개(2026-12-01 사용자 "웹도 컨테이너로", docs/web-containers.md) — 빌드한 정적 파일 + nginx 한 컨테이너, /api → 게이트웨이 ----
+  # profile web(묶음과 따로 — 예 COMPOSE_PROFILES=backoffice,web 또는 docker compose -f compose.web.yml up -d). 이미지 태그는 images.env 의 web(scripts/web-build.sh)
+  web:
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-web:${WEB_TAG:-none}
+    network_mode: service:netns
+    mem_limit: 128m
+    restart: unless-stopped
+    profiles: [web]
+  # ---- 시뮬레이터 컨테이너(2026-12-01, docs/simulator-containers.md — A안: node 에서 vite 그대로, 시뮬레이터 코드 수정 없음) ----
+  # 필요한 것만 켠다: profile 이 시뮬레이터마다 따로(sim-mfc·sim-cdc·sim-rider) — 백엔드 묶음과 같이 고른다(예 COMPOSE_PROFILES=mfc,sim-mfc).
+  # netns 안이라 주소가 짧다(게이트웨이 localhost:8080 등). 비밀 폴더 = .pmart-vault/sim-secrets(launcher/7-sim.sh 가 만든다), MFC 라벨 = pmart-seed.
+  # 이미지 태그는 images.env 의 sim-<이름>(scripts/sim-build.sh) — up.sh 가 SIM_*_TAG 로 넘긴다
+  sim-mfc:
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-mfc:${SIM_MFC_TAG:-none}
+    network_mode: service:netns
+    environment: &simenv
+      PMART_GATEWAY: http://localhost:8080
+      PMART_KEYCLOAK: http://localhost:8180
+      PMART_EMPLOYEE_AUTH: http://localhost:8511
+      PMART_CUSTOMER_AUTH: http://localhost:8501
+      PMART_RIDER_ISSUER: http://localhost:8510
+      PMART_CDC_INVENTORY: http://localhost:8601
+      PMART_CDC_OUTBOUND: http://localhost:8603
+      PMART_SECRETS_DIR: /secrets
+      PMART_LABELS_DIR: /labels
+      SIM_PORT: "5180"
+      SIM_INNER_PORT: "5190"
+    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro", "${PMART_SEED_DIR:-../../pmart-seed}/mfc/busanjin/labels:/labels:ro"]
+    mem_limit: 768m
+    restart: on-failure:5
+    profiles: [sim-mfc]
+  sim-rider:
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-rider:${SIM_RIDER_TAG:-none}
+    network_mode: service:netns
+    environment: { <<: *simenv, SIM_PORT: "5181", SIM_INNER_PORT: "5191" }
+    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro"]
+    mem_limit: 768m
+    restart: on-failure:5
+    profiles: [sim-rider]
+  sim-cdc:
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-cdc:${SIM_CDC_TAG:-none}
+    network_mode: service:netns
+    environment: { <<: *simenv, SIM_PORT: "5182", SIM_INNER_PORT: "5192" }
+    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro"]
+    mem_limit: 768m
+    restart: on-failure:5
+    profiles: [sim-cdc]
 volumes: { pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {}, vaultdata: {}, vaultlogs: {}, mail-config: {}, mail-data: {}, mail-state: {}, mail-logs: {}, roundcube-data: {} }

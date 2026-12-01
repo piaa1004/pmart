@@ -105,7 +105,7 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 | 설정 | pmart-config 를 고정 커밋으로 받아 config-server(native 파일 저장소)에 마운트. `home` 프로필 파일은 만들지 않는다 | 위와 같음. 외부 키는 실행 때 환경변수로만 |
 | 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
 | 빌드 소스 | Docker 볼륨 안 **복사본**(`git remote` 삭제) + `patches/` | 원본 무수정, LAN `build/jib-image.digest` 를 건드리지 않음 |
-| 올리기 | Docker Hub 계정 `heeji4445`(빌드 PC — 2026-11-28 부터 PC 6), 저장소 **`pmart-native-<service>`**, 태그는 **앱마다 `runtime/images.env`**(2026-11-28 — `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`, 처음 48개는 `<백엔드 sha7>-c<config sha7>`), `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
+| 올리기 | **각자 PC 에서 각자 본인 Docker Hub 계정**(`IMAGE_REGISTRY=docker.io/<본인 계정>`, 2026-12-01 사용자 — 지금 PC 6 은 `heeji4445`), 저장소 **`pmart-native-<service>`**, 태그는 **앱마다 `runtime/images.env`**(2026-11-28 — `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`, 처음 48개는 `<백엔드 sha7>-c<config sha7>`), `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
 | OR-Tools 2개 | mfc-capacity·delivery-dispatch 는 JVM. **같은 고정 커밋으로 Jib 이미지를 만들어 `pmart-native-<service>:<같은 태그>` 로** 둔다(라벨 `pmart.runtime=jvm`). Jib 이 붙인 LAN 이름 `pmart-<service>` 는 지운다 | ADR-0053. LAN 이미지는 다른 커밋일 수 있어 설정 짝이 어긋난다. check 는 11-10 ADR 전이라 Native 로 빌드했다 — 되돌린다 |
 | 컨테이너 | 빌드할 때 사용자가 컨테이너를 내린다(사용자 2026-11-27). Claude 는 묻지 않고 내리지 않는다 | 빌드 메모리 확보 |
 
@@ -141,30 +141,44 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 
 ## 3. 묶음 (profile)
 
+> **2026-12-01 RAG·검색 사본 반영 — 아래 표에 반영함**(백엔드 `6f481c9`·pmart-config `db24632`): 게이트웨이가 상품 검색·자동완성·필터·카테고리 이미지·최근 검색어·고객 주문 목록을 **hybrid-query-service**(전 rag-query)로 보낸다 → `hybrid-query-service` 를 `shop checkout delivery search ai`, 그 색인 사본(sku-availability·search-categories·order-search)을 채우는 `search-service` 를 `shop checkout delivery search` 에. `embedding-service`·`chunking-service`·`integration-service` 는 `ai`. 이 묶음들은 `PMART_OFF=es` 여도 ES 를 켠다(up.sh). 로컬 설정 `runtime/config-home/hybrid-query-service-home.yml`(상품 검색·주문 사본 켬, 의미 검색·답 생성 끔 — Ollama 없음), embedding DB 는 `runtime/init/init-ai-db-home.sql`(ai-postgres). 아래 표의 메모리 값은 그 전 것이다.
+
 check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.txt` → `gen-apps.sh` → `apps.yml`). 여러 profile 을 함께 켜도 겹치는 서비스는 한 번만 뜨고, 묶음 사이의 선후를 스크립트로 풀 필요가 없다.
 
-공통(항상): netns, postgres, kafka(KRaft 1노드), debezium connect + 커넥터 등록, config-server, auth-service.
+**2026-12-01 갱신**(`runtime/profiles.txt` 에서 뽑음 — 백엔드 `6f481c9`·pmart-config `db24632` 기준). 서비스 수는 `docker compose config --services`(인프라·Vault 준비 컨테이너 vault-keys·vault-setup 포함, 기본값 = es·keycloak·zipkin·pgvector 켬) 실측 — 새 이미지(RAG 포함) 기준.
 
-| profile | 확인할 흐름 | 서비스(정본은 `runtime/profiles.txt`) | 인프라 |
-|---|---|---|---|
-| `setup` | 승인 → 상품·가격·센터·권역·초기 재고 등록 | approval, backoffice-bff, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory, mfc-inbound, cdc-inventory | s3 |
-| `shop` | 회원·주소→MFC, 탐색, 장바구니, 리뷰 | api-gateway, customer, cart, review, product, product-content, pricing, promotion, storefront, center-master, delivery-serviceability, mfc-inventory | redis, s3 |
-| `checkout` | shop + 주문·결제 사가 + 작업 지시 + 취소·환불 | shop + order, order-orchestration, payment, claim, audit, notification, fulfillment-routing, mfc-fulfillment, mfc-capacity(JVM), delivery-capacity | redis, s3 |
-| `delivery` | checkout + 배차 → 픽업 → 전달 | checkout + rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking | redis, s3 |
-| `mfc` | 직원 로그인 + MFC 작업·입고·위치·품질 | api-gateway, employee-auth, hr, center-master, mfc-inventory, mfc-fulfillment, mfc-capacity(JVM), mfc-inbound, mfc-location, mfc-quality, cdc-inventory | redis |
-| `cdc` | 직원 로그인 + CDC·운송 | api-gateway, employee-auth, hr, center-master, cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution | redis |
-| `backoffice` | 직원 로그인 + 승인·사건·감사 | api-gateway, employee-auth, hr, center-master, backoffice-bff, approval, case, audit | redis |
-| `search` | 검색 색인·조회 | product, product-content, search | elasticsearch(+es-init), logstash, s3 |
-| `ai` | 운영자·고객 RAG | ai-assistant, customer-assistant, employee-auth | ai-postgres(pgvector 15433). Ollama 없음(local = 해시 임베딩) |
-| `observability` | 분산 추적 | — | zipkin |
-| `mail` | 직원 계정 발급(2026-11-30) — 인사 등록 → 사서함 → Keycloak → 안내 메일 | mail-provisioner | mailserver(docker-mailserver 16.0.1, 검사 끔, 512m)·mail-accounts-init·roundcube(웹메일 127.0.0.1:18190) — **이 묶음만 켜질 때 뜬다**(상시 인프라 아님) |
-| `all` | 전체 | 48개 앱(eureka 제외) | 모두 |
+**공통 — 어느 묶음이든 늘 뜬다**
+- 항상(profile 없음): netns, vault, **vault-keys·vault-setup**(한 번 돌고 끝 — Vault 준비, 2026-12-01), config-server, postgres, kafka, connect, connector-registrar, redis, s3, s3-forward, **auth-service**
+- 기본으로 켬(`PMART_OFF=` 로 끌 수 있음): elasticsearch + es-init, keycloak, zipkin, ai-postgres(pgvector). logstash(색인)는 setup·shop·checkout·delivery·search 에서만
+- 끌 수 없는 것: shop·checkout·delivery·search·ai 는 ES 를 늘 켠다(상품 검색·주문 목록이 hybrid-query → ES), ai 는 pgvector 를 늘 켠다
+
+| 묶음 | 확인할 흐름 | 켜기 | 앱(서비스 이름의 `-service` 생략) | 서비스 수 | 같이 켤 시뮬레이터 |
+|---|---|---|---|---|---|
+| `setup` | 승인 → 상품·가격·센터·권역·초기 재고 등록(시험 데이터 넣기) | `launcher/2-up.sh setup` · `compose.setup.yml` | api-gateway, center-master, approval, backoffice-bff, product, product-content, pricing, promotion, storefront, delivery-serviceability, mfc-inventory, mfc-inbound, cdc-inventory | 32 | — |
+| `shop` | 회원·주소→MFC, 상품 탐색·**검색**, 장바구니, 리뷰 | `2-up.sh shop` · `compose.shop.yml` | api-gateway, center-master, product, product-content, pricing, promotion, storefront, delivery-serviceability, mfc-inventory, customer, cart, review, **search, hybrid-query** | 33 | — (고객앱은 폰 — `launcher/8-app.sh customer`) |
+| `checkout` | shop + 주문·결제 사가 + 작업 지시 + 취소·환불, **주문 목록(hybrid-query)** | `2-up.sh checkout` · `compose.checkout.yml` | shop + order, order-orchestration, payment, claim, audit, notification, fulfillment-routing, mfc-fulfillment, mfc-capacity(JVM), delivery-capacity | 43 | MFC(주문 넣기) |
+| `delivery` | checkout + 배차 → 픽업 → 전달 | `2-up.sh delivery` · `compose.delivery.yml` | checkout + rider-auth, rider, delivery-dispatch(JVM), delivery-execution, delivery-tracking | 48 | 라이더(관제는 + `backoffice`) |
+| `mfc` | 직원 로그인 + MFC 작업·입고·위치·품질 | `2-up.sh mfc` · `compose.mfc.yml` | api-gateway, center-master, employee-auth, hr, mfc-inventory, mfc-inbound, mfc-fulfillment, mfc-capacity(JVM), mfc-location, mfc-quality, cdc-inventory | 29 | MFC(주문 넣기는 + `checkout`) |
+| `cdc` | 직원 로그인 + CDC·운송 | `2-up.sh cdc` · `compose.cdc.yml` | api-gateway, center-master, employee-auth, hr, cdc-inventory, cdc-location, cdc-inbound, cdc-outbound, cdc-quality, fleet, transport-planning, transport-execution | 30 | CDC |
+| `backoffice` | 직원 로그인 + 승인·사건·감사(GRANT 승인 포함) | `2-up.sh backoffice` · `compose.backoffice.yml` | api-gateway, center-master, employee-auth, hr, backoffice-bff, approval, case, audit | 26 | — |
+| `search` | 상품 검색·자동완성·필터(hybrid-query) + 색인 사본(search-service) | `2-up.sh search` · `compose.search.yml` | api-gateway, product, product-content, search, hybrid-query | 24 | — |
+| `ai` | 운영자·고객 RAG 질문(hybrid-query), 문서 청크·임베딩, 옛 상담 | `2-up.sh ai` · `compose.ai.yml` | api-gateway, employee-auth, hybrid-query, embedding, chunking, integration, ai-assistant, customer-assistant | 26 | — |
+| `first` | **첫 기동·시험 데이터 넣기** — setup·backoffice·mfc·mail·cdc 를 합친 것 | `docker compose -f compose.first.yml up -d` · `2-up.sh setup,backoffice,mfc,mail,cdc` | 위 다섯 묶음의 앱 합집합 | 51 | — |
+| `mail` | 직원 계정 발급 — 인사 등록 → 사서함 → Keycloak → 안내 메일 | `2-up.sh setup,backoffice,mfc,mail` 처럼 **다른 묶음과 같이** | mail-provisioner + mailserver·mail-accounts-init·roundcube(웹메일 127.0.0.1:18190) | 22 | — |
+| `all` | 전체 | `2-up.sh all` · `compose.all.yml` | 52개 앱(eureka 제외, config-server 는 인프라) | 73 | — |
+
+- 여러 묶음은 쉼표로(`launcher/2-up.sh checkout,backoffice`) — compose 파일은 묶음 하나씩이라 여러 묶음은 `up.sh`(2-up) 로. 겹치는 서비스는 한 번만 뜬다.
+- 백오피스 웹: `launcher/7-web.sh up`(컨테이너 — 5173~5177, profile `web`) 또는 pmart-clients `npm run dev:local` — `docs/web-containers.md`. 화면별 같이 켤 묶음은 그 문서 §4.
+- 시뮬레이터: `launcher/7-sim.sh up mfc|cdc|rider`(컨테이너, 15180~15182) 또는 `7-sim.sh mfc`(npm run dev, 5180~5182) — `docs/simulator-containers.md`. compose profile 은 `sim-mfc`·`sim-cdc`·`sim-rider`(묶음과 따로 고른다).
+- 같이 넣을 시험 데이터: `launcher/6-seed-all.sh`(LAN 과 같은 전체 — `setup,backoffice,mfc,mail,cdc` 로 띄운 뒤) 또는 `5-seed.sh`(작게). 고객 흐름(checkout·delivery)은 고객앱 로그인으로 고객이 하나 있어야 한다.
+- 메모리: 아래 §0·§3-0 의 값은 이 갱신 전(RAG·hybrid-query 없을 때) 실측이다. 새 구성 실측은 아직 없다.
+- `compose.<묶음>.yml` 커밋본은 이미지 push 전까지 옛 판(RAG 없음)이다 — push 뒤 `runtime/gen-compose.sh` 로 다시 만든다(서비스 수가 위 표와 같아진다).
 
 - check 의 `claim` profile 은 `checkout` 에 합쳤다 — order-orchestration 이 claim 을 동기로 부른다(시스템 자동 전체 취소).
 - 확인할 것: mfc-capacity 가 동기로 부르는 mfc-inbound·mfc-location 은 checkout·delivery 에 없다(작업자 "다음 작업 받기"·피킹 순서 용). 주문 흐름에서 필요하면 넣는다.
 - 묶음은 동기 호출 기준이다(CLAUDE.md 표). 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 `ShipmentReady`·`PackageHandedOver` 필요)은 시나리오마다 `events.md` 로 확인한다.
-- 직원 토큰은 기본으로 employee-auth `local` 의 `dev-tokens` 로 받는다. 브라우저 직원 로그인이 필요하면 profile `keycloak` 을 더한다(§0 "직원 로그인 Keycloak 토글").
-- 위 표로 2026-11-28 profile 9개를 띄워 앱이 모두 UP 인 것을 확인했다(§0). 업무 흐름이 묶음 안에서 끝나는지는 아직 시험하지 않았다.
+- 직원 토큰: Keycloak 은 2026-11-29 부터 기본으로 켠다(브라우저 직원 로그인 — `PMART_OFF=keycloak` 으로 끔). 스크립트용은 employee-auth 의 `dev-tokens`·`dev-token-exchange`.
+- 기록: 2026-11-28 옛 표(RAG 없음)로 profile 9개를 띄워 앱이 모두 UP(§0). 2026-11-30~12-01 PC 6 에서 setup·backoffice·mfc·mail·cdc·delivery·ai 를 띄워 시험 데이터·시험을 돌렸다(일지). **위 새 표(hybrid-query·RAG 포함)로는 아직 띄워 보지 않았다.**
 
 ## 3-1. 기능별 조합 — PC1 백엔드 전달(LAN 기준, 2026-11-29)과 지금 로컬 profile 비교
 
@@ -218,7 +232,7 @@ runtime/
 └── .env.example                 # BACKEND_SHA, PMART_CONFIG_REF, IMAGE_REGISTRY
 ```
 
-- 팀원 PC 는 `builder/`·`patches/`·`scripts/` 가 필요 없다. `runtime/` 과 `.env` 만으로 `docker compose pull` → `up.sh`. 또는 `./up.sh up -d vault` → `docker compose -f compose.<묶음>.yml up -d --remove-orphans`(2026-12-01).
+- 팀원 PC 는 `builder/`·`patches/`·`scripts/` 가 필요 없다. `runtime/` 과 `.env` 만으로 `docker compose pull` → `up.sh`. 또는 `docker compose -f compose.<묶음>.yml up -d --remove-orphans`(2026-12-01 — Vault 준비 vault-setup 도 파일 안, 첫 기동은 `compose.first.yml`).
 - 호스트에 여는 포트는 netns 에만 둔다(check: 18080 게이트웨이, 19411 zipkin). 내부 포트가 PC 1 의 `pmart-lan` 컨테이너와 겹치지 않는다.
 
 ## 5. 다른 PC 를 빌드에 붙일 때 (나중에)
