@@ -46,5 +46,3 @@ grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
   [ $app = mail-provisioner ] && { echo "    user: \"0:0\""; echo "    volumes: [\"mail-config:/tmp/docker-mailserver\"]"; }
 done
 } > apps.yml
-# 묶음별 compose 파일(compose.<묶음>.yml, 2026-12-01 사용자 "묶음별 파일 여러 개") — apps.yml 이 바뀌면 같이
-./gen-compose.sh >/dev/null || echo "gen-compose.sh 실패 — compose.<묶음>.yml 이 옛것일 수 있다" >&2

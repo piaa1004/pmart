@@ -207,8 +207,8 @@ scripts/
 runtime/
 ├── infra.yml                    # netns·postgres·kafka·connect·config-server·redis·s3·es·rag-pgvector·zipkin
 ├── profiles.txt                 # <앱> <profile...> — 정본
-├── gen-apps.sh                  # profiles.txt → apps.yml (직접 고치지 않음). 끝에 gen-compose.sh
-├── gen-compose.sh               # infra.yml + apps.yml → compose.<묶음>.yml 11개(2026-12-01 사용자 "묶음별 파일 여러 개")
+├── gen-apps.sh                  # profiles.txt → apps.yml (직접 고치지 않음)
+├── gen-compose.sh               # infra.yml + apps.yml → compose.<묶음>.yml 11개(2026-12-01 사용자 "묶음별 파일 여러 개") — 손으로만, 이미지 push 뒤
 ├── compose.<묶음>.yml (생성·커밋) # 묶음 하나 = 파일 하나(앱 + 기본 인프라, profiles 없음) — docker compose -f 로 바로. 사용법 README "묶음별 docker compose 파일"
 ├── up.sh                        # Vault 채우기 + compose 래퍼(여러 묶음·끄기 옵션은 이쪽)
 ├── check-apps.sh                # 떠 있는 앱의 상태·재시작·헬스·기동 시간

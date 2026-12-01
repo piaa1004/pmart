@@ -60,9 +60,33 @@ docker compose -f compose.shop.yml up -d --remove-orphans  # 묶음 켜기. 다�
 docker compose -f compose.shop.yml down                    # 끄기(데이터 유지)
 ```
 - 묶음 바꾸기: 다른 파일로 `up -d --remove-orphans` 만 다시. 인프라는 그대로 두고 앱만 바뀐다(설정이 같아 다시 만들지 않는다).
+- `run/2-compose.sh <묶음>` 이 위 두 줄(Vault → compose 파일)과 UP 기다리기를 한 번에 한다(`run/2-compose.sh down <묶음>` 끄기).
 - 여러 묶음을 함께(예 shop + mfc)는 파일을 둘 주지 말고 `COMPOSE_PROFILES=shop,mfc ./up.sh up -d` 또는 `run/2-up.sh shop,mfc`.
 - Vault 를 먼저 채우는 이유: 외부 키(카카오·토스 등)는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 이 단계는 compose 만으로 못 한다.
-- **생성 파일이다 — 손으로 고치지 않는다.** 정본은 `infra.yml`·`profiles.txt` 이고 `gen-apps.sh`(끝에 `gen-compose.sh`)가 다시 만든다. 이미지 태그는 그때의 `images.env`. `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측 2026-12-01 — 이 파일로 실제 기동은 아직 안 해 봄).
+### 처음 구동 순서 (새 PC — 한 번)
+| 순서 | 할 일 | 명령(별도 표시 없으면 `pmart-native` 폴더) | 비고 |
+|---|---|---|---|
+| 0 | 준비 | Docker Desktop + WSL2, Git Bash, `docker login` | 32GB PC 기준(위 메모리 표) |
+| 1 | 저장소 받기 | `<pmart-project>` 폴더에 `pmart-native`·`pmart-backend`(키 받기·시험 데이터용)·`pmart-seed`(시험 데이터 원본 — Git 저장소가 아니라 폴더 복사) | pmart-backend 는 읽기만 한다 |
+| 2 | 외부 키 받기 | `run/0-keys-save.sh`(선택) → `run/1-keys-fetch.sh` | `D:\pmart-keys` 에 키 파일. 없으면 그 기능(카카오·토스 등)만 안 된다 |
+| 3 | 설정 받기 | `cd runtime && ./fetch-config.sh` | `versions.env` 의 커밋으로 pmart-config |
+| 4 | `.env` | `cp .env.example .env` | 키는 있는 것만 |
+| 5 | **Vault 처음 켜기** | `./up.sh up -d vault` | 처음이면 init·unseal 이 저절로 되고 열쇠가 `<pmart-project>\.pmart-vault\` 에 생긴다(**지우지 않는다**). 키 파일을 Vault 에 채운다 |
+| 6 | 첫 기동(시험 데이터용 묶음) | `run/2-up.sh setup,backoffice,mfc,mail,cdc` | 여러 묶음이라 파일 하나로는 안 되고 `up.sh`(2-up) 로. 이미지 받기 포함 몇 분. `run/3-status.sh` 로 모두 UP 확인 |
+| 7 | 시험 데이터 | `run/6-seed-all.sh` | LAN 과 같은 전체 데이터, 몇 시간(작게는 `run/5-seed.sh`). 끝나면 `run/9-down.sh` |
+| 8 | 평소 | `./up.sh up -d vault` → `docker compose -f compose.<묶음>.yml up -d --remove-orphans` | 또는 `run/2-up.sh <묶음>`. PC 를 다시 켰으면 5 부터 |
+
+**컨테이너가 뜨는 순서**(compose `depends_on` 이 지킨다 — 파일 하나로 올려도 같다):
+1. `netns` — 모든 컨테이너가 같은 네트워크(같은 localhost)를 쓴다. 호스트 포트는 여기만, `127.0.0.1` 에만.
+2. `vault` — 다시 켜면 `.pmart-vault\unseal-keys` 로 스스로 풀린다(healthy). 비밀 채우기는 5단계 `up.sh`.
+3. 저장소 — `postgres`(15432)·`kafka`(19092) healthy 까지. `redis`·`s3`·`elasticsearch`·`ai-postgres`(pgvector)·`keycloak`(postgres 뒤, 약 40초)·`zipkin` 은 같이 뜬다.
+4. `config-server`(8888) — vault healthy 뒤. 설정은 `runtime/pmart-config` + `config-home`, 비밀은 Vault.
+5. `connect`(kafka·postgres 뒤) → `connector-registrar`(connect healthy 뒤 — Outbox 커넥터 등록). `es-init`(elasticsearch 뒤 — 색인) → `logstash`(es-init 끝난 뒤).
+6. 앱(Native) — config-server 가 뜨고 postgres·kafka 가 healthy 일 때. 처음에 늦게 뜨면 `restart: on-failure:5` 로 다시 시도한다. api-gateway(18080)도 이 단계.
+- 메일 묶음: `mail-accounts-init` 끝 → `mailserver` → 웹메일.
+- 자세한 근거와 LAN 10단계 대응은 `docs/pc6-setup.md` §4-1.
+
+- **생성 파일이다 — 손으로 고치지 않는다.** 정본은 `infra.yml`·`profiles.txt` 이고 `gen-compose.sh` 가 만든다. 이미지 태그는 커밋된(Docker Hub 에 올린) 판. 자동으로 다시 만들지 않는다 — 빌드 중의 새 태그(아직 push 전)가 들어가지 않게, 이미지를 push 한 뒤 `runtime/gen-apps.sh && runtime/gen-compose.sh` 로 갱신해 그 판 `images.env` 와 함께 커밋한다(2026-12-01 사용자 "지금 빌드하는 거 기준 말고"). `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측 2026-12-01 — 이 파일로 실제 기동은 아직 안 해 봄).
 - 비밀(2026-11-30, **실행 확인 전**): 로컬 Vault 가 항상 켜진다. `up` 때마다 `SECRETS_DIR`·`.env` 의 키를 Vault 에 다시 채우고 config-server 가 내려준다. Vault 키·토큰은 `<pmart-project>/.pmart-vault/`(Git 밖, 지우지 않는다). 자세히 `docs/pc6-setup.md` §4-1.
 - 끄기 옵션: `PMART_OFF=es,keycloak,zipkin,pgvector`(셸 또는 `runtime/.env`) — 필요한 것만 적는다. 고른 묶음이 꼭 쓰는 것은 켠다(`search` → elasticsearch, `ai` → pgvector). logstash(검색 색인)는 product-content 가 있는 묶음에서만 뜬다. `infra.yml`·`apps.yml` 로 compose 를 직접 부르지 말고 `up.sh` 를 쓴다(직접 부를 때는 아래 묶음별 파일 — 끄기 옵션은 그 파일에는 없다).
 - 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability). 호스트 포트는 **127.0.0.1 에만** 연다 — 그 PC 안에서만 열리고 같은 네트워크의 다른 PC 에서는 열리지 않는다(다른 PC 에서 봐야 하면 `runtime/infra.yml` netns `ports` 의 `127.0.0.1:` 을 지운다).

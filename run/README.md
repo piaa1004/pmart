@@ -7,7 +7,23 @@ cd /d/development/pmart-project/pmart-native/run
 ./2-up.sh backoffice
 ```
 
-실제 일은 `../runtime` 의 스크립트가 한다. 이 폴더의 파일은 그것을 순서대로 부르기만 한다(저장소를 pull 하면 그대로 따라간다).
+실제 일은 `../runtime` 의 스크립트가 한다. 이 폴더의 파일은 그것을 순서대로 부르기만 한다(저장소를 pull 하면 그대로 따라간다). `runtime/` 의 파일별 역할은 [`../runtime/README.md`](../runtime/README.md).
+
+## 이 폴더 (번호 = 쓰는 순서)
+
+| 파일 | 언제 | 하는 일 |
+|---|---|---|
+| `0-keys-save.sh` · `1-keys-fetch.sh` | 처음 한 번·키가 바뀔 때 | 드라이브 묶음 → 키 폴더 `D:\pmart-keys` |
+| `2-up.sh <묶음[,묶음]>` | 켤 때 | `runtime/up.sh` 로 켜기(여러 묶음·끄기 옵션 가능) + 앱 UP 기다림 |
+| `2-compose.sh <묶음>` · `2-compose.sh down [묶음]` | 켤 때(compose 파일로) | Vault 채우기 → `docker compose -f runtime/compose.<묶음>.yml up -d --remove-orphans` + 앱 UP 기다림. 묶음 하나만 |
+| `3-status.sh` | 아무 때 | 앱 상태·메모리·시뮬레이터 |
+| `4-staff.sh` | 필요할 때 | 시험 직원·로그인 확인 |
+| `5-seed.sh` · `6-seed-all.sh` | 처음 한 번 | 작은/전체 시험 데이터 |
+| `7-sim.sh` | 필요할 때 | 시뮬레이터(npm run dev) |
+| `8-app.sh` + `app-connect.md` | 필요할 때 | 폰 앱 연결·설치 |
+| `9-down.sh` | 끌 때 | 전부 끄기(데이터 남음) |
+| `_common.sh` | — | 경로·공통 확인(직접 부르지 않음) |
+| `native-secrets.sh` | — | 백엔드 파일 사본(있을 때만, Git 제외) |
 
 ## 필요한 저장소 (집 PC 등 새 PC)
 
@@ -38,6 +54,8 @@ cd /d/development/pmart-project/pmart-native/run   # 항상 여기서
 # --- 켜기 / 상태 / 끄기 ---
 ./2-up.sh backoffice                  # 묶음 하나
 ./2-up.sh checkout,backoffice         # 여러 개는 쉼표
+./2-compose.sh shop                   # docker compose 파일로(runtime/compose.shop.yml) — 묶음 하나, 다른 묶음 앱은 내려감
+./2-compose.sh down shop              # 그 파일로 끄기(데이터 남음)
 ./3-status.sh                         # 앱 상태 + 메모리
 ./9-down.sh                           # 모두 끄기(데이터 남음)
 
@@ -73,6 +91,7 @@ docker logs --tail 100 pmart-home-<앱>-1          # 예: pmart-home-order-servi
 |---|---|---|
 | `0-keys-save.sh` · `1-keys-fetch.sh` | `native-secrets.sh save` · `fetch` | 백엔드 `deploy/vault/native-secrets.sh`(PC1 백엔드). 저장소 판에 `save` 가 없으면 이 폴더의 사본(`native-secrets.sh`) |
 | `2-up.sh` | `up.sh` → `vault-local.sh`, `check-apps.sh` | `runtime/` |
+| `2-compose.sh` | `up.sh up -d vault`(Vault 채우기) → `docker compose -f compose.<묶음>.yml`, `check-apps.sh` | `runtime/` |
 | `3-status.sh` | `check-apps.sh`, `mem-snapshot.sh` | `runtime/` |
 | `4-staff.sh` | `keycloak-staff.sh`, `keycloak-login-test.py` | `runtime/` |
 | `5-seed.sh` | `seed-local.sh` → 백엔드 `deploy/lan/seed/Seed.java`(실행할 때 복사해 씀) + `seed-stock.py`(MFC 칸·재고) | `runtime/` |
@@ -127,7 +146,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 | `./9-down.sh` | 끄기. 데이터(DB·Vault·검색 색인)는 남는다 |
 
 - 묶음: `setup` `shop` `checkout` `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all` (여러 개는 쉼표로. 자세히 `docs/compose-profiles.md` §3)
-- **묶음별 docker compose 파일**(2026-12-01): `runtime/compose.<묶음>.yml` 11개 — 그 묶음의 앱 + 늘 켜는 인프라가 한 파일에 다 들어 있다(profiles 없음). 스크립트 없이 쓰려면 `runtime` 폴더에서 `./up.sh up -d vault`(처음·PC 재시작 뒤 — Vault 비밀 채우기) → `docker compose -f compose.shop.yml up -d --remove-orphans`(다른 묶음 앱은 내려가고 데이터는 남음). 끄기 `docker compose -f compose.shop.yml down`. 생성 파일이다 — 정본은 `infra.yml`·`profiles.txt`, `gen-apps.sh`(→ `gen-compose.sh`)가 다시 만든다. 이미지 태그는 그때의 `images.env`. `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측)
+- **묶음별 docker compose 파일**(2026-12-01): `runtime/compose.<묶음>.yml` 11개 — 그 묶음의 앱 + 늘 켜는 인프라가 한 파일에 다 들어 있다(profiles 없음). 스크립트 없이 쓰려면 `runtime` 폴더에서 `./up.sh up -d vault`(처음·PC 재시작 뒤 — Vault 비밀 채우기) → `docker compose -f compose.shop.yml up -d --remove-orphans`(다른 묶음 앱은 내려가고 데이터는 남음). 끄기 `docker compose -f compose.shop.yml down`. 생성 파일이다 — 정본은 `infra.yml`·`profiles.txt`, `gen-compose.sh` 가 만든다. 이미지 태그는 커밋된(Docker Hub 에 올린) 판 — 자동으로 다시 만들지 않는다 — 빌드 중의 새 태그(아직 push 전)가 들어가지 않게, 이미지를 push 한 뒤 `runtime/gen-apps.sh && runtime/gen-compose.sh` 로 갱신해 그 판 `images.env` 와 함께 커밋한다(2026-12-01 사용자 "지금 빌드하는 거 기준 말고"). `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측)
 - `mail` 묶음(2026-11-30): 메일 서버(docker-mailserver)·mail-provisioner·웹메일. **새 직원을 등록할 때만** 켠다 — 꺼져 있으면 계정 발급이 재시도하다 실패한다. 이미 만든 직원의 로그인·작업에는 필요 없다
 - 시뮬레이터(`7-sim.sh`, 2026-12-01): `<pmart-project>\pmart-{mfc,cdc,rider}-simulation` 을 고치지 않고 환경변수만 로컬로(게이트웨이 18080·Keycloak 18180·employee-auth 18511·고객 auth 18501·cdc-inventory 18601·cdc-outbound 18603 — 모두 127.0.0.1). 비밀 폴더는 `<pmart-project>\.pmart-vault\sim-secrets`(시험 직원 비밀번호 `pmart-local` + 로컬 라이더 서명키, 켤 때마다 다시 만듦). 이 PC 에서만 열린다(`--host 127.0.0.1`). 먼저 띄울 묶음: mfc → `mfc`(주문 넣기는 `checkout` 도), cdc → `cdc`, rider → `delivery`. 시뮬레이터가 쓰는 관리자 계정(`claude-mfc-sup`·`claude-dev`·센터 관리자)은 `6-seed-all.sh staff` 끝의 `sim_accounts.py` 가 만든다(이미 데이터를 넣은 환경은 `cd ../runtime && ./lan-seed.sh sim_accounts.py` 한 번 — mail·backoffice 묶음 필요). 2026-12-01 PC 6 실측: 세 시뮬레이터 모두 토큰·게이트웨이 프록시·내부 경로·라벨 확인(화면 조작은 안 해 봄)
 - 직원 로그인 앱: `backoffice` `hr-backoffice` `mfc-backoffice` `rider-backoffice` `cdc-backoffice`

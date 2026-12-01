@@ -6,7 +6,8 @@
 # - 이미지 태그는 지금 images.env 값으로 적힌다. config-server 태그도 파일에 적는다
 # 사용(runtime 폴더에서):  ./up.sh up -d vault                                 (처음·PC 재시작 뒤 — Vault 켜기·풀기·비밀 채우기. up.sh 가 vault-local.sh 를 부른다)
 #                          docker compose -f compose.shop.yml up -d --remove-orphans   (다른 묶음 앱은 내려간다 — 데이터는 볼륨에 남는다)
-# 여러 묶음을 함께: up.sh(COMPOSE_PROFILES=shop,mfc) 를 쓰거나 compose.all.yml. gen-apps.sh 가 끝에 부른다
+# 여러 묶음을 함께: up.sh(COMPOSE_PROFILES=shop,mfc) 를 쓰거나 compose.all.yml.
+# 언제 부르나: 손으로만 — 이미지를 push 한 뒤(gen-apps.sh 다음). 빌드 중에는 부르지 않는다(받는 PC 에 없는 새 태그가 들어간다)
 set -eu
 cd "$(dirname "$0")"
 [ -f versions.env ] && [ -f apps.yml ] || { echo "versions.env·apps.yml 이 먼저 있어야 한다(./gen-apps.sh)" >&2; exit 1; }
@@ -23,7 +24,7 @@ for b in $BUNDLES; do
   keep=" $(COMPOSE_PROFILES=$p dc config --services 2>/dev/null | tr '\n' ' ') "
   out="compose.$b.yml"
   {
-    echo "# 생성 파일(gen-compose.sh) — 묶음 '$b'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh"
+    echo "# 생성 파일(gen-compose.sh) — 묶음 '$b'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)"
     echo "# 사용: ./up.sh up -d vault(처음·PC 재시작 뒤 — Vault 비밀 채우기) → docker compose -f $out up -d --remove-orphans   (runtime 폴더에서)"
     awk -v keep="$keep" '
       /^[a-z]/ { sec=$0; skip=0; inprof=0; print; next }
