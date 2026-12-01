@@ -39,10 +39,41 @@ function OrderCard({ item }: { readonly item: RagOrderItem }) {
   );
 }
 
-/** 주문 답: 서버가 정한 문장(모델 답이 아님)과 주문 카드. 찾은 주문 없음·조회 불가도 서버 문장 그대로. */
+// hybrid-query 0.17.1 클레임 진행 — 상담원이 주문번호(8자리)를 넣어 "환불 진행 상황" 처럼 물을 때만. exit ORDER·orders 없음·claims 채움.
+// 가능 여부는 단정하지 않는다(서버 문구 stateLabel·refundLabel 그대로). 직원 메모·PG ID 는 응답에 없다.
+type RagClaimItem = NonNullable<Result['claims']>['items'][number];
+
+function ClaimCard({ item }: { readonly item: RagClaimItem }) {
+  return (
+    <li className="space-y-1 px-5 py-4" data-testid="rag-claim">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="badge badge-sm badge-ghost">{item.typeLabel}</span>
+        {item.orderNumber && <span className="font-semibold tabular-nums">{m.ragSearch.orderNumber(item.orderNumber)}</span>}
+        <span className="badge badge-sm badge-outline">{item.stateLabel}</span>
+      </div>
+      <p>{text(item.productSummary)}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+        <dt className="text-base-content/60">{m.ragSearch.claimOpenedAt}</dt>
+        <dd className="tabular-nums">{when(item.openedAt)}</dd>
+        {item.returnDeadlineAt && (
+          <>
+            <dt className="text-base-content/60">{m.ragSearch.claimReturnDeadline}</dt>
+            <dd className="tabular-nums">{when(item.returnDeadlineAt)}</dd>
+          </>
+        )}
+        <dt className="text-base-content/60">{m.ragSearch.claimRefund}</dt>
+        <dd>{text(item.refundLabel)}</dd>
+      </dl>
+    </li>
+  );
+}
+
+/** 주문 답: 서버가 정한 문장(모델 답이 아님)과 주문 카드(또는 클레임 진행 카드). 찾은 것 없음·조회 불가도 서버 문장 그대로. */
 function OrderView({ result }: { readonly result: Result }) {
   const orders = result.orders;
-  const unavailable = !orders || orders.status === 'UNAVAILABLE';
+  const claims = result.claims;
+  // 클레임 진행 답은 orders 가 없다 — 그때는 claims 로 조회 불가를 판단한다
+  const unavailable = claims ? claims.status === 'UNAVAILABLE' : !orders || orders.status === 'UNAVAILABLE';
   return (
     <>
       <section className="space-y-2 rounded-box border border-base-300 bg-base-100 px-5 py-4 shadow-sm" data-testid="rag-order-answer">
@@ -50,10 +81,23 @@ function OrderView({ result }: { readonly result: Result }) {
         {result.answer && <p className="whitespace-pre-wrap">{result.answer}</p>}
         {unavailable && (
           <div role="alert" className="alert alert-warning">
-            {m.ragSearch.orderUnavailable}
+            {claims ? m.ragSearch.claimUnavailable : m.ragSearch.orderUnavailable}
           </div>
         )}
       </section>
+      {claims?.status === 'READY' && claims.items.length > 0 && (
+        <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+          <div className="flex flex-wrap items-baseline gap-2 border-b border-base-300 px-5 py-3">
+            <h2 className="font-semibold">{m.ragSearch.claims(claims.items.length)}</h2>
+            {claims.asOf && <span className="text-xs text-base-content/60">{m.ragSearch.asOf(when(claims.asOf))}</span>}
+          </div>
+          <ul className="divide-y divide-base-300/60">
+            {claims.items.map((item) => (
+              <ClaimCard key={item.claimId} item={item} />
+            ))}
+          </ul>
+        </section>
+      )}
       {orders?.status === 'READY' && orders.items.length > 0 && (
         <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
           <div className="flex flex-wrap items-baseline gap-2 border-b border-base-300 px-5 py-3">

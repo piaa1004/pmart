@@ -4147,6 +4147,12 @@ export const messages = {
     asOf: (t: string) => `${t} 기준`,
     arrival: '도착 예정',
     amount: '금액',
+    // hybrid-query 0.17.1 클레임 진행(주문번호 8자리를 넣어 물을 때만)
+    claimUnavailable: '지금 취소·반품·교환 진행을 조회하지 못했어요. 잠시 뒤 다시 질문해 주세요.',
+    claims: (n: number) => `취소·반품·교환 ${n}건`,
+    claimOpenedAt: '접수',
+    claimReturnDeadline: '회수 기한',
+    claimRefund: '환불',
   },
   assistant: {
     title: '업무 도우미',

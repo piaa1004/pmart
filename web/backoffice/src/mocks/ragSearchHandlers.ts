@@ -54,6 +54,44 @@ function orderAnswer(orderNo: string) {
   };
 }
 
+// hybrid-query 0.17.1 클레임 진행 — 8자리 주문번호 + 취소·반품·교환·환불 진행 질문("환불 진행 상황")이면 exit ORDER·claims(orders 없음).
+// 88888888 → 조회 불가, 00000000 → 0건(READY·빈 목록), 그 밖 → 취소 1건 완료·환불 완료(지어낸 값).
+const CLAIM_WORD = /(취소|반품|교환|환불)/;
+const PROGRESS_WORD = /(진행|어떻게|언제|상황)/;
+function claimAnswer(orderNo: string) {
+  const base = { exit: 'ORDER', evidence: [], decision: {}, embeddingCalls: 0, millis: { total: 5 } };
+  if (orderNo === '88888888') {
+    return { ...base, answer: '취소·반품·교환 진행을 지금 가져오지 못했어요.', claims: { status: 'UNAVAILABLE', items: [], asOf: null } };
+  }
+  if (orderNo === '00000000') {
+    return { ...base, answer: '접수된 취소·반품·교환이 없어요.', claims: { status: 'READY', items: [], asOf: '2026-12-01T07:00:00Z' } };
+  }
+  return {
+    ...base,
+    answer: `주문번호 ${orderNo}: 취소 1건 — 완료, 환불 완료.`,
+    claims: {
+      status: 'READY',
+      asOf: '2026-12-01T07:00:00Z',
+      items: [
+        {
+          claimId: `mock-claim-${orderNo}`,
+          claimSeq: 1,
+          orderNumber: orderNo,
+          type: 'CANCEL',
+          typeLabel: '취소',
+          state: 'COMPLETED',
+          stateLabel: '완료',
+          openedAt: '2026-12-01T05:10:00Z',
+          returnDeadlineAt: null,
+          refundState: 'REFUNDED',
+          refundLabel: '환불 완료',
+          productSummary: '목 라면 외 1건',
+        },
+      ],
+    },
+  };
+}
+
 function documentAnswer(question: string) {
   const exit = question.includes('없는') ? 'NO_ANSWER' : question.includes('근거만') ? 'ES' : 'HYBRID';
   return {
@@ -66,7 +104,7 @@ function documentAnswer(question: string) {
   };
 }
 
-type Answer = ReturnType<typeof documentAnswer> | ReturnType<typeof orderAnswer>;
+type Answer = ReturnType<typeof documentAnswer> | ReturnType<typeof orderAnswer> | ReturnType<typeof claimAnswer>;
 
 interface MockRecord {
   answerId: string;
@@ -131,7 +169,8 @@ export const ragSearchHandlers = [
     if (body.sessionId && !mine(body.sessionId, who.subject)) return problem(404, 'NOT_FOUND');
     return idempotent(request, () => {
       const orderNo = /\b\d{8}\b/.exec(question)?.[0];
-      const answer: Answer = orderNo ? orderAnswer(orderNo) : documentAnswer(question);
+      const claimQuestion = orderNo !== undefined && CLAIM_WORD.test(question) && PROGRESS_WORD.test(question);
+      const answer: Answer = orderNo ? (claimQuestion ? claimAnswer(orderNo) : orderAnswer(orderNo)) : documentAnswer(question);
       const now = new Date().toISOString();
       seq += 1;
       const sessionId = body.sessionId ?? `mock-chat-${seq}`;

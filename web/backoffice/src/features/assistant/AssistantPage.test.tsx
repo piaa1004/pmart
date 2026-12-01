@@ -73,6 +73,14 @@ describe('업무 도우미(기존 화면 + 새 RAG)', () => {
     expect(screen.queryByText('참고용 — 근거를 확인하세요')).not.toBeInTheDocument();
   });
 
+  it('클레임 진행 질문(0.17.1): 서버 문장 + 클레임 카드', async () => {
+    view = renderAt('/assistant', as.cs);
+    await send('28767701 환불 진행 상황 알려줘');
+    expect(await screen.findByTestId('rag-claim')).toHaveTextContent('환불 완료');
+    expect(screen.getByTestId('rag-order-answer')).toHaveTextContent('취소 1건 — 완료');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('찾지 못하면 "관련 문서를 찾지 못했습니다"', async () => {
     view = renderAt('/assistant', as.cs);
     await send('없는 이야기');

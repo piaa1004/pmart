@@ -73,6 +73,30 @@ describe('문서 질문', () => {
     expect(screen.queryByTestId('rag-order')).not.toBeInTheDocument();
   });
 
+  it('클레임 진행(0.17.1): 주문번호 + "환불 진행 상황" → 서버 문장과 클레임 카드, 주문 조회 불가 경고는 없다', async () => {
+    await ask('28767701 환불 진행 상황 알려줘');
+    expect(await screen.findByTestId('rag-order-answer')).toHaveTextContent('주문번호 28767701: 취소 1건 — 완료, 환불 완료.');
+    const card = screen.getByTestId('rag-claim');
+    for (const t of ['취소', '주문번호 28767701', '완료', '목 라면 외 1건', '환불 완료']) expect(card).toHaveTextContent(t);
+    expect(screen.getByText('취소·반품·교환 1건')).toBeInTheDocument();
+    expect(screen.queryByText('회수 기한')).not.toBeInTheDocument(); // 기한 없는 취소
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('rag-order')).not.toBeInTheDocument();
+  });
+
+  it('클레임 0건은 서버 문장만(카드·경고 없음)', async () => {
+    await ask('00000000 반품 어떻게 됐어');
+    expect(await screen.findByTestId('rag-order-answer')).toHaveTextContent('접수된 취소·반품·교환이 없어요');
+    expect(screen.queryByTestId('rag-claim')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('클레임 조회 불가는 클레임 조회 불가 안내', async () => {
+    await ask('88888888 환불 언제 돼요');
+    expect(await screen.findByRole('alert')).toHaveTextContent('취소·반품·교환 진행을 조회하지 못했어요');
+    expect(screen.queryByTestId('rag-claim')).not.toBeInTheDocument();
+  });
+
   it('근거가 비면 답이 와도 보이지 않는다', async () => {
     server.use(
       http.post(`${API_BASE}/rag-searches`, () =>
