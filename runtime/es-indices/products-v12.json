@@ -300,6 +300,37 @@
       },
       "semanticAtMs": {
         "type": "long"
+      },
+      "ingredients": {
+        "type": "text",
+        "analyzer": "name_nori",
+        "search_analyzer": "name_nori_search"
+      },
+      "ingredientFirst": {
+        "type": "text",
+        "analyzer": "name_nori",
+        "search_analyzer": "name_nori_search"
+      },
+      "ingredientTop3": {
+        "type": "text",
+        "analyzer": "name_nori",
+        "search_analyzer": "name_nori_search"
+      },
+      "aiTagList": {
+        "type": "keyword"
+      },
+      "semanticInputHash": {
+        "type": "keyword"
+      },
+      "skuIds": {
+        "type": "keyword"
+      },
+      "salesWindowDays": {
+        "type": "integer"
+      },
+      "signalsComputedAtMs": {
+        "type": "date",
+        "format": "epoch_millis"
       }
     }
   }

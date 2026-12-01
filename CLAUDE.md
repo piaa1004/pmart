@@ -32,6 +32,10 @@ WSL2 는 `.wslconfig` 가 없으면 **PC 메모리의 50%** 를 Docker VM 상한
 - 문서와 코드 사실이 다르면 문서를 몰래 맞추지 말고 차이를 보고한 뒤 사용자 결정을 받는다.
 - **빌드·실행 결정과 묶음: `docs/compose-profiles.md`**(2026-11-27 결정 — Distroless cc·netns·이미지 이름. 빌드 PC 는 2026-11-28 부터 PC 6). 이미지 형태는 기본 musl 정적 + scratch, 정적 링크가 안 되는 앱만 Distroless cc. 기획 문서와 다른 점(Distroless cc 기본 → scratch 기본, Docker DNS → netns)은 사용자가 고른 것이다.
 - Native 를 모든 서비스에 강제하지 않는다(OR-Tools 2개는 JVM, eureka 는 Native 미지원).
+- **화면도 컨테이너로 띄운다**(2026-12-01 사용자 "웹도 컨테이너로 띄울거야", 2026-12-02 "nginx 켜서 하기로 했는데"). Native 대상이 아니다.
+  - 백오피스 웹 5개: `npm run build` 정적 파일 + **nginx** 컨테이너 하나(5173~5177, `/api` → 게이트웨이) — `scripts/web-build.sh`, `docs/web-containers.md`.
+  - 시뮬레이터 3개: node + vite 컨테이너(필요한 것만 켠다) — `scripts/sim-build.sh`, `docs/simulator-containers.md`.
+  - 빌드할 때 백엔드(build-all)만 하고 끝내지 않는다: build-all → web-build → sim-build → push → gen-apps·gen-compose(`compose.web.yml`·`compose.sim-*.yml` 까지). 빌드·push 는 사용자가 시킬 때만.
 
 ## 참고 저장소 (읽기 전용)
 | 저장소 | 경로 | 볼 것 |
