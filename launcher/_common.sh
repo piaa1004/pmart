@@ -1,6 +1,6 @@
-# run/ 공통 — 직접 부르지 않는다. 실제 일은 pmart-native/runtime 의 스크립트가 한다(여기는 부르기만).
+# launcher/ 공통 — 직접 부르지 않는다. 실제 일은 pmart-native/runtime 의 스크립트가 한다(여기는 부르기만).
 # 비밀은 모두 저장소 밖: 키 폴더(D:/pmart-keys)와 <pmart-project>/.pmart-vault(runtime/vault-local.sh 와 같은 곳)
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"        # pmart-native/run
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"        # pmart-native/launcher
 N="$(cd "$HERE/.." && pwd)"                                # pmart-native
 PROJ="$(cd "$N/.." && pwd)"                                # pmart-project (pmart-native·pmart-backend 가 있는 곳)
 RT="$N/runtime"

@@ -1,9 +1,9 @@
-# PMart 로컬 Native 환경 — 실행 모음
+# launcher/ — PMart 로컬 Native 환경 실행기 (2026-12-01 run/ 에서 이름 바꿈)
 
 Git Bash 창에서 이 폴더로 와서 번호 순서대로 실행한다.
 
 ```bash
-cd /d/development/pmart-project/pmart-native/run
+cd /d/development/pmart-project/pmart-native/launcher
 ./2-up.sh backoffice
 ```
 
@@ -50,7 +50,7 @@ cd /d/development/pmart-project/pmart-native/run
 ## 명령어 모음 (Git Bash)
 
 ```bash
-cd /d/development/pmart-project/pmart-native/run   # 항상 여기서
+cd /d/development/pmart-project/pmart-native/launcher   # 항상 여기서
 
 # --- 처음 한 번 (새 PC) ---
 ./0-keys-save.sh                      # (선택) 드라이브 링크·묶음 암호 저장 — 직접 입력, 안 보임
@@ -94,7 +94,7 @@ docker logs --tail 100 pmart-home-<앱>-1          # 예: pmart-home-order-servi
 
 ## 파일 출처 — 이 폴더는 부르기만 한다
 
-이 폴더의 `.sh` 는 2026-11-30 PC 6 Claude 세션이 새로 만든 실행 순서용 바로가기다(pmart-native 저장소 `run/`). 실제 일은 아래 원래 스크립트가 한다.
+이 폴더의 `.sh` 는 2026-11-30 PC 6 Claude 세션이 새로 만든 실행 순서용 바로가기다(pmart-native 저장소 `launcher/`). 실제 일은 아래 원래 스크립트가 한다.
 
 | 이 폴더 | 부르는 원래 스크립트 | 원래 스크립트가 있는 곳 |
 |---|---|---|

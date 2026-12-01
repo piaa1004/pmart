@@ -1,4 +1,4 @@
-"""[pmart-native 로컬] 시뮬레이터(run/7-sim.sh)가 Keycloak 비밀번호로 로그인하는 시험 관리자 계정을 로컬에 LAN 과 같은 경로로 맞춘다(2026-12-01).
+"""[pmart-native 로컬] 시뮬레이터(launcher/7-sim.sh)가 Keycloak 비밀번호로 로그인하는 시험 관리자 계정을 로컬에 LAN 과 같은 경로로 맞춘다(2026-12-01).
 LAN 은 이 계정들이 이미 있고 비밀번호가 .secrets 파일에 있다. 로컬은
   - claude-mfc-sup(다섯 MFC 센터 관리자)·claude-dev(운영 관리자 — 라이더 시뮬 관제)가 인사 등록돼 있지 않고
   - mfc/cdc_test_workers.py 가 등록한 센터 관리자(claude-mfc-sup-mk·-sj·-cc·-bn, claude-cdc-sup)는 비밀번호를 정하지 않았다(LAN staff_auth 가 자기 파일로 하던 일).

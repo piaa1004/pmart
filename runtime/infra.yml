@@ -15,7 +15,7 @@ services:
     ports: ["127.0.0.1:18080:8080", "127.0.0.1:19411:9411", "127.0.0.1:18180:8180", "127.0.0.1:18190:80",
             "127.0.0.1:18511:8511", "127.0.0.1:18501:8501", "127.0.0.1:18601:8601", "127.0.0.1:18603:8603"]
     # 18080 게이트웨이, 19411 zipkin, 18180 Keycloak(끄지 않았을 때), 18190 웹메일(mail 묶음)
-    # 시뮬레이터용(run/7-sim.sh, 2026-12-01): 18511 employee-auth(시험 직원 토큰 교환) · 18501 auth(MFC 시뮬 주문 넣기) · 18601 cdc-inventory · 18603 cdc-outbound(CDC 시뮬 내부 경로)
+    # 시뮬레이터용(launcher/7-sim.sh, 2026-12-01): 18511 employee-auth(시험 직원 토큰 교환) · 18501 auth(MFC 시뮬 주문 넣기) · 18601 cdc-inventory · 18603 cdc-outbound(CDC 시뮬 내부 경로)
   postgres:
     image: postgres:17-alpine
     network_mode: service:netns

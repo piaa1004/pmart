@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [켤 때마다 — docker compose 파일로] 묶음 하나를 runtime/compose.<묶음>.yml 로 띄운다(2026-12-01 사용자 "run/ 에 docker-compose 쓰는 것도").
+# [켤 때마다 — docker compose 파일로] 묶음 하나를 runtime/compose.<묶음>.yml 로 띄운다(2026-12-01 사용자 "launcher/ 에 docker-compose 쓰는 것도").
 # 2-up.sh 와 결과는 같다(같은 설정 — gen-compose.sh 가 up.sh 방식 config 와 차이 0 으로 만든다). 다른 점: 묶음은 하나만, 끄기 옵션(PMART_OFF) 없음.
 # 사용: ./2-compose.sh <묶음>          켜기. 다른 묶음 앱은 내려간다(--remove-orphans, 데이터는 볼륨에 남음)
 #       ./2-compose.sh down [묶음]     끄기(데이터 유지). 묶음을 안 주면 all 파일로 전부

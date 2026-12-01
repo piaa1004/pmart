@@ -23,7 +23,7 @@
 2. 개발자 옵션 → **무선 디버깅** 켜기(폰과 PC 가 같은 와이파이).
 3. 무선 디버깅 → **페어링 코드로 기기 페어링** → 화면의 `IP:포트`(페어링용)와 6자리 코드:
    ```bash
-   cd <pmart-project>/pmart-native/run
+   cd <pmart-project>/pmart-native/launcher
    ./8-app.sh pair 192.168.0.xx:4xxxx      # 코드를 물어본다
    ```
 4. 무선 디버깅 화면 맨 위의 `IP 주소 및 포트`(페어링 포트와 **다름**):

@@ -5,10 +5,22 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 
 > 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드해 Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 올렸다(공개). profile 9개(`all` 제외)를 띄워 앱이 모두 UP(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. 그 뒤 home 프로필(LAN 기능·운영 규칙)·Keycloak 토글·앱마다 태그를 넣었다 — 다음 빌드부터 반영. **이어서 하는 곳은 PC 6**: [`docs/pc6-setup.md`](docs/pc6-setup.md), 할 일은 [`docs/worklog/2026-11-28.md`](docs/worklog/2026-11-28.md) 맨 아래.
 
+## 폴더 구조
+
+| 폴더 | 누가 쓰나 | 무엇 |
+|---|---|---|
+| **[`launcher/`](launcher/README.md)** | 사람(팀원) | 번호 순서대로 누르는 **실행기**. 준비(`0-keys-save`·`1-keys-fetch` — 키 파일만 받음, 컨테이너 안 띄움) → 실행(`2-up`·`2-compose` 켜기, `3-status`, `4-staff`, `5`·`6-seed`, `7-sim`, `8-app`, `9-down`). 실제 일은 `runtime/` 을 부른다. **2026-12-01 `run/` 에서 이름 바꿈**(`runtime/` 과 헷갈려서) |
+| **[`runtime/`](runtime/README.md)** | 실행 본체 | compose 파일(`infra.yml`·`apps.yml`·`compose.<묶음>.yml`), `up.sh`, 설정·Vault·시험 데이터 스크립트. 파일별 역할은 `runtime/README.md` |
+| `scripts/` · `builder/` · `patches/` · `native-config/` | 빌드 PC(PC 6)만 | 백엔드 고정·Native 이미지 빌드·push. 팀원 PC 에는 필요 없다 |
+| `docs/` | 모두 | 설계·결정(`compose-profiles.md`), 기동 순서(`pc6-setup.md` §4-1), 일지(`worklog/`), 인수인계(`handover/`) |
+
+- 이미 clone 한 PC: pull 하면 `run/` 이 `launcher/` 로 바뀐다 — `cd …/pmart-native/launcher` 로. Git 밖 사본 `run/native-secrets.sh` 가 있었다면 `launcher/` 로 옮긴다(없으면 백엔드 clone 판을 쓴다).
+- 지난 일지·인수인계서의 `run/` 은 기록이라 그대로 둔다(= 지금 `launcher/`).
+
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
 
-> **가장 쉬운 길: [`run/`](run/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `D:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
+> **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `D:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
 기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
 > **2026-11-29 구조 변경**: 인프라(postgres·kafka·connect·redis·s3·elasticsearch·pgvector·keycloak·zipkin)는 **기본으로 항상 켜고**, profile 은 **앱 묶음**만 고른다. 아래 표와 상태 줄의 메모리 값은 그 전(인프라를 묶음마다 켜던) 실측이다 — 새 구조 실측은 mfc 하나(anon 약 5.0GiB, PC 6, [`docs/compose-profiles.md` §3-0](docs/compose-profiles.md)). **[경고]** 16GB PC 기본값(Docker 8GB)에서는 끄기 옵션 `PMART_OFF` 를 쓴다.
@@ -60,21 +72,21 @@ docker compose -f compose.shop.yml up -d --remove-orphans  # 묶음 켜기. 다�
 docker compose -f compose.shop.yml down                    # 끄기(데이터 유지)
 ```
 - 묶음 바꾸기: 다른 파일로 `up -d --remove-orphans` 만 다시. 인프라는 그대로 두고 앱만 바뀐다(설정이 같아 다시 만들지 않는다).
-- `run/2-compose.sh <묶음>` 이 위 두 줄(Vault → compose 파일)과 UP 기다리기를 한 번에 한다(`run/2-compose.sh down <묶음>` 끄기).
-- 여러 묶음을 함께(예 shop + mfc)는 파일을 둘 주지 말고 `COMPOSE_PROFILES=shop,mfc ./up.sh up -d` 또는 `run/2-up.sh shop,mfc`.
+- `launcher/2-compose.sh <묶음>` 이 위 두 줄(Vault → compose 파일)과 UP 기다리기를 한 번에 한다(`launcher/2-compose.sh down <묶음>` 끄기).
+- 여러 묶음을 함께(예 shop + mfc)는 파일을 둘 주지 말고 `COMPOSE_PROFILES=shop,mfc ./up.sh up -d` 또는 `launcher/2-up.sh shop,mfc`.
 - Vault 를 먼저 채우는 이유: 외부 키(카카오·토스 등)는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 이 단계는 compose 만으로 못 한다.
 ### 처음 구동 순서 (새 PC — 한 번)
 | 순서 | 할 일 | 명령(별도 표시 없으면 `pmart-native` 폴더) | 비고 |
 |---|---|---|---|
 | 0 | 준비 | Docker Desktop + WSL2, Git Bash, `docker login` | 32GB PC 기준(위 메모리 표) |
 | 1 | 저장소 받기 | `<pmart-project>` 폴더에 `pmart-native`·`pmart-backend`(키 받기·시험 데이터용)·`pmart-seed`(시험 데이터 원본 — Git 저장소가 아니라 폴더 복사) | pmart-backend 는 읽기만 한다 |
-| 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `run/0-keys-save.sh`(선택) → `run/1-keys-fetch.sh` | `D:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 5단계에서 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
+| 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `D:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 5단계에서 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
 | 3 | 설정 받기 | `cd runtime && ./fetch-config.sh` | `versions.env` 의 커밋으로 pmart-config |
 | 4 | `.env` | `cp .env.example .env` | 키는 있는 것만 |
 | 5 | **Vault 처음 켜기** | `./up.sh up -d vault` | 처음이면 init·unseal 이 저절로 되고 열쇠가 `<pmart-project>\.pmart-vault\` 에 생긴다(**지우지 않는다**). 키 파일을 Vault 에 채운다 |
-| 6 | 첫 기동(시험 데이터용 묶음) | `run/2-up.sh setup,backoffice,mfc,mail,cdc` | 여러 묶음이라 파일 하나로는 안 되고 `up.sh`(2-up) 로. 이미지 받기 포함 몇 분. `run/3-status.sh` 로 모두 UP 확인 |
-| 7 | 시험 데이터 | `run/6-seed-all.sh` | LAN 과 같은 전체 데이터, 몇 시간(작게는 `run/5-seed.sh`). 끝나면 `run/9-down.sh` |
-| 8 | 평소 | `./up.sh up -d vault` → `docker compose -f compose.<묶음>.yml up -d --remove-orphans` | 또는 `run/2-up.sh <묶음>`. PC 를 다시 켰으면 5 부터 |
+| 6 | 첫 기동(시험 데이터용 묶음) | `launcher/2-up.sh setup,backoffice,mfc,mail,cdc` | 여러 묶음이라 파일 하나로는 안 되고 `up.sh`(2-up) 로. 이미지 받기 포함 몇 분. `launcher/3-status.sh` 로 모두 UP 확인 |
+| 7 | 시험 데이터 | `launcher/6-seed-all.sh` | LAN 과 같은 전체 데이터, 몇 시간(작게는 `launcher/5-seed.sh`). 끝나면 `launcher/9-down.sh` |
+| 8 | 평소 | `./up.sh up -d vault` → `docker compose -f compose.<묶음>.yml up -d --remove-orphans` | 또는 `launcher/2-up.sh <묶음>`. PC 를 다시 켰으면 5 부터 |
 
 **컨테이너가 뜨는 순서**(compose `depends_on` 이 지킨다 — 파일 하나로 올려도 같다):
 1. `netns` — 모든 컨테이너가 같은 네트워크(같은 localhost)를 쓴다. 호스트 포트는 여기만, `127.0.0.1` 에만.
