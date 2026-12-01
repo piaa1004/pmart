@@ -38,11 +38,11 @@ WSL2 는 `.wslconfig` 가 없으면 **PC 메모리의 50%** 를 Docker VM 상한
 |---|---|---|
 | 백엔드 | `C:\development\pmart-project\pmart-backend` | `CLAUDE.md`, `docs/architecture/service-map.md`, `docs/adr/`, `gradle/libs.versions.toml`, `build-logic/`, `deploy/local/`, `deploy/lan/` |
 | 클라이언트 | `C:\development\pmart-project\pmart-clients` | `CLAUDE.md`, 앱이 부르는 게이트웨이 경로·포트 |
-| **Native 검증** | `D:\development\pmart-project\pmart-native-check` | 2026-11-06 백엔드 `3b97707` 기준 실측(`REPORT.md`, `GUIDE-16GB-native-build-and-run.md`). 빌더·패치·스크립트·`runtime/` 의 출발점. 겪은 오류와 해결은 가이드 §16 |
+| **Native 검증** | `C:\development\pmart-project\pmart-native-check` | 2026-11-06 백엔드 `3b97707` 기준 실측(`REPORT.md`, `GUIDE-16GB-native-build-and-run.md`). 빌더·패치·스크립트·`runtime/` 의 출발점. 겪은 오류와 해결은 가이드 §16 |
 
 - 두 저장소의 파일은 **수정하지 않는다.** 이 저장소에서 만든 결과물이 백엔드에 들어가야 하면 사용자에게 먼저 묻는다(문서 §10: 개발자 포크의 `home-native` 브랜치, `deploy/home/`).
 - check 저장소도 고치지 않는다. 필요한 파일은 이 저장소로 복사해 고친다.
-- `D:\development\pmart-project` 의 그 밖 폴더(`pmart-backend-cdc` 등)는 참고하지 않는다.
+- `C:\development\pmart-project` 의 그 밖 폴더(`pmart-backend-cdc` 등)는 참고하지 않는다.
 
 ## 백엔드 사실 (2026-11-27 확인)
 - Gradle 모노레포, Java 21, Spring Boot 4.0.9, Spring Cloud 2025.1.4, Jib 3.5.4, Confluent 8.3.2, Spring AI 2.0.2(ai-assistant 만).

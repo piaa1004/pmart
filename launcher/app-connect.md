@@ -12,7 +12,7 @@
 > 2026-12-01 기준 이 흐름(무선 디버깅 + adb reverse + 로컬 고객 로그인)은 **아직 실제로 해 보지 않았다.** 처음 해 볼 때 결과를 일지에 적는다.
 
 ## 1. 준비 (PC 에 한 번)
-- **Flutter** — PC 6 에는 있다(`D:\development\Tools\flutter`).
+- **Flutter** — PC 6 에는 있다(`C:\development\Tools\flutter`).
 - **Android SDK(adb 포함)** — PC 6 에는 **아직 없다**. Android Studio 를 설치하면 SDK·adb·에뮬레이터가 같이 생긴다(앱 빌드에 SDK 가 필요하다). 설치 뒤 `flutter doctor --android-licenses` 로 라이선스 동의.
 - **pmart-clients** clone — `<pmart-project>\pmart-clients`(다른 곳이면 `PMART_CLIENTS_DIR=`).
 - **앱 키 파일**(각자 파일, Git 밖 — 값은 문서·대화에 남기지 않는다): 고객앱 `pmart-clients\apps\customer_app\.secrets\customer.env`(소셜 로그인 키 등). 라이더·MFC 앱은 키 파일 없이 빌드한다(PC1 프론트 확인 2026-12-01). 스크립트가 있으면 붙이고 없으면 빼고 빌드한다.
@@ -42,7 +42,7 @@
 
 ## 4. 고객 계정
 고객 계정은 **소셜 로그인으로만** 생긴다(auth-service 에 로컬 가짜 로그인 없음). 앱에서 한 번 로그인하면 `CU-…` 고객 ID 가 생긴다 → 그 ID 로 주문·결제·취소·배송·오배송 시험(일지 참고).
-- 앱이 카카오·구글에서 받은 토큰을 로컬 auth-service 가 확인하므로 **PC 에 인터넷이 필요**하다. 카카오 서버 키는 `D:\pmart-keys` → Vault 로 들어간다.
+- 앱이 카카오·구글에서 받은 토큰을 로컬 auth-service 가 확인하므로 **PC 에 인터넷이 필요**하다. 카카오 서버 키는 `C:\pmart-keys` → Vault 로 들어간다.
 
 ## 5. 안 될 때
 | 증상 | 확인 |
