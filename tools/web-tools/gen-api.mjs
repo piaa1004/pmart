@@ -97,7 +97,8 @@ async function main() {
   for (const file of services) {
     const spec = join(cache, file);
     const ast = await openapiTS(pathToFileURL(spec), { alphabetize: true });
-    const name = file.replace(/-service\.yaml$|\.yaml$/, '');
+    // 2026-12-01 hybrid-query-service = 옛 rag-query — 생성 파일 이름은 rag-query.ts 그대로(앱 import 를 안 바꿈, 지시서 1011 §3.1-4)
+    const name = { 'hybrid-query-service.yaml': 'rag-query' }[file] ?? file.replace(/-service\.yaml$|\.yaml$/, '');
     writeFileSync(
       join(out, `${name}.ts`),
       `// 생성물. 직접 고치지 않는다(tools/web-tools/gen-api.mjs, pmart-backend ${sha}).\n${astToString(ast)}`,
