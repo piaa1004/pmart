@@ -41,6 +41,33 @@ docker compose -f compose.shop.yml up -d --remove-orphans  # 평소 — 묶음 �
 
 서비스 수는 지금 커밋된 파일 기준(Vault 준비 컨테이너 2개 포함, 이미지는 Docker Hub 에 있는 `1e70bed` 판 — RAG·hybrid-query 없음). 새 이미지 push 뒤 `gen-compose.sh` 로 다시 만든다. 묶음마다 뜨는 앱 목록은 `../docs/compose-profiles.md` §3.
 
+## 2-1. 묶음별 켜기·끄기 명령 (전부)
+
+모두 `runtime` 폴더에서(`cd /d/development/pmart-project/pmart-native/runtime`). 켜면 그 파일에 없는 앱(다른 묶음)은 내려가고(`--remove-orphans`), 데이터는 볼륨에 남는다. Vault 준비도 파일 안에서 먼저 돈다.
+
+| 묶음 | 켜기 | 끄기 |
+|---|---|---|
+| 첫 기동(setup·backoffice·mfc·mail·cdc) | `docker compose -f compose.first.yml up -d` | `docker compose -f compose.first.yml down` |
+| setup | `docker compose -f compose.setup.yml up -d --remove-orphans` | `docker compose -f compose.setup.yml down` |
+| shop | `docker compose -f compose.shop.yml up -d --remove-orphans` | `docker compose -f compose.shop.yml down` |
+| checkout | `docker compose -f compose.checkout.yml up -d --remove-orphans` | `docker compose -f compose.checkout.yml down` |
+| delivery | `docker compose -f compose.delivery.yml up -d --remove-orphans` | `docker compose -f compose.delivery.yml down` |
+| mfc | `docker compose -f compose.mfc.yml up -d --remove-orphans` | `docker compose -f compose.mfc.yml down` |
+| cdc | `docker compose -f compose.cdc.yml up -d --remove-orphans` | `docker compose -f compose.cdc.yml down` |
+| backoffice | `docker compose -f compose.backoffice.yml up -d --remove-orphans` | `docker compose -f compose.backoffice.yml down` |
+| search | `docker compose -f compose.search.yml up -d --remove-orphans` | `docker compose -f compose.search.yml down` |
+| ai | `docker compose -f compose.ai.yml up -d --remove-orphans` | `docker compose -f compose.ai.yml down` |
+| mail | `docker compose -f compose.mail.yml up -d --remove-orphans` | `docker compose -f compose.mail.yml down` |
+| all | `docker compose -f compose.all.yml up -d --remove-orphans` | `docker compose -f compose.all.yml down` |
+
+```bash
+./check-apps.sh                                   # 켠 뒤 — 앱 상태·헬스(모두 UP 까지 1~2분)
+docker compose -f compose.mfc.yml down --remove-orphans   # 어느 파일로 켰는지 모를 때 — 다른 묶음 앱까지 전부 내린다(데이터 유지)
+```
+- **`down -v` 는 쓰지 않는다** — 데이터 볼륨(DB·Vault·검색 색인)이 지워진다.
+- 같은 일을 스크립트로: `../launcher/2-compose.sh <묶음>`(켜기 + UP 기다리기) · `../launcher/2-compose.sh down <묶음>`. 여러 묶음을 함께는 `../launcher/2-up.sh shop,mfc`.
+- 묶음마다 뜨는 앱·확인할 흐름: `../docs/compose-profiles.md` §3.
+
 ## 3. 평소 — 바꾸기·보기·끄기
 
 ```bash
