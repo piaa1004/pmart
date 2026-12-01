@@ -56,7 +56,7 @@ spring:
   cloud:
     # 주문 검색 투영 소비(2026-11-30) — 기본 프로필의 approvalEvents 에 더한다(빠지면 켜도 소비하지 않는다).
     function:
-      definition: approvalEvents;orderSearchEvents;availabilityEvents;categoryEvents
+      definition: approvalEvents;orderSearchEvents;availabilityEvents;categoryEvents;claimSearchEvents
     stream:
       bindings:
         orderSearchEvents-in-0:
@@ -71,6 +71,10 @@ spring:
         categoryEvents-in-0:
           destination: commerce.product.v1
           group: search-service-category-copy
+        # 클레임 검색 claim-search(2026-12-01 지시서 1011 클레임 연결 — 사용자 "추천대로"): 사건마다 claim-service 내보내기에서 그 클레임의 지금 값을 다시 읽음
+        claimSearchEvents-in-0:
+          destination: order.claim.v1
+          group: search-service-claim-projection
   ssl:
     bundle:
       pem:
