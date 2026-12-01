@@ -3,7 +3,7 @@
 PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md). 빌드·실행 방식은 `../pmart-native-check`(2026-11-06 실측)에서 가져왔다.
 
-> 상태(2026-11-28): 이미지 48개(Native 46 + JVM 2)를 PC 1 에서 빌드해 Docker Hub `heeji4445/pmart-native-*:423e19f-cc55aaa9` 에 올렸다(공개). profile 9개(`all` 제외)를 띄워 앱이 모두 UP(가장 큰 delivery 약 5.6GiB, checkout 약 4.5GiB — [`docs/compose-profiles.md` §0](docs/compose-profiles.md)). 헬스까지만 봤고 업무 흐름은 아직 시험하지 않았다. 그 뒤 home 프로필(LAN 기능·운영 규칙)·Keycloak 토글·앱마다 태그를 넣었다 — 다음 빌드부터 반영. **이어서 하는 곳은 PC 6**: [`docs/pc6-setup.md`](docs/pc6-setup.md), 할 일은 [`docs/worklog/2026-11-28.md`](docs/worklog/2026-11-28.md) 맨 아래.
+> 상태(2026-12-01): 빌드 PC 는 PC 6. 백엔드 `6f481c9`·pmart-config `db24632` 기준 이미지 53개(Native 51 + JVM 2, RAG 4개 포함)를 PC 6 에서 빌드했다 — **아직 Docker Hub 에 올리지 않았다**(올린 뒤 `images.env`·`versions.env`·`compose.<묶음>.yml` 을 커밋한다. 그 전까지 저장소의 태그는 Docker Hub 에 있는 `1e70bed…` 판). 묶음별 앱·켜는 법은 [`docs/compose-profiles.md` §3](docs/compose-profiles.md), 시험 데이터·시험 결과는 `docs/worklog/` 와 [`launcher/README.md`](launcher/README.md). (2026-11-28 첫 48개는 PC 1 에서 빌드해 `423e19f-cc55aaa9` 로 올렸다.)
 
 ## 폴더 구조
 
@@ -53,7 +53,7 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 |---|---|---|---|---|
 | 4 | 시험 데이터 원본 `pmart-seed\`(약 1GB) | `<pmart-project>\pmart-seed\` | 빌드 PC(PC 6)에서 폴더째 복사(Git 저장소 아님). 없으면 `pmart-backend` clone 에서 꺼낸다 | 시험 데이터를 넣을 때만 필요 |
 | 5 | 상품 일괄 등록 zip 4개 | `<pmart-project>\pmart-product-seed\` | 빌드 PC 에서 폴더째 복사 | 상품 504개 넣을 때만 필요 |
-| 6 | 고객앱 키 `customer.env` + Android Studio | `pmart-clients\apps\customer_app\.secrets\` | PC1 프론트 | 폰에 고객앱을 설치할 때만(`launcher/app-connect.md`) |
+| 6 | 앱 키 파일 — 고객앱 `customer.env`, **라이더앱 `rider.env`**, 두 앱의 `google-services.json`, `debug.keystore` + Android Studio | 고객 `pmart-clients\apps\customer_app\.secrets\`, 라이더 `pmart-clients\.secrets\` | PC1 프론트 | 폰에 고객·라이더 앱을 설치할 때만(`launcher/app-connect.md`). 앱 키는 로컬 Vault·드라이브 키 묶음에 없다(빌드 때 앱 안에 들어감) |
 
 - **저절로 생기는 것**(준비 안 함): `<pmart-project>\.pmart-vault\`(Vault 열쇠 — 처음 켤 때 생긴다. **생긴 뒤에는 지우지 않는다**), `runtime/apps.yml`, Docker 볼륨 `pmart-home_*`, `logs/`·`out/`, 시뮬레이터 `node_modules`(`npm ci`).
 - **선택**: `runtime/.env`(`cp .env.example .env` — 키 폴더가 `D:\pmart-keys` 가 아닐 때 `SECRETS_DIR=` 한 줄).
@@ -90,31 +90,33 @@ COMPOSE_PROFILES=checkout ./up.sh up -d # profile 은 runtime/profiles.txt
 
 | 파일 | 서비스 | 쓰임 |
 |---|---|---|
-| `compose.setup.yml` | 30 | 센터·상품 등록(시험 데이터 넣기) |
-| `compose.shop.yml` | 29 | 고객앱 로그인·상품·장바구니 |
-| `compose.checkout.yml` | 39 | + 주문·결제·취소 |
-| `compose.delivery.yml` | 44 | + 배송(라이더) |
-| `compose.mfc.yml` | 27 | MFC 직원 업무 |
-| `compose.cdc.yml` | 28 | CDC·운송 |
-| `compose.backoffice.yml` | 24 | 백오피스·승인 |
-| `compose.search.yml` | 21 | 검색 |
-| `compose.ai.yml` | 20 | AI 상담 |
-| `compose.mail.yml` | 20 | 직원 계정 발급 메일(새 직원 등록 때만) |
-| `compose.all.yml` | 67 | 전부(32GB PC 에서도 빠듯하다) |
+| `compose.setup.yml` | 32 | 센터·상품 등록(시험 데이터 넣기) |
+| `compose.shop.yml` | 32 | 고객앱 로그인·상품·검색(hybrid-query)·장바구니 |
+| `compose.checkout.yml` | 42 | + 주문·결제·취소 |
+| `compose.delivery.yml` | 47 | + 배송(라이더) |
+| `compose.mfc.yml` | 29 | MFC 직원 업무 |
+| `compose.cdc.yml` | 30 | CDC·운송 |
+| `compose.backoffice.yml` | 26 | 백오피스·승인 |
+| `compose.search.yml` | 23 | 상품 검색(hybrid-query)·색인 사본 |
+| `compose.ai.yml` | 22 | RAG 질문(hybrid-query)·문서 청크·임베딩, 옛 상담 |
+| `compose.mail.yml` | 22 | 직원 계정 발급 메일(새 직원 등록 때만) |
+| `compose.first.yml` | 51 | **첫 기동·시험 데이터 넣기**(setup·backoffice·mfc·mail·cdc 를 합친 것 — `launcher/6-seed-all.sh` 가 요구하는 앱) |
+| `compose.all.yml` | 69 | 전부(32GB PC 에서도 빠듯하다) |
+
+서비스 수는 지금 커밋된 파일 기준(Vault 준비 컨테이너 2개 포함, 이미지는 Docker Hub 에 있는 `1e70bed` 판 — RAG·hybrid-query 없음). 새 이미지를 push 한 뒤 다시 만들면 shop·checkout·delivery·search 는 +1, ai 는 +4 가 된다(`docs/compose-profiles.md` §3).
 
 ```bash
 cd runtime
 ./fetch-config.sh                                          # 처음 한 번 — pmart-config 받기(위와 같음)
 cp .env.example .env                                       # 처음 한 번 — 키는 있는 것만
-./up.sh up -d vault                                        # 처음·PC 재시작 뒤 — Vault 켜기·풀기·키 채우기(이것만 스크립트)
 docker compose -f compose.shop.yml up -d --remove-orphans  # 묶음 켜기. 다른 묶음 앱은 내려간다(데이터는 볼륨에 남는다)
 ./check-apps.sh                                            # 상태·헬스
 docker compose -f compose.shop.yml down                    # 끄기(데이터 유지)
 ```
 - 묶음 바꾸기: 다른 파일로 `up -d --remove-orphans` 만 다시. 인프라는 그대로 두고 앱만 바뀐다(설정이 같아 다시 만들지 않는다).
-- `launcher/2-compose.sh <묶음>` 이 위 두 줄(Vault → compose 파일)과 UP 기다리기를 한 번에 한다(`launcher/2-compose.sh down <묶음>` 끄기).
+- `launcher/2-compose.sh <묶음>` 이 compose 기동과 UP 기다리기를 한 번에 한다(`launcher/2-compose.sh down <묶음>` 끄기).
 - 여러 묶음을 함께(예 shop + mfc)는 파일을 둘 주지 말고 `COMPOSE_PROFILES=shop,mfc ./up.sh up -d` 또는 `launcher/2-up.sh shop,mfc`.
-- Vault 를 먼저 채우는 이유: 외부 키(카카오·토스 등)는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 이 단계는 compose 만으로 못 한다.
+- Vault 준비도 파일 안에 있다(2026-12-01): `vault-keys`(로컬 라이더 서명키 처음 한 번) → `vault-setup`(처음이면 init — 열쇠는 `<pmart-project>/.pmart-vault/`, **지우지 않는다** · 풀기 · 키 폴더 `SECRETS_DIR`(기본 `D:/pmart-keys`, `runtime/.env` 로 바꿈)의 값을 Vault 에 채우기)가 먼저 돌고 끝난 뒤 config-server·앱이 뜬다. 외부 키는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 그래서 compose 파일 하나로 처음 기동부터 된다.
 ### 처음 구동 순서 (새 PC — 한 번)
 | 순서 | 할 일 | 명령(별도 표시 없으면 `pmart-native` 폴더) | 비고 |
 |---|---|---|---|
@@ -123,10 +125,9 @@ docker compose -f compose.shop.yml down                    # 끄기(데이터 �
 | 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `D:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 5단계에서 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
 | 3 | 설정 받기 | `cd runtime && ./fetch-config.sh` | `versions.env` 의 커밋으로 pmart-config |
 | 4 | `.env` | `cp .env.example .env` | 키는 있는 것만 |
-| 5 | **Vault 처음 켜기** | `./up.sh up -d vault` | 처음이면 init·unseal 이 저절로 되고 열쇠가 `<pmart-project>\.pmart-vault\` 에 생긴다(**지우지 않는다**). 키 파일을 Vault 에 채운다 |
-| 6 | 첫 기동(시험 데이터용 묶음) | `launcher/2-up.sh setup,backoffice,mfc,mail,cdc` | 여러 묶음이라 파일 하나로는 안 되고 `up.sh`(2-up) 로. 이미지 받기 포함 몇 분. `launcher/3-status.sh` 로 모두 UP 확인 |
-| 7 | 시험 데이터 | `launcher/6-seed-all.sh` | LAN 과 같은 전체 데이터, 몇 시간(작게는 `launcher/5-seed.sh`). 끝나면 `launcher/9-down.sh` |
-| 8 | 평소 | `./up.sh up -d vault` → `docker compose -f compose.<묶음>.yml up -d --remove-orphans` | 또는 `launcher/2-up.sh <묶음>`. PC 를 다시 켰으면 5 부터 |
+| 5 | **첫 기동**(시험 데이터용 묶음) | `cd runtime && docker compose -f compose.first.yml up -d` | setup·backoffice·mfc·mail·cdc 를 합친 파일. 처음이면 Vault init 이 저절로 되고 열쇠가 `<pmart-project>\.pmart-vault\` 에 생긴다(**지우지 않는다**). 이미지 받기 포함 몇 분. `./check-apps.sh` 로 모두 UP 확인. 같은 일을 스크립트로: `launcher/2-up.sh setup,backoffice,mfc,mail,cdc` |
+| 6 | 시험 데이터 | `launcher/6-seed-all.sh` | LAN 과 같은 전체 데이터, 몇 시간(작게는 `launcher/5-seed.sh`). 끝나면 `launcher/9-down.sh` |
+| 7 | 평소 | `docker compose -f compose.<묶음>.yml up -d --remove-orphans` | 또는 `launcher/2-up.sh <묶음>`. PC 를 다시 켜도 같은 명령(Vault 준비가 파일 안에서 다시 돈다) |
 
 **컨테이너가 뜨는 순서**(compose `depends_on` 이 지킨다 — 파일 하나로 올려도 같다):
 1. `netns` — 모든 컨테이너가 같은 네트워크(같은 localhost)를 쓴다. 호스트 포트는 여기만, `127.0.0.1` 에만.
@@ -142,7 +143,7 @@ docker compose -f compose.shop.yml down                    # 끄기(데이터 �
 - 비밀(2026-11-30, **실행 확인 전**): 로컬 Vault 가 항상 켜진다. `up` 때마다 `SECRETS_DIR`·`.env` 의 키를 Vault 에 다시 채우고 config-server 가 내려준다. Vault 키·토큰은 `<pmart-project>/.pmart-vault/`(Git 밖, 지우지 않는다). 자세히 `docs/pc6-setup.md` §4-1.
 - 끄기 옵션: `PMART_OFF=es,keycloak,zipkin,pgvector`(셸 또는 `runtime/.env`) — 필요한 것만 적는다. 고른 묶음이 꼭 쓰는 것은 켠다(`search` → elasticsearch, `ai` → pgvector). logstash(검색 색인)는 product-content 가 있는 묶음에서만 뜬다. `infra.yml`·`apps.yml` 로 compose 를 직접 부르지 말고 `up.sh` 를 쓴다(직접 부를 때는 아래 묶음별 파일 — 끄기 옵션은 그 파일에는 없다).
 - 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability). 호스트 포트는 **127.0.0.1 에만** 연다 — 그 PC 안에서만 열리고 같은 네트워크의 다른 PC 에서는 열리지 않는다(다른 PC 에서 봐야 하면 `runtime/infra.yml` netns `ports` 의 `127.0.0.1:` 을 지운다).
-- profile: `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `observability` `all`. 여러 개는 `COMPOSE_PROFILES=checkout,search`.
+- profile(묶음): `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all` — 묶음마다 뜨는 앱·흐름·켜는 법은 `docs/compose-profiles.md` §3. 여러 개는 `COMPOSE_PROFILES=checkout,search`. 시뮬레이터는 `sim-mfc`·`sim-cdc`·`sim-rider`(따로 고른다).
 - 직원 토큰: 기본은 Keycloak 없이 employee-auth `local` 의 `POST http://localhost:8511/api/v1/internal/dev-tokens`(같은 netns 안에서, `./keycloak-staff.sh` 가 대신 부른다).
 
 ### 직원 로그인 Keycloak (기본 켬)

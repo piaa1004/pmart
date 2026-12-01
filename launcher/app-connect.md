@@ -15,7 +15,8 @@
 - **Flutter** — PC 6 에는 있다(`D:\development\Tools\flutter`).
 - **Android SDK(adb 포함)** — PC 6 에는 **아직 없다**. Android Studio 를 설치하면 SDK·adb·에뮬레이터가 같이 생긴다(앱 빌드에 SDK 가 필요하다). 설치 뒤 `flutter doctor --android-licenses` 로 라이선스 동의.
 - **pmart-clients** clone — `<pmart-project>\pmart-clients`(다른 곳이면 `PMART_CLIENTS_DIR=`).
-- **앱 키 파일**(각자 파일, Git 밖 — 값은 문서·대화에 남기지 않는다): 고객앱 `pmart-clients\apps\customer_app\.secrets\customer.env`(소셜 로그인 키 등). 라이더·MFC 앱은 키 파일 없이 빌드한다(PC1 프론트 확인 2026-12-01). 스크립트가 있으면 붙이고 없으면 빼고 빌드한다.
+- **앱 키 파일**(각자 파일, Git 밖 — 값은 문서·대화에 남기지 않는다): 고객앱 `pmart-clientspps\customer_app\.secrets\customer.env`(토스·카카오·네이버 등 소셜 로그인 키), **라이더앱 `pmart-clients\.secretsider.env`**(저장소 루트의 `.secrets` — pmart-clients `docs/operations/pc5-rider-handover.md` 의 빌드 명령 `--dart-define-from-file=../../.secrets/rider.env`. 2026-12-01 사용자 "라이더앱은 키 파일 있어야 해" — 앞서 적은 "라이더 키 파일 없음"은 틀렸다). MFC 앱은 키 파일 없이. `8-app.sh` 는 `<앱 폴더>/.secrets/<앱>.env` → `pmart-clients/.secrets/<앱>.env` 순서로 찾아 있으면 붙인다.
+- **그 밖의 Git 밖 파일**(pmart-clients `docs/operations/pc-split.md`): 푸시 설정 `apps/customer_app/android/app/google-services.json`·`apps/rider_app/android/app/google-services.json`, 카카오 로그인 키 해시가 등록된 `~/.android/debug.keystore`(다른 keystore 로 빌드하면 카카오 로그인이 키 해시 불일치로 막힐 수 있다) — PC1 프론트에서 받는다.
 - **API 생성 코드**(`pmart-clients\packages\pmart_api\gen`)는 Git 에 없어 PC 마다 만든다. `8-app.sh` 가 빌드 전에 `dart tools/gen_api.dart --check --app=<앱>`(1~2초)으로 보고, 없거나 계약과 다르면 전부 다시 만든다(**처음 약 6분**). 자세히 pmart-clients `docs/operations/update-old-pc.md`. PC 6 에는 아직 없다.
 
 ## 2. 폰 준비 (한 번)

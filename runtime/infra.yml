@@ -73,7 +73,7 @@ services:
     environment: { CONNECT_URL: "http://localhost:8083", DB_HOST: localhost, DB_PORT: "15432", DB_USER: pmart, DB_PASSWORD: pmart-local, INTERVAL: "10" }
     volumes: [./connector-registrar.sh:/registrar/connector-registrar.sh:ro, ./connectors:/connectors:ro]
     restart: unless-stopped
-  vault:   # 비밀(2026-11-29 사용자: 항상 켬, config-server 만 읽는다). init·unseal·비밀 채우기는 vault-local.sh(up.sh 가 부른다). 호스트 포트 없음
+  vault:   # 비밀(2026-11-29 사용자: 항상 켬, config-server 만 읽는다). init·unseal·비밀 채우기는 아래 vault-setup(한 번 도는 컨테이너, 2026-12-01). 호스트 포트 없음
     image: hashicorp/vault:1.21.4   # Native 대상 아님(Go) — 공식 이미지. 설정·entrypoint 는 백엔드 deploy/vault(sync-runtime.sh 가 vault/ 로)
     network_mode: service:netns
     entrypoint: ["/bin/sh", "/vault/entrypoint-unseal.sh"]   # 다시 켤 때 키 파일로 스스로 푼다
@@ -91,6 +91,41 @@ services:
     mem_limit: 512m
     restart: unless-stopped
     healthcheck: { test: ["CMD-SHELL", "vault status >/dev/null 2>&1"], interval: 3s, timeout: 3s, retries: 100 }   # 풀려야 healthy
+  # Vault 준비(2026-12-01 사용자 "compose 파일로 기동, sh 말고") — up 때마다 한 번 돌고 끝난다. config-server 가 이것이 끝나기를 기다린다
+  # vault-keys: 로컬 라이더 서명키를 처음 한 번 만든다(openssl 이 있는 이미지 — ai-postgres 와 같은 pgvector 이미지를 빌려 쓴다)
+  vault-keys:
+    image: pgvector/pgvector:pg17
+    network_mode: none
+    entrypoint: ["/bin/sh", "/setup/rider-key.sh"]
+    environment: { PMART_VAULT_NO_SECRETS: "${PMART_VAULT_NO_SECRETS:-}" }
+    volumes: ["./vault-home/rider-key.sh:/setup/rider-key.sh:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}:/vdir"]
+    restart: "no"
+  # vault-setup: 처음 init(열쇠는 .pmart-vault — 지우지 않는다) → 풀기 → config/·정책·AppRole → 키 폴더(SECRETS_DIR)·환경변수로 비밀 다시 채우기
+  vault-setup:
+    image: hashicorp/vault:1.21.4
+    network_mode: service:netns
+    entrypoint: ["/bin/sh", "/setup/vault-setup.sh"]
+    environment:
+      PMART_VAULT_NO_SECRETS: "${PMART_VAULT_NO_SECRETS:-}"
+      # 키 파일에 없을 때 쓰는 값(셸 환경변수 또는 runtime/.env — compose 가 채운다). 비면 그 기능만 꺼진다
+      PMART_TOSS_SECRET_KEY: "${PMART_TOSS_SECRET_KEY:-}"
+      PMART_TOSS_CLIENT_KEY: "${PMART_TOSS_CLIENT_KEY:-}"
+      PMART_KAKAO_REST_API_KEY: "${PMART_KAKAO_REST_API_KEY:-}"
+      PMART_KAKAO_MOBILITY_REST_API_KEY: "${PMART_KAKAO_MOBILITY_REST_API_KEY:-}"
+      PMART_KAKAO_ADMIN_KEY: "${PMART_KAKAO_ADMIN_KEY:-}"
+      PMART_KAKAO_RIDER_ADMIN_KEY: "${PMART_KAKAO_RIDER_ADMIN_KEY:-}"
+      PMART_OCTOMO_API_KEY: "${PMART_OCTOMO_API_KEY:-}"
+      PMART_FCM_SERVICE_ACCOUNT_JSON: "${PMART_FCM_SERVICE_ACCOUNT_JSON:-}"
+      PMART_RIDER_LICENSE_HASH_KEY: "${PMART_RIDER_LICENSE_HASH_KEY:-}"
+      PMART_SEARCH_SEARCHER_HASH_KEY: "${PMART_SEARCH_SEARCHER_HASH_KEY:-}"
+      PMART_EMPLOYEE_AUTH_CSRF_KEY: "${PMART_EMPLOYEE_AUTH_CSRF_KEY:-}"
+    volumes:
+      - ./vault-home/vault-setup.sh:/setup/vault-setup.sh:ro
+      - ./vault/policies:/vault/policies:ro
+      - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vdir
+      - ${SECRETS_DIR:-D:/pmart-keys}:/keys:ro   # 외부 키 파일 폴더(launcher/1-keys-fetch.sh 가 채운다). 없으면 빈 폴더 — 그 기능만 꺼진다
+    depends_on: { vault: { condition: service_started }, vault-keys: { condition: service_completed_successfully } }
+    restart: "no"
   config-server:
     image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:${CONFIG_SERVER_TAG:?images.env}
     network_mode: service:netns
@@ -107,7 +142,7 @@ services:
       PMART_VAULT_CA_PEM: ""
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/config-server/"
     volumes: ["./pmart-config:/config-repo:ro", "./config-home:/config-home:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}/config-server:/run/secrets/config-server:ro"]
-    depends_on: { vault: { condition: service_healthy } }
+    depends_on: { vault: { condition: service_healthy }, vault-setup: { condition: service_completed_successfully } }
     restart: on-failure
   redis:   # 게이트웨이 rate limit, delivery-tracking
     image: redis:7-alpine

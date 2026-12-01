@@ -1,7 +1,7 @@
 #!/bin/bash
 # docker compose 래퍼. 사용: COMPOSE_PROFILES=checkout ./up.sh up -d   (compose 인자를 그대로 넘긴다). 앱 묶음만 바꾸기: ./switch.sh <묶음>
 # - 이미지 태그는 앱마다 images.env(gen-apps.sh 가 apps.yml 에), 설정 커밋은 versions.env
-# - 외부 키는 runtime/.env(Git 제외, .env.example 참고) 또는 SECRETS_DIR(키 파일 폴더)가 원본 — `up` 때 vault-local.sh 가 Vault 에 다시 채운다
+# - 외부 키는 runtime/.env(Git 제외, .env.example 참고) 또는 SECRETS_DIR(키 파일 폴더)가 원본 — `up` 때 compose 의 vault-setup 이 Vault 에 다시 채운다
 set -eu
 cd "$(dirname "$0")"
 [ -f versions.env ] || { echo "versions.env 없음 — 저장소를 최신으로 받는다"; exit 1; }
@@ -17,7 +17,7 @@ export SIM_MFC_TAG="$(awk -F= '$1=="sim-mfc"{print $2}' images.env)" SIM_CDC_TAG
 if [ -z "${SECRETS_DIR:-}" ] && [ -f .env ]; then
   SECRETS_DIR="$(sed -n -E 's/^SECRETS_DIR=([^[:space:]#]*).*/\1/p' .env | tail -1)"
 fi
-# 외부 키는 앱에 환경변수로 주지 않는다 — vault-local.sh 가 Vault 에 넣고 config-server 가 내려준다(2026-11-30)
+# 외부 키는 앱에 환경변수로 주지 않는다 — vault-setup(compose) 이 Vault 에 넣고 config-server 가 내려준다(2026-11-30)
 export SECRETS_DIR="${SECRETS_DIR:-}"
 # 구글 로그인 client id 는 공개값 — 설정 저장소 lan 파일에서 읽는다(없으면 비워 둔다: 구글 로그인만 안 됨)
 if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-service-lan.yml ]; then
@@ -50,6 +50,5 @@ if [ "${1:-}" = down ]; then COMPOSE_PROFILES=all; fi
 export COMPOSE_PROFILES
 # 끈 profile 의 컨테이너는 compose 가 내리지 않는다 → up 일 때 멈춘다(데이터는 볼륨에 남는다)
 if [ "${1:-}" = up ]; then for s in ${stop[@]+"${stop[@]}"}; do docker stop "pmart-home-$s-1" >/dev/null 2>&1 || true; done; fi
-# Vault 는 config-server 보다 먼저 — 켜고, (처음이면) init 하고, 풀고, 비밀을 채운 뒤에 나머지를 올린다
-if [ "${1:-}" = up ]; then ./vault-local.sh; fi
+# Vault 준비(처음 init·풀기·비밀 채우기)는 compose 안의 vault-keys·vault-setup 이 한다(2026-12-01 — config-server 가 끝나기를 기다린다)
 exec docker compose -f infra.yml -f apps.yml "$@"

@@ -16,27 +16,30 @@ docker login                 # 익명 pull 횟수 제한 피하기
 ## 2. 켜기 — 묶음 compose 파일 하나로
 
 ```bash
-./up.sh up -d vault                                        # ① Vault 켜기·풀기·키 채우기 — 처음, 그리고 PC 를 다시 켠 뒤
-docker compose -f compose.shop.yml up -d --remove-orphans  # ② 묶음 켜기(파일 안에 인프라 + 앱이 다 있다)
-./check-apps.sh                                            # ③ 앱 상태·헬스(모두 UP 까지 1~2분)
+docker compose -f compose.first.yml up -d                  # 처음 — 시험 데이터 넣을 묶음(setup·backoffice·mfc·mail·cdc)
+docker compose -f compose.shop.yml up -d --remove-orphans  # 평소 — 묶음 하나(파일 안에 Vault 준비 + 인프라 + 앱이 다 있다)
+./check-apps.sh                                            # 앱 상태·헬스(모두 UP 까지 1~2분)
 ```
-- ① 은 compose 만으로 못 한다: 처음이면 Vault 를 init 하고(열쇠는 저장소 밖 `<pmart-project>/.pmart-vault/` — **지우지 않는다**), 매번 키 폴더의 값을 Vault 에 넣는다. 앱은 키를 환경변수가 아니라 Vault → config-server 로 받는다.
+- Vault 준비도 파일 안에 있다(2026-12-01): `vault-keys`(로컬 라이더 서명키 처음 한 번) → `vault-setup`(처음이면 init — 열쇠는 `<pmart-project>/.pmart-vault/`, **지우지 않는다** · 풀기 · 키 폴더 `SECRETS_DIR`(기본 `D:/pmart-keys`, `runtime/.env` 로 바꿈)의 값을 Vault 에 채우기)가 먼저 돌고 끝난 뒤 config-server·앱이 뜬다. 외부 키는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 그래서 compose 파일 하나로 처음 기동부터 된다.
 - 처음 켤 때는 이미지를 받느라 몇 분 걸린다(`docker compose -f compose.shop.yml pull` 로 미리 받아도 된다).
 - 게이트웨이 `http://localhost:18080`, Keycloak(직원 로그인) `http://localhost:18180`, 웹메일(mail 묶음) `http://localhost:18190`. 모두 이 PC 의 127.0.0.1 에만 열린다.
 
 | 파일 | 서비스 | 쓰임 |
 |---|---|---|
-| `compose.setup.yml` | 30 | 센터·상품 등록(시험 데이터 넣기) |
-| `compose.shop.yml` | 29 | 고객앱 로그인·상품·장바구니 |
-| `compose.checkout.yml` | 39 | + 주문·결제·취소 |
-| `compose.delivery.yml` | 44 | + 배송(라이더) |
-| `compose.mfc.yml` | 27 | MFC 직원 업무 |
-| `compose.cdc.yml` | 28 | CDC·운송 |
-| `compose.backoffice.yml` | 24 | 백오피스·승인 |
-| `compose.search.yml` | 21 | 검색(2026-12-01 hybrid-query 들어감 — 서비스 수는 compose 파일을 다시 만들면 바뀐다) |
-| `compose.ai.yml` | 20 | AI 상담 |
-| `compose.mail.yml` | 20 | 직원 계정 발급 메일(새 직원 등록 때만) |
-| `compose.all.yml` | 67 | 전부(32GB PC 에서도 빠듯하다) |
+| `compose.setup.yml` | 32 | 센터·상품 등록(시험 데이터 넣기) |
+| `compose.shop.yml` | 32 | 고객앱 로그인·상품·검색(hybrid-query)·장바구니 |
+| `compose.checkout.yml` | 42 | + 주문·결제·취소 |
+| `compose.delivery.yml` | 47 | + 배송(라이더) |
+| `compose.mfc.yml` | 29 | MFC 직원 업무 |
+| `compose.cdc.yml` | 30 | CDC·운송 |
+| `compose.backoffice.yml` | 26 | 백오피스·승인 |
+| `compose.search.yml` | 23 | 상품 검색(hybrid-query)·색인 사본 |
+| `compose.ai.yml` | 22 | RAG 질문(hybrid-query)·문서 청크·임베딩, 옛 상담 |
+| `compose.mail.yml` | 22 | 직원 계정 발급 메일(새 직원 등록 때만) |
+| `compose.first.yml` | 51 | **첫 기동·시험 데이터 넣기**(setup·backoffice·mfc·mail·cdc 를 합친 것 — `launcher/6-seed-all.sh` 가 요구하는 앱) |
+| `compose.all.yml` | 69 | 전부(32GB PC 에서도 빠듯하다) |
+
+서비스 수는 지금 커밋된 파일 기준(Vault 준비 컨테이너 2개 포함, 이미지는 Docker Hub 에 있는 `1e70bed` 판 — RAG·hybrid-query 없음). 새 이미지 push 뒤 `gen-compose.sh` 로 다시 만든다. 묶음마다 뜨는 앱 목록은 `../docs/compose-profiles.md` §3.
 
 ## 3. 평소 — 바꾸기·보기·끄기
 
@@ -53,9 +56,9 @@ docker compose -f compose.mfc.yml down --remove-orphans    # 끄기 — 데이�
 
 ## 4. 같은 일을 profile 로 — `up.sh`
 
-`compose.<묶음>.yml` 은 `infra.yml` + `apps.yml` 을 묶음마다 펼친 것이다. 원래 두 파일을 profile 로 쓰려면 `up.sh` 를 쓴다(Vault 채우기를 같이 한다):
+`compose.<묶음>.yml` 은 `infra.yml` + `apps.yml` 을 묶음마다 펼친 것이다. 원래 두 파일을 profile 로 쓰려면 `up.sh` 를 쓴다:
 ```bash
-COMPOSE_PROFILES=shop ./up.sh up -d          # = ./up.sh up -d vault + docker compose -f compose.shop.yml up -d
+COMPOSE_PROFILES=shop ./up.sh up -d          # = docker compose -f compose.shop.yml up -d
 COMPOSE_PROFILES=shop,mfc ./up.sh up -d      # 여러 묶음
 ./switch.sh mfc                              # 인프라는 둔 채 앱 묶음만 바꾸기
 ./up.sh down                                 # 전부 끄기(데이터 유지)
@@ -89,7 +92,7 @@ runtime/
 │  ├─ compose.<묶음>.yml ×11   묶음 하나 = 파일 하나(앱 + 기본 인프라, profiles 없음)            [생성·커밋]
 │  ├─ infra.yml                 인프라 정본: netns·postgres·kafka·connect·vault·config-server·redis·s3·ES·logstash·keycloak·pgvector·zipkin·메일
 │  ├─ apps.yml                  앱 47개(profiles 붙음) — profiles.txt 에서 만든다                  [생성·Git 제외]
-│  ├─ up.sh                     Vault 채우기 + docker compose -f infra.yml -f apps.yml(여러 묶음·PMART_OFF)
+│  ├─ up.sh                     docker compose -f infra.yml -f apps.yml 래퍼(여러 묶음·PMART_OFF·이미지 태그)
 │  ├─ switch.sh                 인프라는 둔 채 앱 묶음만 바꾸기
 │  └─ check-apps.sh             떠 있는 앱의 상태·재시작·헬스·기동 시간
 ├─ ② 무엇을 어떤 판으로
@@ -105,7 +108,9 @@ runtime/
 ├─ ④ 비밀(Vault)
 │  ├─ vault/                    백엔드 deploy/vault 사본: vault.hcl·자동 unseal·정책
 │  ├─ vault-home/               로컬만: listener-netns.hcl(클러스터 포트 8291 — order-service 8201 과 겹침 피함)
-│  └─ vault-local.sh            init(처음)·unseal·AppRole·키 폴더 → Vault. up.sh 가 up 때마다 부른다
+│  ├─ vault-home/vault-setup.sh  init(처음)·unseal·AppRole·키 폴더 → Vault — compose 의 한 번 도는 컨테이너 vault-setup 이 up 때마다(2026-12-01)
+│  ├─ vault-home/rider-key.sh    로컬 라이더 서명키 처음 한 번 — 컨테이너 vault-keys
+│  └─ vault-local.sh            Vault 만 다시 채우기(손으로 — 평소엔 필요 없음)
 ├─ ⑤ 인프라가 처음 뜰 때 붙이는 것(compose 마운트)
 │  ├─ init/                     postgres 처음 생성: 서비스별 DB·계정, pgvector
 │  ├─ connectors/ + connector-registrar.sh   Debezium Outbox 커넥터 등록

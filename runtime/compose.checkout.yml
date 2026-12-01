@@ -1,5 +1,5 @@
-# 생성 파일(gen-compose.sh) — 묶음 'checkout'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh
-# 사용: ./up.sh up -d vault(처음·PC 재시작 뒤 — Vault 비밀 채우기) → docker compose -f compose.checkout.yml up -d --remove-orphans   (runtime 폴더에서)
+# 생성 파일(gen-compose.sh) — 묶음 'checkout'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)
+# 사용(runtime 폴더에서): docker compose -f compose.checkout.yml up -d --remove-orphans   — Vault 준비(vault-keys·vault-setup)도 이 파일 안에서 먼저 돈다. 끄기: docker compose -f compose.checkout.yml down
 name: pmart-home
 networks:
   default:
@@ -32,6 +32,12 @@ services:
         read_only: true
         source: ./init/init-customer-db.sql
         target: /docker-entrypoint-initdb.d/10-customer-db.sql
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./init/init-ai-db-home.sql
+        target: /docker-entrypoint-initdb.d/20-ai-db-home.sql
         type: bind
   api-gateway:
     command:
@@ -173,6 +179,9 @@ services:
         restart: true
       vault:
         condition: service_healthy
+        required: true
+      vault-setup:
+        condition: service_completed_successfully
         required: true
     environment:
       PMART_CONFIG_LOCAL_DIR: /config-repo
@@ -700,6 +709,21 @@ services:
         protocol: tcp
         published: "18603"
         target: 8603
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "15180"
+        target: 5180
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "15181"
+        target: 5181
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "15182"
+        target: 5182
   notification-service:
     command:
       - --spring.profiles.active=local,home
@@ -978,6 +1002,27 @@ services:
         restart: true
     image: alpine/socat:1.8.0.3
     network_mode: service:netns
+  search-service:
+    command:
+      - --spring.profiles.active=local,home
+      - -Xmx${APP_XMX:-256m}
+    depends_on:
+      config-server:
+        condition: service_started
+        required: true
+      kafka:
+        condition: service_healthy
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+      postgres:
+        condition: service_healthy
+        required: true
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-search-service:1e70bed-c902d253-n3de5757
+    network_mode: service:netns
+    restart: on-failure:5
   storefront-service:
     command:
       - --spring.profiles.active=local,home
@@ -1064,6 +1109,79 @@ services:
         target: /vault/logs
         type: volume
         volume: {}
+  vault-keys:
+    entrypoint:
+      - /bin/sh
+      - /setup/rider-key.sh
+    environment:
+      PMART_VAULT_NO_SECRETS: ${PMART_VAULT_NO_SECRETS:-}
+    image: pgvector/pgvector:pg17
+    network_mode: none
+    restart: 'no'
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./vault-home/rider-key.sh
+        target: /setup/rider-key.sh
+        type: bind
+      - source: ${PMART_VAULT_DIR:-../../.pmart-vault}
+        target: /vdir
+        type: bind
+        bind: {}
+  vault-setup:
+    depends_on:
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+      vault:
+        condition: service_started
+        required: true
+      vault-keys:
+        condition: service_completed_successfully
+        required: true
+    entrypoint:
+      - /bin/sh
+      - /setup/vault-setup.sh
+    environment:
+      PMART_EMPLOYEE_AUTH_CSRF_KEY: ${PMART_EMPLOYEE_AUTH_CSRF_KEY:-}
+      PMART_FCM_SERVICE_ACCOUNT_JSON: ${PMART_FCM_SERVICE_ACCOUNT_JSON:-}
+      PMART_KAKAO_ADMIN_KEY: ${PMART_KAKAO_ADMIN_KEY:-}
+      PMART_KAKAO_MOBILITY_REST_API_KEY: ${PMART_KAKAO_MOBILITY_REST_API_KEY:-}
+      PMART_KAKAO_REST_API_KEY: ${PMART_KAKAO_REST_API_KEY:-}
+      PMART_KAKAO_RIDER_ADMIN_KEY: ${PMART_KAKAO_RIDER_ADMIN_KEY:-}
+      PMART_OCTOMO_API_KEY: ${PMART_OCTOMO_API_KEY:-}
+      PMART_RIDER_LICENSE_HASH_KEY: ${PMART_RIDER_LICENSE_HASH_KEY:-}
+      PMART_SEARCH_SEARCHER_HASH_KEY: ${PMART_SEARCH_SEARCHER_HASH_KEY:-}
+      PMART_TOSS_CLIENT_KEY: ${PMART_TOSS_CLIENT_KEY:-}
+      PMART_TOSS_SECRET_KEY: ${PMART_TOSS_SECRET_KEY:-}
+      PMART_VAULT_NO_SECRETS: ${PMART_VAULT_NO_SECRETS:-}
+    image: hashicorp/vault:1.21.4
+    network_mode: service:netns
+    restart: 'no'
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./vault-home/vault-setup.sh
+        target: /setup/vault-setup.sh
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./vault/policies
+        target: /vault/policies
+        type: bind
+      - source: ${PMART_VAULT_DIR:-../../.pmart-vault}
+        target: /vdir
+        type: bind
+        bind: {}
+      - read_only: true
+        source: ${SECRETS_DIR:-D:/pmart-keys}
+        target: /keys
+        type: bind
+        bind: {}
   zipkin:
     depends_on:
       netns:
