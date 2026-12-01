@@ -70,4 +70,4 @@ pmart:
       center-master-service: lb://center-master-service
       ai-assistant-service: lb://ai-assistant-service
       customer-assistant-service: lb://customer-assistant-service
-      rag-query-service: lb://rag-query-service
+      hybrid-query-service: lb://hybrid-query-service

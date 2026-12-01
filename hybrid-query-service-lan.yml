@@ -1,4 +1,4 @@
-# rag-query-service lan 프로필 — PC 4(2026-11-30 pc2 → pc4, 사용자 — pc2 메모리). embedding·ollama 는 PC 2 를 IP 로(이름은 같은 PC 에서만 풀린다). ES 는 es-search(PC 3). ADR-0029·0099
+# hybrid-query-service(2026-12-01 이름 바꿈, 전: rag-query-service) lan 프로필 — PC 4(2026-11-30 pc2 → pc4, 사용자 — pc2 메모리). embedding·ollama 는 PC 2 를 IP 로(이름은 같은 PC 에서만 풀린다). ES 는 es-search(PC 3). ADR-0029·0099
 pmart:
   elasticsearch: # 검색 ES 인증(2026-11-30 보안 준비안 — 비밀번호는 Vault config/<앱>,lan 의 pmart.elasticsearch.password)
     username: pmart-rag-query
@@ -57,7 +57,7 @@ Query: "
       - /api/v1/search/filters
       - /api/v1/search/category-images
   rag-query:
-    products: # 상품 검색 스위치·상품 전용 ES 계정(pmart-rag-product — 비밀번호는 Vault config/rag-query-service,lan 의 pmart.rag-query.products.elasticsearch.password)
+    products: # 상품 검색 스위치·상품 전용 ES 계정(pmart-rag-product — 비밀번호는 Vault config/hybrid-query-service,lan 의 pmart.rag-query.products.elasticsearch.password)
       enabled: true
       elasticsearch:
         username: pmart-rag-product
@@ -66,7 +66,7 @@ Query: "
     embedding-url: http://192.168.0.34:8516 # PC 2 embedding-service
     orders: # 주문 질문(ADR-0103 E-1) — 2026-11-30 켬(사용자 "다하면 적용시켜" — 백오피스 7fbe2eae 배포 뒤). 범위는 토큰으로만
       enabled: true
-      elasticsearch: # 2026-11-30 주문 읽기 전용 계정(사용자 "주문읽기도 떼어내줘") — 비밀번호는 Vault config/rag-query-service,lan 의 pmart.rag-query.orders.elasticsearch.password
+      elasticsearch: # 2026-11-30 주문 읽기 전용 계정(사용자 "주문읽기도 떼어내줘") — 비밀번호는 Vault config/hybrid-query-service,lan 의 pmart.rag-query.orders.elasticsearch.password
         username: pmart-rag-orders
         ssl-bundle: es-search
     generation:
@@ -76,8 +76,8 @@ Query: "
       at-es-exit: true # 2026-12-01 사용자 "나로 할게"(작은 것부터 — (다) LAN 켜기): ES 에서 끝난 직원 질문에도 답(생각 단계 끔, 측정 10문항 답 8·중앙 1.5초). 고객은 그대로 근거만
       timeout: 75s # 생각 단계 켬에 맞춰 25s → 75s(사용자 결정). 게이트웨이 rag-query 85s
 spring:
-  datasource: # 2026-12-01 BR-115 — 같은 PC(pc4) 공용 postgres, DB 는 lan.sh deploy 가 만든다. 비밀번호는 Vault config/rag-query-service,lan 의 spring.datasource.password(공용 DB 비밀번호)
-    url: 'jdbc:postgresql://postgres-pc4:15432/rag_query_service'
+  datasource: # 2026-12-01 BR-115 — 같은 PC(pc4) 공용 postgres, DB 는 lan.sh deploy 가 만든다. 비밀번호는 Vault config/hybrid-query-service,lan 의 spring.datasource.password(공용 DB 비밀번호)
+    url: 'jdbc:postgresql://postgres-pc4:15432/hybrid_query_service'
     username: 'pmart'
   ssl:
     bundle:
