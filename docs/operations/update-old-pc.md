@@ -30,7 +30,7 @@ git log --oneline -1               # 원격 main 맨 위 커밋과 같은지
 cd ..\pmart-backend
 git pull
 git log --oneline -1
-Select-String -Path contracts\openapi\rag-query-service.yaml -Pattern '^  version'   # 계약 판 확인(예)
+Select-String -Path contracts\openapi\hybrid-query-service.yaml -Pattern '^  version'   # 계약 판 확인(예)
 
 # 3) 앱 저장소로 돌아와 생성 코드 맞추기
 cd ..\pmart-clients
@@ -60,7 +60,7 @@ git log --oneline -1               # 원격 main 맨 위 커밋과 같은지
 cd ../pmart-backend
 git pull
 git log --oneline -1
-grep -m1 '^  version' contracts/openapi/rag-query-service.yaml   # 계약 판 확인(예)
+grep -m1 '^  version' contracts/openapi/hybrid-query-service.yaml   # 계약 판 확인(예)
 
 # 3) 앱 저장소로 돌아와 생성 코드 맞추기
 cd ../pmart-clients
@@ -81,6 +81,7 @@ flutter pub get
 - **다시 만들었는데 같은 `Type ... not found`**: 2) 백엔드 저장소를 안 받았거나 pull 이 멈춘 것. 계약 판(위 `Select-String`/`grep`)을 확인한다.
 - **백엔드 `git pull` 이 "local changes" 로 멈춤**: 백엔드 저장소는 이 PC 에서 고치지 않는 곳이다. 함부로 되돌리지 말고 메시지를 PC 1 에 보낸다.
 - **앱 `git pull` 이 다른 파일로 멈춤**: 메시지의 파일 이름을 보고, 직접 고친 게 아니면 `git restore <파일>` 뒤 다시 pull.
+- **`pmart_api_rag_query` 를 찾을 수 없음 / `generated/rag-query` 없음**: 2026-12-01 백엔드가 rag-query-service 를 **hybrid-query-service** 로 이름 바꿈(경로·요청·응답 그대로). 앱 저장소를 받은 뒤 `dart tools/gen_api.dart --only=hybrid-query` 와 `npm run gen:api -w web/backoffice` 를 다시 돌린다. 남은 옛 `packages/pmart_api/gen/rag-query` 폴더는 지워도 된다(생성물).
 - **생성 중 `Ctrl+C` 로 끊음**: 반쯤 만든 서비스가 남을 수 있다 — 같은 `--only` 를 다시 돌린다.
 - 빌드 맨 위 `os_info_plugin` KGP 경고는 늘 뜨는 것(토스 결제 SDK) — 무시. `dart` 첫 실행의 분석 수집 안내도 한 번만 뜬다(끄려면 `dart --disable-analytics`).
 

@@ -13,7 +13,7 @@ import { request, requestNoContent } from '@pmart/web-core';
 // 질의는 조회라 "반영됐어요" 알림이 뜨는 shared/Feedback 대신 공용 표시를 쓴다(지우기는 shared/Feedback)
 import { CommandFeedback, formatSeoul, formatSeoulDate, QueryState, uiStateFromError, useCommand } from '@pmart/web-ui';
 import { commandParams } from '../../api/command';
-import type { components } from '../../api/generated/rag-query';
+import type { components } from '../../api/generated/hybrid-query';
 import { useApi } from '../../app/ApiContext';
 import { PageHeader } from '../../shared/admin';
 import { CommandFeedback as ChangeFeedback } from '../../shared/Feedback';
@@ -109,7 +109,7 @@ function DeleteChat({ target, activeId, onActiveDeleted, onClose }: { readonly t
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const del = useCommand(async ({ sessionId }: { sessionId: string }, key) => {
-    await requestNoContent('DELETE', api.ragQuery.DELETE('/rag-chat-sessions/{sessionId}', commandParams(key, { path: { sessionId } })));
+    await requestNoContent('DELETE', api.hybridQuery.DELETE('/rag-chat-sessions/{sessionId}', commandParams(key, { path: { sessionId } })));
     // 204 — 목록에서 빼고, 보고 있던 채팅이면 새 채팅 화면으로(먼저 옮긴 뒤 그 채팅 캐시를 지운다 — 보는 중에 지우면 다시 읽어 404 가 잠깐 보인다)
     queryClient.setQueryData<ChatList>(listKey(owner), (d) => (d ? { ...d, items: d.items.filter((i) => i.sessionId !== sessionId) } : d));
     if (sessionId === activeId) {
@@ -160,7 +160,7 @@ function ChatListSide({ activeId, onActiveDeleted }: { readonly activeId: string
   const [deleting, setDeleting] = useState<ChatSummary | null>(null);
   const query = useQuery({
     queryKey: listKey(owner),
-    queryFn: () => request('GET', api.ragQuery.GET('/rag-chat-sessions', {})),
+    queryFn: () => request('GET', api.hybridQuery.GET('/rag-chat-sessions', {})),
   });
   const items = query.data?.items ?? [];
   // 날짜별 묶음(서버 순서 그대로 — 최근 순, 같은 날이 이어지는 동안 한 묶음)
@@ -267,7 +267,7 @@ function ChatView({ routeId }: { readonly routeId: string | null }) {
 
   const chat = useQuery({
     queryKey: chatKey(owner, sessionId ?? '-'),
-    queryFn: () => request('GET', api.ragQuery.GET('/rag-chat-sessions/{sessionId}', { params: { path: { sessionId: sessionId ?? '' } } })),
+    queryFn: () => request('GET', api.hybridQuery.GET('/rag-chat-sessions/{sessionId}', { params: { path: { sessionId: sessionId ?? '' } } })),
     // 이 화면에서 방금 만든 채팅은 받은 답이 다 있어 읽지 않는다
     enabled: sessionId !== null && sessionId !== created,
   });
@@ -277,7 +277,7 @@ function ChatView({ routeId }: { readonly routeId: string | null }) {
   const ask = useCommand(async ({ q, sid, previous }: { q: string; sid: string | null; previous: string[] }, key) => {
     try {
       const body = { question: q, ...(sid ? { sessionId: sid } : {}), ...(previous.length > 0 ? { previousQuestions: previous } : {}) };
-      const result = await request('POST', api.ragQuery.POST('/rag-searches', { ...commandParams(key), body }));
+      const result = await request('POST', api.hybridQuery.POST('/rag-searches', { ...commandParams(key), body }));
       if (result.answerId) rememberQuestion(owner, result.answerId, q);
       // 답을 받으면 대화에 쌓고 질문 칸을 비운다(진행·결과 불명·거절은 아래 대기 칸에 남는다)
       setTurns((t) => [...t, { id: t.length + 1, question: q, result }]);

@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:pmart_api_rag_query/pmart_api_rag_query.dart' as api;
+import 'package:pmart_api_hybrid_query/pmart_api_hybrid_query.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/providers.dart' show sourceSystem;
@@ -23,9 +23,9 @@ abstract interface class ChatRepository {
 }
 
 final class ApiChatRepository implements ChatRepository {
-  ApiChatRepository(Dio dio) : this._(api.PmartApiRagQuery(dio: dio));
+  ApiChatRepository(Dio dio) : this._(api.PmartApiHybridQuery(dio: dio));
 
-  ApiChatRepository._(api.PmartApiRagQuery root)
+  ApiChatRepository._(api.PmartApiHybridQuery root)
     : _api = root.getRagSearchesApi(),
       _orders = root.getOrdersApi();
 

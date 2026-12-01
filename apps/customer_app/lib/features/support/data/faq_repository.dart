@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:pmart_api_rag_query/pmart_api_rag_query.dart' as api;
+import 'package:pmart_api_hybrid_query/pmart_api_hybrid_query.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/providers.dart' show sourceSystem;
@@ -25,7 +25,7 @@ abstract interface class FaqRepository {
 
 final class ApiFaqRepository implements FaqRepository {
   ApiFaqRepository(Dio dio)
-    : _api = api.PmartApiRagQuery(dio: dio).getFaqsApi();
+    : _api = api.PmartApiHybridQuery(dio: dio).getFaqsApi();
 
   final api.FaqsApi _api;
 

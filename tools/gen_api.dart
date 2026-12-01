@@ -55,8 +55,8 @@ const services = <String, List<String>>{
   'case-service': ['customer', 'rider'],
   'customer-assistant-service': ['customer'],
   // AI 상담 → 새 RAG(rag-query 0.5.0 POST /rag-searches, 회원 고객 토큰) — 백엔드 요청 2026-11-30 customer-rag-migration(사용자 "고객앱도 새 RAG 로")
-  // 2026-12-01 백엔드 이름 바꿈 rag-query-service → hybrid-query-service(계약 파일 이름만 — 공개 /rag-* 경로 그대로).
-  // 생성 패키지·폴더 이름은 _genAlias 로 rag-query 그대로 둔다(앱 import·pubspec 을 안 바꿈, 지시서 1011 §3.1-4)
+  // 2026-12-01 백엔드가 rag-query-service → hybrid-query-service 로 이름 바꿈(경로·요청·응답 그대로, 백엔드 c9efc73b9).
+  // 생성 패키지·폴더 이름도 hybrid-query 로(pmart_api_hybrid_query) — 앱 import 를 함께 바꿈(사용자 결정 2026-12-01)
   'hybrid-query-service': ['customer'],
   'notification-service': ['customer', 'rider'],
   'delivery-tracking-service': ['customer', 'rider', 'mfc'],
@@ -135,7 +135,7 @@ Future<void> main(List<String> args) async {
       ..writeAsStringSync(filtered);
 
     final pkgName = packageName(service);
-    final out = Directory('$genDir/${genName(service)}');
+    final out = Directory('$genDir/${shortName(service)}');
     if (out.existsSync()) out.deleteSync(recursive: true);
 
     _run('java', [
@@ -193,7 +193,7 @@ Future<void> main(List<String> args) async {
   if (!build) return;
   _run(_flutter, ['pub', 'get']);
   for (final service in targets) {
-    final dir = '$genDir/${genName(service)}';
+    final dir = '$genDir/${shortName(service)}';
     stdout.writeln('== build_runner $dir');
     _run('dart', [
       'run',
@@ -229,14 +229,8 @@ String stripPaths(String yaml, List<String> prefixes) {
   return '${out.join('\n')}\n';
 }
 
-/// 계약 파일 이름이 바뀌어도 생성 패키지·폴더 이름은 그대로 둘 서비스(2026-12-01 hybrid-query-service = 옛 rag-query).
-const _genAlias = {'hybrid-query-service': 'rag-query'};
-
-/// 생성 폴더·패키지에 쓰는 이름 — 별칭이 있으면 별칭.
-String genName(String service) => _genAlias[service] ?? shortName(service);
-
 String packageName(String service) =>
-    'pmart_api_${genName(service).replaceAll('-', '_')}';
+    'pmart_api_${shortName(service).replaceAll('-', '_')}';
 
 /// `delivery-serviceability-service` → `delivery-serviceability` (끝의 -service 만 뗀다).
 String shortName(String service) => service.endsWith('-service')
@@ -415,7 +409,7 @@ int _check({String? app, required Set<String> only}) {
   final common = File('$contractsDir/_common.yaml').readAsStringSync();
   final stale = <String, String>{};
   for (final service in targets) {
-    final out = '$genDir/${genName(service)}';
+    final out = '$genDir/${shortName(service)}';
     final contract = File('$out/$_stampContract');
     final stampCommon = File('$out/$_stampCommon');
     if (!File('$out/pubspec.yaml').existsSync()) {

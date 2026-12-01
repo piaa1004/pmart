@@ -62,9 +62,9 @@ dependencies:
     path: ../../packages/pmart_api/gen/case
   pmart_api_order_orchestration:
     path: ../../packages/pmart_api/gen/order-orchestration
-  # AI 상담·자주 묻는 질문 → 새 RAG(rag-query, 2026-11-30·12-01 — 옛 customer-assistant 중지, 이제 안 씀)
-  pmart_api_rag_query:
-    path: ../../packages/pmart_api/gen/rag-query
+  # AI 상담·자주 묻는 질문 → 새 RAG(rag-query, 2026-11-30·12-01 — 옛 customer-assistant 중지, 이제 안 씀). 12-01 백엔드 이름 hybrid-query 로
+  pmart_api_hybrid_query:
+    path: ../../packages/pmart_api/gen/hybrid-query
   pmart_api_promotion:
     path: ../../packages/pmart_api/gen/promotion
   google_sign_in: ^7.2.0

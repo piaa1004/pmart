@@ -2,7 +2,7 @@
 // 서버는 그때 답 문장·근거만 남긴다. 주문 답은 주문 ID 만 남아(상태·도착 시간은 저장 안 함) 주문 화면에서 지금 값을 본다.
 import { Link } from 'react-router';
 
-import type { components } from '../../api/generated/rag-query';
+import type { components } from '../../api/generated/hybrid-query';
 import { Markdown } from '../../shared/Markdown';
 import { messages as m } from '../../shared/messages';
 import { when } from '../../shared/ops';

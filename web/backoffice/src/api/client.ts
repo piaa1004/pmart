@@ -23,7 +23,7 @@ import type { paths as SearchPaths } from './generated/search';
 import type { paths as StorefrontPaths } from './generated/storefront';
 import type { paths as ReviewPaths } from './generated/review';
 import type { paths as CustomerAssistantPaths } from './generated/customer-assistant';
-import type { paths as RagQueryPaths } from './generated/rag-query';
+import type { paths as HybridQueryPaths } from './generated/hybrid-query';
 import { SOURCE_SYSTEM } from './command';
 import { refreshEmployeeTokens } from './employeeAuth';
 import { createPmartFetch, TokenStore, type EmployeeAuthPaths, type PmartFetch } from '@pmart/web-core';
@@ -78,7 +78,7 @@ export function createApi(pmartFetch: PmartFetch, baseUrl = API_BASE) {
     // FAQ 답 의견 집계(customer-assistant 0.4.0 BR-91, 2026-11-23 — CS_AGENT·OPERATOR_ADMIN)
     customerAssistant: createClient<CustomerAssistantPaths>(options),
     // 문서 질문(rag-query 0.4.0 `POST /rag-searches`, 2026-11-29 — 직원 토큰)
-    ragQuery: createClient<RagQueryPaths>(options),
+    hybridQuery: createClient<HybridQueryPaths>(options),
   };
 }
 

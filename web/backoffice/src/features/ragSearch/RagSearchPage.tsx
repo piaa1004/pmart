@@ -6,7 +6,7 @@ import { request } from '@pmart/web-core';
 // 조회라 "반영됐어요" 알림이 뜨는 shared/Feedback 대신 공용 표시를 쓴다
 import { CommandFeedback, useCommand } from '@pmart/web-ui';
 import { commandParams } from '../../api/command';
-import type { components } from '../../api/generated/rag-query';
+import type { components } from '../../api/generated/hybrid-query';
 import { useApi } from '../../app/ApiContext';
 import { PageHeader } from '../../shared/admin';
 import { Markdown } from '../../shared/Markdown';
@@ -145,7 +145,7 @@ export function RagSearchPage() {
   const [question, setQuestion] = useState('');
   const [sent, setSent] = useState('');
   const ask = useCommand(({ q }: { q: string }, key) =>
-    request('POST', api.ragQuery.POST('/rag-searches', { ...commandParams(key), body: { question: q } })),
+    request('POST', api.hybridQuery.POST('/rag-searches', { ...commandParams(key), body: { question: q } })),
   );
   const trimmed = question.trim();
   const canSend = trimmed.length > 0 && !ask.busy; // 진행 중·결과 불명이면 새로 보내지 않는다(같은 키 재확인만)

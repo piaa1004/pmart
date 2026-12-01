@@ -23,7 +23,7 @@ export function FaqFeedbackPage() {
   const api = useApi();
   const query = useQuery({
     queryKey: ['rag-query', 'faq-feedback'],
-    queryFn: () => request('GET', api.ragQuery.GET('/rag-faq-feedback', {})),
+    queryFn: () => request('GET', api.hybridQuery.GET('/rag-faq-feedback', {})),
   });
   return (
     <section className="space-y-4" data-testid="faq-feedback">

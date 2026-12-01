@@ -10,7 +10,7 @@ import { useState, type FormEvent } from 'react';
 
 import { ProblemFailure, request, type IdempotencyKey } from '@pmart/web-core';
 import { useCommand } from '@pmart/web-ui';
-import type { components } from '../../api/generated/rag-query';
+import type { components } from '../../api/generated/hybrid-query';
 import { SOURCE_SYSTEM } from '../../api/command';
 import { useApi } from '../../app/ApiContext';
 import { useSession } from '../../app/SessionContext';
@@ -57,7 +57,7 @@ export function ConsultGuidePanel({ category, memberFound, orderStatus }: { read
     queryFn: () =>
       request(
         'GET',
-        api.ragQuery.GET('/rag-consult-guides', {
+        api.hybridQuery.GET('/rag-consult-guides', {
           params: {
             header: { 'X-Source-System': SOURCE_SYSTEM },
             query: {
