@@ -11,9 +11,18 @@ cd /d/development/pmart-project/pmart-native/run
 
 ## 이 폴더 (번호 = 쓰는 순서)
 
+이 폴더에는 성격이 다른 두 가지가 같이 있다(폴더는 나누지 않음 — 2026-12-01 사용자 "폴더는 그대로, README 만").
+
+| 구분 | 파일 | 컨테이너를 띄우나 |
+|---|---|---|
+| **준비 단계**(처음 한 번, 또는 키가 바뀔 때) | `0-keys-save.sh` · `1-keys-fetch.sh` | **아니다.** 외부 API 키 파일(카카오·토스·FCM 등)을 드라이브 묶음에서 내려받아 키 폴더 `D:\pmart-keys` 에 넣을 뿐이다. 키는 그다음 `2-up.sh`·`2-compose.sh` 가 켤 때 Vault 에 채운다 |
+| **실행**(켜기·끄기·상태·시험) | `2-up.sh` ~ `9-down.sh` | 띄우고 내리는 것은 `2-up.sh`·`2-compose.sh`·`9-down.sh`. 나머지는 떠 있는 환경에 대고 쓴다 |
+
+> `1-keys-fetch.sh` 는 실행 스크립트가 아니다. 평소 켤 때마다 부를 필요가 없다. 다시 불러도 묶음을 다시 받을 뿐 이미 있는 파일은 덮어쓰지 않는다. 키가 바뀌었을 때만 그 파일을 지우고 다시 부른다(아래 "키가 바뀌었을 때").
+
 | 파일 | 언제 | 하는 일 |
 |---|---|---|
-| `0-keys-save.sh` · `1-keys-fetch.sh` | 처음 한 번·키가 바뀔 때 | 드라이브 묶음 → 키 폴더 `D:\pmart-keys` |
+| `0-keys-save.sh` · `1-keys-fetch.sh` | **준비** — 처음 한 번·키가 바뀔 때 | 드라이브 묶음 → 키 폴더 `D:\pmart-keys`(컨테이너 안 띄움) |
 | `2-up.sh <묶음[,묶음]>` | 켤 때 | `runtime/up.sh` 로 켜기(여러 묶음·끄기 옵션 가능) + 앱 UP 기다림 |
 | `2-compose.sh <묶음>` · `2-compose.sh down [묶음]` | 켤 때(compose 파일로) | Vault 채우기 → `docker compose -f runtime/compose.<묶음>.yml up -d --remove-orphans` + 앱 UP 기다림. 묶음 하나만 |
 | `3-status.sh` | 아무 때 | 앱 상태·메모리·시뮬레이터 |

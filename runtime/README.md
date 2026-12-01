@@ -40,7 +40,7 @@ runtime/
 │  ├─ logstash/                 검색 색인 파이프라인
 │  └─ keycloak/                 직원 로그인 realm(로컬판)·로그인 화면 테마
 │
-├─ ⑥ 시험 데이터(run/5-seed.sh·6-seed-all.sh 가 부름)
+├─ ⑥ 시험 데이터(run/5-seed.sh·6-seed-all.sh 가 부름 — LAN 데이터 들고 온 것은 아래 링크)
 │  ├─ seed-local.sh  seed-stock.py                 작게: 부산진구·시험 상품 7·재고(5-seed)
 │  ├─ seed-products.sh/.py  seed-centers.sh/.py    상품 504·센터 6·권역·MFC 취급
 │  ├─ seed-cdc-approvals.py                        칠곡 CDC 시드용 승인 번호
@@ -60,6 +60,7 @@ runtime/
    └─ Dockerfile.scratch·Dockerfile.distroless   Native 실행 이미지(scripts/native-build.sh)
 ```
 
+- ⑥ 시험 데이터 중 **LAN 서버에 있는 데이터를 그대로 들고 온 것**(상품 504·센터 6·MFC 5곳 칸·재고·직원 235·CDC 칠곡·운송 — `run/6-seed-all.sh`, LAN 원본 seed 스크립트를 주소·토큰만 바꿔 실행): 단계·넣는 것·PC 6 실측 결과는 [`run/README.md` "전체 시험 데이터"](../run/README.md#전체-시험-데이터-6-seed-allsh--2026-11-30-pc-6-실측), 원본 데이터는 `<pmart-project>\pmart-seed\`(그 폴더 README — Git 밖). 작은 데이터(`run/5-seed.sh`)는 [`run/README.md` "처음 한 번"](../run/README.md#처음-한-번-새-pc).
 - 생성 파일(`apps.yml`·`compose.*.yml`·`pmart-config/`)은 손으로 고치지 않는다. `compose.*.yml` 만 커밋한다(팀원이 받아서 바로 쓰게).
 - `__pycache__/` 는 시험 데이터 파이썬이 남기는 캐시 — 지워도 된다.
 - 띄우는 순서·처음 구동 순서: 저장소 맨 위 `README.md` "처음 구동 순서", 근거는 `docs/pc6-setup.md` §4-1.
