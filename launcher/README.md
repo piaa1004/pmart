@@ -28,7 +28,7 @@ cd /d/development/pmart-project/pmart-native/launcher
 | `3-status.sh` | 아무 때 | 앱 상태·메모리·시뮬레이터 |
 | `4-staff.sh` | 필요할 때 | 시험 직원·로그인 확인 |
 | `5-seed.sh` · `6-seed-all.sh` | 처음 한 번 | 작은/전체 시험 데이터 |
-| `7-sim.sh` | 필요할 때 | 시뮬레이터(npm run dev) |
+| `7-sim.sh` | 필요할 때 | 시뮬레이터 — `./7-sim.sh mfc`(npm run dev, 5180~5182) 또는 **컨테이너** `./7-sim.sh up mfc`·`down mfc`(Node 없이, 15180~15182 — [`docs/simulator-containers.md`](../docs/simulator-containers.md)). 필요한 것만 하나씩 |
 | `8-app.sh` + `app-connect.md` | 필요할 때 | 폰 앱 연결·설치 |
 | `9-down.sh` | 끌 때 | 전부 끄기(데이터 남음) |
 | `_common.sh` | — | 경로·공통 확인(직접 부르지 않음) |

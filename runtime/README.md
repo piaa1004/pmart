@@ -33,7 +33,7 @@ docker compose -f compose.shop.yml up -d --remove-orphans  # ② 묶음 켜기(�
 | `compose.mfc.yml` | 27 | MFC 직원 업무 |
 | `compose.cdc.yml` | 28 | CDC·운송 |
 | `compose.backoffice.yml` | 24 | 백오피스·승인 |
-| `compose.search.yml` | 21 | 검색 |
+| `compose.search.yml` | 21 | 검색(2026-12-01 hybrid-query 들어감 — 서비스 수는 compose 파일을 다시 만들면 바뀐다) |
 | `compose.ai.yml` | 20 | AI 상담 |
 | `compose.mail.yml` | 20 | 직원 계정 발급 메일(새 직원 등록 때만) |
 | `compose.all.yml` | 67 | 전부(32GB PC 에서도 빠듯하다) |
@@ -116,6 +116,7 @@ runtime/
 │  ├─ seed-local.sh  seed-stock.py  seed-products.*  seed-centers.*  seed-cdc-approvals.py
 │  ├─ lan-seed.sh + lan-seed-*.py   LAN seed 스크립트를 주소·토큰만 로컬로 바꿔 실행
 │  └─ mail-local.sh                 Keycloak realm 에 사내 메일(SMTP) 설정
+├─ ⑥-2 시뮬레이터 컨테이너  infra.yml 의 sim-mfc·sim-rider·sim-cdc(profile 같은 이름) — 이미지는 ../simulators/Dockerfile(scripts/sim-build.sh), 켜기 ../launcher/7-sim.sh up <이름>
 ├─ ⑦ 직원 로그인 확인  keycloak-staff.sh · keycloak-login-test.py
 ├─ ⑧ 측정             measure-profiles.sh · mem-snapshot.sh
 └─ ⑨ 빌드 PC 만       Dockerfile.scratch · Dockerfile.distroless(실행에는 안 씀)

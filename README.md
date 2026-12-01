@@ -166,7 +166,7 @@ scripts/setup-workspace.sh              # Docker 볼륨에 복사본 + Native �
 # ↓ 빌드 하나 최대 11.6GB · 앱당 3.5~6분(check 실측). 다른 컨테이너·무거운 프로그램은 사용자가 먼저 끈다
 PLAN=1 scripts/build-all.sh             # 다시 빌드할 앱만 보기(빌드 없음)
 scripts/build-all.sh [앱 ...]           # 빌더 → config-server → 다시 빌드가 필요한 앱만(OR-Tools 는 JVM). 결과 logs/summary.txt
-scripts/push.sh [앱 ...]                # docker.io/heeji4445/pmart-native-<app>:<images.env 의 태그> (요청할 때만)
+scripts/push.sh [앱 ...]                # $IMAGE_REGISTRY/pmart-native-<app>:<images.env 의 태그> — 각자 본인 계정(.env 의 IMAGE_REGISTRY=docker.io/<본인 계정>, docker login -u <본인 계정>). 요청할 때만
 git add runtime && git commit           # 푸시한 뒤에: images.env(앱마다 태그)·versions.env·복사 파일 — 다른 PC 가 같은 이미지를 쓴다
 ```
 - 원본 백엔드·pmart-config 는 읽기만 한다. 복사본은 볼륨 `pmh-work` 안에 있고 `git remote` 가 없다.

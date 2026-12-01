@@ -11,6 +11,8 @@ export IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
 [ -f apps.yml ] && [ apps.yml -nt profiles.txt ] && [ apps.yml -nt versions.env ] && [ apps.yml -nt images.env ] && [ apps.yml -nt gen-apps.sh ] || ./gen-apps.sh || exit 1
 # 이미지 태그는 앱마다 images.env — config-server 는 infra.yml 에 있어 여기서 넘긴다
 export CONFIG_SERVER_TAG="$(awk -F= '$1=="config-server"{print $2}' images.env)"
+# 시뮬레이터 컨테이너 태그(sim-* profile, 2026-12-01) — images.env 의 sim-<이름>(scripts/sim-build.sh)
+export SIM_MFC_TAG="$(awk -F= '$1=="sim-mfc"{print $2}' images.env)" SIM_CDC_TAG="$(awk -F= '$1=="sim-cdc"{print $2}' images.env)" SIM_RIDER_TAG="$(awk -F= '$1=="sim-rider"{print $2}' images.env)"
 # SECRETS_DIR 는 셸 환경변수 또는 runtime/.env 의 한 줄(compose 는 .env 를 ${…} 채우기에만 쓰고 이 셸은 .env 를 읽지 않는다 — 2026-11-28 PC 6)
 if [ -z "${SECRETS_DIR:-}" ] && [ -f .env ]; then
   SECRETS_DIR="$(sed -n -E 's/^SECRETS_DIR=([^[:space:]#]*).*/\1/p' .env | tail -1)"
@@ -23,7 +25,7 @@ if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-
 fi
 # 인프라는 기본으로 다 켠다(2026-11-29 사용자) — COMPOSE_PROFILES 는 앱 묶음만 고르면 된다.
 # 끄기: PMART_OFF=es,keycloak,zipkin,pgvector (셸 환경변수 또는 runtime/.env). 고른 묶음이 꼭 쓰는 것은 끄라고 해도 켠다
-# (search → es, ai → pgvector. 인프라 이름을 COMPOSE_PROFILES 에 직접 적거나 all 을 고른 경우도 켠다)
+# (search·shop·checkout·delivery·ai → es, ai → pgvector. 인프라 이름을 COMPOSE_PROFILES 에 직접 적거나 all 을 고른 경우도 켠다)
 if [ -z "${PMART_OFF+x}" ] && [ -f .env ]; then PMART_OFF="$(sed -n -E 's/^PMART_OFF=([^[:space:]#]*).*/\1/p' .env | tail -1)"; fi
 PMART_OFF="${PMART_OFF:-}"
 for n in ${PMART_OFF//,/ }; do
@@ -34,7 +36,8 @@ has() { local p; for p in "$@"; do case "$selected" in *",$p,"*) return 0;; esac
 off() { case ",$PMART_OFF," in *",$1,"*) return 0;; esac; return 1; }
 add() { COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}$1"; }
 es_on=; kc_on=; stop=()
-if ! off es || has es search all; then es_on=1; add es; else stop+=(es-init elasticsearch); fi
+# 상품 검색·주문 목록이 hybrid-query(ES) 로 간다(2026-12-01) — shop·checkout·delivery·ai 도 es 를 끄라고 해도 켠다
+if ! off es || has es search shop checkout delivery ai all; then es_on=1; add es; else stop+=(es-init elasticsearch); fi
 if ! off keycloak || has keycloak all; then kc_on=1; add keycloak; else stop+=(keycloak); fi
 if ! off zipkin || has zipkin observability all; then add zipkin; else stop+=(zipkin); fi
 if ! off pgvector || has pgvector ai all; then add pgvector; else stop+=(ai-postgres); fi
