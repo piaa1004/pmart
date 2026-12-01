@@ -13,6 +13,8 @@ export IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
 export CONFIG_SERVER_TAG="$(awk -F= '$1=="config-server"{print $2}' images.env)"
 # 시뮬레이터 컨테이너 태그(sim-* profile, 2026-12-01) — images.env 의 sim-<이름>(scripts/sim-build.sh)
 export SIM_MFC_TAG="$(awk -F= '$1=="sim-mfc"{print $2}' images.env)" SIM_CDC_TAG="$(awk -F= '$1=="sim-cdc"{print $2}' images.env)" SIM_RIDER_TAG="$(awk -F= '$1=="sim-rider"{print $2}' images.env)"
+# 백오피스 웹 컨테이너 태그(web profile, 2026-12-01) — images.env 의 web(scripts/web-build.sh)
+export WEB_TAG="$(awk -F= '$1=="web"{print $2}' images.env)"
 # SECRETS_DIR 는 셸 환경변수 또는 runtime/.env 의 한 줄(compose 는 .env 를 ${…} 채우기에만 쓰고 이 셸은 .env 를 읽지 않는다 — 2026-11-28 PC 6)
 if [ -z "${SECRETS_DIR:-}" ] && [ -f .env ]; then
   SECRETS_DIR="$(sed -n -E 's/^SECRETS_DIR=([^[:space:]#]*).*/\1/p' .env | tail -1)"

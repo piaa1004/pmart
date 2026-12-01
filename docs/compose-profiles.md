@@ -168,6 +168,7 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 | `all` | 전체 | `2-up.sh all` · `compose.all.yml` | 52개 앱(eureka 제외, config-server 는 인프라) | 73 | — |
 
 - 여러 묶음은 쉼표로(`launcher/2-up.sh checkout,backoffice`) — compose 파일은 묶음 하나씩이라 여러 묶음은 `up.sh`(2-up) 로. 겹치는 서비스는 한 번만 뜬다.
+- 백오피스 웹: `launcher/7-web.sh up`(컨테이너 — 5173~5177, profile `web`) 또는 pmart-clients `npm run dev:local` — `docs/web-containers.md`. 화면별 같이 켤 묶음은 그 문서 §4.
 - 시뮬레이터: `launcher/7-sim.sh up mfc|cdc|rider`(컨테이너, 15180~15182) 또는 `7-sim.sh mfc`(npm run dev, 5180~5182) — `docs/simulator-containers.md`. compose profile 은 `sim-mfc`·`sim-cdc`·`sim-rider`(묶음과 따로 고른다).
 - 같이 넣을 시험 데이터: `launcher/6-seed-all.sh`(LAN 과 같은 전체 — `setup,backoffice,mfc,mail,cdc` 로 띄운 뒤) 또는 `5-seed.sh`(작게). 고객 흐름(checkout·delivery)은 고객앱 로그인으로 고객이 하나 있어야 한다.
 - 메모리: 아래 §0·§3-0 의 값은 이 갱신 전(RAG·hybrid-query 없을 때) 실측이다. 새 구성 실측은 아직 없다.

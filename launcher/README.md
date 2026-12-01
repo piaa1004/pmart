@@ -29,6 +29,7 @@ cd /d/development/pmart-project/pmart-native/launcher
 | `4-staff.sh` | 필요할 때 | 시험 직원·로그인 확인 |
 | `5-seed.sh` · `6-seed-all.sh` | 처음 한 번 | 작은/전체 시험 데이터 |
 | `7-sim.sh` | 필요할 때 | 시뮬레이터 — `./7-sim.sh mfc`(npm run dev, 5180~5182) 또는 **컨테이너** `./7-sim.sh up mfc`·`down mfc`(Node 없이, 15180~15182 — [`docs/simulator-containers.md`](../docs/simulator-containers.md)). 필요한 것만 하나씩 |
+| `7-web.sh up`·`down`·`status` | 필요할 때 | **백오피스 웹 5개 컨테이너**(빌드한 화면 + nginx) → 5173 backoffice · 5174 hr · 5175 mfc · 5176 rider · 5177 cdc — [`docs/web-containers.md`](../docs/web-containers.md). `npm run dev:local` 과 같은 포트라 하나만 |
 | `8-app.sh` + `app-connect.md` | 필요할 때 | 폰 앱 연결·설치 |
 | `9-down.sh` | 끌 때 | 전부 끄기(데이터 남음) |
 | `_common.sh` | — | 경로·공통 확인(직접 부르지 않음) |

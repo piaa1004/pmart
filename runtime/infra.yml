@@ -14,8 +14,11 @@ services:
     # (Keycloak 관리자·시험용 경로 보호). 다른 PC 에서 봐야 하면 이 줄의 127.0.0.1: 을 지운다
     ports: ["127.0.0.1:18080:8080", "127.0.0.1:19411:9411", "127.0.0.1:18180:8180", "127.0.0.1:18190:80",
             "127.0.0.1:18511:8511", "127.0.0.1:18501:8501", "127.0.0.1:18601:8601", "127.0.0.1:18603:8603",
-            "127.0.0.1:15180:5180", "127.0.0.1:15181:5181", "127.0.0.1:15182:5182"]
+            "127.0.0.1:15180:5180", "127.0.0.1:15181:5181", "127.0.0.1:15182:5182",
+            "127.0.0.1:5173:5173", "127.0.0.1:5174:5174", "127.0.0.1:5175:5175", "127.0.0.1:5176:5176", "127.0.0.1:5177:5177"]
     # 18080 게이트웨이, 19411 zipkin, 18180 Keycloak(끄지 않았을 때), 18190 웹메일(mail 묶음)
+    # 백오피스 웹 컨테이너(web profile, 2026-12-01): 5173 backoffice · 5174 hr · 5175 mfc · 5176 rider · 5177 cdc — 직원 로그인 복귀 주소가 이 포트로 고정(백엔드 local 설정).
+    #   pmart-clients `npm run dev:local`(같은 포트)과 동시에는 못 쓴다 — 하나만 켠다
     # 시뮬레이터 컨테이너(sim-* profile, 2026-12-01): 15180 MFC · 15181 라이더 · 15182 CDC — npm run dev 방식(5180~5182)과 같이 써도 겹치지 않게 1xxxx
     # 시뮬레이터 npm run dev 용(launcher/7-sim.sh, 2026-12-01): 18511 employee-auth(시험 직원 토큰 교환) · 18501 auth(MFC 시뮬 주문 넣기) · 18601 cdc-inventory · 18603 cdc-outbound(CDC 시뮬 내부 경로)
   postgres:
@@ -297,6 +300,14 @@ services:
     mem_limit: 256m
     restart: unless-stopped
     profiles: [mail, all]
+  # ---- 백오피스 웹 5개(2026-12-01 사용자 "웹도 컨테이너로", docs/web-containers.md) — 빌드한 정적 파일 + nginx 한 컨테이너, /api → 게이트웨이 ----
+  # profile web(묶음과 따로 — 예 COMPOSE_PROFILES=backoffice,web 또는 docker compose -f compose.web.yml up -d). 이미지 태그는 images.env 의 web(scripts/web-build.sh)
+  web:
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-web:${WEB_TAG:-none}
+    network_mode: service:netns
+    mem_limit: 128m
+    restart: unless-stopped
+    profiles: [web]
   # ---- 시뮬레이터 컨테이너(2026-12-01, docs/simulator-containers.md — A안: node 에서 vite 그대로, 시뮬레이터 코드 수정 없음) ----
   # 필요한 것만 켠다: profile 이 시뮬레이터마다 따로(sim-mfc·sim-cdc·sim-rider) — 백엔드 묶음과 같이 고른다(예 COMPOSE_PROFILES=mfc,sim-mfc).
   # netns 안이라 주소가 짧다(게이트웨이 localhost:8080 등). 비밀 폴더 = .pmart-vault/sim-secrets(launcher/7-sim.sh 가 만든다), MFC 라벨 = pmart-seed.

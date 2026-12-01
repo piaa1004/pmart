@@ -14,7 +14,8 @@ cd "$(dirname "$0")"
 CST="$(awk -F= '$1=="config-server"{print $2}' images.env)"
 [ -n "$CST" ] || { echo "images.env 에 config-server 태그가 없다" >&2; exit 1; }
 # 이름=고를 profile. first = 첫 기동·시험 데이터 넣기(launcher/6-seed-all.sh 가 요구하는 묶음 — 2026-12-01 사용자 "compose 파일로")
-BUNDLES="setup shop checkout delivery mfc cdc backoffice search ai mail all first=setup,backoffice,mfc,mail,cdc"
+BUNDLES="setup shop checkout delivery mfc cdc backoffice search ai mail all first=setup,backoffice,mfc,mail,cdc web sim-mfc sim-cdc sim-rider"
+# web·sim-* 는 덧붙여 켜는 파일 — 묶음 파일로 켠 뒤 `docker compose -f compose.web.yml up -d`(--remove-orphans 없이 — 붙이면 묶음 앱이 내려간다)
 dc() { CONFIG_SERVER_TAG="$CST" docker compose -f infra.yml -f apps.yml "$@"; }
 full="$(mktemp)"; trap 'rm -f "$full"' EXIT
 dc config --no-interpolate --no-path-resolution > "$full"
@@ -27,7 +28,10 @@ for e in $BUNDLES; do
   out="compose.$b.yml"
   {
     echo "# 생성 파일(gen-compose.sh) — 묶음 '$b'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)"
-    echo "# 사용(runtime 폴더에서): docker compose -f $out up -d --remove-orphans   — Vault 준비(vault-keys·vault-setup)도 이 파일 안에서 먼저 돈다. 끄기: docker compose -f $out down"
+    case $b in
+      web|sim-*) echo "# 덧붙여 켜는 파일 — 묶음 파일로 켠 뒤(runtime 폴더에서): docker compose -f $out up -d   (--remove-orphans 를 붙이지 않는다 — 묶음 앱이 내려간다). 이것만 끄기: docker compose -f $out rm -sf $b";;
+      *) echo "# 사용(runtime 폴더에서): docker compose -f $out up -d --remove-orphans   — Vault 준비(vault-keys·vault-setup)도 이 파일 안에서 먼저 돈다. 끄기: docker compose -f $out down";;
+    esac
     awk -v keep="$keep" '
       /^[a-z]/ { sec=$0; skip=0; inprof=0; print; next }
       sec=="services:" && /^  [a-z0-9-]+:$/ { n=$1; sub(":","",n); skip = (index(keep, " " n " ") == 0); inprof=0; if (!skip) print; next }

@@ -11,6 +11,7 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 |---|---|---|
 | **[`launcher/`](launcher/README.md)** | 사람(팀원) | 번호 순서대로 누르는 **실행기**. 준비(`0-keys-save`·`1-keys-fetch` — 키 파일만 받음, 컨테이너 안 띄움) → 실행(`2-up`·`2-compose` 켜기, `3-status`, `4-staff`, `5`·`6-seed`, `7-sim`, `8-app`, `9-down`). 실제 일은 `runtime/` 을 부른다. **2026-12-01 `run/` 에서 이름 바꿈**(`runtime/` 과 헷갈려서) |
 | **[`runtime/`](runtime/README.md)** | 실행 본체 | compose 파일(`infra.yml`·`apps.yml`·`compose.<묶음>.yml`), `up.sh`, 설정·Vault·시험 데이터 스크립트. 파일별 역할은 `runtime/README.md` |
+| `simulators/` · `webs/` | 빌드 PC | 시뮬레이터 3개·백오피스 웹 5개 컨테이너 이미지(Dockerfile). 켜기는 `launcher/7-sim.sh`·`7-web.sh` — `docs/simulator-containers.md`·`docs/web-containers.md` |
 | `scripts/` · `builder/` · `patches/` · `native-config/` | 빌드 PC(PC 6)만 | 백엔드 고정·Native 이미지 빌드·push. 팀원 PC 에는 필요 없다 |
 | `docs/` | 모두 | 설계·결정(`compose-profiles.md`), 기동 순서(`pc6-setup.md` §4-1), 일지(`worklog/`), 인수인계(`handover/`) |
 
@@ -182,8 +183,12 @@ scripts/setup-workspace.sh              # Docker 볼륨에 복사본 + Native �
 # ↓ 빌드 하나 최대 11.6GB · 앱당 3.5~6분(check 실측). 다른 컨테이너·무거운 프로그램은 사용자가 먼저 끈다
 PLAN=1 scripts/build-all.sh             # 다시 빌드할 앱만 보기(빌드 없음)
 scripts/build-all.sh [앱 ...]           # 빌더 → config-server → 다시 빌드가 필요한 앱만(OR-Tools 는 JVM). 결과 logs/summary.txt
-scripts/push.sh [앱 ...]                # $IMAGE_REGISTRY/pmart-native-<app>:<images.env 의 태그> — 각자 본인 계정(.env 의 IMAGE_REGISTRY=docker.io/<본인 계정>, docker login -u <본인 계정>). 요청할 때만
-git add runtime && git commit           # 푸시한 뒤에: images.env(앱마다 태그)·versions.env·복사 파일 — 다른 PC 가 같은 이미지를 쓴다
+# ↓ 백엔드 다음에 같이 만든다(2026-12-01 사용자 "웹도 빌드한다") — 원본 저장소는 git archive 로 읽기만, 가벼움(메모리 2GB 안팎 추정)
+scripts/web-build.sh                    # 백오피스 웹 5개 → pmart-native-web:<clients 7자리>-b<백엔드 7자리>(nginx, docs/web-containers.md). pmart-clients 를 먼저 pull
+scripts/sim-build.sh [mfc cdc rider]    # 시뮬레이터 3개 → pmart-native-sim-<이름>:<시뮬레이터 7자리>(docs/simulator-containers.md). 시뮬레이터 저장소를 먼저 pull
+scripts/push.sh [앱 ...]                # $IMAGE_REGISTRY/pmart-native-<app>:<images.env 의 태그>(인자 없으면 백엔드 앱 + web + sim-* 모두) — 각자 본인 계정(.env 의 IMAGE_REGISTRY=docker.io/<본인 계정>, docker login -u <본인 계정>). 요청할 때만
+runtime/gen-apps.sh && runtime/gen-compose.sh   # 푸시한 뒤에: 묶음 compose 파일(+ compose.web.yml·compose.sim-*.yml)을 새 태그로
+git add runtime && git commit           # images.env(앱·web·sim 태그)·versions.env·복사 파일·compose 파일 — 다른 PC 가 같은 이미지를 쓴다
 ```
 - 원본 백엔드·pmart-config 는 읽기만 한다. 복사본은 볼륨 `pmh-work` 안에 있고 `git remote` 가 없다.
 - Native 에 필요한 변경(복사본에만): Native Build Tools 플러그인·AOT 인자(`local` + config-server), `@RefreshScope` 제거(실행 중 설정 갱신 대신 재시작).
