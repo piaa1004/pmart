@@ -32,8 +32,39 @@ COMPOSE_PROFILES=checkout ./up.sh up -d # profile 은 runtime/profiles.txt
 ./switch.sh mfc                         # 인프라는 둔 채 앱 묶음만 바꾸기(예 mfc / shop,search)
 ./up.sh down                            # 전부 중지(데이터 유지, 지우려면 down -v)
 ```
+
+### 묶음별 docker compose 파일로 실행 (2026-12-01)
+스크립트 대신 `docker compose` 를 바로 쓰고 싶으면 `runtime/compose.<묶음>.yml` 을 고른다. 묶음마다 파일 하나에 **그 묶음의 앱 + 늘 켜는 인프라**(postgres·kafka·connect·vault·config-server·keycloak·elasticsearch·logstash·pgvector·zipkin 등)가 다 들어 있다 — profile 을 고를 필요 없다.
+
+| 파일 | 서비스 | 쓰임 |
+|---|---|---|
+| `compose.setup.yml` | 30 | 센터·상품 등록(시험 데이터 넣기) |
+| `compose.shop.yml` | 29 | 고객앱 로그인·상품·장바구니 |
+| `compose.checkout.yml` | 39 | + 주문·결제·취소 |
+| `compose.delivery.yml` | 44 | + 배송(라이더) |
+| `compose.mfc.yml` | 27 | MFC 직원 업무 |
+| `compose.cdc.yml` | 28 | CDC·운송 |
+| `compose.backoffice.yml` | 24 | 백오피스·승인 |
+| `compose.search.yml` | 21 | 검색 |
+| `compose.ai.yml` | 20 | AI 상담 |
+| `compose.mail.yml` | 20 | 직원 계정 발급 메일(새 직원 등록 때만) |
+| `compose.all.yml` | 67 | 전부(32GB PC 에서도 빠듯하다) |
+
+```bash
+cd runtime
+./fetch-config.sh                                          # 처음 한 번 — pmart-config 받기(위와 같음)
+cp .env.example .env                                       # 처음 한 번 — 키는 있는 것만
+./up.sh up -d vault                                        # 처음·PC 재시작 뒤 — Vault 켜기·풀기·키 채우기(이것만 스크립트)
+docker compose -f compose.shop.yml up -d --remove-orphans  # 묶음 켜기. 다른 묶음 앱은 내려간다(데이터는 볼륨에 남는다)
+./check-apps.sh                                            # 상태·헬스
+docker compose -f compose.shop.yml down                    # 끄기(데이터 유지)
+```
+- 묶음 바꾸기: 다른 파일로 `up -d --remove-orphans` 만 다시. 인프라는 그대로 두고 앱만 바뀐다(설정이 같아 다시 만들지 않는다).
+- 여러 묶음을 함께(예 shop + mfc)는 파일을 둘 주지 말고 `COMPOSE_PROFILES=shop,mfc ./up.sh up -d` 또는 `run/2-up.sh shop,mfc`.
+- Vault 를 먼저 채우는 이유: 외부 키(카카오·토스 등)는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 이 단계는 compose 만으로 못 한다.
+- **생성 파일이다 — 손으로 고치지 않는다.** 정본은 `infra.yml`·`profiles.txt` 이고 `gen-apps.sh`(끝에 `gen-compose.sh`)가 다시 만든다. 이미지 태그는 그때의 `images.env`. `up.sh` 로 띄운 것과 설정이 같다(11개 모두 `docker compose config` 비교 차이 0, PC 6 실측 2026-12-01 — 이 파일로 실제 기동은 아직 안 해 봄).
 - 비밀(2026-11-30, **실행 확인 전**): 로컬 Vault 가 항상 켜진다. `up` 때마다 `SECRETS_DIR`·`.env` 의 키를 Vault 에 다시 채우고 config-server 가 내려준다. Vault 키·토큰은 `<pmart-project>/.pmart-vault/`(Git 밖, 지우지 않는다). 자세히 `docs/pc6-setup.md` §4-1.
-- 끄기 옵션: `PMART_OFF=es,keycloak,zipkin,pgvector`(셸 또는 `runtime/.env`) — 필요한 것만 적는다. 고른 묶음이 꼭 쓰는 것은 켠다(`search` → elasticsearch, `ai` → pgvector). logstash(검색 색인)는 product-content 가 있는 묶음에서만 뜬다. compose 를 직접 부르지 말고 `up.sh` 를 쓴다.
+- 끄기 옵션: `PMART_OFF=es,keycloak,zipkin,pgvector`(셸 또는 `runtime/.env`) — 필요한 것만 적는다. 고른 묶음이 꼭 쓰는 것은 켠다(`search` → elasticsearch, `ai` → pgvector). logstash(검색 색인)는 product-content 가 있는 묶음에서만 뜬다. `infra.yml`·`apps.yml` 로 compose 를 직접 부르지 말고 `up.sh` 를 쓴다(직접 부를 때는 아래 묶음별 파일 — 끄기 옵션은 그 파일에는 없다).
 - 게이트웨이 `http://localhost:18080`, zipkin `http://localhost:19411`(observability). 호스트 포트는 **127.0.0.1 에만** 연다 — 그 PC 안에서만 열리고 같은 네트워크의 다른 PC 에서는 열리지 않는다(다른 PC 에서 봐야 하면 `runtime/infra.yml` netns `ports` 의 `127.0.0.1:` 을 지운다).
 - profile: `setup` `shop` `checkout`(주문·결제·취소) `delivery` `mfc` `cdc` `backoffice` `search` `ai` `observability` `all`. 여러 개는 `COMPOSE_PROFILES=checkout,search`.
 - 직원 토큰: 기본은 Keycloak 없이 employee-auth `local` 의 `POST http://localhost:8511/api/v1/internal/dev-tokens`(같은 netns 안에서, `./keycloak-staff.sh` 가 대신 부른다).

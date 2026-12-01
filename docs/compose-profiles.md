@@ -207,8 +207,10 @@ scripts/
 runtime/
 ├── infra.yml                    # netns·postgres·kafka·connect·config-server·redis·s3·es·rag-pgvector·zipkin
 ├── profiles.txt                 # <앱> <profile...> — 정본
-├── gen-apps.sh                  # profiles.txt → apps.yml (직접 고치지 않음)
-├── up.sh                        # 키를 환경변수로만 넘기는 compose 래퍼
+├── gen-apps.sh                  # profiles.txt → apps.yml (직접 고치지 않음). 끝에 gen-compose.sh
+├── gen-compose.sh               # infra.yml + apps.yml → compose.<묶음>.yml 11개(2026-12-01 사용자 "묶음별 파일 여러 개")
+├── compose.<묶음>.yml (생성·커밋) # 묶음 하나 = 파일 하나(앱 + 기본 인프라, profiles 없음) — docker compose -f 로 바로. 사용법 README "묶음별 docker compose 파일"
+├── up.sh                        # Vault 채우기 + compose 래퍼(여러 묶음·끄기 옵션은 이쪽)
 ├── check-apps.sh                # 떠 있는 앱의 상태·재시작·헬스·기동 시간
 ├── measure-profiles.sh <p...>   # profile 마다 콜드 스타트 → 헬스·메모리(logs/profile-memory.txt)
 ├── config-home/                 # pmart-config 에 -local 파일이 없는 서비스의 로컬 환경 추가분(정본에 생기면 지운다)
@@ -216,7 +218,7 @@ runtime/
 └── .env.example                 # BACKEND_SHA, PMART_CONFIG_REF, IMAGE_REGISTRY
 ```
 
-- 팀원 PC 는 `builder/`·`patches/`·`scripts/` 가 필요 없다. `runtime/` 과 `.env` 만으로 `docker compose pull` → `up.sh`.
+- 팀원 PC 는 `builder/`·`patches/`·`scripts/` 가 필요 없다. `runtime/` 과 `.env` 만으로 `docker compose pull` → `up.sh`. 또는 `./up.sh up -d vault` → `docker compose -f compose.<묶음>.yml up -d --remove-orphans`(2026-12-01).
 - 호스트에 여는 포트는 netns 에만 둔다(check: 18080 게이트웨이, 19411 zipkin). 내부 포트가 PC 1 의 `pmart-lan` 컨테이너와 겹치지 않는다.
 
 ## 5. 다른 PC 를 빌드에 붙일 때 (나중에)
