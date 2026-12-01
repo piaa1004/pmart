@@ -1,9 +1,10 @@
 // rag-query 0.4.0 목 `POST /rag-searches`. 답·근거는 지어낸 예시다(실제 정책 아님).
 // 질문에 "없는" 이 있으면 NO_ANSWER, "근거만" 이 있으면 ES(답 없음), 그 밖은 HYBRID(답 + 근거).
+// 0.9.0 대화 기록(2026-12-01): 답마다 answerId·sessionId, 내 채팅 목록·하나·지우기. 질문 원문은 서버처럼 저장하지 않는다.
 import { http, HttpResponse } from 'msw';
 
 import { API_BASE } from '../api/client';
-import { operator, problem, unauthorized } from './support';
+import { idempotent, operator, problem, unauthorized } from './support';
 
 const hit = (n: number, heading: string, documentType: 'POLICY' | 'FAQ') => ({
   chunkId: `chunk-${n}`,
@@ -53,21 +54,118 @@ function orderAnswer(orderNo: string) {
   };
 }
 
+function documentAnswer(question: string) {
+  const exit = question.includes('없는') ? 'NO_ANSWER' : question.includes('근거만') ? 'ES' : 'HYBRID';
+  return {
+    exit,
+    answer: exit === 'HYBRID' ? '목 답변입니다. 근거 문서를 확인해 주세요.' : null,
+    evidence: exit === 'NO_ANSWER' ? [] : [hit(1, '반품 접수 기한', 'POLICY'), hit(2, '반품 자주 묻는 질문', 'FAQ')],
+    decision: {},
+    embeddingCalls: exit === 'ES' ? 0 : 1,
+    millis: { total: 10 },
+  };
+}
+
+type Answer = ReturnType<typeof documentAnswer> | ReturnType<typeof orderAnswer>;
+
+interface MockRecord {
+  answerId: string;
+  sessionId: string;
+  exit: string;
+  answer: string | null;
+  citations: { documentId: string; sectionPath: string; heading: string | null; documentType: string | null; content: string | null }[];
+  orderIds: string[];
+  ordersAsOf: string | null;
+  askedAt: string;
+}
+interface MockChat {
+  owner: string;
+  createdAt: string;
+  lastAskedAt: string;
+  records: MockRecord[];
+}
+
+const chats = new Map<string, MockChat>();
+let seq = 0;
+
+/** 시험마다 대화 기록을 비운다(test/setup.ts). */
+export function resetMockRagChats() {
+  chats.clear();
+  seq = 0;
+}
+
+function toRecord(a: Answer, answerId: string, sessionId: string, askedAt: string): MockRecord {
+  const orders = 'orders' in a ? a.orders : null;
+  return {
+    answerId,
+    sessionId,
+    exit: a.exit,
+    answer: a.answer,
+    citations: a.evidence.map((h) => ({ documentId: h.documentId, sectionPath: h.sectionPath, heading: h.heading, documentType: h.documentType, content: h.content })),
+    orderIds: orders?.items.map((i) => i.orderId) ?? [],
+    ordersAsOf: orders?.asOf ?? null,
+    askedAt,
+  };
+}
+
+function title(c: MockChat): string | null {
+  const first = c.records[0];
+  if (!first) return null;
+  if (first.exit === 'ORDER') return '주문 문의';
+  return first.answer?.slice(0, 60) ?? first.citations[0]?.heading ?? null;
+}
+
+const mine = (sessionId: string, owner: string) => {
+  const c = chats.get(sessionId);
+  return c && c.owner === owner ? c : null;
+};
+
 export const ragSearchHandlers = [
   http.post(`${API_BASE}/rag-searches`, async ({ request }) => {
-    if (!operator(request)) return unauthorized();
-    const { question = '' } = (await request.json()) as { question?: string };
+    const who = operator(request);
+    if (!who) return unauthorized();
+    const body = (await request.clone().json()) as { question?: string; sessionId?: string | null; previousQuestions?: string[] | null };
+    const question = body.question ?? '';
     if (!question.trim() || question.length > 500) return problem(400, 'VALIDATION_FAILED', [{ field: 'question' }]);
-    const orderNo = /\b\d{8}\b/.exec(question)?.[0];
-    if (orderNo) return HttpResponse.json(orderAnswer(orderNo));
-    const exit = question.includes('없는') ? 'NO_ANSWER' : question.includes('근거만') ? 'ES' : 'HYBRID';
-    return HttpResponse.json({
-      exit,
-      answer: exit === 'HYBRID' ? '목 답변입니다. 근거 문서를 확인해 주세요.' : null,
-      evidence: exit === 'NO_ANSWER' ? [] : [hit(1, '반품 접수 기한', 'POLICY'), hit(2, '반품 자주 묻는 질문', 'FAQ')],
-      decision: {},
-      embeddingCalls: exit === 'ES' ? 0 : 1,
-      millis: { total: 10 },
+    if ((body.previousQuestions?.length ?? 0) > 3) return problem(400, 'VALIDATION_FAILED', [{ field: 'previousQuestions' }]);
+    if (body.sessionId && !mine(body.sessionId, who.subject)) return problem(404, 'NOT_FOUND');
+    return idempotent(request, () => {
+      const orderNo = /\b\d{8}\b/.exec(question)?.[0];
+      const answer: Answer = orderNo ? orderAnswer(orderNo) : documentAnswer(question);
+      const now = new Date().toISOString();
+      seq += 1;
+      const sessionId = body.sessionId ?? `mock-chat-${seq}`;
+      const chat = chats.get(sessionId) ?? { owner: who.subject, createdAt: now, lastAskedAt: now, records: [] };
+      const answerId = `mock-ans-${seq}`;
+      chat.records.push(toRecord(answer, answerId, sessionId, now));
+      chat.lastAskedAt = now;
+      chats.set(sessionId, chat);
+      return { status: 200, body: { ...answer, answerId, sessionId } };
     });
+  }),
+  http.get(`${API_BASE}/rag-chat-sessions`, ({ request }) => {
+    const who = operator(request);
+    if (!who) return unauthorized();
+    const items = [...chats.entries()]
+      .filter(([, c]) => c.owner === who.subject)
+      .sort(([, a], [, b]) => b.lastAskedAt.localeCompare(a.lastAskedAt))
+      .slice(0, 50)
+      .map(([sessionId, c]) => ({ sessionId, title: title(c), questionCount: c.records.length, createdAt: c.createdAt, lastAskedAt: c.lastAskedAt }));
+    return HttpResponse.json({ items });
+  }),
+  http.get(`${API_BASE}/rag-chat-sessions/:sessionId`, ({ request, params }) => {
+    const who = operator(request);
+    if (!who) return unauthorized();
+    const c = mine(String(params.sessionId), who.subject);
+    if (!c) return problem(404, 'NOT_FOUND');
+    return HttpResponse.json({ sessionId: String(params.sessionId), createdAt: c.createdAt, lastAskedAt: c.lastAskedAt, messages: c.records });
+  }),
+  http.delete(`${API_BASE}/rag-chat-sessions/:sessionId`, ({ request, params }) => {
+    const who = operator(request);
+    if (!who) return unauthorized();
+    const id = String(params.sessionId);
+    if (!mine(id, who.subject)) return problem(404, 'NOT_FOUND');
+    chats.delete(id);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

@@ -4159,9 +4159,11 @@ export const messages = {
     questionPlaceholder: '예: 반품 접수 기한은 어떻게 되나요?',
     counter: (n: number, max: number) => `${n} / ${max}`,
     send: '질문 보내기',
-    // 2026-11-30 새 RAG(대화 기록 없음)
-    oneShot: '질문은 하나씩 답해요 — 앞 질문을 기억하지 않아요. 주문번호 8자리를 넣으면 볼 수 있는 주문의 상태도 알려 줘요.',
-    historyPending: '새 업무 도우미에는 아직 대화 기록·채팅 목록이 없어요(서버 준비 중). 이 화면을 떠나면 대화가 지워져요.',
+    // 2026-12-01 새 RAG 대화 기록(rag-query 0.9.0)
+    oneShot: '같은 채팅에서는 앞 질문(최대 3개)을 이어서 참고해요. 주문번호 8자리를 넣으면 볼 수 있는 주문의 상태도 알려 줘요.',
+    recordOrder: (id: string) => `주문 ${id}`,
+    recordNoOrder: '그때 찾은 주문이 없어요.',
+    recordOrderNow: '지난 답은 주문 번호만 남아요 — 지금 상태·도착 시간은 주문 화면에서 봐요',
     newQuestion: '새 질문',
     asking: '답변을 찾는 중이에요',
     unknownBody: '아직 확인 중이에요. 같은 질문으로 다시 확인해요',
@@ -4219,7 +4221,7 @@ export const messages = {
     deleteConfirm: '지우기',
     deleteCancel: '그만두기',
     followUpPlaceholder: '이어서 물어보세요. 예: 그럼 반품은요?',
-    questionUnknown: '질문 글 없음 — 서버에 원문이 저장되지 않은 질문이에요',
+    questionUnknown: '질문은 저장하지 않아요 — 이 탭에서 물은 질문만 보여요',
     productInfo: '확정 값은 상품 화면에서 봐요',
     today: '오늘',
     yesterday: '어제',

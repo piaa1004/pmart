@@ -6,7 +6,7 @@ import { ConnectionBanner, useDocumentTitle } from './PageChrome';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppLauncher, QueryState, UiTextProvider } from '@pmart/web-ui';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { createBrowserRouter, createMemoryRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
+import { createBrowserRouter, createMemoryRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigate, type RouteObject } from 'react-router';
 
 import { AssistantProvider } from '../features/assistant/AssistantContext';
 import { AssistantPage } from '../features/assistant/AssistantPage';
@@ -369,7 +369,7 @@ function Layout() {
 const guarded = (element: ReactNode) => <RequireSession>{element}</RequireSession>;
 
 
-const routes = [
+const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   // 직원 로그인 복귀 주소(handoff 2026-11-12 §3 — 백엔드 허용 목록의 <출처>/auth/callback)
   { path: '/auth/callback', element: <LoginCallbackPage /> },
@@ -454,11 +454,11 @@ const routes = [
       { path: 'riders/restriction-reviews', element: guarded(<RiderOpsMovedPage path="restriction-reviews" />) },
       { path: 'riders/:riderId', element: guarded(<RiderDetailPage />) },
       { path: 'delivery-help-requests', element: <Navigate to="/cases?kind=RIDER_HELP" replace /> }, // 도움요청 대기는 사건함으로(백엔드 알림 2026-11-16 §3)
-      // 업무 도우미: 기존 화면 + 새 RAG(2026-11-30). 새 RAG 에 없는 옛 채팅·답변 다시 보기 주소는 업무 도우미로 보낸다.
+      // 업무 도우미: 기존 화면 + 새 RAG(2026-11-30). 옛 답변 다시 보기 주소는 업무 도우미로 보낸다.
       // 문서 질문(/rag-search)은 업무 도우미와 같은 일이라 메뉴에서 빼고 주소만 남김.
       { path: 'rag-search', element: guarded(<RagSearchPage />) },
-      { path: 'assistant', element: guarded(<AssistantPage />) },
-      { path: 'assistant/chats/:sessionId', element: <Navigate to="/assistant" replace /> },
+      // 채팅 주소(2026-12-01 새 RAG 대화 기록, rag-query 0.9.0)는 같은 화면의 하위 주소 — 새 채팅이 만들어져 주소가 바뀌어도 화면이 다시 붙지 않는다
+      { path: 'assistant', element: guarded(<AssistantPage />), children: [{ index: true }, { path: 'chats/:sessionId' }] },
       { path: 'assistant/answers/:answerId', element: <Navigate to="/assistant" replace /> },
       // 운영자 RAG 문서 관리(ai-assistant 1.4.0 + approval 0.7.0 RAG_DOCUMENT, ADR-0092 — 2026-11-28)
       { path: 'assistant/documents', element: guarded(<KnowledgeDocumentsPage />) },

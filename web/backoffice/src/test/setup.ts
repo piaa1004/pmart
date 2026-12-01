@@ -10,6 +10,7 @@ import { resetMockOps } from '../mocks/opsHandlers';
 import { resetMockCustomerNotes } from '../mocks/customerHandlers';
 import { resetMockReviewReports } from '../mocks/reviewHandlers';
 import { resetMockKnowledge } from '../mocks/knowledgeHandlers';
+import { resetMockRagChats } from '../mocks/ragSearchHandlers';
 import { pollConfig } from '@pmart/web-core';
 import { server } from './server';
 import { clearToasts } from '../shared/toast';
@@ -38,6 +39,7 @@ afterEach(() => {
   resetMockCases();
   resetMockCsIntakes();
   resetMockInquiries();
+  resetMockRagChats();
   clearToasts();
   cleanup();
   // 세션 복원 보관(refresh token)이 다음 테스트로 새지 않게

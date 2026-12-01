@@ -199,6 +199,7 @@ auth-service 의 운영자 로그인·비밀번호 변경·운영자 계정 API 
 - 근거(최대 3): 문서 종류·`sectionPath`(제목)·`content`(본문, 마크다운 — HTML 해석 없음)·문서 ID. `decision` 등 진단 값은 보이지 않는다.
 - **2026-11-30 업무 도우미 = 기존 화면 + 새 RAG**(사용자 "업무 도우미 교체하지 말고 기존 화면을 쓰라고"): `/assistant`(메뉴 업무 도우미)는 옛 모양 그대로(왼쪽 대화창·아래 질문 칸, 오른쪽 "내 채팅" 칸) 질문만 `POST /rag-searches` 로. 답은 위 문서 질문과 같은 표시(`RagAnswer` — 문서 답·근거·주문 답)를 말풍선 자리에.
   - 새 RAG 에 없는 것(채팅 목록·이어 묻기·답변 다시 보기·지우기)은 뺐다 — 대화는 이 화면에 있는 동안만, 질문은 하나씩 독립(화면에 안내). 오른쪽 칸은 "아직 대화 기록·채팅 목록이 없어요(서버 준비 중)". 옛 주소 `/assistant/chats/:id`·`/assistant/answers/:id` → `/assistant`. 질문 500자(계약).
+  - **2026-12-01 대화 기록 되살림**(rag-query 0.9.0, BR-115 ① — 사용자 "이대로 해줘"): 오른쪽 "내 채팅" = `GET /rag-chat-sessions`(최근 50, 날짜 묶음·14일 안내), `/assistant/chats/:id` = `GET /rag-chat-sessions/{id}` 지난 대화(같은 화면의 하위 주소 — 새 채팅이 생겨 주소가 바뀌어도 화면이 다시 붙지 않음), 이어 묻기 = `sessionId` + 화면에 있는 앞 질문 `previousQuestions`(최대 3), 지우기 = 확인 창 뒤 `DELETE`(키·출처). 서버는 질문 원문을 저장하지 않아 지난 대화의 질문 글은 이 탭에서 물은 것만(sessionStorage, `askedQuestions.ts`), 나머지는 "질문은 저장하지 않아요". 지난 주문 답은 주문 ID 만 남아 주문 화면 링크. 답변 다시 보기 주소(`/assistant/answers/:id`)는 아직 `/assistant` 로.
   - 문서 질문(`/rag-search`)은 같은 일이라 메뉴에서 뺐다(주소는 남김). 문서 관리(`/assistant/documents`)는 메뉴 숨김 그대로 — ai-assistant 2026-11-29 중지.
   - 옛 어댑터(`features/assistant/` 의 port·httpAssistant·AnswerView)는 상담 접수 옆 상담 도우미(ai-assistant consult-guides — 역시 중지)가 써서 남겼다.
   - 필요한 API(대화 기록 등)는 백엔드에 요청: `docs/handoff/all/2026-11-30-backend-rag-missing-apis.md`.
