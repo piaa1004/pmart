@@ -1,0 +1,46 @@
+#!/bin/bash
+# 묶음별 docker compose 파일 — runtime/compose.<묶음>.yml (생성 파일, 직접 고치지 않는다. 2026-12-01 사용자 "묶음별 파일 여러 개")
+# 정본은 그대로 infra.yml + profiles.txt(→ apps.yml). 이 스크립트가 묶음마다 필요한 서비스만 골라 한 파일로 펼친다.
+# - 그 묶음을 띄울 때 up.sh 가 켜는 인프라(es·keycloak·zipkin·pgvector·indexer — 기본값 기준)까지 넣고 profiles: 는 뺀다 → 파일만 고르면 전부 뜬다
+# - ${변수} 는 펼치지 않는다(값은 runtime/.env — compose 가 같은 폴더의 .env 를 읽는다). 경로도 상대 경로 그대로(파일은 runtime/ 에 둔다)
+# - 이미지 태그는 지금 images.env 값으로 적힌다. config-server 태그도 파일에 적는다
+# 사용(runtime 폴더에서):  ./up.sh up -d vault                                 (처음·PC 재시작 뒤 — Vault 켜기·풀기·비밀 채우기. up.sh 가 vault-local.sh 를 부른다)
+#                          docker compose -f compose.shop.yml up -d --remove-orphans   (다른 묶음 앱은 내려간다 — 데이터는 볼륨에 남는다)
+# 여러 묶음을 함께: up.sh(COMPOSE_PROFILES=shop,mfc) 를 쓰거나 compose.all.yml. gen-apps.sh 가 끝에 부른다
+set -eu
+cd "$(dirname "$0")"
+[ -f versions.env ] && [ -f apps.yml ] || { echo "versions.env·apps.yml 이 먼저 있어야 한다(./gen-apps.sh)" >&2; exit 1; }
+CST="$(awk -F= '$1=="config-server"{print $2}' images.env)"
+[ -n "$CST" ] || { echo "images.env 에 config-server 태그가 없다" >&2; exit 1; }
+BUNDLES="setup shop checkout delivery mfc cdc backoffice search ai mail all"
+dc() { CONFIG_SERVER_TAG="$CST" docker compose -f infra.yml -f apps.yml "$@"; }
+full="$(mktemp)"; trap 'rm -f "$full"' EXIT
+dc config --no-interpolate --no-path-resolution > "$full"
+for b in $BUNDLES; do
+  # up.sh 기본값과 같은 인프라: es·keycloak·zipkin·pgvector 는 늘, indexer(logstash)는 상품 색인이 도는 묶음만
+  p="$b,es,keycloak,zipkin,pgvector"
+  case $b in setup|shop|checkout|delivery|search|all) p="$p,indexer";; esac
+  keep=" $(COMPOSE_PROFILES=$p dc config --services 2>/dev/null | tr '\n' ' ') "
+  out="compose.$b.yml"
+  {
+    echo "# 생성 파일(gen-compose.sh) — 묶음 '$b'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh"
+    echo "# 사용: ./up.sh up -d vault(처음·PC 재시작 뒤 — Vault 비밀 채우기) → docker compose -f $out up -d --remove-orphans   (runtime 폴더에서)"
+    awk -v keep="$keep" '
+      /^[a-z]/ { sec=$0; skip=0; inprof=0; print; next }
+      sec=="services:" && /^  [a-z0-9-]+:$/ { n=$1; sub(":","",n); skip = (index(keep, " " n " ") == 0); inprof=0; if (!skip) print; next }
+      skip { next }
+      sec=="services:" && /^    profiles:/ { inprof=1; next }
+      inprof && /^      - / { next }
+      { inprof=0; print }
+    ' "$full" | awk '
+      # ${PMART_VAULT_DIR:-…} 경로는 펼치지 않으면 compose 가 볼륨 이름으로 읽는다 → 원래대로 bind
+      /source: \$\{PMART_VAULT_DIR/ { vd=1; print; next }
+      vd && /type: volume/ { sub("type: volume", "type: bind"); print; next }
+      vd && /volume: \{\}/ { vd=0; sub("volume: \\{\\}", "bind: {}"); print; next }
+      { print }
+    ' | sed \
+      -e "s|\${CONFIG_SERVER_TAG:?images.env}|$CST|" \
+      -e "s|\${PMART_EMPLOYEE_AUTH_PROFILES:-local,home}|\${PMART_EMPLOYEE_AUTH_PROFILES:-local,home,keycloak}|"
+  } > "$out"
+  echo "$out  서비스 $(echo $keep | wc -w)"
+done
