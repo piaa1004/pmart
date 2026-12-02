@@ -786,7 +786,10 @@ class _Answer extends StatelessWidget {
                 // 안내 카드는 모두 접어 두고 "관련 안내 N개 보기"로 편다(사용자 2026-12-02 — 백오피스 근거 접기처럼).
                 if (answer.evidence.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  _EvidenceList(evidence: answer.evidence),
+                  _EvidenceList(
+                    evidence: answer.evidence,
+                    orderId: turn.orderId,
+                  ),
                 ],
                 // 0.10.0: 고른 주문으로 방법·정책을 물으면 그 주문의 지금 상태도 온다(READY 일 때만).
                 if (answer.ordersStatus == ChatOrdersStatus.ready)
@@ -837,9 +840,12 @@ class _Answer extends StatelessWidget {
 
 /// 안내 카드 묶음: 처음엔 모두 접힘, "관련 안내 N개 보기 / 접기"로 펴고 접는다(사용자 2026-12-02).
 class _EvidenceList extends StatefulWidget {
-  const _EvidenceList({required this.evidence});
+  const _EvidenceList({required this.evidence, this.orderId});
 
   final List<ChatEvidence> evidence;
+
+  /// 상담에서 고른 주문(주문 안내 카드 → 그 주문 상세).
+  final String? orderId;
 
   @override
   State<_EvidenceList> createState() => _EvidenceListState();
@@ -882,7 +888,7 @@ class _EvidenceListState extends State<_EvidenceList> {
         if (_open)
           for (final e in widget.evidence) ...[
             const SizedBox(height: 8),
-            _EvidenceCard(evidence: e),
+            _EvidenceCard(evidence: e, orderId: widget.orderId),
           ],
       ],
     );
@@ -890,11 +896,15 @@ class _EvidenceListState extends State<_EvidenceList> {
 }
 
 /// 안내 한 조각: 제목(FAQ 는 질문) + 본문 미리보기 3줄(넘치면 …).
-/// FAQ 는 누르면 그 FAQ 상세(faqId, BR-117 — 없으면 그 질문으로 찾기), 그 밖 안내는 눌러서 전문을 펴고 접는다.
+/// FAQ 는 누르면 그 FAQ 상세(faqId, BR-117 — 없으면 그 질문으로 찾기), 앱 화면이 이어진 안내(appScreen, BR-118)는 그 화면으로,
+/// 그 밖 안내는 눌러서 전문을 펴고 접는다.
 class _EvidenceCard extends StatefulWidget {
-  const _EvidenceCard({required this.evidence});
+  const _EvidenceCard({required this.evidence, this.orderId});
 
   final ChatEvidence evidence;
+
+  /// 상담에서 고른 주문 — 주문 안내(ORDERS)면 그 주문 상세로.
+  final String? orderId;
 
   @override
   State<_EvidenceCard> createState() => _EvidenceCardState();
@@ -912,6 +922,10 @@ class _EvidenceCardState extends State<_EvidenceCard> {
     final heading = e.heading?.trim() ?? '';
     final title = e.isFaq && heading.isNotEmpty ? heading : e.title;
     final small = theme.textTheme.bodySmall;
+    // FAQ 가 아닌 안내에 앱 화면이 이어져 있으면(BR-118) 그 화면으로 간다
+    final screen = e.isFaq ? null : e.appScreen;
+    final orderDetail =
+        screen == ChatAppScreen.orders && widget.orderId != null;
     return Card(
       key: const ValueKey('chat-evidence'),
       margin: EdgeInsets.zero,
@@ -924,6 +938,12 @@ class _EvidenceCardState extends State<_EvidenceCard> {
                 null =>
                   '/support/faqs?q=${Uri.encodeQueryComponent(heading.isNotEmpty ? heading : e.title)}',
               })
+            : screen != null
+            ? () {
+                final to = screen.location(orderId: widget.orderId);
+                // 주문내역 목록은 하단 탭 — 위에 쌓지 못해 탭으로 옮긴다(대화 기록은 앱에 남아 상담으로 돌아오면 그대로).
+                to == '/orders' ? context.go(to) : context.push(to);
+              }
             : body.isEmpty
             ? null
             : () => setState(() => _full = !_full),
@@ -954,14 +974,21 @@ class _EvidenceCardState extends State<_EvidenceCard> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium,
                 ),
-              if (body.isNotEmpty || e.isFaq) ...[
+              if (body.isNotEmpty || e.isFaq || screen != null) ...[
                 const SizedBox(height: 6),
                 Text(
                   e.isFaq
                       ? l10n.chatEvidenceOpenFaq
+                      : screen != null
+                      ? l10n.chatEvidenceGoTo(
+                          orderDetail ? 'orderDetail' : screen.name,
+                        )
                       : _full
                       ? l10n.chatEvidenceLess
                       : l10n.chatEvidenceReadAll,
+                  key: screen != null
+                      ? ValueKey('chat-evidence-go-${screen.name}')
+                      : null,
                   style: small?.copyWith(color: theme.colorScheme.primary),
                 ),
               ],

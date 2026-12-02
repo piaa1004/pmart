@@ -13,7 +13,7 @@ import 'package:pmart_ui/pmart_ui.dart';
 import 'package:customer_app/features/claims/presentation/claims_screens.dart'
     show ClaimScreen;
 import 'package:customer_app/features/orders/presentation/orders_screens.dart'
-    show OrderDetailScreen;
+    show OrderDetailScreen, OrderListScreen;
 import 'package:customer_app/features/support/data/chat_repository.dart';
 import 'package:customer_app/features/support/data/mock_chat_repository.dart';
 import 'package:customer_app/features/support/data/mock_inquiries_repository.dart';
@@ -83,6 +83,29 @@ void main() {
         expect(a.evidence[0].heading, 'q-1');
       },
     );
+
+    test('근거 appScreen(0.19.0 BR-118): 안내 문서의 앱 화면, 없으면 null', () {
+      final a = from({
+        'exit': 'ES',
+        'evidence': [
+          for (final (id, screen) in [('1', 'WITHDRAWAL'), ('2', null)])
+            {
+              'chunkId': id,
+              'documentId': 'customer/customer_app/$id.md',
+              'sectionPath': 's-$id',
+              'documentType': 'APP_GUIDE',
+              'appScreen': screen,
+              'raw': 1,
+              'score': 1,
+            },
+        ],
+      });
+      expect(
+        [for (final e in a.evidence) e.appScreen],
+        [ChatAppScreen.withdrawal, null],
+      );
+      expect([for (final e in a.evidence) e.isFaq], [false, false]);
+    });
 
     test('문서 질문: 답 없이 근거(sectionPath·content)를 옮긴다', () {
       final a = from({
@@ -305,9 +328,11 @@ void main() {
       MockInquiriesRepository? inquiries,
       bool login = true,
       bool general = true,
+      // 주문내역 목록까지 그리는 시험은 넓게(시험 글꼴이 실제보다 넓어 400 이면 목록 줄이 넘친다 — 주문 시험들과 같은 800)
+      double width = 400,
     }) async {
       t.view
-        ..physicalSize = const Size(400, 1600)
+        ..physicalSize = Size(width, 1600)
         ..devicePixelRatio = 1;
       addTearDown(t.view.reset);
       await t.pumpWidget(
@@ -492,10 +517,10 @@ void main() {
         );
         expect(find.text('관련 안내를 찾았어요'), findsOneWidget);
         expect(find.byKey(const ValueKey('chat-evidence')), findsNothing);
-        expect(find.text('관련 안내 3개 보기'), findsOneWidget);
+        expect(find.text('관련 안내 4개 보기'), findsOneWidget);
         await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
         await t.pumpAndSettle();
-        expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(3));
+        expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(4));
         expect(find.text('주문을 취소하고 싶어요'), findsOneWidget);
         final preview = t.widget<Text>(
           find.byKey(const ValueKey('chat-evidence-preview')).first,
@@ -519,6 +544,67 @@ void main() {
         expect(find.byKey(const ValueKey('chat-handoff')), findsNothing);
       },
     );
+
+    testWidgets('앱 화면이 이어진 안내(BR-118): 일반 문의는 주문내역으로, 주문을 골랐으면 그 주문 상세로', (
+      t,
+    ) async {
+      final repo = mock();
+      await open(t, repo, width: 800);
+      await ask(t, '반품 기간이 얼마나 돼요?');
+      await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widget<Text>(find.byKey(const ValueKey('chat-evidence-go-orders')))
+            .data,
+        '주문내역에서 보기',
+      );
+      await t.tap(find.text('[목] 반품·교환 정책 > 신청하기'));
+      await t.pumpAndSettle();
+      expect(find.byType(OrderListScreen), findsOneWidget);
+      expect(repo.sentKeys, hasLength(1));
+    });
+
+    testWidgets('주문을 골라 물었으면 주문 안내 카드는 그 주문 상세로', (t) async {
+      final repo = mock();
+      await open(t, repo, general: false);
+      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
+      await t.pumpAndSettle();
+      await ask(t, '이거 반품돼요?');
+      await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widget<Text>(find.byKey(const ValueKey('chat-evidence-go-orders')))
+            .data,
+        '주문 상세에서 보기',
+      );
+      await t.ensureVisible(find.text('[목] 반품·교환 정책 > 신청하기'));
+      await t.tap(find.text('[목] 반품·교환 정책 > 신청하기'));
+      await t.pumpAndSettle();
+      final detail = t.widget<OrderDetailScreen>(
+        find.byType(OrderDetailScreen),
+      );
+      expect(detail.orderId, 'order-seed-4');
+    });
+
+    test('appScreen → 앱 경로(모르는 값은 null)', () {
+      expect(
+        ChatAppScreen.fromWire('WITHDRAWAL')?.location(),
+        '/me/withdrawal',
+      );
+      expect(
+        ChatAppScreen.fromWire('NOTIFICATION_SETTINGS')?.location(),
+        '/notifications/settings',
+      );
+      expect(ChatAppScreen.orders.location(), '/orders');
+      expect(ChatAppScreen.orders.location(orderId: 'o 1'), '/orders/o%201');
+      expect(ChatAppScreen.claims.location(orderId: 'o-1'), '/claims');
+      expect(ChatAppScreen.fromWire('SOMETHING_NEW'), isNull);
+      expect(ChatAppScreen.fromWire(null), isNull);
+    });
 
     testWidgets('FAQ 안내 카드를 누르면 그 FAQ 상세(faqId, BR-117)', (t) async {
       final repo = mock();

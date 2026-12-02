@@ -39,6 +39,7 @@ class ChatEvidence {
     this.heading,
     this.isFaq = false,
     this.faqId,
+    this.appScreen,
   });
 
   /// 문서 위치(`sectionPath`, 예 "포인트 > 적립").
@@ -53,6 +54,53 @@ class ChatEvidence {
 
   /// (hybrid-query 0.18.0 BR-117) `GET /rag-faqs/{faqId}` 와 같은 ID — 있으면 그 FAQ 상세로 바로, 없으면 질문으로 찾기.
   final String? faqId;
+
+  /// (0.19.0 BR-118) 이 안내와 같은 내용의 앱 화면 — 있으면 누르면 그 화면으로, 없으면 카드 안에서 펴기.
+  final ChatAppScreen? appScreen;
+}
+
+/// 안내 카드가 잇는 앱 화면(계약 `Hit.appScreen`, 사용자 결정 2026-12-02 "(나) 기능 화면 연결"). 경로는 앱이 정한다.
+enum ChatAppScreen {
+  myInfo,
+  withdrawal,
+  wishlist,
+  terms,
+  support,
+  addresses,
+  orders,
+  claims,
+  notificationSettings,
+  reviews;
+
+  /// 모르는 값은 null(카드 안 펴기로 — 엉뚱한 화면으로 보내지 않는다).
+  static ChatAppScreen? fromWire(String? wire) => switch (wire) {
+    'MY_INFO' => myInfo,
+    'WITHDRAWAL' => withdrawal,
+    'WISHLIST' => wishlist,
+    'TERMS' => terms,
+    'SUPPORT' => support,
+    'ADDRESSES' => addresses,
+    'ORDERS' => orders,
+    'CLAIMS' => claims,
+    'NOTIFICATION_SETTINGS' => notificationSettings,
+    'REVIEWS' => reviews,
+    _ => null,
+  };
+
+  /// 앱 경로. 주문(ORDERS)은 고른 주문([orderId])이 있으면 그 주문 상세.
+  String location({String? orderId}) => switch (this) {
+    myInfo => '/me/info',
+    withdrawal => '/me/withdrawal',
+    wishlist => '/me/wishlist',
+    terms => '/me/terms',
+    support => '/support',
+    addresses => '/addresses',
+    orders when orderId != null => '/orders/${Uri.encodeComponent(orderId)}',
+    orders => '/orders',
+    claims => '/claims',
+    notificationSettings => '/notifications/settings',
+    reviews => '/reviews',
+  };
 }
 
 /// 주문 질문의 결과 상태(계약 `orders.status`).

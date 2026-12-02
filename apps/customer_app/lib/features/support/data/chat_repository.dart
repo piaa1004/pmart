@@ -94,6 +94,7 @@ ChatAnswer chatAnswerFromContract(api.RagSearchResult r) {
               h.documentType == api.HitDocumentTypeEnum.FAQ ||
               (h.faqId?.isNotEmpty ?? false),
           faqId: (h.faqId?.isNotEmpty ?? false) ? h.faqId : null,
+          appScreen: ChatAppScreen.fromWire(h.appScreen?.value),
         ),
     ],
     ordersStatus: switch (orders) {
