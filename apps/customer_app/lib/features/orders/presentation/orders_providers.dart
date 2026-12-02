@@ -91,6 +91,11 @@ enum OrderDetailAction { returnExchange, inquiry, track }
 /// 반품·교환 가능 여부(기한 7일/24h)는 앱이 계산하지 않는다 — 문의로 받고 고객센터가 판정한다(claim 0.2.0).
 List<OrderDetailAction> orderDetailActions(OrderDetail o) => switch (o.status) {
   OrderStatus.cancelled => const [],
+  // 오배송 다시 보내기 중(주문은 COMPLETED 그대로) — 배달 현황을 볼 수 있게(사용자 2026-12-02)
+  OrderStatus.completed when o.hasOpenShipment => const [
+    OrderDetailAction.inquiry,
+    OrderDetailAction.track,
+  ],
   OrderStatus.completed => const [
     OrderDetailAction.returnExchange,
     OrderDetailAction.inquiry,

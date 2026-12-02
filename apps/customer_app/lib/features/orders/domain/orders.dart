@@ -244,6 +244,16 @@ class ShipmentView {
   /// (orderLineId, 수량)
   final List<({String orderLineId, int qty})> lines;
   final DateTime? eta;
+
+  /// 오배송 재발송 출고 — 계약(order 0.15.0 Shipment): "lines 는 첫 출고만 주문 줄 전체, 재발송 출고는 비어 있다".
+  bool get isReshipment => lines.isEmpty;
+
+  /// 아직 끝나지 않은 배송(배송 현황을 볼 수 있다).
+  bool get isOpen =>
+      deliveryId != null &&
+      state != ShipmentState.delivered &&
+      state != ShipmentState.cancelled &&
+      state != ShipmentState.failed;
 }
 
 /// 원천별 기준시각. STALE·UNAVAILABLE 이면 화면에 "늦을 수 있음"을 붙인다.
@@ -324,7 +334,14 @@ class OrderDetail {
   final List<({String claimId, String type, String state})> claims;
   final List<SourceStamp> sources;
 
-  bool get isSplit => shipments.length > 1;
+  /// 무게로 나눈 배송 — 오배송 재발송 출고는 세지 않는다(사용자 2026-12-02 "다시 배송하는데 두 번 나눠 배달해요가 뜬다").
+  bool get isSplit => shipments.where((s) => !s.isReshipment).length > 1;
+
+  /// 나눈 배송 수(재발송 제외).
+  int get splitCount => shipments.where((s) => !s.isReshipment).length;
+
+  /// 주문은 끝났어도(COMPLETED — 재발송 중에도 서버는 주문 상태를 되돌리지 않는다) 아직 오는 배송이 있다.
+  bool get hasOpenShipment => shipments.any((s) => s.isOpen);
 
   List<SourceStamp> get staleSources => [
     for (final s in sources)

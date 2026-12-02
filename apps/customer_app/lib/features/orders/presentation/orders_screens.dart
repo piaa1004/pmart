@@ -1589,7 +1589,7 @@ class _OrderBody extends ConsumerWidget {
           if (o.isSplit)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(l10n.splitShipment(o.shipments.length)),
+              child: Text(l10n.splitShipment(o.splitCount)),
             ),
           // 배송 완료된 배송 칸은 그리지 않는다(사용자 2026-11-21 — 위 단계 제목이 이미 "배달이 완료됐어요"를 말한다).
           // 단, 방금 "받았어요"를 눌러 결과(완료·접수·확인 중)를 보이는 배송은 남긴다 — 결과·다시 확인을 숨기지 않는다.
@@ -2982,6 +2982,13 @@ class _TrackingScreenState extends ConsumerState<TrackingScreen>
     };
     // 이미 배달이 끝난 주문을 열면 배송현황을 보이지 않는다(레퍼런스 10-4) — "주문내역에서 확인해주세요" 안내.
     // 보고 있던 배송이 끝나는 순간은 그대로 "배달 완료" 단계를 보인다.
+    // 단 이 배송이 아직 오는 중이면(오배송 다시 보내기 — 주문은 COMPLETED 그대로) 그대로 보인다(사용자 2026-12-02).
+    final thisOpen =
+        order?.value?.shipments.any(
+          (s) => s.deliveryId == widget.deliveryId && s.isOpen,
+        ) ??
+        false;
+    if (thisOpen) _sawInProgress = true;
     switch (order?.value?.status) {
       case OrderStatus.completed when !_sawInProgress:
         return TrackClosedNotice(orderId: widget.orderId!);
@@ -3321,6 +3328,8 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
     final value = ref.watch(orderDetailProvider(orderId));
     final o = value.value;
     // 이미 배달이 끝난 주문을 열면 배송현황을 보이지 않는다(레퍼런스 10-4 "배송완료 이후 알림 클릭해도 배송현황 볼 수 없음").
+    // 다시 보내는 배송(재발송)이 아직 오는 중이면 끝난 주문이어도 그 배송을 보인다(사용자 2026-12-02).
+    if (o?.hasOpenShipment ?? false) _sawInProgress = true;
     switch (o?.status) {
       case OrderStatus.completed when !_sawInProgress:
         return TrackClosedNotice(orderId: orderId);

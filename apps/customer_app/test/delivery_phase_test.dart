@@ -10,6 +10,8 @@ import 'package:pmart_ui/pmart_ui.dart' show initPmartFormatting;
 import 'package:customer_app/features/orders/data/mock_orders_repository.dart';
 import 'package:customer_app/features/orders/domain/orders.dart';
 import 'package:customer_app/features/orders/presentation/orders_providers.dart';
+import 'package:customer_app/features/orders/presentation/orders_screens.dart'
+    show TrackingScreen;
 import 'package:customer_app/features/support/domain/inquiry.dart';
 import 'package:customer_app/features/support/presentation/inquiry_screens.dart';
 import 'package:customer_app/l10n/gen/app_localizations_ko.dart';
@@ -124,6 +126,72 @@ void main() {
     await t.pumpAndSettle();
     await go(t, '/orders/order-seed-4');
     expect(t.widget<Text>(key('order-headline')).data, endsWith('예약'));
+  });
+
+  testWidgets(
+    '오배송 다시 보내기 중(주문 COMPLETED + 재발송 출고 lines 비어 있음): "나눠 배달" 문구 없이 [배달 현황] → 재발송 배송(사용자 2026-12-02)',
+    (t) async {
+      final orders = MockOrdersRepository(latency: Duration.zero);
+      final base = orders.orderJson('order-seed-2')!;
+      orders.overrides['order-seed-2'] = {
+        ...base,
+        'shipments': [
+          ...(base['shipments']! as List<Object?>),
+          {
+            'shipmentId': 'sh-3-r1',
+            'deliveryId': 'dlv-reship',
+            'lines': <Object?>[],
+            'state': 'IN_DELIVERY',
+          },
+        ],
+      };
+      await login(t, orders);
+      await go(t, '/orders/order-seed-2');
+      expect(find.textContaining('나눠 배달해요'), findsNothing);
+      await t.ensureVisible(key('order-track'));
+      await t.tap(key('order-track'));
+      await t.pumpAndSettle();
+      expect(key('track-closed'), findsNothing);
+      expect(
+        t.widget<TrackingScreen>(find.byType(TrackingScreen)).deliveryId,
+        'dlv-reship',
+      );
+    },
+  );
+
+  test('재발송 출고는 나눠 배달로 세지 않고, 끝난 배송만 남으면 배달 현황 버튼이 없다', () {
+    ShipmentView ship(String id, ShipmentState s, {bool lines = true}) =>
+        ShipmentView(
+          shipmentId: id,
+          deliveryId: 'd-$id',
+          state: s,
+          lines: lines ? const [(orderLineId: 'ol', qty: 1)] : const [],
+        );
+    OrderDetail order(List<ShipmentView> s) => OrderDetail(
+      orderId: 'o',
+      version: 1,
+      status: OrderStatus.completed,
+      lines: const [],
+      shipments: s,
+      sources: const [],
+    );
+    final reshipping = order([
+      ship('1', ShipmentState.delivered),
+      ship('r', ShipmentState.inDelivery, lines: false),
+    ]);
+    expect(reshipping.isSplit, isFalse);
+    expect(orderDetailActions(reshipping), contains(OrderDetailAction.track));
+    final done = order([
+      ship('1', ShipmentState.delivered),
+      ship('r', ShipmentState.delivered, lines: false),
+    ]);
+    expect(orderDetailActions(done), isNot(contains(OrderDetailAction.track)));
+    final split = order([
+      ship('1', ShipmentState.delivered),
+      ship('2', ShipmentState.delivered),
+    ]);
+    expect(split.isSplit, isTrue);
+    expect(split.splitCount, 2);
   });
 
   testWidgets('이미 배달이 끝난 주문의 배송현황 → "주문내역에서 확인해주세요", [확인]은 주문 상세로', (t) async {
