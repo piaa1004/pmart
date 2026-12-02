@@ -32,6 +32,9 @@ PC1 프론트 답(clients `f8b244c7`, 코드로 확인): **로컬 Native 전용 
 - **앱 키 파일**(각자 파일, Git 밖 — 값은 문서·대화에 남기지 않는다): 고객앱 `pmart-clients\apps\customer_app\.secrets\customer.env`(토스·카카오·네이버 등 소셜 로그인 키), **라이더앱 `pmart-clients\.secrets\rider.env`**(저장소 루트의 `.secrets` — pmart-clients `docs/operations/pc5-rider-handover.md` 의 빌드 명령 `--dart-define-from-file=../../.secrets/rider.env`. 2026-12-01 사용자 "라이더앱은 키 파일 있어야 해" — 앞서 적은 "라이더 키 파일 없음"은 틀렸다). MFC 앱은 키 파일 없이. `8-app.sh` 는 `<앱 폴더>/.secrets/<앱>.env` → `pmart-clients/.secrets/<앱>.env` 순서로 찾아 있으면 붙인다.
 - **그 밖의 Git 밖 파일**(pmart-clients `docs/operations/pc-split.md`): 푸시 설정 `apps/customer_app/android/app/google-services.json`·`apps/rider_app/android/app/google-services.json`, 카카오 로그인 키 해시가 등록된 `~/.android/debug.keystore`(다른 keystore 로 빌드하면 카카오 로그인이 키 해시 불일치로 막힐 수 있다) — PC1 프론트에서 받는다.
 - **API 생성 코드**(`pmart-clients\packages\pmart_api\gen`)는 Git 에 없어 PC 마다 만든다. `8-app.sh` 가 빌드 전에 `dart tools/gen_api.dart --check --app=<앱>`(1~2초)으로 보고, 없거나 계약과 다르면 전부 다시 만든다(**처음 약 6분**). 자세히 pmart-clients `docs/operations/update-old-pc.md`. PC 6 에는 아직 없다.
+  - 손으로 할 때(PC1 프론트 알림 2026-12-02 — pmart-clients 맨 위 폴더에서): `dart tools/gen_api.dart --check --app=customer`(rider·mfc). "다르다"가 나오면 **찍힌 명령**(예 `dart tools/gen_api.dart --only=hybrid-query`, 몇 분)으로 다시 만들고 `--check` 를 한 번 더. **맨 앞 `dart` 를 빼면** 셸이 파일을 스크립트로 읽어 syntax error.
+  - 계약은 형제 폴더 `../pmart-backend/contracts/openapi`(백엔드 clone 의 지금 판)를 읽는다 → 백엔드를 먼저 pull. 다른 계약으로 만들 때 `PMART_CONTRACTS_DIR=<폴더> PMART_CONTRACTS_SHA=<sha>`.
+  - 2026-12-02 기준(백엔드 438b628d6, hybrid-query 0.17.2 — 설명만 바뀜) customer 는 hybrid-query 가 "다르다"로 나온다(프론트 확인).
 
 ## 2. 폰 준비 (한 번)
 1. 설정 → 휴대전화 정보 → 빌드 번호 7번 눌러 **개발자 옵션** 켜기.

@@ -67,7 +67,8 @@ docker compose -f compose.web.yml rm -sf web     # 웹만 끄기
 cd /d/development/pmart-project/pmart-clients
 npm ci                                   # 처음 한 번 — web/* 전체 의존성
 npm --prefix tools/web-tools ci          # 처음 한 번 — API 타입 생성 도구
-npm run gen:api -w web/backoffice        # API 타입 생성(Git 밖 — 처음, 그리고 백엔드 계약이 바뀔 때). 5개 앱 것을 한 번에 만든다
+npm run gen:api -w web/backoffice        # API 타입 생성(Git 밖 — 빌드·실행 전에 꼭. 처음, 그리고 백엔드 계약이 바뀔 때). 앱마다 -w web/<앱>
+npm run gen:api -w web/rider-backoffice  # rider 는 이것도 — 만든 타입을 자기 폴더로 복사하는 단계가 더 있다(copy-generated)
 PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/backoffice
 ```
 | 앱 | `-w` | 주소 |
@@ -80,7 +81,8 @@ PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/backoffice
 
 - 먼저 로컬 묶음을 켠다(예 `launcher/2-up.sh backoffice` 또는 `docker compose -f compose.backoffice.yml up -d --remove-orphans`). 화면별 묶음은 §4 표.
 - `PMART_GATEWAY` 를 빼면 `http://localhost:8080`(로컬 게이트웨이는 18080 이라 안 붙는다).
-- `gen:api` 는 계약을 `../pmart-backend/contracts/openapi`(백엔드 clone 의 지금 판)에서 읽고 pmart-clients 의 `contracts.lock` 을 고친다 — 커밋하지 않고 `git restore contracts.lock` 으로 되돌린다(pmart-clients 규칙). 이미지 빌드는 백엔드 **고정 커밋**의 계약을 쓴다(§1).
+- 생성 코드는 Git 에 없어 **빌드 전에 직접 만든다**(PC1 프론트 알림 2026-12-02): 5개 앱 각각 `npm run gen:api -w web/<앱>`(backoffice·hr-backoffice·mfc-backoffice·rider-backoffice·cdc-backoffice), 저장소 맨 위 폴더에서. 다른 계약 폴더로 만들 때 `PMART_CONTRACTS_DIR=<폴더> PMART_CONTRACTS_SHA=<sha>`(웹 이미지 빌드가 이 방법 — §1).
+- `gen:api` 는 계약을 `../pmart-backend/contracts/openapi`(백엔드 clone 의 지금 판 — 먼저 pull)에서 읽고 pmart-clients 의 `contracts.lock` 을 고친다 — 커밋하지 않고 `git restore contracts.lock` 으로 되돌린다(pmart-clients 규칙). 이미지 빌드는 백엔드 **고정 커밋**의 계약을 쓴다(§1).
 - **웹 컨테이너(`launcher/7-web.sh up`)와 같은 포트라 둘 중 하나만** 켠다 — 개발 서버를 쓰려면 `./7-web.sh down` 먼저.
 - 개발 서버는 `/api` 를 그대로 넘긴다(Origin 을 빼지 않는다) — 게이트웨이 local CORS 가 5173·5174 만 허락해 mfc·rider·cdc 의 쓰기 요청이 막힐 수 있다(확인 전). 컨테이너는 nginx 가 Origin 을 뺀다.
 - **프론트 확인(2026-12-02, PC1 프론트 — clients `f8b244c7` 코드로)**: 로컬 Native 전용 설정·모드는 **없고 만들 계획도 없다**. `dev:local` = `vite --mode gateway`(5173~5177 strictPort), `/api` → `PMART_GATEWAY`(기본 8080 — vite.config.ts 에 "PC 6 Native 는 18080" 주석). 그 밖엔 `--mode lan`(LAN 게이트웨이 직접)뿐. Vite 프록시가 changeOrigin 을 켜지 않아 Origin(`http://localhost:5175` 등)이 그대로 게이트웨이로 간다 — 위 CORS 걱정과 같다(양쪽 다 미시험). 모바일 앱 설정은 `launcher/app-connect.md`.
