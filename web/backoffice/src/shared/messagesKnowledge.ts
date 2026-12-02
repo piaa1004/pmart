@@ -140,6 +140,8 @@ export const knowledgeMessages = {
     askPlaceholder: '예: 배송 출발한 주문도 취소할 수 있나요?',
     ask: '묻기',
     continuing: '이 칸에서 이어 묻는 중',
+    asking: '답을 만들고 있어요 — 1분 넘게 걸릴 수 있어요',
+    unknownBody: '아직 확인 중이에요. 같은 질문으로 다시 확인해요',
     /** 본인 확인 표 줄 첫 칸에서 문의 종류를 찾는 낱말 */
     rowWords: {
       ORDER: ['주문'],

@@ -4,23 +4,21 @@
 // - 보내는 것: 문의 종류·회원 조회 결과(화면 값)·주문 상태 이름뿐. 고객 ID·주문 번호·전화번호·주소는 보내지 않는다.
 // - 403 = 칸을 숨긴다. 503·그 밖 실패 = "지금 안내를 불러오지 못했어요"만 — 접수는 막지 않는다.
 // - 본인 확인 표: 서버는 절 전체를 준다 — 지금 문의 종류의 줄과 회원 조회 결과에 맞는 열을 화면이 강조한다.
-// - 아래 자유 질문 = 기존 POST /assistant/policy-questions(채팅 sessionId 로 이어 묻기, context screen "cs-intake").
+// - 아래 자유 질문 = 새 RAG POST /rag-searches(업무 도우미와 같은 요청·답 카드, 2026-12-02 — 옛 /assistant/policy-questions 는 꺼짐).
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
-import { ProblemFailure, request, type IdempotencyKey } from '@pmart/web-core';
-import { useCommand } from '@pmart/web-ui';
+import { ProblemFailure, request } from '@pmart/web-core';
+// 질문은 조회라 "반영됐어요" 알림이 뜨는 shared/Feedback 대신 공용 표시를 쓴다(업무 도우미·문서 질문과 같음)
+import { CommandFeedback, useCommand } from '@pmart/web-ui';
 import type { components } from '../../api/generated/hybrid-query';
-import { SOURCE_SYSTEM } from '../../api/command';
+import { commandParams, SOURCE_SYSTEM } from '../../api/command';
 import { useApi } from '../../app/ApiContext';
 import { useSession } from '../../app/SessionContext';
-import { CommandFeedback } from '../../shared/Feedback';
 import { Markdown } from '../../shared/Markdown';
 import { messages } from '../../shared/messages';
 import { Icon, ICON } from '../inquiries/HelpdeskParts';
-import { useAssistant } from '../assistant/AssistantContext';
-import { AnswerView } from '../assistant/AnswerView';
-import type { AssistantAnswer } from '../assistant/model';
+import { RagAnswer } from '../ragSearch/RagSearchPage';
 
 const m = messages.consultGuide;
 type Guide = components['schemas']['ConsultGuide'];
@@ -164,53 +162,63 @@ function PolicyItem({ c }: { readonly c: Citation }) {
   );
 }
 
-/** 칸 아래 자유 질문 — 같은 칸에서 이어 묻는다(sessionId). 처리 중(PROCESSING)이면 같은 키·같은 질문으로 다시 확인 */
+const MAX_PREVIOUS = 3; // 계약 RagSearchRequest.previousQuestions maxItems
+
+/**
+ * 칸 아래 자유 질문 — 새 RAG `POST /rag-searches`(hybrid-query, 직원 토큰 = 운영자 범위). 업무 도우미와 같은 요청·같은 답 카드(RagAnswer —
+ * 답·근거 접기, 주문번호를 넣으면 주문·취소·반품 진행 카드). 같은 칸에서 이어 물으면 서버 sessionId + 앞 질문(최대 3).
+ * 옛 ai-assistant `/assistant/policy-questions` 는 꺼졌다(PC1 백엔드 2026-12-02, 사용자 "위대로 진행해줘").
+ * 답 생성은 1분 넘게 걸릴 수 있어 기다림 표시. 결과 불명(타임아웃·503)은 실패로 단정하지 않고 같은 키로 다시 확인한다.
+ */
 function ConsultQuestion() {
-  const { port } = useAssistant();
+  const api = useApi();
   const [text, setText] = useState('');
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [last, setLast] = useState<{ question: string; key: IdempotencyKey } | null>(null);
-  const ask = useCommand(async (v: { question: string; key?: IdempotencyKey }, key) => {
-    const k = v.key ?? key;
-    setLast({ question: v.question, key: k });
-    const a: AssistantAnswer = await port.ask(v.question, k, sessionId, { screen: 'cs-intake' });
-    if (a.sessionId) setSessionId(a.sessionId);
-    return a;
+  const [asked, setAsked] = useState<readonly string[]>([]);
+  const [sent, setSent] = useState('');
+  const ask = useCommand(async ({ q, sid, previous }: { q: string; sid: string | null; previous: readonly string[] }, key) => {
+    const body = { question: q, ...(sid ? { sessionId: sid } : {}), ...(previous.length > 0 ? { previousQuestions: [...previous] } : {}) };
+    const result = await request('POST', api.hybridQuery.POST('/rag-searches', { ...commandParams(key), body }));
+    if (result.sessionId) setSessionId(result.sessionId);
+    setAsked((a) => [...a, q]);
+    return result;
   });
-  if (!port.connected) return null;
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = () => {
     const question = text.trim();
     if (!question || ask.busy) return;
-    if (ask.phase.kind === 'rejected') ask.reset();
-    void ask.run({ question });
+    ask.reset();
+    setSent(question);
+    void ask.run({ q: question, sid: sessionId, previous: asked.slice(-MAX_PREVIOUS) });
   };
+  // 이 칸은 접수 양식(<form>) 안에 있다 — 안에 또 <form> 을 두면 "묻기"가 브라우저 양식 보내기가 되어 페이지가 새로 고쳐지고
+  // 로그인이 풀렸다(2026-12-02 실제 브라우저 확인). 양식 없이 단추로만 보낸다.
   return (
-    <form className="space-y-2 border-t border-base-200 pt-3" onSubmit={submit} aria-label={m.askTitle}>
+    <div className="space-y-2 border-t border-base-200 pt-3" role="group" aria-label={m.askTitle}>
       <label className="block text-xs font-medium text-base-content/60">
         {m.askTitle}
-        <textarea className="textarea textarea-sm mt-1 w-full text-sm text-base-content" rows={2} maxLength={500} placeholder={m.askPlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea className="textarea textarea-sm mt-1 w-full text-sm text-base-content" rows={2} maxLength={500} placeholder={m.askPlaceholder} value={text} disabled={ask.busy} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="flex items-center justify-between gap-2">
         {sessionId ? <span className="text-xs text-base-content/50">{m.continuing}</span> : <span />}
-        <button type="submit" className="btn btn-sm" disabled={!text.trim() || ask.busy}>
+        <button type="button" className="btn btn-sm" disabled={!text.trim() || ask.busy} onClick={submit}>
           {m.ask}
         </button>
       </div>
-      <CommandFeedback command={ask}>
-        {(a) => (
-          <div data-testid="consult-answer">
-            <AnswerView
-              answer={a}
-              {...(last ? { question: last.question } : {})}
-              linkToDetail
-              onRecheck={() => {
-                if (last) void ask.run({ question: last.question, key: last.key });
-              }}
-            />
-          </div>
-        )}
-      </CommandFeedback>
-    </form>
+      {ask.phase.kind === 'running' ? (
+        <p role="status" className="flex items-center gap-2 text-xs text-base-content/70" data-testid="consult-asking">
+          <span className="loading loading-dots loading-xs" />
+          {m.asking}
+        </p>
+      ) : (
+        <CommandFeedback command={ask} unknown={{ body: m.unknownBody }}>
+          {(result) => (
+            <div className="space-y-2 text-sm" data-testid="consult-answer">
+              <p className="whitespace-pre-wrap text-xs font-semibold text-base-content/70">{`Q. ${sent}`}</p>
+              <RagAnswer result={result} />
+            </div>
+          )}
+        </CommandFeedback>
+      )}
+    </div>
   );
 }

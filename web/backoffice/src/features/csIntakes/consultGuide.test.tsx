@@ -63,13 +63,30 @@ describe('상담 도우미 칸', () => {
     await waitFor(() => expect(screen.queryByTestId('consult-guide')).not.toBeInTheDocument());
   });
 
-  it('칸 아래 자유 질문 — 답을 보이고 같은 칸에서 이어 묻는다', async () => {
+  it('칸 아래 자유 질문 — 새 RAG(POST /rag-searches)로 묻고 업무 도우미와 같은 답 카드, 같은 칸에서 이어 묻는다(2026-12-02 옛 ai-assistant 꺼짐)', async () => {
     const user = userEvent.setup();
-    renderAt('/cs-intakes/new', as.cs);
+    const view = renderAt('/cs-intakes/new', as.cs);
     const panel = await screen.findByTestId('consult-guide');
-    await user.type(within(panel).getByRole('textbox', { name: '도우미에게 묻기' }), '배송 출발한 주문도 취소할 수 있나요?');
+    const box = within(panel).getByRole('textbox', { name: '도우미에게 묻기' });
+    await user.type(box, '배송 출발한 주문도 취소할 수 있나요?');
     await user.click(within(panel).getByRole('button', { name: '묻기' }));
-    expect(await within(panel).findByTestId('consult-answer')).toBeInTheDocument();
+    const answer = await within(panel).findByTestId('consult-answer');
+    expect(within(answer).getByTestId('rag-answer')).toHaveTextContent('참고용 — 근거를 확인하세요');
+    expect(within(answer).getByTestId('rag-evidence-section')).not.toHaveAttribute('open'); // 근거는 접힘
+    expect(within(panel).getByText('이 칸에서 이어 묻는 중')).toBeInTheDocument();
+
+    // 이어 묻기: 서버 sessionId + 앞 질문, 주문번호면 주문 카드
+    await user.clear(box);
+    await user.type(box, '12345678 주문 어디쯤이에요?');
+    await user.click(within(panel).getByRole('button', { name: '묻기' }));
+    expect(await within(panel).findByTestId('rag-order')).toHaveTextContent('주문번호 12345678');
+
+    const sent = view.mutations('/rag-searches');
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(await sent[0]!.json()).toEqual({ question: '배송 출발한 주문도 취소할 수 있나요?' });
+    expect(await sent[1]!.json()).toEqual({ question: '12345678 주문 어디쯤이에요?', sessionId: 'mock-chat-1', previousQuestions: ['배송 출발한 주문도 취소할 수 있나요?'] });
+    expect(view.sent.some((r) => new URL(r.url).pathname.includes('/assistant/'))).toBe(false);
   });
 });
 

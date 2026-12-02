@@ -8,6 +8,8 @@ import 'package:customer_app/features/cart/data/mock_cart_repository.dart';
 import 'package:customer_app/features/cart/domain/cart.dart';
 import 'package:customer_app/features/cart/presentation/cart_controller.dart';
 import 'package:customer_app/features/catalog/presentation/home_screen.dart';
+import 'package:customer_app/features/catalog/presentation/product_detail_screen.dart'
+    show addableQuantity;
 import 'package:customer_app/features/checkout/data/mock_checkout_repository.dart';
 
 import 'package:customer_app/features/checkout/presentation/delivery_select_screen.dart'
@@ -430,7 +432,8 @@ void main() {
     // 묶음 옵션은 이 옵션으로 담을 수 있는 수로(사용자 2026-12-02 — "최대 10개"인데 묶음은 5개에서 막혔다)
     expect(find.text('최대 5개 구매 가능(1회당 · 낱개 10개 기준)'), findsOneWidget);
     expect(find.byKey(const ValueKey('buy-sheet-limit-reached')), findsNothing);
-    // 2개 묶음 4개(낱개 8) + 낱개 2 = 10 → 더는 못 더한다(묶음은 2 를 넘는다).
+    // 장바구니에 이미 낱개 2(E-00000001 2개) — 장바구니 합으로 본다(사용자 2026-12-02 곤드레나물밥: 담긴 1 + 고른 2 가
+    // 한도를 넘어 서버가 통째로 거절했다). 2개 묶음 4개(낱개 8) + 장바구니 2 = 10 → 더는 못 더한다.
     for (var i = 0; i < 4; i++) {
       await t.tap(find.byKey(const ValueKey('add-inc-B-00000011')));
       await t.pump();
@@ -439,7 +442,11 @@ void main() {
       await t.tap(find.byKey(const ValueKey('add-inc-E-00000001')));
       await t.pump();
     }
-    expect(find.text('6개 담기'), findsOneWidget);
+    expect(find.text('4개 담기'), findsOneWidget);
+    expect(
+      t.widget<InkWell>(find.byKey(const ValueKey('add-inc-E-00000001'))).onTap,
+      isNull,
+    );
     final inc = t.widget<InkWell>(
       find.byKey(const ValueKey('add-inc-B-00000011')),
     );
@@ -450,6 +457,28 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('한 번에 담을 수 있는 최대 수량이에요'), findsOneWidget);
+  });
+
+  test('담을 수량: 장바구니 + 고른 수량이 1회 최대를 넘으면 넘지 않는 만큼만(곤드레나물밥 4개입·한도 10)', () {
+    // 장바구니 1팩(낱개 4) + 2팩 더 → 12 > 10 → 1팩만 더해 2팩(사용자 2026-12-02 "2개로 반영되게")
+    expect(
+      addableQuantity(wanted: 2, limitUnits: 10, cartUnits: 4, unitsPerSku: 4),
+      1,
+    );
+    expect(
+      addableQuantity(wanted: 1, limitUnits: 10, cartUnits: 4, unitsPerSku: 4),
+      1,
+    );
+    expect(
+      addableQuantity(wanted: 1, limitUnits: 10, cartUnits: 8, unitsPerSku: 4),
+      0,
+      reason: '이미 2팩이면 더 못 담는다',
+    );
+    expect(
+      addableQuantity(wanted: 5, limitUnits: null, cartUnits: 99),
+      5,
+      reason: '한도 미설정이면 앱이 막지 않는다(서버가 판정)',
+    );
   });
 
   group('장바구니 구성 보강(레퍼런스 반영 A)', () {

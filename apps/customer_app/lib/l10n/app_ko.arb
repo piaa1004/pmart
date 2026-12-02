@@ -76,6 +76,7 @@
   "buySheetMaxPack": "최대 {count}개 구매 가능(1회당 · 낱개 {units}개 기준)",
   "@buySheetMaxPack": { "placeholders": { "count": { "type": "int" }, "units": { "type": "int" } } },
   "buySheetLimitReached": "한 번에 담을 수 있는 최대 수량이에요",
+  "buySheetCapped": "최대 수량까지만 장바구니에 담았어요",
   "buySheetAdd": "{count}개 담기",
   "@buySheetAdd": { "placeholders": { "count": { "type": "int" } } },
   "productLowStockToast": "품절까지 {count}개 남았어요.",

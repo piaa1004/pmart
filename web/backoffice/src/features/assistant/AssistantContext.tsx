@@ -1,14 +1,12 @@
-// 업무 도우미 포트 + 지금 계정(subject).
-// 계정이 바뀌거나 로그아웃하면(세션 subject 변경) TanStack Query 의 ['assistant'] 캐시(답변·내 질문 목록)를 지운다.
-// 질문 목록은 서버(GET /assistant/question-history)가 정본이다 — 화면 메모리에 따로 두지 않는다.
+// 업무 도우미의 지금 계정(subject).
+// 계정이 바뀌거나 로그아웃하면(세션 subject 변경) TanStack Query 의 ['assistant'] 캐시(내 채팅 목록·채팅)를 지운다.
+// 2026-12-02: 옛 ai-assistant 포트(port·httpAssistant·draftMock)는 뺐다 — 마지막 사용처(상담 도우미 자유 질문)도 새 RAG 로 옮김.
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import { useSession } from '../../app/SessionContext';
-import type { AssistantPort } from './port';
 
 interface AssistantValue {
-  readonly port: AssistantPort;
   /** 지금 계정(subject). 화면·캐시 키에 넣어 이전 사용자 데이터와 섞이지 않게 한다. */
   readonly owner: string | null;
 }
@@ -17,7 +15,7 @@ const AssistantContext = createContext<AssistantValue | null>(null);
 
 export const assistantQueryKey = (owner: string | null, ...rest: readonly string[]) => ['assistant', owner ?? '-', ...rest];
 
-export function AssistantProvider({ port, children }: { readonly port: AssistantPort; readonly children: ReactNode }) {
+export function AssistantProvider({ children }: { readonly children: ReactNode }) {
   const { session } = useSession();
   const owner = session?.subject ?? null;
   const queryClient = useQueryClient();
@@ -31,7 +29,7 @@ export function AssistantProvider({ port, children }: { readonly port: Assistant
     queryClient.removeQueries({ queryKey: ['assistant'], predicate: (q) => q.queryKey[1] !== mine });
   }, [owner, queryClient]);
 
-  const value = useMemo(() => ({ port, owner }), [port, owner]);
+  const value = useMemo(() => ({ owner }), [owner]);
   return <AssistantContext value={value}>{children}</AssistantContext>;
 }
 

@@ -21,7 +21,7 @@ import { messages as m } from '../../shared/messages';
 import { RagAnswer, type RagResult } from '../ragSearch/RagSearchPage';
 import { askedQuestion, rememberQuestion } from './askedQuestions';
 import { assistantQueryKey, useAssistant } from './AssistantContext';
-import { BotAvatar } from './AnswerView';
+import { BotAvatar } from './BotAvatar';
 import { RagRecordView } from './RagRecordView';
 
 const MAX_QUESTION = 500; // 계약 rag-query RagSearchRequest.question maxLength

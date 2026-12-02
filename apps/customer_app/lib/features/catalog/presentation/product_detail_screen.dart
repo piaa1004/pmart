@@ -821,6 +821,20 @@ class ProductBuySheet extends ConsumerStatefulWidget {
 /// 레퍼런스 7-3(사용자 2026-11-25): 옵션마다 사진 58.6 · 이름(보통 13.7) · "N개 남음"(빨강) · 할인율+가격(굵게 14.5) ·
 /// 단위가격(11.8) · 오른쪽 수량 칸(98×35, 0 부터). 아래 [상품을 선택해 주세요](회색) → 고르면 [N개 담기].
 /// 옵션 사진·"최대 N개 구매 가능(1회당)"은 계약에 없어(BR-101) 상품 대표 사진을 쓰고 최대 줄은 뺀다.
+/// 장바구니에 더 담을 묶음 수 — 장바구니에 이미 담긴 낱개([cartUnits]) + 더할 낱개가 1회 최대([limitUnits], 서버 정책값)를
+/// 넘으면 넘지 않는 만큼만(0 이면 못 담음). 한도가 없으면 [wanted] 그대로.
+@visibleForTesting
+int addableQuantity({
+  required int wanted,
+  required int? limitUnits,
+  required int cartUnits,
+  int unitsPerSku = 1,
+}) {
+  if (limitUnits == null) return wanted;
+  final room = (limitUnits - cartUnits) ~/ (unitsPerSku < 1 ? 1 : unitsPerSku);
+  return room < 0 ? 0 : (room < wanted ? room : wanted);
+}
+
 class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
   final Map<String, int> _qty = {};
   bool _busy = false;
@@ -833,6 +847,14 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
       (_qty[o.sku] ?? 0) * (o.unitsPerSku ?? 1),
   ].fold(0, (a, b) => a + b);
 
+  /// 이 상품(모든 옵션)이 장바구니에 이미 담긴 낱개 수 — 1회 최대는 장바구니 합으로 서버가 본다(QUANTITY_LIMIT_EXCEEDED).
+  int _cartUnits(Cart? cart) => cart == null
+      ? 0
+      : [
+          for (final o in widget.product.options)
+            (cart.lineForSku(o.sku)?.quantity ?? 0) * (o.unitsPerSku ?? 1),
+        ].fold(0, (a, b) => a + b);
+
   Future<void> _submit() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -840,6 +862,8 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
     final controller = ref.read(cartControllerProvider.notifier);
     setState(() => _busy = true);
     String? problem;
+    var capped = false;
+    final limit = widget.product.purchaseLimitUnits;
     final soldOut = ref.read(cartSoldOutSkusProvider);
     for (final e
         in _qty.entries
@@ -848,9 +872,28 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
       // 이미 담긴 SKU 는 담긴 수량에 더한다(사용자 2026-11-29). 담기(AddItem)는 절대 수량이라 있는 줄은
       // SetQuantity(담긴 수량 + 고른 수량) — 앞 옵션이 반영된 최신 장바구니를 매번 다시 본다.
       final cart = ref.read(cartControllerProvider).value?.cart;
+      // 장바구니 + 고른 수량이 1회 최대를 넘으면 담을 수 있는 만큼만(사용자 2026-12-02 "2개로 반영되게" —
+      // 넘게 보내면 서버가 통째로 거절해 담긴 1개 그대로였다). 판정 숫자는 서버 정책값만.
+      final per =
+          widget.product.options
+              .where((o) => o.sku == e.key)
+              .firstOrNull
+              ?.unitsPerSku ??
+          1;
+      final qty = addableQuantity(
+        wanted: e.value,
+        limitUnits: cart == null ? null : limit,
+        cartUnits: _cartUnits(cart),
+        unitsPerSku: per,
+      );
+      if (qty < e.value) capped = true;
+      if (qty <= 0) {
+        if (mounted) setState(() => _qty.remove(e.key));
+        continue;
+      }
       final outcome = cart == null
           ? null
-          : await controller.submit(reorderChange(cart, e.key, e.value));
+          : await controller.submit(reorderChange(cart, e.key, qty));
       if (outcome is CartChangeApplied) {
         if (mounted) setState(() => _qty.remove(e.key));
         continue;
@@ -872,7 +915,7 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
       return;
     }
     nav.pop();
-    messenger.notice(l10n.cartAdded);
+    messenger.notice(capped ? l10n.buySheetCapped : l10n.cartAdded);
   }
 
   @override
@@ -884,8 +927,10 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
     final total = _total;
     final soldOut = ref.watch(cartSoldOutSkusProvider);
     final limit = p.purchaseLimitUnits;
+    // 장바구니에 이미 담긴 수량까지 더해 1회 최대와 비교한다(서버도 장바구니 합으로 본다).
+    final inCart = _cartUnits(cart?.cart);
     bool limitBlocks(SaleOption o) =>
-        limit != null && _units + (o.unitsPerSku ?? 1) > limit;
+        limit != null && inCart + _units + (o.unitsPerSku ?? 1) > limit;
     // 담을 수 있는 옵션인데 한도 때문에 + 가 막힌 게 하나라도 있으면
     final limitReached =
         total > 0 &&

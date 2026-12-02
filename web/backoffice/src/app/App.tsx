@@ -10,13 +10,9 @@ import { createBrowserRouter, createMemoryRouter, Link, Navigate, NavLink, Outle
 
 import { AssistantProvider } from '../features/assistant/AssistantContext';
 import { AssistantPage } from '../features/assistant/AssistantPage';
-import { createDraftAssistantMock } from '../features/assistant/draftMock';
-import { createHttpAssistant } from '../features/assistant/httpAssistant';
-import type { AssistantPort } from '../features/assistant/port';
 import { DashboardPage } from './DashboardPage';
 import { LoginCallbackPage, LoginPage } from '../features/session/LoginPage';
 import { SessionPage } from '../features/session/SessionPage';
-import type { Api } from '../api/client';
 import { env } from '../env';
 import { useMenuCollapsed } from '../shared/sideMenu';
 import { QuickJump } from './QuickJump';
@@ -26,7 +22,6 @@ import { ShortcutHelp } from './ShortcutHelp';
 import { ThemeToggle } from './ThemeToggle';
 import { Toasts } from './Toasts';
 import { messages as m } from '../shared/messages';
-import { useApi } from './ApiContext';
 import { covers, hereMenu, visibleGroups, type NavGroup } from './nav';
 import { RequireSession, SessionProvider, useSession } from './SessionContext';
 import { GroupIcon } from './groupIcons';
@@ -104,10 +99,6 @@ const KnowledgeDraftPage = lazy(() => import('../features/knowledge/KnowledgeEdi
 const ProductListPage = lazy(() => import('../features/products/ProductListPage').then((x) => ({ default: x.ProductListPage })));
 
 const RagSearchPage = lazy(() => import('../features/ragSearch/RagSearchPage').then((x) => ({ default: x.RagSearchPage })));
-
-/** 업무 도우미: 목 모드는 draftMock(계약 모양), 실서버 모드(local·lan)는 게이트웨이의 ai-assistant-service(2026-11-09 LAN 배포). */
-const defaultAssistantPort = (api: Api): AssistantPort =>
-  import.meta.env.VITE_PMART_ENV === 'mock' ? createDraftAssistantMock({ delayMs: 400 }) : createHttpAssistant(api);
 
 /**
  * 접고 펴는 메뉴 묶음 — 진한 메뉴의 작은 회색 묶음 제목, 선택된 메뉴는 민트 왼쪽 막대
@@ -479,26 +470,21 @@ export function App({
   memory = false,
   initialPath = '/',
   initialToken,
-  assistantPort,
 }: {
   readonly queryClient?: QueryClient;
   readonly memory?: boolean;
   readonly initialPath?: string;
   /** 테스트·목 모드에서 바로 세션을 시작한다. */
   readonly initialToken?: string;
-  /** 테스트에서 업무 도우미 목 시나리오를 주입한다. */
-  readonly assistantPort?: AssistantPort;
 }) {
   const router = memory ? createMemoryRouter(routes, { initialEntries: [initialPath] }) : createBrowserRouter(routes);
-  const api = useApi();
-  const [port] = useState(() => assistantPort ?? defaultAssistantPort(api));
   return (
     <QueryClientProvider client={queryClient}>
       {/* 처리한 뒤 알림·대시보드 숫자 바로 맞추기(2026-11-19) */}
       <AlertsAutoRefresh />
       <UiTextProvider problem={m.problem} reason={m.reason}>
         <SessionProvider {...(initialToken ? { initialToken } : {})}>
-          <AssistantProvider port={port}>
+          <AssistantProvider>
             <CenterScopeProvider>
               <RouterProvider router={router} />
             </CenterScopeProvider>
