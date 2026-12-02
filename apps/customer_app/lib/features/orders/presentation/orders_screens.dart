@@ -1275,9 +1275,11 @@ class _OrderBody extends ConsumerWidget {
     final byLine = {for (final l in o.lines) l.orderLineId: l};
 
     // 그릴 배송 칸(아래 목록과 같은 조건): 취소 주문 없음, 끝난 배송은 "받았어요" 결과를 보이는 중일 때만.
+    // 단 교환·재배송은 끝나도 남긴다 — 다시 보낸 이력(사용자 2026-12-02 "재배송한 거 이력 남아야지").
     bool shipmentShown(ShipmentView s) =>
         o.status != OrderStatus.cancelled &&
-        (s.state != ShipmentState.delivered ||
+        (s.isReshipment ||
+            s.state != ShipmentState.delivered ||
             (s.deliveryId != null &&
                 ref.watch(
                   receiptConfirmationProvider((
@@ -1649,7 +1651,11 @@ class _OrderBody extends ConsumerWidget {
                               style: theme.textTheme.titleMedium,
                             ),
                           ),
-                          if (s.deliveryId case final id?)
+                          // 끝난 교환·재배송은 이력으로만 남긴다 — 배송현황은 끝난 주문 안내라 [배송 조회]를 두지 않는다
+                          if (s.isReshipment &&
+                              s.state == ShipmentState.delivered)
+                            const SizedBox(height: 48)
+                          else if (s.deliveryId case final id?)
                             TextButton(
                               key: ValueKey('track-$id'),
                               onPressed: () => visit(
@@ -1664,7 +1670,9 @@ class _OrderBody extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: Text(
-                            l10n.reshipNote,
+                            s.state == ShipmentState.delivered
+                                ? l10n.reshipNoteDone
+                                : l10n.reshipNote,
                             key: const ValueKey('reship-note'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,

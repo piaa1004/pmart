@@ -1074,6 +1074,23 @@ void main() {
     await t.pumpAndSettle();
     unawaited(router.push('/orders/order-seed-4'));
     await shot('in-progress');
+    router.pop();
+    await t.pumpAndSettle();
+    // 재배송이 끝난 뒤 — 교환·재배송 칸은 이력으로 남는다(사용자 2026-12-02)
+    orders.overrides['order-seed-2'] = {
+      ...base,
+      'shipments': [
+        ...(base['shipments']! as List<Object?>),
+        {
+          'shipmentId': 'sh-3-r1',
+          'deliveryId': 'dlv-reship-done',
+          'lines': <Object?>[],
+          'state': 'DELIVERED',
+        },
+      ],
+    };
+    unawaited(router.push('/orders/order-seed-2'));
+    await shot('reship-done');
     debugDisableShadows = true;
   });
 

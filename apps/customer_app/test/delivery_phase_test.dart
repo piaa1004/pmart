@@ -188,6 +188,38 @@ void main() {
     },
   );
 
+  testWidgets(
+    '재배송이 끝나도 교환·재배송 칸은 이력으로 남는다 — [배송 조회]·[받았어요] 없이(사용자 2026-12-02)',
+    (t) async {
+      final orders = MockOrdersRepository(latency: Duration.zero);
+      final base = orders.orderJson('order-seed-2')!;
+      orders.overrides['order-seed-2'] = {
+        ...base,
+        'shipments': [
+          ...(base['shipments']! as List<Object?>),
+          {
+            'shipmentId': 'sh-3-r1',
+            'deliveryId': 'dlv-reship-done',
+            'lines': <Object?>[],
+            'state': 'DELIVERED',
+          },
+        ],
+      };
+      await login(t, orders);
+      await go(t, '/orders/order-seed-2');
+      expect(t.widget<Text>(key('order-headline')).data, '배달이 완료됐어요');
+      expect(key('shipment-sh-3-r1'), findsOneWidget);
+      expect(key('shipment-sh-3'), findsNothing, reason: '첫 배송 칸은 끝나면 그대로 숨긴다');
+      expect(
+        t.widget<Text>(key('reship-note')).data,
+        '다른 곳에 배달된 상품을 다시 보내 드렸어요',
+      );
+      expect(key('track-dlv-reship-done'), findsNothing);
+      expect(key('receipt-dlv-reship-done'), findsNothing);
+      expect(key('order-track'), findsNothing);
+    },
+  );
+
   test('재발송 출고는 나눠 배달로 세지 않고, 끝난 배송만 남으면 배달 현황 버튼이 없다', () {
     ShipmentView ship(String id, ShipmentState s, {bool lines = true}) =>
         ShipmentView(
