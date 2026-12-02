@@ -1033,7 +1033,8 @@ void main() {
       ..physicalSize = const Size(1080, 2180)
       ..devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    final orders = MockOrdersRepository(latency: Duration.zero, now: () => now);
+    // 도착 예상 단계는 목 기본 시계로([받았어요]가 보이는 TO_CUSTOMER)
+    final orders = MockOrdersRepository(latency: Duration.zero);
     final base = orders.orderJson('order-seed-2')!;
     orders.overrides['order-seed-2'] = {
       ...base,
@@ -1041,7 +1042,8 @@ void main() {
         ...(base['shipments']! as List<Object?>),
         {
           'shipmentId': 'sh-3-r1',
-          'deliveryId': 'dlv-reship',
+          // 목 도착 예상이 TO_CUSTOMER 인 배송(order-seed-1 의 dlv-s2) — [받았어요]가 보이게
+          'deliveryId': 'dlv-s2',
           'lines': <Object?>[],
           'state': 'IN_DELIVERY',
         },

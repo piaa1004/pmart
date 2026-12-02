@@ -139,7 +139,8 @@ void main() {
           ...(base['shipments']! as List<Object?>),
           {
             'shipmentId': 'sh-3-r1',
-            'deliveryId': 'dlv-reship',
+            // 목 도착 예상이 TO_CUSTOMER 인 배송 — [받았어요]가 보인다
+            'deliveryId': 'dlv-s2',
             'lines': <Object?>[],
             'state': 'IN_DELIVERY',
           },
@@ -159,19 +160,30 @@ void main() {
               ),
             )
             .data,
-        '재배송 상품',
+        '교환·재배송',
       );
-      // 교환·재배송 칸(사용자 2026-12-02): 꼬리표·서버 배송 상태·3단계
       // 다른 배송 칸과 같은 모양 + 한 줄 설명(사용자 2026-12-02 "다른 컴포넌트랑 비슷하게")
       expect(t.widget<Text>(key('reship-state')).data, '배송 중');
-      expect(t.widget<Text>(key('reship-note')).data, startsWith('교환·재배송 · '));
+      expect(
+        t.widget<Text>(key('reship-note')).data,
+        '다른 곳에 배달된 상품을 다시 보내 드려요',
+      );
+      // [받았어요]는 칸 아래 전체 너비 테두리 버튼(사용자 2026-12-02)
+      expect(
+        find.descendant(
+          of: find.byType(OutlinedButton),
+          matching: find.text('받았어요'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('receipt-dlv-s2')), findsOneWidget);
       await t.ensureVisible(key('order-track'));
       await t.tap(key('order-track'));
       await t.pumpAndSettle();
       expect(key('track-closed'), findsNothing);
       expect(
         t.widget<TrackingScreen>(find.byType(TrackingScreen)).deliveryId,
-        'dlv-reship',
+        'dlv-s2',
       );
     },
   );

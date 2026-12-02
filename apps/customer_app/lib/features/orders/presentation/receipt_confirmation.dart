@@ -182,10 +182,17 @@ class ReceiptConfirmation extends ConsumerWidget {
         children: [
           if (state is ReceiptFailed) message(l10n.receiptFailed, error: true),
           if (canAsk)
+            // 칸 아래 전체 너비 테두리 버튼(사용자 2026-12-02 — 채운 보라 버튼은 너무 강해서 위 [문의하기]와 같은 모양)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: FilledButton(
+              padding: const EdgeInsets.only(top: 10),
+              child: OutlinedButton(
                 key: ValueKey('receipt-$deliveryId'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
                 onPressed: () => _ask(context, ref),
                 child: Text(l10n.receiptButton),
               ),
