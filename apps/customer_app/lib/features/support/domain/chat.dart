@@ -33,11 +33,22 @@ enum ChatAnswerState {
 /// 근거 안내 문서 한 조각(계약 `Hit`). [content] 는 마크다운(표가 섞일 수 있다), 없을 수 있다.
 @immutable
 class ChatEvidence {
-  const ChatEvidence({required this.title, this.content});
+  const ChatEvidence({
+    required this.title,
+    this.content,
+    this.heading,
+    this.isFaq = false,
+  });
 
   /// 문서 위치(`sectionPath`, 예 "포인트 > 적립").
   final String title;
   final String? content;
+
+  /// 조각 제목(`heading`) — FAQ 조각이면 질문 하나(rag-customer 색인, 조각 하나 = 질문 하나).
+  final String? heading;
+
+  /// `documentType == FAQ` — 누르면 FAQ 화면으로 잇는다.
+  final bool isFaq;
 }
 
 /// 주문 질문의 결과 상태(계약 `orders.status`).

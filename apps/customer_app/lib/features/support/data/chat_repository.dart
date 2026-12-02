@@ -85,7 +85,12 @@ ChatAnswer chatAnswerFromContract(api.RagSearchResult r) {
     answer: r.answer,
     evidence: [
       for (final h in r.evidence)
-        ChatEvidence(title: h.sectionPath, content: h.content),
+        ChatEvidence(
+          title: h.sectionPath,
+          content: h.content,
+          heading: h.heading,
+          isFaq: h.documentType == api.HitDocumentTypeEnum.FAQ,
+        ),
     ],
     ordersStatus: switch (orders) {
       final o? =>

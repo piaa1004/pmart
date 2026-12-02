@@ -2534,6 +2534,60 @@ void main() {
       matchesGoldenFile(File('$_dir/chat-no-recent.png').uri),
     );
   });
+  // AI 상담 안내 카드(2026-12-02): 1순위 하나 + 3줄 미리보기 → 더 보기 / 주문 카드만 온 답의 안내 한 줄.
+  testWidgets('chat-evidence-more', (t) async {
+    if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');
+    await t.runAsync(_loadFonts);
+    t.view
+      ..physicalSize = const Size(1080, 2180)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final chat = MockChatRepository(latency: Duration.zero);
+    await t.pumpWidget(
+      testApp([chatRepositoryProvider.overrideWithValue(chat)]),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('마이페이지').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('my-login')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('login-kakao')));
+    await t.pumpAndSettle();
+    unawaited(
+      GoRouter.of(t.element(find.byType(Scaffold).first)).push('/support/chat'),
+    );
+    await t.pumpAndSettle();
+    Future<void> ask(String q) async {
+      await t.enterText(find.byKey(const ValueKey('chat-input')), q);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('chat-send')));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> shot(String name) => expectLater(
+      find.byType(CustomerApp),
+      matchesGoldenFile(File('$_dir/$name.png').uri),
+    );
+    await t.tap(find.byKey(const ValueKey('chat-topic-general')));
+    await t.pumpAndSettle();
+    await ask('반품 기한이 어떻게 돼요?');
+    await shot('chat-evidence-first');
+    await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+    await t.pumpAndSettle();
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -600));
+    await t.pumpAndSettle();
+    await shot('chat-evidence-open');
+    await t.tap(find.byKey(const ValueKey('chat-end')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-end-ok')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-topic-order')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
+    await t.pumpAndSettle();
+    await ask('언제 도착해요? #주문문장없음');
+    await shot('chat-order-guide');
+  });
   // 빈 주문내역(검색 결과 없음) — 당겨서 새로고침을 붙인 뒤에도 가운데 그대로인지(2026-12-02).
   testWidgets('orders-empty-pull', (t) async {
     if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');

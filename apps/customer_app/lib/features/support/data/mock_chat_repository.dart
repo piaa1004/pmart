@@ -20,6 +20,9 @@ enum MockChatScenario {
   /// ORDER · UNAVAILABLE.
   orderUnavailable,
 
+  /// ORDER · READY 인데 서버 문장 없음(카드만).
+  orderNoText,
+
   /// 취소·반품·교환 진행(0.17) · READY 1건.
   claim,
 
@@ -51,6 +54,7 @@ final class MockChatRepository implements ChatRepository {
     '#근거없음': MockChatScenario.noAnswer,
     '#주문없음': MockChatScenario.orderNoMatch,
     '#주문장애': MockChatScenario.orderUnavailable,
+    '#주문문장없음': MockChatScenario.orderNoText,
     '#주문': MockChatScenario.order,
     '#클레임없음': MockChatScenario.claimNone,
     '#클레임장애': MockChatScenario.claimUnavailable,
@@ -184,6 +188,18 @@ final class MockChatRepository implements ChatRepository {
         answer: '[목] 주문 정보를 지금 가져오지 못했어요.',
         ordersStatus: ChatOrdersStatus.unavailable,
       ),
+      MockChatScenario.orderNoText => ChatAnswer(
+        state: ChatAnswerState.order,
+        ordersStatus: ChatOrdersStatus.ready,
+        orders: [
+          ChatOrder(
+            orderId: orderId ?? 'order-seed-4',
+            orderNumber: '11112222',
+            statusLabel: '상품 준비 중',
+            productSummary: '[목] 라면 외 2건',
+          ),
+        ],
+      ),
       // 0.17 클레임 진행 답: exit ORDER, orders 없음, claims.
       MockChatScenario.claim => ChatAnswer(
         state: ChatAnswerState.order,
@@ -214,7 +230,19 @@ final class MockChatRepository implements ChatRepository {
       ),
       _ => ChatAnswer(
         state: ChatAnswerState.evidence,
+        // 1순위 FAQ(긴 본문 — 미리보기 3줄), 그다음 안내 문서, 본문 없는 조각.
         evidence: const [
+          ChatEvidence(
+            title: '[목] 자주 묻는 질문 > 반품·교환',
+            heading: '[목] 반품은 언제까지 신청할 수 있나요?',
+            isFaq: true,
+            content:
+                '**[목 안내]** 상품을 받은 날부터 7일 안에 앱의 주문 상세에서 반품을 신청할 수 있어요. '
+                '신선식품은 받은 날부터 24시간 안에 사진과 함께 신청해 주세요. '
+                '단순 변심 반품은 회수비가 들 수 있고, 상품에 문제가 있으면 회수비 없이 처리돼요. '
+                '회수 기사님이 방문하기 전까지 상품을 받은 상태 그대로 보관해 주세요.\n\n'
+                '| 항목 | 기한 |\n| --- | --- |\n| 일반 상품 | 7일 |\n| 신선식품 | 24시간 |',
+          ),
           ChatEvidence(
             title: '[목] 포인트 > 적립',
             content: '[목 안내] 배송 완료 뒤 결제 금액의 일부가 포인트로 쌓여요.\n\n| 항목 | 내용 |\n| --- | --- |\n| 예시 | 지어낸 값 |',

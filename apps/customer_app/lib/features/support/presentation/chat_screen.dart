@@ -763,9 +763,10 @@ class _Answer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(text.isNotEmpty ? text : l10n.chatEvidenceIntro),
-                for (final e in answer.evidence) ...[
+                // 1순위 안내 하나만, 나머지는 "더 보기"로 편다(사용자 2026-12-02 — 백오피스 근거 접기처럼).
+                if (answer.evidence.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  _EvidenceCard(evidence: e),
+                  _EvidenceList(evidence: answer.evidence),
                 ],
                 // 0.10.0: 고른 주문으로 방법·정책을 물으면 그 주문의 지금 상태도 온다(READY 일 때만).
                 if (answer.ordersStatus == ChatOrdersStatus.ready)
@@ -779,7 +780,15 @@ class _Answer extends StatelessWidget {
             ChatAnswerState.order => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (text.isNotEmpty) Text(text),
+                if (text.isNotEmpty)
+                  Text(text)
+                // 서버 문장 없이 주문 카드만 오면 안내 한 줄(사용자 2026-12-02 — 답을 지어내지 않고 카드 보는 법만).
+                else if (answer.ordersStatus == ChatOrdersStatus.ready &&
+                    answer.orders.isNotEmpty)
+                  Text(
+                    l10n.chatOrderCardGuide,
+                    key: const ValueKey('chat-order-guide'),
+                  ),
                 if (unavailable)
                   Text(
                     l10n.chatOrdersUnavailable,
@@ -805,45 +814,156 @@ class _Answer extends StatelessWidget {
   }
 }
 
-/// 근거 안내 문서 한 조각: 문서 위치(제목) + 본문(마크다운, 링크는 열지 않는다).
-class _EvidenceCard extends StatelessWidget {
+/// 안내 카드 묶음: 1순위 하나만 보이고 "다른 안내 N개 더 보기"로 나머지를 펴고 접는다(사용자 2026-12-02).
+class _EvidenceList extends StatefulWidget {
+  const _EvidenceList({required this.evidence});
+
+  final List<ChatEvidence> evidence;
+
+  @override
+  State<_EvidenceList> createState() => _EvidenceListState();
+}
+
+class _EvidenceListState extends State<_EvidenceList> {
+  var _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final [first, ...rest] = widget.evidence;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _EvidenceCard(evidence: first),
+        if (_open)
+          for (final e in rest) ...[
+            const SizedBox(height: 8),
+            _EvidenceCard(evidence: e),
+          ],
+        if (rest.isNotEmpty)
+          TextButton(
+            key: const ValueKey('chat-evidence-more'),
+            onPressed: () => setState(() => _open = !_open),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, 36),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _open
+                      ? l10n.chatEvidenceLess
+                      : l10n.chatEvidenceMore(rest.length),
+                ),
+                const SizedBox(width: 2),
+                PmartLineIcon(
+                  _open ? PmartLineIcons.chevronUp : PmartLineIcons.chevronDown,
+                  size: 16,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 안내 한 조각: 제목(FAQ 는 질문) + 본문 미리보기 3줄(넘치면 …).
+/// FAQ 는 누르면 FAQ 화면(그 질문으로 찾기 — 응답에 faqId 가 없어 상세로 바로 못 간다, BR 요청), 그 밖 안내는 눌러서 전문을 펴고 접는다.
+class _EvidenceCard extends StatefulWidget {
   const _EvidenceCard({required this.evidence});
 
   final ChatEvidence evidence;
 
   @override
+  State<_EvidenceCard> createState() => _EvidenceCardState();
+}
+
+class _EvidenceCardState extends State<_EvidenceCard> {
+  var _full = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final body = evidence.content?.trim() ?? '';
+    final e = widget.evidence;
+    final body = e.content?.trim() ?? '';
+    final heading = e.heading?.trim() ?? '';
+    final title = e.isFaq && heading.isNotEmpty ? heading : e.title;
+    final small = theme.textTheme.bodySmall;
     return Card(
       key: const ValueKey('chat-evidence'),
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              evidence.title,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            if (body.isNotEmpty)
-              MarkdownBody(
-                data: body,
-                styleSheet: MarkdownStyleSheet.fromTheme(theme),
+      child: InkWell(
+        onTap: e.isFaq
+            ? () => context.push(
+                '/support/faqs?q=${Uri.encodeQueryComponent(heading.isNotEmpty ? heading : e.title)}',
               )
-            else
-              Text(l10n.chatNoBody, style: theme.textTheme.bodySmall),
-          ],
+            : body.isEmpty
+            ? null
+            : () => setState(() => _full = !_full),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (body.isEmpty)
+                Text(l10n.chatNoBody, style: small)
+              else if (_full)
+                MarkdownBody(
+                  data: body,
+                  styleSheet: MarkdownStyleSheet.fromTheme(theme),
+                )
+              else
+                Text(
+                  markdownPreview(body),
+                  key: const ValueKey('chat-evidence-preview'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              if (body.isNotEmpty || e.isFaq) ...[
+                const SizedBox(height: 6),
+                Text(
+                  e.isFaq
+                      ? l10n.chatEvidenceOpenFaq
+                      : _full
+                      ? l10n.chatEvidenceLess
+                      : l10n.chatEvidenceReadAll,
+                  style: small?.copyWith(color: theme.colorScheme.primary),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+/// 마크다운 본문을 미리보기용 한 덩어리 글로(표·제목·목록·강조·링크 기호를 뺀다). 전문은 FAQ 화면·펼치기에서.
+@visibleForTesting
+String markdownPreview(String md) => md
+    .split('\n')
+    .where((l) => !RegExp(r'^\s*\|?\s*:?-{3,}').hasMatch(l)) // 표 구분줄
+    .map(
+      (l) => l
+          .replaceAll(RegExp(r'^\s*(#{1,6}|>|[-*+]|\d+\.)\s+'), '')
+          .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+          .replaceAll(RegExp(r'[*_`]'), '')
+          .replaceAll('|', ' '),
+    )
+    .join(' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 class _HandoffButton extends StatelessWidget {
   const _HandoffButton({required this.question});

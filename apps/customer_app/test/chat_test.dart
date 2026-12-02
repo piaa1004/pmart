@@ -19,6 +19,10 @@ import 'package:customer_app/features/support/data/mock_chat_repository.dart';
 import 'package:customer_app/features/support/data/mock_inquiries_repository.dart';
 import 'package:customer_app/features/support/domain/chat.dart';
 import 'package:customer_app/features/support/presentation/chat_controller.dart';
+import 'package:customer_app/features/support/presentation/chat_screen.dart'
+    show markdownPreview;
+import 'package:customer_app/features/support/presentation/faq_screens.dart'
+    show FaqListScreen;
 import 'package:customer_app/features/support/presentation/inquiry_controller.dart';
 import 'package:customer_app/shared/providers.dart' show sourceSystem;
 
@@ -405,22 +409,78 @@ void main() {
       });
     });
 
-    testWidgets('문서 질문: "관련 안내를 찾았어요" + 근거 카드(제목·마크다운 본문, 본문 없으면 안내)', (
-      t,
-    ) async {
-      await open(t, mock());
-      await ask(t, '포인트 적립 돼요?');
+    testWidgets(
+      '문서 질문: 1순위 안내 하나만(FAQ 는 질문 제목·본문 3줄 미리보기), 나머지는 "더 보기"로 펴고 접는다',
+      (t) async {
+        await open(t, mock());
+        await ask(t, '반품 기한이 어떻게 돼요?');
+        expect(
+          find.byKey(const ValueKey('chat-answer-evidence')),
+          findsOneWidget,
+        );
+        expect(find.text('관련 안내를 찾았어요'), findsOneWidget);
+        expect(find.byKey(const ValueKey('chat-evidence')), findsOneWidget);
+        expect(find.text('[목] 반품은 언제까지 신청할 수 있나요?'), findsOneWidget);
+        final preview = t.widget<Text>(
+          find.byKey(const ValueKey('chat-evidence-preview')),
+        );
+        expect(preview.maxLines, 3);
+        expect(preview.overflow, TextOverflow.ellipsis);
+        expect(preview.data, isNot(contains('|'))); // 표·강조 기호는 미리보기에서 뺀다
+        expect(preview.data, isNot(contains('**')));
+        expect(find.byType(MarkdownBody), findsNothing);
+        expect(find.text('자주 묻는 질문에서 보기'), findsOneWidget);
+
+        await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(3));
+        expect(find.text('[목] 포인트 > 적립'), findsOneWidget);
+        expect(find.text('이 안내는 내용을 불러오지 못했어요'), findsOneWidget);
+        // FAQ 가 아닌 안내는 눌러서 전문(마크다운 표)을 편다
+        await t.tap(find.text('[목] 포인트 > 적립'));
+        await t.pumpAndSettle();
+        expect(find.byType(MarkdownBody), findsOneWidget);
+        expect(find.byType(Table), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('chat-evidence')), findsOneWidget);
+        expect(find.byKey(const ValueKey('chat-handoff')), findsNothing);
+      },
+    );
+
+    testWidgets('FAQ 안내 카드를 누르면 자주 묻는 질문 화면(그 질문으로 찾기)', (t) async {
+      final repo = mock();
+      await open(t, repo);
+      await ask(t, '반품 기한이 어떻게 돼요?');
+      await t.tap(find.text('[목] 반품은 언제까지 신청할 수 있나요?'));
+      await t.pumpAndSettle();
+      final faq = t.widget<FaqListScreen>(find.byType(FaqListScreen));
+      expect(faq.q, '[목] 반품은 언제까지 신청할 수 있나요?');
+      expect(repo.sentKeys, hasLength(1));
+    });
+
+    testWidgets('주문 카드만 오고 서버 문장이 없으면 안내 한 줄(답을 지어내지 않음)', (t) async {
+      await open(t, mock(MockChatScenario.orderNoText));
+      await ask(t, '언제 도착해요?');
+      expect(find.byKey(const ValueKey('chat-order-guide')), findsOneWidget);
+      expect(find.textContaining('카드를 누르면 주문 상세'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('chat-answer-evidence')),
+        find.byKey(const ValueKey('chat-orders-unavailable')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('chat-order-order-seed-4')),
         findsOneWidget,
       );
-      expect(find.text('관련 안내를 찾았어요'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(2));
-      expect(find.text('[목] 포인트 > 적립'), findsOneWidget);
-      expect(find.byType(MarkdownBody), findsOneWidget);
-      expect(find.byType(Table), findsOneWidget); // 본문의 마크다운 표
-      expect(find.text('이 안내는 내용을 불러오지 못했어요'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat-handoff')), findsNothing);
+    });
+
+    test('마크다운 미리보기: 제목·목록·강조·링크·표 기호를 빼고 한 덩어리로', () {
+      expect(
+        markdownPreview(
+          '# 제목\n- **굵게** 항목\n[링크](https://x)\n\n| a | b |\n| --- | --- |\n| 1 | 2 |',
+        ),
+        '제목 굵게 항목 링크 a b 1 2',
+      );
     });
 
     testWidgets('안내를 찾지 못하면 → 문의 남기기: 질문이 본문 초안, origin 은 AI 상담', (t) async {
