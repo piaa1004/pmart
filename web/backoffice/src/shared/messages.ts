@@ -3178,6 +3178,7 @@ export const messages = {
     answeredAt: '답변 시각',
     /** case 0.36.0 — 마지막으로 답한 직원(2026-11-23 BF-5 "문의 담당 상담원") */
     lastAnsweredBy: '답한 직원',
+    autoAnswer: '자동 답변',
     more: '더 보기',
     moreFailed: '문의를 더 불러오지 못했어요.',
     fromAssistant: 'AI 상담에서 넘어옴',

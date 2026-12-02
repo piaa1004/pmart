@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { API_BASE } from '../../api/client';
 import { resetMockInquiries } from '../../mocks/inquiryHandlers';
 import { as, renderAt } from '../../test/render';
 import { server } from '../../test/server';
@@ -51,6 +52,21 @@ describe('문의 담당 상담원(case 0.36.0 lastAnsweredBy)', () => {
     await waitFor(() => expect(within(answered).getByTestId('inquiry-answered-by')).toHaveTextContent('P2026-00005'));
     const waiting = rows.find((r) => within(r).queryByText('소비기한') === null)!;
     expect(within(waiting).getByTestId('inquiry-answered-by')).toHaveTextContent('-');
+  });
+
+  it('서버 자동 답변(case 0.46.0 오배송 결과 — 작성자 case-service)은 "자동 답변"', async () => {
+    const at = new Date().toISOString();
+    server.use(
+      http.get(`${API_BASE}/inquiries`, () =>
+        HttpResponse.json({
+          items: [{ inquiryId: 'INQ-AUTO-1', inquiryNumber: 'Q-1202-0009', category: 'DELIVERY', status: 'CLOSED', createdAt: at, answeredAt: at, version: 3, requesterType: 'CUSTOMER', title: '배송 문의', lastAnsweredBy: 'case-service' }],
+          page: { nextCursor: null },
+        }),
+      ),
+    );
+    renderAt('/inquiries?status=CLOSED', as.cs);
+    const row = await screen.findByTestId('inquiry-row');
+    expect(within(row).getByTestId('inquiry-answered-by')).toHaveTextContent('자동 답변');
   });
 });
 

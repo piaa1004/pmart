@@ -299,7 +299,8 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                         <Time iso={i.answeredAt} />
                       </td>
                       <td className="whitespace-nowrap" data-testid="inquiry-answered-by">
-                        <StaffName id={i.lastAnsweredBy} />
+                        {/* case 0.46.0: 오배송 결과는 서버가 자동으로 답한다(작성자 case-service) — 직원 찾기 대신 "자동 답변" */}
+                        {i.lastAnsweredBy === AUTO_ANSWER_AUTHOR ? m.inquiries.autoAnswer : <StaffName id={i.lastAnsweredBy} />}
                       </td>
                     </tr>
                   ))}
@@ -516,6 +517,9 @@ function CloseForm({ inquiry }: { readonly inquiry: Inquiry }) {
 }
 
 /** 대화 말풍선 하나 — 문의한 쪽(고객·라이더)은 왼쪽, 답변(직원)은 오른쪽 */
+/** 서버 자동 답변의 작성자(case 0.46.0 — 오배송 결과: 재발송 도착·환불 끝) */
+const AUTO_ANSWER_AUTHOR = 'case-service';
+
 function Bubble({ mine, who, at, children, testId, author }: {
   readonly mine: boolean;
   readonly who: string;
