@@ -21,9 +21,6 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
 
-<<<<<<< HEAD
-> **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `C:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
-=======
 ### 꼭 필요한 것 — Git 으로 오지 않는 것 3개 (2026-12-01)
 clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤 때 저절로 생긴다.
 
@@ -65,7 +62,6 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 - **다른 PC 에서 가져오지 않는다**: 남의 `.pmart-vault`(그 PC 의 Vault 볼륨 전용이라 쓸 수 없다)·`runtime/.env` 의 키 값·`C:\pmart-keys` 내용 — 키는 각자 드라이브 묶음에서 받는다.
 
 > **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `C:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
->>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
 > **2026-11-29 구조 변경**: 인프라(postgres·kafka·connect·redis·s3·elasticsearch·pgvector·keycloak·zipkin)는 **기본으로 항상 켜고**, profile 은 **앱 묶음**만 고른다. 아래 표와 상태 줄의 메모리 값은 그 전(인프라를 묶음마다 켜던) 실측이다 — 새 구조 실측은 mfc 하나(anon 약 5.0GiB, PC 6, [`docs/compose-profiles.md` §3-0](docs/compose-profiles.md)). **[경고]** 16GB PC 기본값(Docker 8GB)에서는 끄기 옵션 `PMART_OFF` 를 쓴다.
@@ -131,11 +127,7 @@ docker compose -f compose.shop.yml down                    # 끄기(데이터 �
 |---|---|---|---|
 | 0 | 준비 | Docker Desktop + WSL2, Git Bash, `docker login` | 32GB PC 기준(위 메모리 표) |
 | 1 | 저장소 받기 | `<pmart-project>` 폴더에 `pmart-native`·`pmart-backend`(키 받기·시험 데이터용)·`pmart-seed`(시험 데이터 원본 — Git 저장소가 아니라 폴더 복사) | pmart-backend 는 읽기만 한다 |
-<<<<<<< HEAD
-| 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `C:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 5단계에서 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
-=======
 | 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `C:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 첫 기동 때 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
->>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 | 3 | 설정 받기 | `cd runtime && ./fetch-config.sh` | `versions.env` 의 커밋으로 pmart-config |
 | 4 | `.env` | `cp .env.example .env` | 키는 있는 것만(키 폴더가 `C:\pmart-keys` 가 아니면 `SECRETS_DIR=`) |
 

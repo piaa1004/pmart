@@ -177,11 +177,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 
 | 위치 | 들어 있는 것 | 누가 쓰나 | 정하는 곳 |
 |---|---|---|---|
-<<<<<<< HEAD
-| `C:\pmart-keys\` | 외부 API 키 파일 12종 | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-C:/pmart-keys}"` |
-=======
 | `C:\pmart-keys\` | 외부 API 키 파일 12개(= 드라이브 묶음, 로컬에서 실제로 쓰는 것만 — 2026-12-01 정리). 파일별 용도는 최상위 `README.md` "`C:\pmart-keys\` 에 들어 있는 것" | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-C:/pmart-keys}"` |
->>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 | `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) + 드라이브 링크·암호(`native-secrets-url`·`-pass`) + 라이더 토큰 서명키(`rider-auth\`, 로컬 전용) | 열쇠·라이더 서명키는 처음 `2-up.sh` 때 저절로 생긴다(서명키는 Vault → rider-auth, 같은 파일을 `lan-seed.sh` 가 라이더 확인 스크립트에 준다). 링크·암호는 `0-keys-save.sh` 가 쓰고 `1-keys-fetch.sh` 가 읽는다 | `_common.sh` 의 `VAULT_DIR` — pmart-native 의 한 단계 위(저장소 밖. 저장소 안이면 멈춘다) |
 | `pmart-native\runtime\.env` | (선택) 키 파일에 없는 값을 대신 줄 때 | `vault-local.sh` 가 키 파일 → 셸 환경변수 → `.env` 순서로 본다 | 각 PC 에서 직접(`.env.example` 참고) |
 
@@ -240,12 +236,8 @@ C:\pmart-keys\   (키 파일 12개)
 | 폴더 | 무엇 | 지우면 |
 |---|---|---|
 | `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) — 처음 기동 때 자동으로 생긴다. `0-keys-save.sh` 의 링크·암호 파일도 여기 | Vault 데이터를 못 연다. 그때는 Docker 볼륨 `pmart-home_vaultdata` 만 지우고 다시 `2-up.sh`(새로 init, 키 파일에서 다시 채움) |
-<<<<<<< HEAD
-| `C:\pmart-keys\` | 외부 API 키 원본(묶음 12종) + `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정 — 묶음에 없음, 원본은 PC 1·LAN Vault) | 12종은 `1-keys-fetch.sh` 로 다시 받는다. `es-search-*` 는 묶음에 없어 PC 1 에서 다시 받아야 하므로 지우지 않는다 |
-=======
 | `C:\pmart-keys\` | 외부 API 키 원본 12개(= 드라이브 묶음) | `1-keys-fetch.sh` 로 다시 받는다 |
 | `C:\pmart-keys-old-2026-12-01\` | 2026-12-01 정리 전 키 폴더 전체(22개). `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정)는 이제 여기에만 있다 | 묶음에 없어 PC 1 에서 다시 받아야 하므로 **지우지 않는다** |
->>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 
 ## 문제가 생기면
 

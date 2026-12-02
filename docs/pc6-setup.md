@@ -221,15 +221,9 @@ PC 6 = `d603-14`, 192.168.0.217. 14개:
 **빌드 PC 로 쓰기 위한 준비(한 번)**
 - 메모리 32GB(빌드 하나 최대 11.6GB, 빌드 컨테이너 상한 14GB — 10GB 아래로 낮추지 않는다). 빌드 중에는 다른 컨테이너·무거운 프로그램을 끈다.
 - 디스크: 빌더 약 2.5GB + Gradle 캐시·작업 볼륨(`pmh-gradle`·`pmh-work`, PC 1 에서 약 21GB) + 이미지(약 32GB). 여유 80GB 이상 권장.
-<<<<<<< HEAD
-- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `C:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
-- Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). PC 6 에서 `docker login -u heeji4445` → Password 에 토큰. 로그인은 Windows 자격 증명 관리자에 저장된다.
-  - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u heeji4445`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
-=======
 - `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `C:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
 - Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). 그 PC 에서 `docker login -u <본인 계정>`(PC 6 은 heeji4445) → Password 에 토큰. `pmart-native/.env` 에 `IMAGE_REGISTRY=docker.io/<본인 계정>`. 로그인은 Windows 자격 증명 관리자에 저장된다.
   - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u <본인 계정>`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
->>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
   - 개인 토큰은 저장소를 고르지 못한다(계정의 모든 저장소에 쓸 수 있음) — `pmart-native-*` 에만 올리는 것은 `scripts/push.sh` 가 지킨다. PC 6 을 그만 쓰거나 새었다고 보이면 그 토큰만 Revoke.
   - 푸시는 사용자가 요청할 때만, `pmart-native-*` 저장소에만.
 - 빌더 이미지(`pmh/builder:25`)는 `scripts/build-all.sh` 가 처음에 만든다. 첫 빌드는 Gradle 의존성을 새로 받아 PC 1 보다 오래 걸릴 수 있다.
