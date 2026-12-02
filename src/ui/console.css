@@ -1524,6 +1524,11 @@ details.sec > summary h4 { justify-content: flex-start; gap: 6px; }
 .psp-nav button:disabled { opacity: 0.35; cursor: default; }
 .psp-nav span { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .psp-wait { font-size: 11.5px; color: var(--muted); margin-top: 6px; text-align: center; }
+/* 회수품 검수 — 찍을 코드 대신 판정 안내(흰 바탕 위) */
+.psp-note { width: 100%; min-height: 70px; display: flex; align-items: center; padding: 8px 10px; border-left: 4px solid #1a73e8; color: #202124; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.psp-note.k-auto { border-left-color: #d93025; }
+.psp-note.k-check { border-left-color: #1e8e3e; }
+.psp-note.k-none { border-left-color: #f9ab00; }
 .inb-done-fold > summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 6px 2px; border-top: 1px solid var(--line); }
 
 /* 도착 알림(DcArrivals) — 알림 카드와 같은 모양: 제목 + 단계 칩 / 이름표·값 / 거절 경고 / 다음 할 일 */

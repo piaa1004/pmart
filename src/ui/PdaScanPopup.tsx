@@ -1,18 +1,24 @@
 // PDA 입고 찍을 코드 팝업 — 지금 하는 입고 일의 코드를 PDA 화면 순서대로 하나씩 크게(사용자 2026-11-27 "QR코드 pda작업 흐름에 맞게 팝업창이 뜨고 넘어가면 팝업창도 자동으로 다음 작업으로").
 // PDA 안의 스캔(칸·상품 하나하나)은 서버가 모른다 → 한 단계 안에서는 "다음 ›"로 넘기고,
 // 서버가 아는 단계 끝(하차 인계·수령 확정·검사·적치 끝·새 작업 받음)이 오면 팝업이 저절로 다음 일의 첫 코드로.
+// 순서: 입고 일 → 회수품 반입 → 회수품 검수(PDA 가 코드를 찍지 않아 줄마다 판정 안내만, sim/returnInspectView).
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, useTick } from '../app/context';
 import { inboundJobs, type InboundJob } from '../sim/inboundTrack';
 import { Barcode } from './Barcode';
 import { BACKEND_FACTS, TEST_INBOUND } from '../config';
 import type { RealBoard } from '../sim/realBoard';
+import { pendingReturnInspection } from '../sim/returnInspectView';
+import { returnInspectClaimed } from '../sim/realWorker';
 
 interface Code {
   step: string;
   hint: string;
-  value: string;
-  caption: string;
+  /** 찍을 코드 — 없으면(회수품 검수: PDA 가 찍지 않음) 판정 안내만 */
+  value?: string;
+  caption?: string;
+  note?: string;
+  noteKind?: 'auto' | 'check' | 'none' | 'submit';
 }
 
 const kindOf = (v: string) => (/^\d{13}$/.test(v) ? 'ean13' : 'code128');
@@ -94,14 +100,27 @@ function returnCodes(real: RealBoard | null): { title: string; label: string; ke
   };
 }
 
+/** 회수품 검수(PDA 작업 → 반품 검사 "회수품 상태를 확인하세요"): 찍을 코드 없이 줄마다 판정 안내 → 검사 결과 등록 */
+function returnInspectCodes(real: RealBoard | null): { title: string; label: string; key: string; codes: Code[]; done: string } | null {
+  const v = real ? pendingReturnInspection(real.returnReceipts, returnInspectClaimed) : null;
+  if (!v) return null;
+  return {
+    title: 'PDA 작업 → 반품 검사',
+    label: v.label,
+    key: v.key,
+    codes: v.steps.map((s) => ({ step: s.step, hint: s.hint, note: s.verdict, noteKind: s.kind })),
+    done: 'PDA 에서 검사 결과를 등록하면 → 다음 일로 저절로 넘어가요',
+  };
+}
+
 export function PdaScanPopup() {
   const { sim } = useApp();
   useTick();
   const jobs = inboundJobs(sim.dcArrivals, sim.inboundScan.items, sim.inboundScan.done);
   const job = liveJob(jobs);
   const inb = useMemo(() => (job ? codesOf(job) : null), [job]);
-  // 입고 일이 먼저, 없으면 회수품 반입 대기
-  const rtn = !inb?.codes.length ? returnCodes(sim.board) : null;
+  // 입고 일이 먼저, 없으면 회수품 반입 대기, 그것도 없으면 회수품 검수 대기
+  const rtn: { title: string; label: string; key: string; codes: Code[]; done?: string } | null = !inb?.codes.length ? (returnCodes(sim.board) ?? returnInspectCodes(sim.board)) : null;
   const cur = rtn ?? inb;
   const key = cur?.key ?? '';
   const [i, setI] = useState(0);
@@ -133,7 +152,11 @@ export function PdaScanPopup() {
           </div>
           <div className="psp-code">
             {/* 값은 그림 아래 한 번만 — 위 설명과 같으면 빼서 두 번 보이던 것 */}
-            <Barcode value={c.value} kind={kindOf(c.value)} caption={c.caption !== c.value ? c.caption : undefined} height={70} />
+            {c.value ? (
+              <Barcode value={c.value} kind={kindOf(c.value)} caption={c.caption !== c.value ? c.caption : undefined} height={70} />
+            ) : (
+              <div className={`psp-note k-${c.noteKind ?? 'check'}`}>{c.note}</div>
+            )}
           </div>
           {n > 1 && (
           <div className="psp-nav">
@@ -148,7 +171,7 @@ export function PdaScanPopup() {
             </button>
           </div>
           )}
-          {i >= n - 1 && <div className="psp-wait">이것까지 찍고 PDA 에서 마치면 → 다음 일로 저절로 넘어가요</div>}
+          {i >= n - 1 && <div className="psp-wait">{rtn?.done ?? '이것까지 찍고 PDA 에서 마치면 → 다음 일로 저절로 넘어가요'}</div>}
         </>
       )}
     </div>

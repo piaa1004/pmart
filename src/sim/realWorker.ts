@@ -90,6 +90,8 @@ const TEMP_KO: Record<TemperatureZone, string> = { AMBIENT: '상온', CHILLED: '
 const QRT_OF: Record<TemperatureZone, string> = { AMBIENT: 'QRT-A-01', CHILLED: 'QRT-C-01', FROZEN: 'QRT-F-01' };
 /** 이 화면의 가상 작업자끼리 같은 반납·반입 건을 두 번 잡지 않게(서버도 409 ARRIVAL_ALREADY_RECEIVED·INVALID_STATE 로 막음) */
 const returnClaims = new Set<string>();
+/** 이 화면의 가상 작업자가 맡은 회수품 검수인지 — 실제 PDA 찍을 코드 팝업에서 뺀다 */
+export const returnInspectClaimed = (returnReceiptId: string) => returnClaims.has(`insp:${returnReceiptId}`);
 /** 회수품 반입 위치(RETURN 구역) [확정] BACKEND_FACTS.returnIntake */
 const BACKEND_RTN = 'RTN-A-01';
 /** 입고 검사 계정(qc)·적치 계정(rcv) — 회수품 검수는 qc, 반입은 rcv(1호점 mfcw-·2호점 mfcw-mk-) */
