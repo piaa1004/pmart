@@ -23,7 +23,7 @@ PC1 프론트 답(clients `f8b244c7`, 코드로 확인): **로컬 Native 전용 
 > 2026-12-01 기준 이 흐름(무선 디버깅 + adb reverse + 로컬 고객 로그인)은 **아직 실제로 해 보지 않았다.** 처음 해 볼 때 결과를 일지에 적는다.
 
 ## 1. 준비 (PC 에 한 번)
-- **Flutter** — PC 6 에는 있다(`C:\development\Tools\flutter`).
+- **Flutter** — PC 6 에는 있다(`C:\development\Tools\flutter`). 버전은 **팀 기준 Flutter 3.47.5 / Dart 3.13.4**(pmart-clients `CLAUDE.md`)에 맞춘다(2026-12-02 노트북 seo 실측): 3.47.2(Dart 3.13.2)는 `pub get` 이 "requires SDK version ^3.13.4" 로 실패, 3.50.1 은 앱 빌드가 "AGP 9.1.0 is lower than Flutter's minimum 9.1.1" 로 실패. 맞추는 법: Flutter 폴더에서 `git checkout 3.47.5` → `flutter --version`.
 - **Android SDK(adb 포함)** — 앱 빌드에 필요하다. 에뮬레이터를 안 쓰면 **명령줄 SDK 만**으로 된다(Android Studio 불필요, 약 2.8GB):
   - PC 6(2026-12-02 설치): `C:\development\Tools\android-sdk` — cmdline-tools(latest 16111833), platform-tools 37.0.3(adb), platforms android-36·android-37.0(고객앱 compileSdk 37), build-tools 37.0.0, NDK 28.2.13676358(Flutter 3.47 기본). 사용자 환경변수 `ANDROID_HOME` + PATH 에 `platform-tools`·`cmdline-tools\latest\bin`, `flutter config --android-sdk`. `flutter doctor` 이상 없음.
   - 다른 PC 에서 같은 방법: Google 의 `commandlinetools-win-<번호>_latest.zip` 을 `<sdk>\cmdline-tools\latest` 로 풀고 `sdkmanager --package_file=<목록 파일>`(`.bat` 이라 `platforms;android-36` 처럼 `;` 가 든 이름을 인자로 주면 잘린다 — 파일로 넘긴다) → `flutter doctor --android-licenses`.

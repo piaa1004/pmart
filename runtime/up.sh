@@ -6,6 +6,11 @@ set -eu
 cd "$(dirname "$0")"
 [ -f versions.env ] || { echo "versions.env 없음 — 저장소를 최신으로 받는다"; exit 1; }
 set -a; . ./versions.env; set +a
+# 이미지 계정: 셸 환경변수 → runtime/.env 의 IMAGE_REGISTRY= → 기본값. 위에서 export 하면 compose 가 .env 를 안 보므로 여기서 읽는다
+# (2026-12-02 노트북 seo: .env 에 piaa73 을 적었는데 heeji4445 로 받으려다 not found)
+if [ -z "${IMAGE_REGISTRY:-}" ] && [ -f .env ]; then
+  IMAGE_REGISTRY="$(sed -n -E 's/^IMAGE_REGISTRY=([^[:space:]#]*).*/\1/p' .env | tail -1)"
+fi
 export IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
 [ -d pmart-config ] || { echo "pmart-config 없음 — ./fetch-config.sh 먼저"; exit 1; }
 [ -f apps.yml ] && [ apps.yml -nt profiles.txt ] && [ apps.yml -nt versions.env ] && [ apps.yml -nt images.env ] && [ apps.yml -nt gen-apps.sh ] || ./gen-apps.sh || exit 1
