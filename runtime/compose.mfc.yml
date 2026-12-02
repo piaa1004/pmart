@@ -57,7 +57,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-api-gateway:4b03ac0-c7fb2c63-n81a8c06
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-api-gateway:862a102-c147f141-n5c09cbf
     network_mode: service:netns
     restart: on-failure:5
   auth-service:
@@ -447,7 +447,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=local,home
       - JAVA_TOOL_OPTIONS=-Xmx${JVM_XMX:-512m}
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-mfc-capacity-service:5cd6f0e-cee0e32c-jvm
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-mfc-capacity-service:862a102-c147f141-jvm
     network_mode: service:netns
     restart: on-failure:5
   mfc-fulfillment-service:

@@ -1,6 +1,7 @@
 # 백오피스 웹 5개(pmart-clients web/*) — 빌드한 정적 파일 + nginx 한 컨테이너(2026-12-01 사용자 "웹도 컨테이너로", docs/web-containers.md)
 # 빌드 맥락은 scripts/web-build.sh 가 만든다: src/ = pmart-clients 고정 커밋(git archive — web/·tools/web-tools·루트 package*), contracts/ = 백엔드 고정 커밋의 contracts/openapi.
-# 클라이언트 코드는 고치지 않는다. 기본 빌드(`npm run build` — mode production)는 API 를 같은 출처 /api 로 부른다 → nginx 가 netns 안 게이트웨이(localhost:8080)로 넘긴다.
+# 클라이언트 코드는 고치지 않는다. API 는 프록시 없이 게이트웨이를 직접 부른다(2026-12-02 사용자 "cors 설정하고 프록시는 사용안해서" — docs/web-containers.md §0):
+#   빌드 때 VITE_PMART_API_BASE(앱 src/api/client.ts 가 받는 값, LAN 빌드와 같은 방법). 게이트웨이 CORS 는 runtime/config-home/api-gateway-home.yml
 FROM node:22-slim AS build
 WORKDIR /src
 COPY src/ ./
@@ -12,7 +13,9 @@ ARG CONTRACTS_SHA
 RUN PMART_CONTRACTS_DIR=/contracts PMART_CONTRACTS_SHA=$CONTRACTS_SHA npm --prefix tools/web-tools run gen:api \
  && cd web/rider-backoffice && node scripts/copy-generated.mjs
 # 카카오 지도 키(라이더 관제)는 넣지 않는다 — 공개 이미지에 키가 굳는다. 없으면 관제가 표로 보인다(앱 동작)
-RUN for a in backoffice hr-backoffice mfc-backoffice rider-backoffice cdc-backoffice; do npm run build -w web/$a || exit 1; done
+# 브라우저가 부르는 주소라 호스트 쪽 게이트웨이 포트(netns 18080). 다른 포트로 여는 PC 는 --build-arg API_BASE=… 로 다시 빌드
+ARG API_BASE=http://localhost:18080/api/v1
+RUN for a in backoffice hr-backoffice mfc-backoffice rider-backoffice cdc-backoffice; do VITE_PMART_API_BASE=$API_BASE npm run build -w web/$a || exit 1; done
 
 FROM nginx:1.29-alpine
 COPY --from=build /src/web/backoffice/dist       /usr/share/nginx/html/backoffice
