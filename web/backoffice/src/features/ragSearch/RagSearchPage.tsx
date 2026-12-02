@@ -1,6 +1,6 @@
 // 문서 질문(새 운영자 RAG, rag-query 0.4.0 `POST /rag-searches` — 백엔드 요청 clients/backoffice/2026-11-29-request-operator-rag-search-screen).
 // 답은 틀릴 수 있어 근거 없이 보이지 않는다. 근거는 문서 위치(sectionPath)와 본문(content, 마크다운)을 보인다. 질문은 한 번씩 독립(대화 이력 없음).
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { request } from '@pmart/web-core';
 // 조회라 "반영됐어요" 알림이 뜨는 shared/Feedback 대신 공용 표시를 쓴다
@@ -130,6 +130,28 @@ function Evidence({ hit, index }: { readonly hit: Hit; readonly index: number })
   );
 }
 
+/** 근거 묶음 — 머리줄("근거 N건")을 누르면 접고 편다(사용자 2026-12-02). 처음엔 펼침. 업무 도우미 지난 대화(RagRecordView)도 이것을 쓴다. */
+export function EvidenceSection({ count, children }: { readonly count: number; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <details
+      className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
+      data-testid="rag-evidence-section"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className={`flex cursor-pointer list-none items-center gap-2 px-5 py-3 hover:bg-base-200/50 ${open ? 'border-b border-base-300' : ''}`}>
+        <span aria-hidden className={`inline-block text-xs text-base-content/60 transition-transform ${open ? 'rotate-90' : ''}`}>
+          ▶
+        </span>
+        <h2 className="font-semibold">{m.ragSearch.evidence(count)}</h2>
+        <span className="ml-auto text-xs text-base-content/60">{open ? m.ragSearch.evidenceCollapse : m.ragSearch.evidenceExpand}</span>
+      </summary>
+      <ul className="divide-y divide-base-300/60">{children}</ul>
+    </details>
+  );
+}
+
 export type RagResult = Result;
 
 function ResultView({ question, result }: { readonly question: string; readonly result: Result }) {
@@ -168,16 +190,11 @@ export function RagAnswer({ result }: { readonly result: Result }) {
               {m.ragSearch.noGeneratedAnswer}
             </div>
           )}
-          <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-            <div className="border-b border-base-300 px-5 py-3">
-              <h2 className="font-semibold">{m.ragSearch.evidence(result.evidence.length)}</h2>
-            </div>
-            <ul className="divide-y divide-base-300/60">
-              {result.evidence.map((hit, i) => (
-                <Evidence key={hit.chunkId} hit={hit} index={i} />
-              ))}
-            </ul>
-          </section>
+          <EvidenceSection count={result.evidence.length}>
+            {result.evidence.map((hit, i) => (
+              <Evidence key={hit.chunkId} hit={hit} index={i} />
+            ))}
+          </EvidenceSection>
         </>
       )}
     </div>

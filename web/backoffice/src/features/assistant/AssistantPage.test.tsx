@@ -81,6 +81,23 @@ describe('업무 도우미(기존 화면 + 새 RAG)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('Enter 는 보내기, Ctrl+Enter 는 줄바꿈(사용자 2026-12-02) — 빈 질문은 Enter 로도 안 보낸다', async () => {
+    view = renderAt('/assistant', as.cs);
+    const user = userEvent.setup();
+    const box = await screen.findByRole('textbox', { name: '질문' });
+    await user.type(box, '{Enter}');
+    expect(view.mutations('/rag-searches')).toHaveLength(0);
+    await user.type(box, '반품 기한은?{Control>}{Enter}{/Control}교환은?');
+    expect(box).toHaveValue('반품 기한은?\n교환은?');
+    expect(view.mutations('/rag-searches')).toHaveLength(0);
+    expect(screen.getByText(/Enter 보내기 · Ctrl\+Enter 줄바꿈/)).toBeInTheDocument();
+    await user.type(box, '{Enter}');
+    await screen.findByTestId('rag-answer');
+    const sent = view.mutations('/rag-searches');
+    expect(sent).toHaveLength(1);
+    expect(await sent[0]!.json()).toEqual({ question: '반품 기한은?\n교환은?' });
+  });
+
   it('찾지 못하면 "관련 문서를 찾지 못했습니다"', async () => {
     view = renderAt('/assistant', as.cs);
     await send('없는 이야기');

@@ -6,7 +6,7 @@
 // 질의는 useCommand: 새 전송 = 새 Idempotency-Key. 결과 불명(타임아웃·503·응답 유실)은 실패로 단정하지 않고 같은 키로 다시 확인한다.
 // 권한 판정은 서버(403·404). 메뉴를 숨겨 대신하지 않는다.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useMatch, useNavigate } from 'react-router';
 
 import { request, requestNoContent } from '@pmart/web-core';
@@ -257,6 +257,14 @@ function ChatView({ routeId }: { readonly routeId: string | null }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [question, setQuestion] = useState('');
+  // Ctrl+Enter 줄바꿈 뒤 커서 자리 — 값이 바뀐 바로 그 그리기에서 맞춘다(다음 글자가 끼어들지 않게)
+  const box = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current === null || !box.current) return;
+    box.current.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [question]);
   const [sent, setSent] = useState('');
   const [turns, setTurns] = useState<readonly Turn[]>([]);
   /** 새 채팅에서 서버가 만든 채팅 — 주소가 바뀌기 전에도 그 채팅으로 이어 묻는다 */
@@ -396,6 +404,7 @@ function ChatView({ routeId }: { readonly routeId: string | null }) {
           <label className="block">
             <span className="text-sm font-bold">{m.assistant.questionLabel}</span>
             <textarea
+              ref={box}
               className="textarea mt-1 w-full resize-y"
               rows={3}
               maxLength={MAX_QUESTION}
@@ -403,10 +412,26 @@ function ChatView({ routeId }: { readonly routeId: string | null }) {
               value={question}
               disabled={locked}
               onChange={(e) => setQuestion(e.target.value)}
+              // Enter = 보내기, Ctrl+Enter = 줄바꿈(사용자 2026-12-02). 한글 조합 중 Enter 는 글자 확정이라 보내지 않는다. Shift+Enter 는 기본(줄바꿈) 그대로.
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                const el = e.currentTarget;
+                if (e.ctrlKey || e.metaKey) {
+                  const { selectionStart: s, selectionEnd: end, value } = el;
+                  if (value.length - (end - s) >= MAX_QUESTION) return; // 한도를 넘기지 않는다
+                  caret.current = s + 1;
+                  setQuestion(`${value.slice(0, s)}\n${value.slice(end)}`);
+                  return;
+                }
+                el.form?.requestSubmit(); // 보낼 수 없으면 onSubmit 이 막는다(빈 질문·진행 중)
+              }}
             />
           </label>
           <div className="flex items-center gap-2">
-            <span className="mr-auto text-xs opacity-60">{m.assistant.counter(question.length, MAX_QUESTION)}</span>
+            <span className="mr-auto text-xs opacity-60">
+              {m.assistant.counter(question.length, MAX_QUESTION)} · {m.assistant.enterHint}
+            </span>
             <button type="submit" className="btn btn-primary btn-sm" disabled={!canSend}>
               {m.assistant.send}
             </button>

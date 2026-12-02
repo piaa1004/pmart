@@ -4137,6 +4137,8 @@ export const messages = {
     noGeneratedAnswer: '답변은 없고 근거 문서만 찾았어요',
     notFound: '관련 문서를 찾지 못했습니다',
     evidence: (n: number) => `근거 ${n}건`,
+    evidenceCollapse: '접기',
+    evidenceExpand: '펼치기',
     noBody: '이 근거는 본문을 받지 못했어요',
     document: (id: string) => `문서 ${id}`,
     documentType: { POLICY: '정책', REFERENCE: '참고 자료', APP_GUIDE: '앱 안내', FAQ: 'FAQ' } as const,
@@ -4165,6 +4167,7 @@ export const messages = {
     questionPlaceholder: '예: 반품 접수 기한은 어떻게 되나요?',
     counter: (n: number, max: number) => `${n} / ${max}`,
     send: '질문 보내기',
+    enterHint: 'Enter 보내기 · Ctrl+Enter 줄바꿈',
     // 2026-12-01 새 RAG 대화 기록(rag-query 0.9.0)
     oneShot: '같은 채팅에서는 앞 질문(최대 3개)을 이어서 참고해요. 주문번호 8자리를 넣으면 볼 수 있는 주문의 상태도 알려 줘요.',
     recordOrder: (id: string) => `주문 ${id}`,

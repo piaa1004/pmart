@@ -6,6 +6,7 @@ import type { components } from '../../api/generated/hybrid-query';
 import { Markdown } from '../../shared/Markdown';
 import { messages as m } from '../../shared/messages';
 import { when } from '../../shared/ops';
+import { EvidenceSection } from '../ragSearch/RagSearchPage';
 
 export type RagRecord = components['schemas']['RagAnswerRecord'];
 type Citation = RagRecord['citations'][number];
@@ -73,16 +74,11 @@ export function RagRecordView({ record }: { readonly record: RagRecord }) {
           {m.ragSearch.noGeneratedAnswer}
         </div>
       )}
-      <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-        <div className="border-b border-base-300 px-5 py-3">
-          <h2 className="font-semibold">{m.ragSearch.evidence(record.citations.length)}</h2>
-        </div>
-        <ul className="divide-y divide-base-300/60">
-          {record.citations.map((c, i) => (
-            <CitationRow key={`${c.documentId}-${i}`} c={c} index={i} />
-          ))}
-        </ul>
-      </section>
+      <EvidenceSection count={record.citations.length}>
+        {record.citations.map((c, i) => (
+          <CitationRow key={`${c.documentId}-${i}`} c={c} index={i} />
+        ))}
+      </EvidenceSection>
     </div>
   );
 }

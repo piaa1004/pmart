@@ -1,12 +1,10 @@
 {
   "dart": {
-    "backendCommit": "7d05f6acb9a6e66823e27dfde56a8c87206c521c",
+    "backendCommit": "438b628d6934d26785a6c50ae0fe4ee3b1a533a5",
     "backendContractsDirty": false,
-    "generatedAt": "2026-12-01T10:14:18.751044Z",
+    "generatedAt": "2026-12-02T00:00:05.211567Z",
     "generator": "openapi-generator-cli 7.26.0 (dart-dio, json_serializable)",
     "regenerated": [
-      "search-service",
-      "claim-service",
       "hybrid-query-service"
     ],
     "serviceCommits": {
@@ -29,7 +27,7 @@
       "review-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "case-service": "534134cd971c29f2f50133357f84f2cd244951f3",
       "customer-assistant-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
-      "hybrid-query-service": "7d05f6acb9a6e66823e27dfde56a8c87206c521c",
+      "hybrid-query-service": "438b628d6934d26785a6c50ae0fe4ee3b1a533a5",
       "notification-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-tracking-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
       "delivery-dispatch-service": "85982b51057f5bcf38a27b0dcf4300fcc6489e82",
@@ -160,9 +158,9 @@
     }
   },
   "web": {
-    "backendCommit": "7d05f6acb9a6e66823e27dfde56a8c87206c521c",
+    "backendCommit": "438b628d6934d26785a6c50ae0fe4ee3b1a533a5",
     "backendContractsDirty": false,
-    "generatedAt": "2026-12-01T10:14:01.576Z",
+    "generatedAt": "2026-12-02T00:00:05.630Z",
     "generator": "openapi-typescript 7.13.0 (TS 5.9)",
     "services": [
       "_internal-dead-letters",
