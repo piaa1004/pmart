@@ -545,50 +545,54 @@ void main() {
       },
     );
 
-    testWidgets('앱 화면이 이어진 안내(BR-118): 일반 문의는 주문내역으로, 주문을 골랐으면 그 주문 상세로', (
-      t,
-    ) async {
-      final repo = mock();
-      await open(t, repo, width: 800);
-      await ask(t, '반품 기간이 얼마나 돼요?');
-      await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widget<Text>(find.byKey(const ValueKey('chat-evidence-go-orders')))
-            .data,
-        '주문내역에서 보기',
+    // 사용자 2026-12-02: 주문(ORDERS)으로 이어진 정책 안내는 정책 페이지가 아니라 주문 화면이라 — 이동하지 않고 펴고 접는다.
+    for (final picked in [false, true]) {
+      testWidgets(
+        '주문으로 이어진 정책 안내는 이동하지 않고 펴기·접기(${picked ? '주문 고름' : '일반 문의'})',
+        (t) async {
+          final repo = mock();
+          if (picked) {
+            await open(t, repo, general: false);
+            await t.tap(find.byKey(const ValueKey('chat-topic-order')));
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
+            await t.pumpAndSettle();
+          } else {
+            await open(t, repo, width: 800);
+          }
+          await ask(t, '이거 반품돼요?');
+          await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+          await t.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('chat-evidence-go-orders')),
+            findsNothing,
+          );
+          final card = find.ancestor(
+            of: find.text('[목] 반품·교환 정책 > 신청하기'),
+            matching: find.byKey(const ValueKey('chat-evidence')),
+          );
+          expect(
+            find.descendant(of: card, matching: find.text('전체 보기')),
+            findsOneWidget,
+          );
+          await t.ensureVisible(find.text('[목] 반품·교환 정책 > 신청하기'));
+          await t.tap(find.text('[목] 반품·교환 정책 > 신청하기'));
+          await t.pumpAndSettle();
+          expect(find.byType(OrderDetailScreen), findsNothing);
+          expect(find.byType(OrderListScreen), findsNothing);
+          expect(
+            find.descendant(of: card, matching: find.byType(MarkdownBody)),
+            findsOneWidget,
+          );
+          await t.tap(find.text('[목] 반품·교환 정책 > 신청하기'));
+          await t.pumpAndSettle();
+          expect(
+            find.descendant(of: card, matching: find.byType(MarkdownBody)),
+            findsNothing,
+          );
+        },
       );
-      await t.tap(find.text('[목] 반품·교환 정책 > 신청하기'));
-      await t.pumpAndSettle();
-      expect(find.byType(OrderListScreen), findsOneWidget);
-      expect(repo.sentKeys, hasLength(1));
-    });
-
-    testWidgets('주문을 골라 물었으면 주문 안내 카드는 그 주문 상세로', (t) async {
-      final repo = mock();
-      await open(t, repo, general: false);
-      await t.tap(find.byKey(const ValueKey('chat-topic-order')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
-      await t.pumpAndSettle();
-      await ask(t, '이거 반품돼요?');
-      await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widget<Text>(find.byKey(const ValueKey('chat-evidence-go-orders')))
-            .data,
-        '주문 상세에서 보기',
-      );
-      await t.ensureVisible(find.text('[목] 반품·교환 정책 > 신청하기'));
-      await t.tap(find.text('[목] 반품·교환 정책 > 신청하기'));
-      await t.pumpAndSettle();
-      final detail = t.widget<OrderDetailScreen>(
-        find.byType(OrderDetailScreen),
-      );
-      expect(detail.orderId, 'order-seed-4');
-    });
+    }
 
     test('appScreen → 앱 경로(모르는 값은 null)', () {
       expect(

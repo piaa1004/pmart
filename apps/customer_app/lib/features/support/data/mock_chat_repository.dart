@@ -250,7 +250,7 @@ final class MockChatRepository implements ChatRepository {
             content: '[목 안내] 배송 완료 뒤 결제 금액의 일부가 포인트로 쌓여요.\n\n| 항목 | 내용 |\n| --- | --- |\n| 예시 | 지어낸 값 |',
           ),
           ChatEvidence(title: '[목] 포인트 > 사용'),
-          // 앱 이용 안내 — 같은 내용 앱 화면이 이어짐(BR-118). 주문을 골랐으면 그 주문 상세로.
+          // 앱 이용 안내 — 주문 화면이 이어짐(BR-118). 정책 페이지가 아니라 앱은 펴기·접기로(2026-12-02).
           ChatEvidence(
             title: '[목] 반품·교환 정책 > 신청하기',
             content: '[목 안내] 주문 상세에서 반품·교환을 신청할 수 있어요.',

@@ -897,13 +897,13 @@ class _EvidenceListState extends State<_EvidenceList> {
 
 /// 안내 한 조각: 제목(FAQ 는 질문) + 본문 미리보기 3줄(넘치면 …).
 /// FAQ 는 누르면 그 FAQ 상세(faqId, BR-117 — 없으면 그 질문으로 찾기), 앱 화면이 이어진 안내(appScreen, BR-118)는 그 화면으로,
-/// 그 밖 안내는 눌러서 전문을 펴고 접는다.
+/// 그 밖 안내(주문으로 이어진 정책 안내 포함 — 2026-12-02)는 눌러서 전문을 펴고 접는다.
 class _EvidenceCard extends StatefulWidget {
   const _EvidenceCard({required this.evidence, this.orderId});
 
   final ChatEvidence evidence;
 
-  /// 상담에서 고른 주문 — 주문 안내(ORDERS)면 그 주문 상세로.
+  /// 상담에서 고른 주문(앱 화면 경로에 넘긴다).
   final String? orderId;
 
   @override
@@ -922,10 +922,11 @@ class _EvidenceCardState extends State<_EvidenceCard> {
     final heading = e.heading?.trim() ?? '';
     final title = e.isFaq && heading.isNotEmpty ? heading : e.title;
     final small = theme.textTheme.bodySmall;
-    // FAQ 가 아닌 안내에 앱 화면이 이어져 있으면(BR-118) 그 화면으로 간다
-    final screen = e.isFaq ? null : e.appScreen;
-    final orderDetail =
-        screen == ChatAppScreen.orders && widget.orderId != null;
+    // FAQ 가 아닌 안내에 앱 화면이 이어져 있으면(BR-118) 그 화면으로 간다.
+    // 단 주문(ORDERS)으로 이어진 정책 안내는 그 정책의 페이지가 아니라 주문 상세라 — 카드 안에서 펴고 접는다(사용자 2026-12-02).
+    final screen = e.isFaq || e.appScreen == ChatAppScreen.orders
+        ? null
+        : e.appScreen;
     return Card(
       key: const ValueKey('chat-evidence'),
       margin: EdgeInsets.zero,
@@ -980,9 +981,7 @@ class _EvidenceCardState extends State<_EvidenceCard> {
                   e.isFaq
                       ? l10n.chatEvidenceOpenFaq
                       : screen != null
-                      ? l10n.chatEvidenceGoTo(
-                          orderDetail ? 'orderDetail' : screen.name,
-                        )
+                      ? l10n.chatEvidenceGoTo(screen.name)
                       : _full
                       ? l10n.chatEvidenceLess
                       : l10n.chatEvidenceReadAll,
