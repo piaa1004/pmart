@@ -3,7 +3,7 @@
 Git Bash 창에서 이 폴더로 와서 번호 순서대로 실행한다.
 
 ```bash
-cd /d/development/pmart-project/pmart-native/launcher
+cd /c/development/pmart-project/pmart-native/launcher
 ./2-up.sh backoffice
 ```
 
@@ -15,14 +15,14 @@ cd /d/development/pmart-project/pmart-native/launcher
 
 | 구분 | 파일 | 컨테이너를 띄우나 |
 |---|---|---|
-| **준비 단계**(처음 한 번, 또는 키가 바뀔 때) | `0-keys-save.sh` · `1-keys-fetch.sh` | **아니다.** 외부 API 키 파일(카카오·토스·FCM 등)을 드라이브 묶음에서 내려받아 키 폴더 `D:\pmart-keys` 에 넣을 뿐이다. 키는 그다음 `2-up.sh`·`2-compose.sh` 가 켤 때 Vault 에 채운다 |
+| **준비 단계**(처음 한 번, 또는 키가 바뀔 때) | `0-keys-save.sh` · `1-keys-fetch.sh` | **아니다.** 외부 API 키 파일(카카오·토스·FCM 등)을 드라이브 묶음에서 내려받아 키 폴더 `C:\pmart-keys` 에 넣을 뿐이다. 키는 그다음 `2-up.sh`·`2-compose.sh` 가 켤 때 Vault 에 채운다 |
 | **실행**(켜기·끄기·상태·시험) | `2-up.sh` ~ `9-down.sh` | 띄우고 내리는 것은 `2-up.sh`·`2-compose.sh`·`9-down.sh`. 나머지는 떠 있는 환경에 대고 쓴다 |
 
 > `1-keys-fetch.sh` 는 실행 스크립트가 아니다. 평소 켤 때마다 부를 필요가 없다. 다시 불러도 묶음을 다시 받을 뿐 이미 있는 파일은 덮어쓰지 않는다. 키가 바뀌었을 때만 그 파일을 지우고 다시 부른다(아래 "키가 바뀌었을 때").
 
 | 파일 | 언제 | 하는 일 |
 |---|---|---|
-| `0-keys-save.sh` · `1-keys-fetch.sh` | **준비** — 처음 한 번·키가 바뀔 때 | 드라이브 묶음 → 키 폴더 `D:\pmart-keys`(컨테이너 안 띄움) |
+| `0-keys-save.sh` · `1-keys-fetch.sh` | **준비** — 처음 한 번·키가 바뀔 때 | 드라이브 묶음 → 키 폴더 `C:\pmart-keys`(컨테이너 안 띄움) |
 | `2-up.sh <묶음[,묶음]>` | 켤 때 | `runtime/up.sh` 로 켜기(여러 묶음·끄기 옵션 가능) + 앱 UP 기다림 |
 | `2-compose.sh <묶음>` · `2-compose.sh down [묶음]` | 켤 때(compose 파일로) | Vault 채우기 → `docker compose -f runtime/compose.<묶음>.yml up -d --remove-orphans` + 앱 UP 기다림. 묶음 하나만 |
 | `3-status.sh` | 아무 때 | 앱 상태·메모리·시뮬레이터 |
@@ -43,7 +43,7 @@ cd /d/development/pmart-project/pmart-native/launcher
 | `5-seed.sh` | `<pmart-project>\pmart-seed\`(시험 데이터 모음)가 있으면 된다 | 그 폴더가 없으면 **필요** — 백엔드 `deploy/lan/seed/` 에서 고정 커밋(`runtime/versions.env` BACKEND_SHA) 판을 꺼낸다 |
 | `0-keys-save.sh` · `1-keys-fetch.sh` | 이 폴더에 `native-secrets.sh` 사본이 있으면 된다 | 사본이 없으면 **필요** — 백엔드 `deploy/vault/native-secrets.sh`(`save` 가 있는 main 판) |
 
-- 폴더 배치: `pmart-native` 와 `pmart-backend` 를 **같은 폴더 아래 나란히** 둔다(예 `D:\development\pmart-project\pmart-native`, `…\pmart-backend`). `.pmart-vault` 도 그 폴더에 생긴다.
+- 폴더 배치: `pmart-native` 와 `pmart-backend` 를 **같은 폴더 아래 나란히** 둔다(예 `C:\development\pmart-project\pmart-native`, `…\pmart-backend`). `.pmart-vault` 도 그 폴더에 생긴다.
 - 시험 데이터는 `<pmart-project>\pmart-seed\`(2026-11-30, Git 밖 — 내용·출처는 그 폴더 README)에서 읽는다. 그 폴더가 없을 때만 `pmart-native/.env` 의 `BACKEND_DIR`(백엔드 clone 경로)를 본다.
 - `native-secrets.sh` 사본은 커밋하지 않는다(백엔드 파일, `.gitignore`). 새 PC 에서는 백엔드를 main 으로 clone 하면 그 판을 쓴다.
 - 백엔드 clone 은 읽기만 한다(고치지 않는다).
@@ -51,11 +51,11 @@ cd /d/development/pmart-project/pmart-native/launcher
 ## 명령어 모음 (Git Bash)
 
 ```bash
-cd /d/development/pmart-project/pmart-native/launcher   # 항상 여기서
+cd /c/development/pmart-project/pmart-native/launcher   # 항상 여기서
 
 # --- 처음 한 번 (새 PC) ---
 ./0-keys-save.sh                      # (선택) 드라이브 링크·묶음 암호 저장 — 직접 입력, 안 보임
-./1-keys-fetch.sh                     # 드라이브 묶음 → D:\pmart-keys
+./1-keys-fetch.sh                     # 드라이브 묶음 → C:\pmart-keys
 ./2-up.sh setup,backoffice,mfc,mail,cdc   # 첫 기동(Vault init 자동) + 앱 UP 기다림
 ./6-seed-all.sh                       # LAN 과 같은 전체 시험 데이터(몇 시간, 다시 돌려도 된다) — 아래 "전체 시험 데이터"
 ./4-staff.sh                          # (선택) 백오피스 시험 직원 staff1@pmart.com(HOME-STAFF-1, MD)
@@ -81,7 +81,7 @@ cd /d/development/pmart-project/pmart-native/launcher   # 항상 여기서
 ./5-seed.sh nostock                   # 작은 묶음만, 재고 단계 빼고
 
 # --- 키가 바뀌었을 때 ---
-rm /d/pmart-keys/<바뀐 파일>          # 이미 있는 파일은 덮어쓰지 않으므로 먼저 지운다
+rm /c/pmart-keys/<바뀐 파일>          # 이미 있는 파일은 덮어쓰지 않으므로 먼저 지운다
 ./1-keys-fetch.sh
 ./2-up.sh <묶음>                      # 켤 때 새 값이 Vault 에 들어간다
 
@@ -117,7 +117,7 @@ docker logs --tail 100 pmart-home-<앱>-1          # 예: pmart-home-order-servi
 | 순서 | 명령 | 하는 일 |
 |---|---|---|
 | 0 | `./0-keys-save.sh` | (선택) 드라이브 링크·묶음 암호를 이 PC 에 저장. 직접 입력하고, 화면에 보이지 않는다 |
-| 1 | `./1-keys-fetch.sh` | 드라이브 묶음을 받아 `D:\pmart-keys` 에 외부 API 키 파일을 넣는다 |
+| 1 | `./1-keys-fetch.sh` | 드라이브 묶음을 받아 `C:\pmart-keys` 에 외부 API 키 파일을 넣는다 |
 | 2 | `./2-up.sh setup,backoffice,mfc,mail,cdc` | 첫 기동. Vault init 이 저절로 된다 |
 | 3 | `./6-seed-all.sh` | LAN 과 같은 전체 시험 데이터(아래 표) — 몇 시간. 작게만 하려면 대신 `./5-seed.sh`(부산진구·시험 상품 7·재고 70) |
 | 4 | `./4-staff.sh` | (선택) 백오피스 시험 직원(Keycloak `staff1@pmart.com` / `pmart-local`) |
@@ -146,7 +146,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 
 | 명령 | 하는 일 |
 |---|---|
-| `./2-up.sh <묶음>` | 켜기. 켤 때마다 `D:\pmart-keys` 로 Vault 를 다시 채운다 |
+| `./2-up.sh <묶음>` | 켜기. 켤 때마다 `C:\pmart-keys` 로 Vault 를 다시 채운다 |
 | `./3-status.sh` | 앱 상태(재시작 횟수·헬스·기동 시간)와 메모리 |
 | `./4-staff.sh login [앱]` | 브라우저 대신 직원 로그인을 끝까지 시험 |
 | `./5-seed.sh nostock` | 재고 단계 없이 다시(재고는 이미 있는 SKU 를 건너뛰므로 보통은 그냥 `./5-seed.sh`) |
@@ -165,19 +165,23 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 ## 키는 어디서 오나
 
 ```
-구글 드라이브 묶음(.enc) ──1-keys-fetch.sh──▶ D:\pmart-keys ──2-up.sh(매번)──▶ 로컬 Vault ──▶ config-server ──▶ 앱
+구글 드라이브 묶음(.enc) ──1-keys-fetch.sh──▶ C:\pmart-keys ──2-up.sh(매번)──▶ 로컬 Vault ──▶ config-server ──▶ 앱
 ```
 
-- 원본은 `D:\pmart-keys` 의 파일이다(Eum 방식). `up` 은 인터넷·드라이브를 쓰지 않는다.
+- 원본은 `C:\pmart-keys` 의 파일이다(Eum 방식). `up` 은 인터넷·드라이브를 쓰지 않는다.
 - 드라이브는 새 PC 이거나 키 값이 바뀌었을 때만 `1-keys-fetch.sh` 로 받는다.
-- `D:\pmart-keys` 가 비어 있어도 환경은 뜬다. 결제(Toss)·카카오 같은 외부 연동 기능만 안 된다.
+- `C:\pmart-keys` 가 비어 있어도 환경은 뜬다. 결제(Toss)·카카오 같은 외부 연동 기능만 안 된다.
 - 이미지 빌드에는 키를 쓰지 않는다(이미지는 공개). 빌드 중에는 `2-up.sh`·`5-seed.sh` 가 멈춘다.
 
 ### 비밀값 위치 (모두 Git 밖)
 
 | 위치 | 들어 있는 것 | 누가 쓰나 | 정하는 곳 |
 |---|---|---|---|
-| `D:\pmart-keys\` | 외부 API 키 파일 12개(= 드라이브 묶음, 로컬에서 실제로 쓰는 것만 — 2026-12-01 정리). 파일별 용도는 최상위 `README.md` "`D:\pmart-keys\` 에 들어 있는 것" | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-D:/pmart-keys}"` |
+<<<<<<< HEAD
+| `C:\pmart-keys\` | 외부 API 키 파일 12종 | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-C:/pmart-keys}"` |
+=======
+| `C:\pmart-keys\` | 외부 API 키 파일 12개(= 드라이브 묶음, 로컬에서 실제로 쓰는 것만 — 2026-12-01 정리). 파일별 용도는 최상위 `README.md` "`C:\pmart-keys\` 에 들어 있는 것" | `1-keys-fetch.sh` 가 채우고, `2-up.sh` 가 켤 때마다 읽어 Vault 에 넣는다 | `_common.sh` 의 `KEYS="${PMART_KEYS_DIR:-C:/pmart-keys}"` |
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 | `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) + 드라이브 링크·암호(`native-secrets-url`·`-pass`) + 라이더 토큰 서명키(`rider-auth\`, 로컬 전용) | 열쇠·라이더 서명키는 처음 `2-up.sh` 때 저절로 생긴다(서명키는 Vault → rider-auth, 같은 파일을 `lan-seed.sh` 가 라이더 확인 스크립트에 준다). 링크·암호는 `0-keys-save.sh` 가 쓰고 `1-keys-fetch.sh` 가 읽는다 | `_common.sh` 의 `VAULT_DIR` — pmart-native 의 한 단계 위(저장소 밖. 저장소 안이면 멈춘다) |
 | `pmart-native\runtime\.env` | (선택) 키 파일에 없는 값을 대신 줄 때 | `vault-local.sh` 가 키 파일 → 셸 환경변수 → `.env` 순서로 본다 | 각 PC 에서 직접(`.env.example` 참고) |
 
@@ -201,7 +205,7 @@ PC 1 원본 키 폴더(백엔드 deploy/lan/.secrets)
    │   ③ .pmart-vault/native-secrets-pass 의 암호로 복호화(없으면 묻는다)
    │   ④ 묶음 안의 해시 목록과 대조 — 틀리면 아무것도 쓰지 않는다
    ▼
-D:\pmart-keys\   (키 파일 12개)
+C:\pmart-keys\   (키 파일 12개)
 ```
 
 - 값의 진짜 원본은 PC 1 의 `deploy/lan/.secrets` 다. 드라이브 묶음은 그것을 옮기는 암호화 사본이다.
@@ -223,7 +227,7 @@ D:\pmart-keys\   (키 파일 12개)
 ## `0-keys-save.sh` 성공 화면
 
 ```
-저장: D:/development/pmart-project/.pmart-vault/native-secrets-url · …/native-secrets-pass — 이제 fetch 는 묻지 않는다(묶음 12개 확인)
+저장: C:/development/pmart-project/.pmart-vault/native-secrets-url · …/native-secrets-pass — 이제 fetch 는 묻지 않는다(묶음 12개 확인)
 주의: 두 파일이 있으면 이 PC 에 들어온 사람은 묶음을 풀 수 있다. 바꾸려면 save 를 다시, 끄려면 두 파일을 지운다
 ```
 
@@ -236,8 +240,12 @@ D:\pmart-keys\   (키 파일 12개)
 | 폴더 | 무엇 | 지우면 |
 |---|---|---|
 | `<pmart-project>\.pmart-vault\` | Vault 열쇠(`unseal-keys`·`root-token`·`init.json`·`config-server\`) — 처음 기동 때 자동으로 생긴다. `0-keys-save.sh` 의 링크·암호 파일도 여기 | Vault 데이터를 못 연다. 그때는 Docker 볼륨 `pmart-home_vaultdata` 만 지우고 다시 `2-up.sh`(새로 init, 키 파일에서 다시 채움) |
-| `D:\pmart-keys\` | 외부 API 키 원본 12개(= 드라이브 묶음) | `1-keys-fetch.sh` 로 다시 받는다 |
-| `D:\pmart-keys-old-2026-12-01\` | 2026-12-01 정리 전 키 폴더 전체(22개). `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정)는 이제 여기에만 있다 | 묶음에 없어 PC 1 에서 다시 받아야 하므로 **지우지 않는다** |
+<<<<<<< HEAD
+| `C:\pmart-keys\` | 외부 API 키 원본(묶음 12종) + `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정 — 묶음에 없음, 원본은 PC 1·LAN Vault) | 12종은 `1-keys-fetch.sh` 로 다시 받는다. `es-search-*` 는 묶음에 없어 PC 1 에서 다시 받아야 하므로 지우지 않는다 |
+=======
+| `C:\pmart-keys\` | 외부 API 키 원본 12개(= 드라이브 묶음) | `1-keys-fetch.sh` 로 다시 받는다 |
+| `C:\pmart-keys-old-2026-12-01\` | 2026-12-01 정리 전 키 폴더 전체(22개). `es-search-*-password` 9개·`README-pmart-key-pc6-ver3.md`(로컬 ES 인증을 켤 때 쓸 LAN 검색 ES 계정)는 이제 여기에만 있다 | 묶음에 없어 PC 1 에서 다시 받아야 하므로 **지우지 않는다** |
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 
 ## 문제가 생기면
 

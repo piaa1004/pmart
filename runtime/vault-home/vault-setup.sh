@@ -55,6 +55,7 @@ if ! login_ok; then
   echo "[vault] config-server secret-id 새로 발급"
 fi
 chmod 644 "$RID" "$SID"   # config-server 컨테이너가 읽는다(.pmart-vault/config-server 는 config-server 에만 붙인다)
+chmod 755 "$V/config-server"   # 폴더도(umask 077 이면 700) — Linux 에서는 사용자 1000 인 config-server 가 못 들어간다(Windows Docker Desktop 은 권한을 안 본다, 2026-12-02 GCP VM 실측)
 
 # ---- 비밀 다시 채우기 ----
 value() { # <필드 이름> <키 파일 glob 들|-> [기본값]

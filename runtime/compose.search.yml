@@ -827,7 +827,7 @@ services:
         type: bind
         bind: {}
       - read_only: true
-        source: ${SECRETS_DIR:-D:/pmart-keys}
+        source: ${SECRETS_DIR:-C:/pmart-keys}
         target: /keys
         type: bind
         bind: {}

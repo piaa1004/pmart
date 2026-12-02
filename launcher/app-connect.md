@@ -23,9 +23,9 @@ PC1 프론트 답(clients `f8b244c7`, 코드로 확인): **로컬 Native 전용 
 > 2026-12-01 기준 이 흐름(무선 디버깅 + adb reverse + 로컬 고객 로그인)은 **아직 실제로 해 보지 않았다.** 처음 해 볼 때 결과를 일지에 적는다.
 
 ## 1. 준비 (PC 에 한 번)
-- **Flutter** — PC 6 에는 있다(`D:\development\Tools\flutter`).
+- **Flutter** — PC 6 에는 있다(`C:\development\Tools\flutter`).
 - **Android SDK(adb 포함)** — 앱 빌드에 필요하다. 에뮬레이터를 안 쓰면 **명령줄 SDK 만**으로 된다(Android Studio 불필요, 약 2.8GB):
-  - PC 6(2026-12-02 설치): `D:\development\Tools\android-sdk` — cmdline-tools(latest 16111833), platform-tools 37.0.3(adb), platforms android-36·android-37.0(고객앱 compileSdk 37), build-tools 37.0.0, NDK 28.2.13676358(Flutter 3.47 기본). 사용자 환경변수 `ANDROID_HOME` + PATH 에 `platform-tools`·`cmdline-tools\latest\bin`, `flutter config --android-sdk`. `flutter doctor` 이상 없음.
+  - PC 6(2026-12-02 설치): `C:\development\Tools\android-sdk` — cmdline-tools(latest 16111833), platform-tools 37.0.3(adb), platforms android-36·android-37.0(고객앱 compileSdk 37), build-tools 37.0.0, NDK 28.2.13676358(Flutter 3.47 기본). 사용자 환경변수 `ANDROID_HOME` + PATH 에 `platform-tools`·`cmdline-tools\latest\bin`, `flutter config --android-sdk`. `flutter doctor` 이상 없음.
   - 다른 PC 에서 같은 방법: Google 의 `commandlinetools-win-<번호>_latest.zip` 을 `<sdk>\cmdline-tools\latest` 로 풀고 `sdkmanager --package_file=<목록 파일>`(`.bat` 이라 `platforms;android-36` 처럼 `;` 가 든 이름을 인자로 주면 잘린다 — 파일로 넘긴다) → `flutter doctor --android-licenses`.
   - Android Studio 를 깔면 SDK·adb·에뮬레이터가 같이 생긴다(에뮬레이터를 쓸 때).
 - **pmart-clients** clone — `<pmart-project>\pmart-clients`(다른 곳이면 `PMART_CLIENTS_DIR=`).
@@ -60,7 +60,7 @@ PC1 프론트 답(clients `f8b244c7`, 코드로 확인): **로컬 Native 전용 
 
 ## 4. 고객 계정
 고객 계정은 **소셜 로그인으로만** 생긴다(auth-service 에 로컬 가짜 로그인 없음). 앱에서 한 번 로그인하면 `CU-…` 고객 ID 가 생긴다 → 그 ID 로 주문·결제·취소·배송·오배송 시험(일지 참고).
-- 앱이 카카오·구글에서 받은 토큰을 로컬 auth-service 가 확인하므로 **PC 에 인터넷이 필요**하다. 카카오 서버 키는 `D:\pmart-keys` → Vault 로 들어간다.
+- 앱이 카카오·구글에서 받은 토큰을 로컬 auth-service 가 확인하므로 **PC 에 인터넷이 필요**하다. 카카오 서버 키는 `C:\pmart-keys` → Vault 로 들어간다.
 
 ## 5. 안 될 때
 | 증상 | 확인 |

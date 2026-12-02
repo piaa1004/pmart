@@ -64,7 +64,7 @@ docker compose -f compose.web.yml rm -sf web     # 웹만 끄기
 ## 4-1. 컨테이너 없이 — npm 개발 서버로 열기
 화면 코드를 고치며 볼 때(바로 바뀌어 보인다). pmart-clients 문서 `docs/operations/local-native-env.md` 와 같은 방법 — **이 PC 에서 아직 돌려 보지 않았다**(2026-12-01, 문서·패키지 설정을 읽고 정리).
 ```bash
-cd /d/development/pmart-project/pmart-clients
+cd /c/development/pmart-project/pmart-clients
 npm ci                                   # 처음 한 번 — web/* 전체 의존성
 npm --prefix tools/web-tools ci          # 처음 한 번 — API 타입 생성 도구
 npm run gen:api -w web/backoffice        # API 타입 생성(Git 밖 — 빌드·실행 전에 꼭. 처음, 그리고 백엔드 계약이 바뀔 때). 앱마다 -w web/<앱>

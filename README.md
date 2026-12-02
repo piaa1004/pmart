@@ -21,16 +21,19 @@ PMart 백엔드를 **로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는
 ## 팀원 PC — 받아서 실행
 준비: Docker Desktop + WSL2, Git Bash, pmart-config 읽기 권한.
 
+<<<<<<< HEAD
+> **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `C:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
+=======
 ### 꼭 필요한 것 — Git 으로 오지 않는 것 3개 (2026-12-01)
 clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤 때 저절로 생긴다.
 
 | # | 꼭 필요한 것 | 둘 곳 | 받는 법 | 없으면 |
 |---|---|---|---|---|
-| 1 | **외부 API 키 파일**(토스·카카오·octomo·FCM 등) | `D:\pmart-keys\`(다르면 `PMART_KEYS_DIR=`) | `launcher/0-keys-save.sh` → `1-keys-fetch.sh`(드라이브 묶음 — **링크·묶음 암호는 팀에서 따로 받는다**) | 그 기능만 안 된다(결제·주소 검색·푸시 등) |
+| 1 | **외부 API 키 파일**(토스·카카오·octomo·FCM 등) | `C:\pmart-keys\`(다르면 `PMART_KEYS_DIR=`) | `launcher/0-keys-save.sh` → `1-keys-fetch.sh`(드라이브 묶음 — **링크·묶음 암호는 팀에서 따로 받는다**) | 그 기능만 안 된다(결제·주소 검색·푸시 등) |
 | 2 | **pmart-config 읽기 권한**(private 저장소) | `runtime/pmart-config/` 로 받아짐 | GitHub 계정 권한 → `runtime/fetch-config.sh` | config-server 가 못 떠 **아무것도 안 뜬다** |
 | 3 | **Docker Hub 로그인**(본인 계정) | — | `docker login` | 이미지 받기가 횟수 제한에 걸릴 수 있다 |
 
-#### `D:\pmart-keys\` 에 들어 있는 것 (파일 이름·용도만 — **값은 문서·대화·Git 에 남기지 않는다**)
+#### `C:\pmart-keys\` 에 들어 있는 것 (파일 이름·용도만 — **값은 문서·대화·Git 에 남기지 않는다**)
 켤 때마다 `runtime/vault-local.sh` 가 이 폴더를 읽어 로컬 Vault(`config/<앱>,home`)에 넣는다. 빈 파일·없는 파일은 그 기능만 꺼진다(환경은 뜬다). 2026-12-01 정리: **로컬에서 실제로 쓰는 12개만** 둔다(= 드라이브 묶음 12개). 안 쓰던 것은 복사본 폴더로(아래).
 
 | 파일 | 쓰는 앱 | 기능 | 없으면 | 로컬에서 지금 |
@@ -46,7 +49,7 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 | `rag-docs-github-token` · `rag-docs-webhook-secret` · `rag-docs-smee-url` | integration-service | 문서 저장소(GitHub) 웹훅 → RAG 문서 갱신 | 문서 자동 갱신만 안 됨 | RAG 앱을 넣을 때부터 |
 
 - 받는 법: 12개 모두 `launcher/1-keys-fetch.sh`(드라이브 묶음). 값이 바뀌면 그 파일을 지우고 다시 받는다(이미 있는 파일은 덮어쓰지 않는다). 자세히 `launcher/README.md` "키는 어디서 오나".
-- **쓰지 않아 뺀 것**(2026-12-01, 사용자 "실제로 쓰는 것 기준으로, 기존 내용은 복사본 폴더에"): `es-search-*-password` 9개(LAN 검색 ES 계정 — 로컬 ES 는 인증을 켜지 않아 안 씀, 드라이브 묶음에 없고 PC 1 이 직접 옮겨 준 것)와 PC1 설명서 `README-pmart-key-pc6-ver3.md`. 정리 전 폴더 전체(22개)는 **`D:\pmart-keys-old-2026-12-01\`** 에 그대로 있다(해시 대조 일치). 로컬 ES 인증을 켜게 되면 거기서 다시 가져온다 — **복사본 폴더는 지우지 않는다.**
+- **쓰지 않아 뺀 것**(2026-12-01, 사용자 "실제로 쓰는 것 기준으로, 기존 내용은 복사본 폴더에"): `es-search-*-password` 9개(LAN 검색 ES 계정 — 로컬 ES 는 인증을 켜지 않아 안 씀, 드라이브 묶음에 없고 PC 1 이 직접 옮겨 준 것)와 PC1 설명서 `README-pmart-key-pc6-ver3.md`. 정리 전 폴더 전체(22개)는 **`C:\pmart-keys-old-2026-12-01\`** 에 그대로 있다(해시 대조 일치). 로컬 ES 인증을 켜게 되면 거기서 다시 가져온다 — **복사본 폴더는 지우지 않는다.**
 - 로컬 공개 고정값(비밀 아님 — 파일 없어도 됨): 라이더 면허·검색·직원 CSRF 해시 키 3개는 `vault-local.sh` 기본값.
 
 #### 경우에 따라 필요한 것
@@ -57,11 +60,12 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 | 6 | 앱 키 파일 — 고객앱 `customer.env`, **라이더앱 `rider.env`**, 두 앱의 `google-services.json`, `debug.keystore` + Android Studio | 고객 `pmart-clients\apps\customer_app\.secrets\`, 라이더 `pmart-clients\.secrets\` | PC1 프론트 | 폰에 고객·라이더 앱을 설치할 때만(`launcher/app-connect.md`). 앱 키는 로컬 Vault·드라이브 키 묶음에 없다(빌드 때 앱 안에 들어감) |
 
 - **저절로 생기는 것**(준비 안 함): `<pmart-project>\.pmart-vault\`(Vault 열쇠 — 처음 켤 때 생긴다. **생긴 뒤에는 지우지 않는다**), `runtime/apps.yml`, Docker 볼륨 `pmart-home_*`, `logs/`·`out/`, 시뮬레이터 `node_modules`(`npm ci`).
-- **선택**: `runtime/.env`(`cp .env.example .env` — 키 폴더가 `D:\pmart-keys` 가 아닐 때 `SECRETS_DIR=` 한 줄).
+- **선택**: `runtime/.env`(`cp .env.example .env` — 키 폴더가 `C:\pmart-keys` 가 아닐 때 `SECRETS_DIR=` 한 줄).
 - **빌드 PC 에만 있는 것 — 팀원은 필요 없다**: `pmart-native/.env`(빌드 설정), Docker 볼륨 `pmh-work`·`pmh-gradle`.
-- **다른 PC 에서 가져오지 않는다**: 남의 `.pmart-vault`(그 PC 의 Vault 볼륨 전용이라 쓸 수 없다)·`runtime/.env` 의 키 값·`D:\pmart-keys` 내용 — 키는 각자 드라이브 묶음에서 받는다.
+- **다른 PC 에서 가져오지 않는다**: 남의 `.pmart-vault`(그 PC 의 Vault 볼륨 전용이라 쓸 수 없다)·`runtime/.env` 의 키 값·`C:\pmart-keys` 내용 — 키는 각자 드라이브 묶음에서 받는다.
 
-> **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `D:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
+> **가장 쉬운 길: [`launcher/`](launcher/README.md)** (2026-11-30) — 번호 순서대로 부르는 실행 모음. **준비**(처음 한 번·키가 바뀔 때, 컨테이너를 띄우지 않음) `0-keys-save` → `1-keys-fetch`(드라이브 묶음 → 키 폴더) → **실행** `2-up <묶음>` → `4-staff` → `5-seed`, 평소 `2-up`·`3-status`·`9-down`. 비밀은 모두 저장소 밖(키 폴더 `C:\pmart-keys`, Vault 열쇠 `<pmart-project>\.pmart-vault`).
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 기동 구조와 순서(netns → postgres·kafka → config-server → 앱, Vault 를 붙일 때의 자동 unseal·순서)는 `docs/pc6-setup.md` §4-1.
 
 > **2026-11-29 구조 변경**: 인프라(postgres·kafka·connect·redis·s3·elasticsearch·pgvector·keycloak·zipkin)는 **기본으로 항상 켜고**, profile 은 **앱 묶음**만 고른다. 아래 표와 상태 줄의 메모리 값은 그 전(인프라를 묶음마다 켜던) 실측이다 — 새 구조 실측은 mfc 하나(anon 약 5.0GiB, PC 6, [`docs/compose-profiles.md` §3-0](docs/compose-profiles.md)). **[경고]** 16GB PC 기본값(Docker 8GB)에서는 끄기 옵션 `PMART_OFF` 를 쓴다.
@@ -119,7 +123,7 @@ docker compose -f compose.shop.yml down                    # 끄기(데이터 �
 - 묶음 바꾸기: 다른 파일로 `up -d --remove-orphans` 만 다시. 인프라는 그대로 두고 앱만 바뀐다(설정이 같아 다시 만들지 않는다).
 - `launcher/2-compose.sh <묶음>` 이 compose 기동과 UP 기다리기를 한 번에 한다(`launcher/2-compose.sh down <묶음>` 끄기).
 - 여러 묶음을 함께(예 shop + mfc)는 파일을 둘 주지 말고 `COMPOSE_PROFILES=shop,mfc ./up.sh up -d` 또는 `launcher/2-up.sh shop,mfc`.
-- Vault 준비도 파일 안에 있다(2026-12-01): `vault-keys`(로컬 라이더 서명키 처음 한 번) → `vault-setup`(처음이면 init — 열쇠는 `<pmart-project>/.pmart-vault/`, **지우지 않는다** · 풀기 · 키 폴더 `SECRETS_DIR`(기본 `D:/pmart-keys`, `runtime/.env` 로 바꿈)의 값을 Vault 에 채우기)가 먼저 돌고 끝난 뒤 config-server·앱이 뜬다. 외부 키는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 그래서 compose 파일 하나로 처음 기동부터 된다.
+- Vault 준비도 파일 안에 있다(2026-12-01): `vault-keys`(로컬 라이더 서명키 처음 한 번) → `vault-setup`(처음이면 init — 열쇠는 `<pmart-project>/.pmart-vault/`, **지우지 않는다** · 풀기 · 키 폴더 `SECRETS_DIR`(기본 `C:/pmart-keys`, `runtime/.env` 로 바꿈)의 값을 Vault 에 채우기)가 먼저 돌고 끝난 뒤 config-server·앱이 뜬다. 외부 키는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 그래서 compose 파일 하나로 처음 기동부터 된다.
 ### 처음 구동 순서 (새 PC — 한 번)
 두 가지 방법이 있다 — **A. compose 파일로** 또는 **B. 스크립트(`launcher/`)로**. 결과는 같다(같은 compose 설정 — 2026-12-01 비교 차이 0). 준비 0~4 는 같다.
 
@@ -127,9 +131,13 @@ docker compose -f compose.shop.yml down                    # 끄기(데이터 �
 |---|---|---|---|
 | 0 | 준비 | Docker Desktop + WSL2, Git Bash, `docker login` | 32GB PC 기준(위 메모리 표) |
 | 1 | 저장소 받기 | `<pmart-project>` 폴더에 `pmart-native`·`pmart-backend`(키 받기·시험 데이터용)·`pmart-seed`(시험 데이터 원본 — Git 저장소가 아니라 폴더 복사) | pmart-backend 는 읽기만 한다 |
-| 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `D:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 첫 기동 때 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
+<<<<<<< HEAD
+| 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `C:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 5단계에서 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
+=======
+| 2 | 외부 키 받기(**준비 단계** — 컨테이너를 띄우지 않음) | `launcher/0-keys-save.sh`(선택) → `launcher/1-keys-fetch.sh` | `C:\pmart-keys` 에 키 파일만 내려받는다(Vault 에는 첫 기동 때 들어간다). 다시 할 일은 키가 바뀔 때뿐. 없으면 그 기능(카카오·토스 등)만 안 된다 |
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
 | 3 | 설정 받기 | `cd runtime && ./fetch-config.sh` | `versions.env` 의 커밋으로 pmart-config |
-| 4 | `.env` | `cp .env.example .env` | 키는 있는 것만(키 폴더가 `D:\pmart-keys` 가 아니면 `SECRETS_DIR=`) |
+| 4 | `.env` | `cp .env.example .env` | 키는 있는 것만(키 폴더가 `C:\pmart-keys` 가 아니면 `SECRETS_DIR=`) |
 
 **A. compose 파일로**(`runtime` 폴더에서 — 명령 전부는 [`runtime/README.md` §2-1](runtime/README.md#2-1-묶음별-켜기끄기-명령-전부))
 | 순서 | 할 일 | 명령 | 비고 |

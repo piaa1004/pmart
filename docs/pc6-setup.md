@@ -23,7 +23,7 @@ WSL2 는 `.wslconfig` 가 없으면 PC 메모리의 50% 를 Docker 에 준다(CL
 ## 3. 저장소 받기
 GitHub 조직 `code-and-pick` 에 읽기 권한이 있는 계정으로 로그인한다(pmart-native 는 비공개). 모두 `main`. **같은 부모 폴더에 나란히** 둔다 — 시뮬레이터가 `../pmart-backend/...` 를 기본 경로로 찾는다.
 ```bash
-mkdir -p /d/development/pmart-project && cd /d/development/pmart-project   # 위치는 자유
+mkdir -p /c/development/pmart-project && cd /c/development/pmart-project   # 위치는 자유
 for r in pmart-native pmart-backend pmart-clients pmart-mfc-simulation pmart-rider-simulation pmart-cdc-simulation; do
   git clone https://github.com/code-and-pick/$r.git
 done
@@ -113,7 +113,7 @@ PC1 백엔드가 사용자 요청으로 전함(2026-11-29, 사용자 "eum 방식
 - **주의**:
   - 키 파일과 스냅샷(`pmart-vault-backups`)이 같은 `pmart-project` 폴더 아래에 있다 → **그 폴더를 통째로 복사·압축·공유하지 않는다**(키 + 스냅샷 = Vault 전체).
   - 같은 PC 에 Vault 를 두면 `vault.sh unseal-keys-save` 를 직접 쓴다(PC 1 의 `vault-remote.sh` 는 pc2·ssh 전용).
-  - **폴더 권한**: `<드라이브>:\development\pmart-project` 는 드라이브 루트에서 권한을 물려받아 **모든 로그인 사용자가 수정**할 수 있다(pc2 에서 확인) → `.pmart-vault` 는 상속을 끊고 그 PC 사용자·SYSTEM 만(`unseal-keys-save` 가 `icacls … /inheritance:r /grant:r`). PC 6 이라면 `D:\development\pmart-project\.pmart-vault`.
+  - **폴더 권한**: `<드라이브>:\development\pmart-project` 는 드라이브 루트에서 권한을 물려받아 **모든 로그인 사용자가 수정**할 수 있다(pc2 에서 확인) → `.pmart-vault` 는 상속을 끊고 그 PC 사용자·SYSTEM 만(`unseal-keys-save` 가 `icacls … /inheritance:r /grant:r`). PC 6 이라면 `C:\development\pmart-project\.pmart-vault`.
   - **받아들인 위험**: 그 PC 사용자·관리자, 디스크를 가져간 사람은 키를 읽을 수 있다.
   - Eum 과 다른 점: Eum 은 키를 Vault 데이터 폴더(`/vault/data/keys.txt`)에 같이 둔다 — 우리는 데이터·저장소·스냅샷 **밖**에 두고 읽기 전용으로만 붙인다.
   - 키를 바꾸면(rekey) `unseal-keys-save` 로 키 파일도 다시 쓴다. 자동 unseal 을 끄려면 키 파일을 지운다(다음 시작부터 손으로).
@@ -131,7 +131,7 @@ PC1 백엔드가 사용자 요청으로 전함. 배경: 개발·공부 환경 + 
 
 - 정석(문서용): Vault 는 원래 **init 한 번 + 재시작 때 unseal**(운영은 KMS·HSM·Transit auto-unseal). 매번 init·재주입은 개발·시험용(`vault server -dev`, Testcontainers).
 - 서비스는 어느 쪽이든 Vault 를 모른다 — config-server 만(`git,vault` 또는 목표 Vault-only). 순서: **Vault(풀림 확인) → config-server → 서비스.**
-- 로컬 규칙과 맞추기: 원본 비밀 파일·키 파일·토큰 파일은 **Git 밖**(`.pmart-vault/` 등, 지금 `D:\pmart-keys` 와 같은 취급), 값은 문서·일지에 남기지 않는다. 로컬 Vault 는 같은 PC 안이라 "LAN 없이 혼자 돈다"(CLAUDE.md)와 맞는다.
+- 로컬 규칙과 맞추기: 원본 비밀 파일·키 파일·토큰 파일은 **Git 밖**(`.pmart-vault/` 등, 지금 `C:\pmart-keys` 와 같은 취급), 값은 문서·일지에 남기지 않는다. 로컬 Vault 는 같은 PC 안이라 "LAN 없이 혼자 돈다"(CLAUDE.md)와 맞는다.
 - init 은 한 번이라 Vault 데이터가 남는다 → config-server AppRole secret-id 는 **재사용**한다(`docs/vault.md` §2 "쌓임").
 - **Vault 는 항상 켜는 인프라**(2026-11-29 사용자 — 끄기 옵션 없음). 구현 순서: profile 구조(인프라 상시·앱만 profile)를 먼저 고쳐 Vault 없이 띄워 본 뒤 Vault 를 붙인다.
 
@@ -198,7 +198,7 @@ PC1 백엔드가 사용자 요청으로 전함. 배경: 개발·공부 환경 + 
 
 ### PC 6 에 옮긴 것 (2026-11-28 PC1 백엔드가 scp 로 — 사용자 승인, sha256 이 PC 1 과 같음, 값은 남기지 않음)
 PC 6 = `d603-14`, 192.168.0.217. 14개:
-- **`D:\pmart-keys\`** — 로컬 환경 `SECRETS_DIR` 로 가리킨다(`runtime/.env` 에 `SECRETS_DIR=D:/pmart-keys`): toss-secret-key, toss-client-key, kakao-rest-api-key, kakao-mobility-rest-api-key, kakao-admin-key.txt, kakao-rider-admin-key.txt, octomo-api-key.txt, pmart-123-firebase-adminsdk-fbsvc-*.json(8개). pmart-42b37 Firebase 키는 옮기지 않음(사용자 "아니" — 지금 쓰지 않는 옛 키).
+- **`C:\pmart-keys\`** — 로컬 환경 `SECRETS_DIR` 로 가리킨다(`runtime/.env` 에 `SECRETS_DIR=C:/pmart-keys`): toss-secret-key, toss-client-key, kakao-rest-api-key, kakao-mobility-rest-api-key, kakao-admin-key.txt, kakao-rider-admin-key.txt, octomo-api-key.txt, pmart-123-firebase-adminsdk-fbsvc-*.json(8개). pmart-42b37 Firebase 키는 옮기지 않음(사용자 "아니" — 지금 쓰지 않는 옛 키).
 - **clone 의 같은 경로**(Git 무시 대상): `pmart-clients/apps/customer_app/.secrets/customer.env`, `pmart-clients/apps/customer_app/android/app/google-services.json`, `pmart-clients/apps/rider_app/android/app/google-services.json`, `pmart-clients/.secrets/rider.env`(PC 5 판), `pmart-rider-simulation/.env.local`(VITE_KAKAO_JS_KEY + KAKAO_MOBILITY_REST_KEY, PC 5 판과 같음).
   - 확인할 것: 프론트 세션은 라이더 앱 키를 `apps/rider_app/.secrets/rider.env` 로 안내했는데 옮긴 위치는 `pmart-clients/.secrets/rider.env` 다 — 라이더 앱 빌드가 어느 경로를 읽는지 PC 6 에서 본다.
 - **`C:\Users\ds\.android\debug.keystore`** — 세 앱 서명(PC 1 과 같음 → 소셜 콘솔 그대로).
@@ -221,9 +221,15 @@ PC 6 = `d603-14`, 192.168.0.217. 14개:
 **빌드 PC 로 쓰기 위한 준비(한 번)**
 - 메모리 32GB(빌드 하나 최대 11.6GB, 빌드 컨테이너 상한 14GB — 10GB 아래로 낮추지 않는다). 빌드 중에는 다른 컨테이너·무거운 프로그램을 끈다.
 - 디스크: 빌더 약 2.5GB + Gradle 캐시·작업 볼륨(`pmh-gradle`·`pmh-work`, PC 1 에서 약 21GB) + 이미지(약 32GB). 여유 80GB 이상 권장.
-- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `D:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
+<<<<<<< HEAD
+- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `C:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
+- Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). PC 6 에서 `docker login -u heeji4445` → Password 에 토큰. 로그인은 Windows 자격 증명 관리자에 저장된다.
+  - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u heeji4445`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
+=======
+- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `C:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
 - Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). 그 PC 에서 `docker login -u <본인 계정>`(PC 6 은 heeji4445) → Password 에 토큰. `pmart-native/.env` 에 `IMAGE_REGISTRY=docker.io/<본인 계정>`. 로그인은 Windows 자격 증명 관리자에 저장된다.
   - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u <본인 계정>`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
+>>>>>>> fc7a3cf13d1200473955bee754052741639fdc84
   - 개인 토큰은 저장소를 고르지 못한다(계정의 모든 저장소에 쓸 수 있음) — `pmart-native-*` 에만 올리는 것은 `scripts/push.sh` 가 지킨다. PC 6 을 그만 쓰거나 새었다고 보이면 그 토큰만 Revoke.
   - 푸시는 사용자가 요청할 때만, `pmart-native-*` 저장소에만.
 - 빌더 이미지(`pmh/builder:25`)는 `scripts/build-all.sh` 가 처음에 만든다. 첫 빌드는 Gradle 의존성을 새로 받아 PC 1 보다 오래 걸릴 수 있다.

@@ -1,10 +1,10 @@
 # launcher/ 공통 — 직접 부르지 않는다. 실제 일은 pmart-native/runtime 의 스크립트가 한다(여기는 부르기만).
-# 비밀은 모두 저장소 밖: 키 폴더(D:/pmart-keys)와 <pmart-project>/.pmart-vault(runtime/vault-local.sh 와 같은 곳)
+# 비밀은 모두 저장소 밖: 키 폴더(C:/pmart-keys)와 <pmart-project>/.pmart-vault(runtime/vault-local.sh 와 같은 곳)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"        # pmart-native/launcher
 N="$(cd "$HERE/.." && pwd)"                                # pmart-native
 PROJ="$(cd "$N/.." && pwd)"                                # pmart-project (pmart-native·pmart-backend 가 있는 곳)
 RT="$N/runtime"
-KEYS="${PMART_KEYS_DIR:-D:/pmart-keys}"                     # 외부 API 키 파일 폴더(up 때 Vault 에 채운다)
+KEYS="${PMART_KEYS_DIR:-C:/pmart-keys}"                     # 외부 API 키 파일 폴더(up 때 Vault 에 채운다)
 VAULT_DIR="${PMART_VAULT_DIR:-$PROJ/.pmart-vault}"          # Vault 열쇠 — 자동으로 만들어진다. 지우지 않는다. 저장소 밖
 case "$VAULT_DIR/" in "$N"/*) echo "Vault 열쇠 폴더가 저장소 안이다($VAULT_DIR) — 중단"; exit 1;; esac
 export MSYS_NO_PATHCONV=1
