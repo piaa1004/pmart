@@ -34,17 +34,17 @@ describe('문서 질문', () => {
     expect(await sent?.json()).toEqual({ question: '반품 기한은?' });
   });
 
-  it('근거 묶음은 처음엔 펼쳐져 있고 머리줄을 누르면 접고 다시 편다(사용자 2026-12-02)', async () => {
+  it('근거 묶음은 처음엔 늘 접혀 있고 머리줄을 누르면 펴고 다시 접는다(사용자 2026-12-02 "무조건 접어서")', async () => {
     await ask('반품 기한은?');
     const section = await screen.findByTestId('rag-evidence-section');
-    expect(section).toHaveAttribute('open');
-    const user = userEvent.setup();
-    await user.click(screen.getByText('근거 2건'));
     expect(section).not.toHaveAttribute('open');
     expect(section).toHaveTextContent('펼치기');
+    const user = userEvent.setup();
     await user.click(screen.getByText('근거 2건'));
     expect(section).toHaveAttribute('open');
     expect(section).toHaveTextContent('접기');
+    await user.click(screen.getByText('근거 2건'));
+    expect(section).not.toHaveAttribute('open');
   });
 
   it('답이 없으면 근거만 보인다', async () => {

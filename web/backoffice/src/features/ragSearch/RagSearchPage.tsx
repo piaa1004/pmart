@@ -130,9 +130,9 @@ function Evidence({ hit, index }: { readonly hit: Hit; readonly index: number })
   );
 }
 
-/** 근거 묶음 — 머리줄("근거 N건")을 누르면 접고 편다(사용자 2026-12-02). 처음엔 펼침. 업무 도우미 지난 대화(RagRecordView)도 이것을 쓴다. */
+/** 근거 묶음 — 머리줄("근거 N건")을 누르면 접고 편다(사용자 2026-12-02). 처음엔 늘 접힘(사용자 "무조건 접어서"). 업무 도우미 지난 대화(RagRecordView)도 이것을 쓴다. */
 export function EvidenceSection({ count, children }: { readonly count: number; readonly children: ReactNode }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   return (
     <details
       className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
