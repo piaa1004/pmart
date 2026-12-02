@@ -148,6 +148,19 @@ void main() {
       await login(t, orders);
       await go(t, '/orders/order-seed-2');
       expect(find.textContaining('나눠 배달해요'), findsNothing);
+      // 맨 위 문구는 "배달이 완료됐어요"가 아니라 다시 보내는 중, 배송 칸 위 제목(사용자 2026-12-02)
+      expect(t.widget<Text>(key('order-headline')).data, '상품을 다시 보내고 있어요');
+      expect(
+        t
+            .widget<Text>(
+              find.descendant(
+                of: key('shipments-title'),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+        '다시 보내는 배송',
+      );
       await t.ensureVisible(key('order-track'));
       await t.tap(key('order-track'));
       await t.pumpAndSettle();

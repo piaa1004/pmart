@@ -1274,6 +1274,19 @@ class _OrderBody extends ConsumerWidget {
     final o = order;
     final byLine = {for (final l in o.lines) l.orderLineId: l};
 
+    // 그릴 배송 칸(아래 목록과 같은 조건): 취소 주문 없음, 끝난 배송은 "받았어요" 결과를 보이는 중일 때만.
+    bool shipmentShown(ShipmentView s) =>
+        o.status != OrderStatus.cancelled &&
+        (s.state != ShipmentState.delivered ||
+            (s.deliveryId != null &&
+                ref.watch(
+                  receiptConfirmationProvider((
+                    orderId: o.orderId,
+                    deliveryId: s.deliveryId!,
+                  )),
+                ) is! ReceiptIdle));
+    final shownShipments = o.shipments.where(shipmentShown).toList();
+
     /// 취소·변경·처리 내역 화면에 다녀오면 주문이 바뀌었을 수 있다. 돌아올 때 상세·목록을 다시 읽는다.
     Future<void> visit(String location, {Object? extra}) async {
       await context.push(location, extra: extra);
@@ -1394,6 +1407,7 @@ class _OrderBody extends ConsumerWidget {
                     final w? => reservedHeadline(l10n, w),
                     null => null,
                   },
+                  reshipping: o.hasOpenShipment,
                 ).title,
                 key: const ValueKey('order-headline'),
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -1595,19 +1609,21 @@ class _OrderBody extends ConsumerWidget {
           // 단, 방금 "받았어요"를 눌러 결과(완료·접수·확인 중)를 보이는 배송은 남긴다 — 결과·다시 확인을 숨기지 않는다.
           // 취소된 주문은 배송 칸을 그리지 않는다(사용자 2026-11-23 "주문취소됐을 때 배송 취소 컴포넌트 없애") — 위 제목이
           // 이미 "주문이 취소됐어요"를 말한다.
+          // 배송 칸 위 제목(사용자 2026-12-02 — "주문 상품"처럼 이름을): 다시 보내는 배송이면 그것, 아니면 "배송".
+          if (shownShipments.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _DetailTitle(
+              shownShipments.any((s) => s.isReshipment)
+                  ? l10n.shipmentsReshipTitle
+                  : l10n.shipmentsTitle,
+              key: const ValueKey('shipments-title'),
+            ),
+          ],
           for (final (i, s) in o.shipments.indexed)
-            if (o.status != OrderStatus.cancelled &&
-                (s.state != ShipmentState.delivered ||
-                    (s.deliveryId != null &&
-                        ref.watch(
-                          receiptConfirmationProvider((
-                            orderId: o.orderId,
-                            deliveryId: s.deliveryId!,
-                          )),
-                        ) is! ReceiptIdle)))
+            if (shipmentShown(s))
               Card(
                 key: ValueKey('shipment-${s.shipmentId}'),
-                margin: const EdgeInsets.only(top: 12),
+                margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(color: scheme.outlineVariant),
@@ -3545,6 +3561,7 @@ class _TrackBody extends StatelessWidget {
               final w? => reservedHeadline(l10n, w),
               null => null,
             },
+            reshipping: o.hasOpenShipment,
           );
     // 예약 확정(준비 전)이면 머리 제목이 예약 시간이다(레퍼런스 8-4) — 아래 예약 칸을 따로 두지 않는다.
     final reservedHead =

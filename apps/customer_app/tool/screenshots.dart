@@ -1023,6 +1023,58 @@ void main() {
     debugDisableShadows = true;
   });
 
+  // 오배송 다시 보내기 중 주문 상세(사용자 2026-12-02): 맨 위 "상품을 다시 보내고 있어요" + "다시 보내는 배송" 칸 / 보통 배송 중 주문 "배송" 칸.
+  testWidgets('reship', (t) async {
+    if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');
+    Directory(_dir).createSync(recursive: true);
+    await t.runAsync(_loadFonts);
+    debugDisableShadows = false;
+    t.view
+      ..physicalSize = const Size(1080, 2180)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final orders = MockOrdersRepository(latency: Duration.zero, now: () => now);
+    final base = orders.orderJson('order-seed-2')!;
+    orders.overrides['order-seed-2'] = {
+      ...base,
+      'shipments': [
+        ...(base['shipments']! as List<Object?>),
+        {
+          'shipmentId': 'sh-3-r1',
+          'deliveryId': 'dlv-reship',
+          'lines': <Object?>[],
+          'state': 'IN_DELIVERY',
+        },
+      ],
+    };
+    await t.pumpWidget(
+      testApp([clockProvider.overrideWithValue(() => now)], orders: orders),
+    );
+    await t.pumpAndSettle();
+    Future<void> shot(String name) async {
+      await t.pumpAndSettle();
+      await expectLater(
+        find.byType(CustomerApp),
+        matchesGoldenFile(File('$_dir/r-$name.png').uri),
+      );
+    }
+
+    await t.tap(find.text('마이페이지').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('my-login')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('login-kakao')));
+    await t.pumpAndSettle();
+    final router = GoRouter.of(t.element(find.byType(Scaffold).first));
+    unawaited(router.push('/orders/order-seed-2'));
+    await shot('reshipping');
+    router.pop();
+    await t.pumpAndSettle();
+    unawaited(router.push('/orders/order-seed-4'));
+    await shot('in-progress');
+    debugDisableShadows = true;
+  });
+
   // 새 가입 약관 동의 E안(사용자 2026-11-21): 처음 / 필수만 / 전체 동의, 이어서 휴대폰 확인(2/3)·내 정보(3/3).
   testWidgets('signup', (t) async {
     if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');

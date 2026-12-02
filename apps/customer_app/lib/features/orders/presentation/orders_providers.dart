@@ -216,7 +216,24 @@ DeliveryPhaseText deliveryPhaseText(
   String? deliveryMode,
   DeliveryStage? stage,
   String? reservedTitle,
+
+  /// 오배송 다시 보내기 배송이 아직 오는 중(주문은 COMPLETED 그대로 — [OrderDetail.hasOpenShipment]).
+  /// "배달이 완료됐어요" 대신 다시 보내는 중으로 말한다(사용자 2026-12-02).
+  bool reshipping = false,
 }) {
+  if (reshipping && status == OrderStatus.completed) {
+    return switch (stage) {
+      DeliveryStage.atCustomer => (
+        title: l10n.phNearTitle,
+        subtitle: l10n.phNearSub,
+      ),
+      DeliveryStage.toCustomer => (
+        title: l10n.phDeliveringTitle,
+        subtitle: l10n.phDeliveringSub,
+      ),
+      _ => (title: l10n.phReshipTitle, subtitle: l10n.phReshipSub),
+    };
+  }
   final scheduled = deliveryMode == 'SCHEDULED';
   final moving = switch (status) {
     OrderStatus.confirmed ||
