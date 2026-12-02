@@ -63,31 +63,39 @@ class _TrackingMapState extends ConsumerState<TrackingMap> {
     // 그림 마커는 미리 읽어 둬야 위젯을 그림으로 바꿀 때 빈칸이 되지 않는다.
     await precacheImage(const AssetImage(RiderMarker.asset), context);
     if (!mounted) return;
-    final riderIcon = await kakao.KImage.fromWidget(
-      const RiderMarker(),
-      RiderMarker.size,
-      context: context,
-    );
-    if (!mounted) return;
-    final riderDimIcon = await kakao.KImage.fromWidget(
-      const RiderMarker(stale: true),
-      RiderMarker.size,
-      context: context,
-    );
-    if (!mounted) return;
-    final homeIcon = await kakao.KImage.fromWidget(
-      const HomeMarker(),
-      HomeMarker.size,
-      context: context,
-    );
-    if (!mounted) return;
     const center = kakao.KPoint(0.5, 0.5);
-    _riderStyle = kakao.PoiStyle(icon: riderIcon, anchor: center);
-    _riderDimStyle = kakao.PoiStyle(icon: riderDimIcon, anchor: center);
-    _homeStyle = kakao.PoiStyle(
-      icon: homeIcon,
-      anchor: const kakao.KPoint(0.5, 0.5),
+    // 확대 단계마다 다른 크기의 그림(markerScales) — 축소하면 작게, 확대하면 원래 크기로.
+    Future<kakao.PoiStyle?> styled(
+      Widget Function(double) of,
+      Size base,
+    ) async {
+      kakao.PoiStyle? style;
+      for (final (level, scale) in markerScales) {
+        if (!mounted) return null;
+        final icon = await kakao.KImage.fromWidget(
+          of(scale),
+          base * scale,
+          context: context,
+        );
+        if (style == null) {
+          style = kakao.PoiStyle(icon: icon, anchor: center, zoomLevel: level);
+        } else {
+          style.addStyle(zoomLevel: level, icon: icon, anchor: center);
+        }
+      }
+      return style;
+    }
+
+    final rider = await styled((s) => RiderMarker(scale: s), RiderMarker.size);
+    final riderDim = await styled(
+      (s) => RiderMarker(stale: true, scale: s),
+      RiderMarker.size,
     );
+    final home = await styled((s) => HomeMarker(scale: s), HomeMarker.size);
+    if (!mounted || rider == null || riderDim == null || home == null) return;
+    _riderStyle = rider;
+    _riderDimStyle = riderDim;
+    _homeStyle = home;
     _map = map;
     await _syncHome();
     await _syncRider(animate: false);
@@ -210,9 +218,12 @@ class _TrackingMapState extends ConsumerState<TrackingMap> {
 
 /// 라이더 마커: 브랜드색 옅은 원(후광) 위 흰 원판 + 그림자, 안에 채운 오토바이. 오래된 위치면 회색·흐리게.
 class RiderMarker extends StatelessWidget {
-  const RiderMarker({super.key, this.stale = false});
+  const RiderMarker({super.key, this.stale = false, this.scale = 1});
 
   final bool stale;
+
+  /// [size] 에 곱하는 배율(확대 단계별 크기 — [markerScales]).
+  final double scale;
 
   /// 사용자 제작 캐릭터(위에서 본 라이더, 브랜드색) — 레퍼런스 지도 핀 약 58dp(1080px = 411dp 캡처에서 약 150px).
   static const asset = 'assets/images/tracking/rider_pin.png';
@@ -220,7 +231,11 @@ class RiderMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final img = Image.asset(asset, width: size.width, height: size.height);
+    final img = Image.asset(
+      asset,
+      width: size.width * scale,
+      height: size.height * scale,
+    );
     if (!stale) return img;
     // 오래된 위치(60초 넘음): 흑백 + 흐리게.
     return Opacity(
@@ -253,17 +268,29 @@ class RiderArt extends StatelessWidget {
 
 /// 내 배송지 마커(사용자 레퍼런스 2026-11-25): 진한 동그라미 안에 흰 집, 그림자.
 class HomeMarker extends StatelessWidget {
-  const HomeMarker({super.key});
+  const HomeMarker({super.key, this.scale = 1});
+
+  /// [size] 에 곱하는 배율(확대 단계별 크기 — [markerScales]).
+  final double scale;
 
   // 레퍼런스 약 30dp(908px 시트 = 411dp 에서 66px).
   static const size = Size(30, 30);
 
   @override
   Widget build(BuildContext context) => SizedBox.fromSize(
-    size: size,
+    size: size * scale,
     child: CustomPaint(painter: _HomePinPainter()),
   );
 }
+
+/// 지도 확대 단계별 마커 배율 — 마커는 화면 크기가 고정이라 축소한 지도에서 너무 커 보였다(사용자 2026-12-02 캡처).
+/// (그 단계부터, 배율): 카카오 지도 zoomLevel 이 그 값 이상이면 그 배율. 처음 지도는 16 이라 가장 큰 크기 아래 단계.
+const markerScales = <(int, double)>[
+  (0, 0.55),
+  (14, 0.7),
+  (16, 0.85),
+  (18, 1.0),
+];
 
 class _HomePinPainter extends CustomPainter {
   @override
