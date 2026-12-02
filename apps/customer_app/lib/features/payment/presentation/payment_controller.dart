@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pmart_core/pmart_core.dart';
 
@@ -7,6 +9,8 @@ import '../../cart/presentation/cart_controller.dart';
 import '../../checkout/data/checkout_repository.dart';
 import '../../checkout/domain/checkout.dart';
 import '../../checkout/presentation/checkout_controller.dart';
+import '../../orders/presentation/orders_providers.dart'
+    show orderListProvider, orderListSettleDelayProvider;
 import '../../auth/domain/auth.dart' show MemberSession;
 import '../../auth/presentation/auth_controller.dart' show sessionProvider;
 import '../data/payment_repository.dart';
@@ -66,8 +70,9 @@ class ActivePgLauncher {
 final pgWidgetSessionFactoryProvider =
     Provider<PgWidgetSession Function(PaymentWidgetConfig)>(
       (ref) => switch (ref.watch(envProvider)) {
-        PmartEnv.mock =>
-          (_) => MockPgWidgetSession(ref.read(pgLauncherProvider)),
+        PmartEnv.mock => (_) => MockPgWidgetSession(
+          ref.read(pgLauncherProvider),
+        ),
         PmartEnv.local => TossPgWidgetSession.new,
       },
     );
@@ -366,6 +371,14 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
       ref.invalidate(draftControllerProvider);
       // 주문된 품목은 서버가 장바구니에서 뺀다. 최신 장바구니를 다시 받는다.
       ref.invalidate(cartControllerProvider);
+      // 주문내역(하단 탭)이 예전 목록을 들고 있지 않게 — 지금 한 번, 서버 사본이 따라올 즈음 한 번 더(2026-12-02).
+      ref.invalidate(orderListProvider);
+      final settle = ref.read(orderListSettleDelayProvider);
+      unawaited(
+        Future<void>.delayed(settle, () {
+          if (ref.mounted) ref.invalidate(orderListProvider);
+        }),
+      );
     }
   }
 }

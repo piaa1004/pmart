@@ -112,7 +112,14 @@ bool cancelClosedByPreparing(OrderDetail o) => switch (o.status) {
   _ => false,
 };
 
+/// 결제 확정 뒤 주문 목록을 한 번 더 받기까지 기다리는 시간. 목록은 서버 사본(order-search)이라 확정 뒤 약 1초 늦을 수 있다
+/// (PC1 백엔드 2026-12-02 — 주문 68997378 이 주문내역에 안 보였다).
+final orderListSettleDelayProvider = Provider<Duration>(
+  (_) => const Duration(seconds: 2),
+);
+
 /// 본인 주문 목록(조건 [OrderListQuery] — 상태·기간·상품명). 비회원이면 null(빈 목록과 구분).
+/// 주문내역은 하단 탭이라 화면이 살아 있어 자동으로 버려지지 않는다 — 결제 확정·탭 누름·당겨서 새로고침 때 다시 받는다.
 /// 조건 없는 기본(최근 3개월)은 `const OrderListQuery()`.
 final orderListProvider = FutureProvider.autoDispose
     .family<OrderPage?, OrderListQuery>((ref, query) async {

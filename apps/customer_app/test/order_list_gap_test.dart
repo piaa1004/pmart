@@ -123,6 +123,63 @@ void main() {
     expect(find.byKey(const ValueKey('order-order-seed-4')), findsOneWidget);
   });
 
+  testWidgets('하단 "주문내역" 탭을 누르면 목록을 다시 받는다(2026-12-02 — 주문 직후 예전 목록이 남았다)', (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(800, 2000)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      testApp([clockProvider.overrideWithValue(() => now)], orders: orders),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('마이페이지').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('my-login')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('login-kakao')));
+    await t.pumpAndSettle();
+    final nav = find.byType(NavigationBar);
+    await t.tap(find.descendant(of: nav, matching: find.text('주문내역')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('order-order-seed-4')), findsOneWidget);
+    final before = orders.listQueries.length;
+    await t.tap(find.descendant(of: nav, matching: find.text('홈')));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: nav, matching: find.text('주문내역')));
+    await t.pumpAndSettle();
+    expect(orders.listQueries.length, greaterThan(before));
+  });
+
+  testWidgets('빈 목록에서도 당겨서 새로고침으로 다시 받는다', (t) async {
+    await openOrders(t);
+    await t.tap(find.byKey(const ValueKey('orders-search-open')));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byKey(const ValueKey('orders-search-field')),
+      '없는상품',
+    );
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('orders-empty-search')), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders-empty-refresh')), findsOneWidget);
+    final before = orders.listQueries.length;
+    final at = t.getTopLeft(find.byKey(const ValueKey('orders-empty-refresh')));
+    // 이 시험 화면은 높아서(2000px) 새로고침이 걸리려면 많이 당겨야 한다
+    final g = await t.startGesture(at + const Offset(100, 20));
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(0, 60));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(orders.listQueries.length, before + 1);
+    expect(orders.listQueries.last.q, '없는상품');
+  });
+
   testWidgets('조회 실패는 "주문 없음"이 아니라 오류', (t) async {
     await openOrders(t, failList: true);
     expect(find.byKey(const ValueKey('orders-empty')), findsNothing);

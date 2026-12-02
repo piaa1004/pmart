@@ -5,6 +5,10 @@ import 'package:pmart_core/pmart_core.dart';
 import 'package:customer_app/features/checkout/data/mock_checkout_repository.dart';
 import 'package:customer_app/features/checkout/domain/checkout.dart';
 import 'package:customer_app/features/checkout/presentation/checkout_controller.dart';
+import 'package:customer_app/features/orders/data/mock_orders_repository.dart';
+import 'package:customer_app/features/orders/domain/orders.dart'
+    show OrderListQuery;
+import 'package:customer_app/features/orders/presentation/orders_providers.dart';
 import 'package:customer_app/features/payment/data/payment_repository.dart';
 import 'package:customer_app/features/payment/domain/payment.dart';
 import 'package:customer_app/features/payment/presentation/payment_controller.dart';
@@ -57,6 +61,46 @@ void main() {
     expect(s.orderId, isNotNull);
     expect(checkout.confirmedOrders.keys, [s.orderId]);
     expect(await c.read(pendingCheckoutsProvider.future), isEmpty);
+  });
+
+  test('주문 완료면 주문 목록(하단 탭)을 지금 한 번, 조금 뒤 한 번 더 다시 받는다(2026-12-02)', () async {
+    final orders = MockOrdersRepository(latency: Duration.zero, now: () => now);
+    final c2 = await memberContainer(
+      checkout: MockCheckoutRepository(latency: Duration.zero, now: () => now),
+      now: () => now,
+      secure: MemoryKeyValueStore(),
+      extra: [
+        pgLauncherProvider.overrideWithValue(MockPgLauncher()),
+        paymentPollPolicyProvider.overrideWithValue((
+          interval: Duration.zero,
+          attempts: 3,
+        )),
+        ordersRepositoryProvider.overrideWithValue(orders),
+        orderListSettleDelayProvider.overrideWithValue(
+          const Duration(milliseconds: 20),
+        ),
+      ],
+    );
+    addTearDown(c2.dispose);
+    final draft = await checkoutAccepted(c2);
+    const query = OrderListQuery();
+    c2.listen(orderListProvider(query), (_, _) {});
+    await c2.read(orderListProvider(query).future);
+    final before = orders.listQueries.length;
+
+    final p = paymentFlowProvider(draft);
+    c2.listen(p, (_, _) {});
+    await c2.read(p.notifier).run();
+    expect(c2.read(p).phase, PaymentPhase.done);
+    await c2.read(orderListProvider(query).future);
+    expect(orders.listQueries.length, before + 1, reason: '결제 확정 바로');
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await c2.read(orderListProvider(query).future);
+    expect(
+      orders.listQueries.length,
+      before + 2,
+      reason: '서버 사본이 따라올 즈음 한 번 더',
+    );
   });
 
   test('결제창 인증 성공으로 돌아와도 승인 결과를 모르면 확인 중이고 다시 결제는 없다', () async {

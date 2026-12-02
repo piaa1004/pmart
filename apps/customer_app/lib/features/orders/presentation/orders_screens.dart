@@ -1059,100 +1059,115 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
       state: uiStateOf(value, isEmpty: (p) => p!.items.isEmpty),
       onRetry: () => ref.invalidate(provider),
       // 조건이 걸려 있으면 "주문 없음"이 아니라 "이 조건의 주문 없음"이다.
-      empty: (_) => Center(
-        key: ValueKey(
-          narrowed
-              ? 'orders-empty-search'
-              : filtered
-              ? 'orders-empty-filtered'
-              : 'orders-empty',
-        ),
-        // 레퍼런스 9-1 1: 돋보기 그림 + 굵은 두 줄 + 테두리 알약 [일단 검색! >]
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const PmartLineIcon(
-              PmartLineIcons.search,
-              size: 44,
-              strokeWidth: 2.2,
-            ),
-            const SizedBox(height: 40),
-            Text(
-              narrowed
-                  ? l10n.ordersEmptySearch
-                  : filtered
-                  ? l10n.ordersEmptyFiltered
-                  : l10n.ordersEmpty,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                height: 1.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 18),
-            OutlinedButton(
-              key: const ValueKey('orders-empty-search-go'),
-              onPressed: () => context.push('/search'),
-              style: OutlinedButton.styleFrom(
-                shape: const StadiumBorder(),
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.fromLTRB(18, 0, 12, 0),
-                foregroundColor: Theme.of(context).colorScheme.onSurface,
-                side: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                textStyle: Theme.of(context).textTheme.bodyLarge
-                    ?.copyWith(fontSize: 16),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.ordersEmptyGoSearch),
-                  const SizedBox(width: 4),
-                  const PmartLineIcon(PmartLineIcons.chevronRight, size: 18),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      ready: (context, page) => RefreshIndicator(
+      // 빈 목록도 당겨서 새로고침(2026-12-02 — 주문 직후 빈 목록이 남아 새 주문이 안 보였다, PC1 백엔드 주문 68997378).
+      empty: (_) => RefreshIndicator(
+        key: const ValueKey('orders-empty-refresh'),
         onRefresh: () => ref.refresh(provider.future),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
-          children: [
-            for (final o in page!.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Material(
-                  key: ValueKey('order-${o.orderId}'),
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () async {
-                      await context.push('/orders/${o.orderId}');
-                      // 상세에서 취소·변경을 했을 수 있다. 돌아오면 목록을 다시 읽는다.
-                      if (context.mounted) ref.invalidate(orderListProvider);
-                    },
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        18,
-                        20,
-                        o.canHide ? 6 : 18,
-                      ),
-                      child: _orderCard(context, l10n, o),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: _emptyBody(l10n, narrowed: narrowed, filtered: filtered),
+            ),
+          ),
         ),
       ),
+      ready: (context, page) => _readyList(page!, provider),
     );
   }
+
+  Widget _emptyBody(
+    AppLocalizations l10n, {
+    required bool narrowed,
+    required bool filtered,
+  }) => Center(
+    key: ValueKey(
+      narrowed
+          ? 'orders-empty-search'
+          : filtered
+          ? 'orders-empty-filtered'
+          : 'orders-empty',
+    ),
+    // 레퍼런스 9-1 1: 돋보기 그림 + 굵은 두 줄 + 테두리 알약 [일단 검색! >]
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const PmartLineIcon(PmartLineIcons.search, size: 44, strokeWidth: 2.2),
+        const SizedBox(height: 40),
+        Text(
+          narrowed
+              ? l10n.ordersEmptySearch
+              : filtered
+              ? l10n.ordersEmptyFiltered
+              : l10n.ordersEmpty,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            height: 1.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 18),
+        OutlinedButton(
+          key: const ValueKey('orders-empty-search-go'),
+          onPressed: () => context.push('/search'),
+          style: OutlinedButton.styleFrom(
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.fromLTRB(18, 0, 12, 0),
+            foregroundColor: Theme.of(context).colorScheme.onSurface,
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+            textStyle: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(fontSize: 16),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.ordersEmptyGoSearch),
+              const SizedBox(width: 4),
+              const PmartLineIcon(PmartLineIcons.chevronRight, size: 18),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _readyList(
+    OrderPage page,
+    FutureProvider<OrderPage?> provider,
+  ) => RefreshIndicator(
+    onRefresh: () => ref.refresh(provider.future),
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
+      children: [
+        for (final o in page.items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              key: ValueKey('order-${o.orderId}'),
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () async {
+                  await context.push('/orders/${o.orderId}');
+                  // 상세에서 취소·변경을 했을 수 있다. 돌아오면 목록을 다시 읽는다.
+                  if (context.mounted) ref.invalidate(orderListProvider);
+                },
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, 18, 20, o.canHide ? 6 : 18),
+                  child: _orderCard(context, AppLocalizations.of(context), o),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// 주문 내역에서 삭제(숨기기): 확인 창 → `POST /orders/{id}/hides`(order 0.12.0 — 끝난 주문만, 아니면 409

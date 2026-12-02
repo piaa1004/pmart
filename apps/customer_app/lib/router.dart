@@ -42,6 +42,8 @@ import 'features/orders/presentation/order_help_screen.dart';
 import 'features/orders/presentation/frequent_items_screen.dart'
     show BoughtItemsScreen;
 import 'features/orders/presentation/orders_screens.dart';
+import 'features/orders/presentation/orders_providers.dart'
+    show orderListProvider;
 import 'features/catalog/presentation/home_providers.dart' show SectionRef;
 import 'features/catalog/presentation/home_screen.dart';
 import 'features/catalog/presentation/section_items_screen.dart';
@@ -623,6 +625,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
+/// 하단 탭 순서(홈·카테고리·찜·주문내역·마이)에서 주문내역 자리.
+const _ordersTab = 3;
+
 class _TabShell extends ConsumerStatefulWidget {
   const _TabShell({required this.shell});
 
@@ -664,6 +669,8 @@ class _TabShellState extends ConsumerState<_TabShell> {
           selectedIndex: shell.currentIndex,
           onDestinationSelected: (i) {
             ref.read(tabChromeHiddenProvider.notifier).set(false);
+            // 주문내역 탭은 화면이 살아 있어 예전 목록을 들고 있다 — 누를 때마다 다시 받는다(2026-12-02, 주문 직후 안 보임).
+            if (i == _ordersTab) ref.invalidate(orderListProvider);
             shell.goBranch(i, initialLocation: i == shell.currentIndex);
           },
           destinations: [

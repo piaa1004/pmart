@@ -2534,6 +2534,42 @@ void main() {
       matchesGoldenFile(File('$_dir/chat-no-recent.png').uri),
     );
   });
+  // 빈 주문내역(검색 결과 없음) — 당겨서 새로고침을 붙인 뒤에도 가운데 그대로인지(2026-12-02).
+  testWidgets('orders-empty-pull', (t) async {
+    if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');
+    await t.runAsync(_loadFonts);
+    t.view
+      ..physicalSize = const Size(1080, 2180)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(testApp(const []));
+    await t.pumpAndSettle();
+    await t.tap(find.text('마이페이지').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('my-login')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('login-kakao')));
+    await t.pumpAndSettle();
+    await t.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('주문내역'),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('orders-search-open')));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byKey(const ValueKey('orders-search-field')),
+      '없는상품',
+    );
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pumpAndSettle();
+    await expectLater(
+      find.byType(CustomerApp),
+      matchesGoldenFile(File('$_dir/orders-empty-pull.png').uri),
+    );
+  });
   // AI 상담 취소·반품·교환 진행 카드(hybrid-query 0.17, 2026-12-02) — 일반 문의로 "반품 어떻게 됐어?".
   testWidgets('chat-claims', (t) async {
     if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');
