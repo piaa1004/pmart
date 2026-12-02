@@ -1612,8 +1612,9 @@ class _OrderBody extends ConsumerWidget {
           // 취소된 주문은 배송 칸을 그리지 않는다(사용자 2026-11-23 "주문취소됐을 때 배송 취소 컴포넌트 없애") — 위 제목이
           // 이미 "주문이 취소됐어요"를 말한다.
           // 배송 칸 위 제목(사용자 2026-12-02 — "주문 상품"처럼 이름을): 다시 보내는 배송이면 그것, 아니면 "배송".
+          // 컴포넌트 사이 간격은 다른 구획(주문 상품 ↔ 결제 정보)과 같은 32(사용자 2026-12-02) — 칸 사이만 12.
           if (shownShipments.isNotEmpty) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 32),
             _DetailTitle(
               shownShipments.any((s) => s.isReshipment)
                   ? l10n.shipmentsReshipTitle
@@ -1625,13 +1626,18 @@ class _OrderBody extends ConsumerWidget {
             if (shipmentShown(s))
               Card(
                 key: ValueKey('shipment-${s.shipmentId}'),
-                margin: const EdgeInsets.only(bottom: 12),
+                // 칸 사이만 12 — 마지막 칸 아래는 다음 구획 간격(32)만
+                margin: EdgeInsets.only(
+                  top: identical(s, shownShipments.first) ? 0 : 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(color: scheme.outlineVariant),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
+                  // 칸 안 위·아래 여백을 같게(사용자 2026-12-02): 위는 [배송 조회] 터치 높이(48) 안의 빈 곳까지 더해
+                  // 테두리 → 글자 약 22dp, 아래도 20 + 글줄 여백으로 약 22dp(360dp 캡처로 잼).
+                  padding: const EdgeInsets.fromLTRB(14, 6, 6, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
