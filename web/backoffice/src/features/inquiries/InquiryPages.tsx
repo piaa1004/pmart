@@ -31,7 +31,6 @@ import { LeaveGuard } from '../../shared/LeaveGuard';
 import { useRecordRecent } from '../../shared/recentViews';
 import { TabCount } from '../../app/MenuAlerts';
 import { PreviewDrawer, usePreview } from '../../shared/Preview';
-import { CaseNumber } from '../../shared/CaseNumber';
 import { StaffName } from '../lookup/parts';
 import { messages as m } from '../../shared/messages';
 import { MisdeliveryPanel } from './Misdelivery';
@@ -766,7 +765,11 @@ export function InquiryDetailPage({ kind = 'CUSTOMER' }: { readonly kind?: Reque
                               'inquiry-satisfaction',
                             ]
                           : null,
-                        [m.inquiries.caseId, <Link key="c" className="link text-sm" to={`/cases/${encodeURIComponent(q.caseId)}`}><CaseNumber caseId={q.caseId} /></Link>],
+                        // 문의의 사건(CS_INQUIRY·RIDER_INQUIRY)은 접수 번호가 없다(계약 caseNumber null — 문의는 inquiryNumber) — 번호를 읽으려다
+                        // "번호 확인 불가"가 떴다(사용자 2026-12-02). 사건 상세는 관리자만 연다(상담원·라이더 운영은 404) — 관리자에게만 "열기" 링크.
+                        (session?.roles ?? []).includes('OPERATOR_ADMIN')
+                          ? [m.inquiries.caseId, <Link key="c" className="link text-sm" data-testid="inquiry-case-link" to={`/cases/${encodeURIComponent(q.caseId)}`}>{m.inquiries.openCase}</Link>]
+                          : null,
                       ]}
                     />
                   </Card>

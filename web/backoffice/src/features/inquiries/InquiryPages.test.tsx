@@ -66,6 +66,22 @@ describe('고객센터 문의 상세·답변', () => {
     expect(replies(view)).toHaveLength(0);
   });
 
+  it('문의의 접수 건: 번호를 묻지 않는다(문의 사건은 번호 없음) — 상담원은 칸 없음, 관리자만 "접수 건 열기"(사용자 2026-12-02 "번호 확인 불가")', async () => {
+    const cs = renderAt('/inquiries/INQ-MOCK-3', as.cs);
+    await screen.findByTestId('inquiry-body');
+    expect(screen.queryByTestId('inquiry-case-link')).not.toBeInTheDocument();
+    expect(screen.queryByText('번호 확인 불가')).not.toBeInTheDocument();
+    expect(cs.sent.some((r) => /\/cases\/[^/]+$/.test(new URL(r.url).pathname))).toBe(false);
+    cs.stop();
+    cs.unmount();
+
+    renderAt('/inquiries/INQ-MOCK-3', as.admin);
+    await screen.findByTestId('inquiry-body');
+    const link = screen.getByTestId('inquiry-case-link');
+    expect(link).toHaveTextContent('접수 건 열기');
+    expect(link.getAttribute('href')).toMatch(/^\/cases\//);
+  });
+
   it('답변: X-Expected-Version = 문의 version, Idempotency-Key — 반영되면 답변 완료·답변이 보인다', async () => {
     const view = renderAt('/inquiries/INQ-MOCK-3', as.cs);
     expect(await screen.findByTestId('inquiry-body')).toHaveTextContent('배송 완료라고 뜨는데');
