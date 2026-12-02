@@ -831,10 +831,17 @@ export function InquiryDetailPage({ kind = 'CUSTOMER' }: { readonly kind?: Reque
                       {canReplyTo(q) && q.status !== 'CLOSED' && <CloseForm key={`close-${q.inquiryId}`} inquiry={q} />}
                       {!riderAsk && (
                         <>
-                          {/* 라이더 때문에 생긴 문의면 컴플레인을 기록한다(문의 ID 로 사건 연결 — case 0.3.0). 배송 번호는 상담원이 넣는다(문의에 없음). */}
+                          {/* 라이더 때문에 생긴 문의면 컴플레인을 기록한다(문의 ID 로 사건 연결 — case 0.3.0). 배송 번호는 문의가 아는 것을 미리 채운다
+                              (사용자 2026-12-02 "오배송 문의에서 배송번호가 자동으로 안 들어감"): 오배송 접수 건이면 서버가 고른 오배송 배송(misdelivery.deliveryId),
+                              아니면 고객이 보낸 배송 신고의 배송(deliveryId). 둘 다 없으면 상담원이 넣는다. */}
                           <Link
                             className="btn btn-sm w-full justify-start border-base-300 bg-base-100 font-normal"
-                            to={`/rider-complaints/new?${new URLSearchParams({ inquiryId: q.inquiryId, ...(q.orderId ? { orderId: q.orderId } : {}) }).toString()}`}
+                            data-testid="inquiry-record-complaint"
+                            to={`/rider-complaints/new?${new URLSearchParams({
+                              inquiryId: q.inquiryId,
+                              ...(q.orderId ? { orderId: q.orderId } : {}),
+                              ...((q.misdelivery?.deliveryId ?? q.deliveryId) ? { deliveryId: (q.misdelivery?.deliveryId ?? q.deliveryId)! } : {}),
+                            }).toString()}`}
                           >
                             {m.inquiries.recordComplaint}
                           </Link>

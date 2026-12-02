@@ -22,6 +22,17 @@ describe('오배송 문의', () => {
     expect(await screen.findByTestId('inquiry-system-message')).toHaveTextContent('오배송 선택 안내');
   });
 
+  it('이 문의로 라이더 컴플레인 기록: 오배송 배송 번호(misdelivery.deliveryId)를 미리 채운다(사용자 2026-12-02)', async () => {
+    const user = userEvent.setup();
+    renderAt('/inquiries/INQ-MOCK-3', as.cs);
+    const link = await screen.findByTestId('inquiry-record-complaint');
+    const params = new URL(link.getAttribute('href') ?? '', 'http://x').searchParams;
+    expect(params.get('deliveryId')).toBe('DLV-MOCK-1');
+    expect(params.get('inquiryId')).toBe('INQ-MOCK-3');
+    await user.click(link);
+    expect(await screen.findByLabelText('배송 번호')).toHaveValue('DLV-MOCK-1');
+  });
+
   it('상담원이 대신 고르기: 사유 필수 → 한 번 더 눌러 확정 → 서버 결과(상담원이 대신 고름)·사유, 같은 키 한 번', async () => {
     const user = userEvent.setup();
     const view = renderAt('/inquiries/INQ-MOCK-3', as.cs);
