@@ -13,6 +13,7 @@ unseal-keys-url
 root-token
 native-secrets-url
 native-secrets-pass
+*token*.txt
 toss-*-key
 kakao-*-key
 kakao-*-key.txt
