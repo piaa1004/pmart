@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp, useTick } from '../app/context';
 import { inboundJobs, type InboundJob } from '../sim/inboundTrack';
 import { Barcode } from './Barcode';
-import { TEST_INBOUND } from '../config';
+import { BACKEND_FACTS, TEST_INBOUND } from '../config';
+import type { RealBoard } from '../sim/realBoard';
 
 interface Code {
   step: string;
@@ -63,26 +64,59 @@ function codesOf(j: InboundJob): { title: string; key: string; codes: Code[] } {
   return { title: '', key: '', codes: [] };
 }
 
+const PURPOSE_KO: Record<string, string> = { CLAIM_RETURN: '고객 반품', MISDELIVERY_RECOVERY: '오배송 회수', FAILED_DELIVERY_RETURN: '전달 실패 반납' };
+
+/**
+ * 회수품 반입(PDA 재고 이동 → 회수품 반입, clients return_intake.dart): 반납 도착 대기 중 가장 오래된 건 — 반품 칸 → 상품 확인(수량이 같으면 그대로 반입).
+ * 서버가 아는 끝 = 반입(대기에서 빠짐) → 다음 대기 건으로 저절로(사용자 2026-12-02 "회수반입 하는 단계는 그릴수있어?")
+ */
+function returnCodes(real: RealBoard | null): { title: string; label: string; key: string; codes: Code[] } | null {
+  const a = real?.returnArrivals[0];
+  if (!real || !a) return null;
+  const at = new Date(a.arrivedAt);
+  const hm = Number.isNaN(at.getTime()) ? '' : ` ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 도착`;
+  const more = real.returnArrivals.length > 1 ? ` · 대기 ${real.returnArrivals.length}건` : '';
+  const loc = BACKEND_FACTS.returnIntake.code;
+  return {
+    title: 'PDA 재고 이동 → 회수품 반입',
+    label: `${PURPOSE_KO[a.purpose] ?? '회수품'}${hm}${more}`,
+    key: `rtn:${a.arrivalId}`,
+    codes: [
+      { step: '1 반품 칸', hint: '반납 건을 고르고 반품 칸 스캔', value: loc, caption: loc },
+      ...a.lines.flatMap((l, i) => {
+        const bc = l.sku ? real.skuBarcodes.get(l.sku) : undefined;
+        const v = Array.isArray(bc) && bc.length ? bc[0] : l.sku;
+        const name = l.productName ?? l.sku ?? '상품 코드 없음';
+        // 상품 코드가 없는 줄은 PDA 에서 줄을 직접 넣는다(서버 400) — 찍을 코드가 없으니 빼고 안내만
+        return v ? [{ step: `2 상품 확인 ${i + 1}/${a.lines.length}`, hint: `${name} × ${l.qty} — 수량이 같으면 "반납 수량 그대로"`, value: v, caption: `${name} × ${l.qty}` }] : [];
+      }),
+    ],
+  };
+}
+
 export function PdaScanPopup() {
   const { sim } = useApp();
   useTick();
   const jobs = inboundJobs(sim.dcArrivals, sim.inboundScan.items, sim.inboundScan.done);
   const job = liveJob(jobs);
-  const cur = useMemo(() => (job ? codesOf(job) : null), [job]);
+  const inb = useMemo(() => (job ? codesOf(job) : null), [job]);
+  // 입고 일이 먼저, 없으면 회수품 반입 대기
+  const rtn = !inb?.codes.length ? returnCodes(sim.board) : null;
+  const cur = rtn ?? inb;
   const key = cur?.key ?? '';
   const [i, setI] = useState(0);
   const [hide, setHide] = useState<string | null>(null);
   const [mini, setMini] = useState(false);
   // 서버가 단계 끝을 알려 오면(키가 바뀜) 처음 코드로 — "자동으로 다음 작업"
   useEffect(() => setI(0), [key]);
-  if (!job || !cur || !cur.codes.length || hide === key) return null;
+  if (!cur || !cur.codes.length || hide === key) return null;
   const n = cur.codes.length;
   const c = cur.codes[Math.min(i, n - 1)];
-  const trf = job.trfId ? sim.trfInfo(job.trfId) : null;
+  const trf = !rtn && job?.trfId ? sim.trfInfo(job.trfId) : null;
   return (
     <div className={`psp${mini ? ' mini' : ''}`} role="dialog" aria-label="PDA 로 찍을 코드">
       <div className="psp-h">
-        <b>{trf ? `${trf.short}${trf.waveNumber ? ` · ${trf.waveNumber}` : ''}` : job.label}</b>
+        <b>{rtn ? rtn.label : trf ? `${trf.short}${trf.waveNumber ? ` · ${trf.waveNumber}` : ''}` : job?.label}</b>
         <span>{cur.title}</span>
         <button onClick={() => setMini((m) => !m)} title={mini ? '펼치기' : '접기'}>
           {mini ? '▴' : '▾'}

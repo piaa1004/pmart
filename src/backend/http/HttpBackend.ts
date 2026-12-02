@@ -636,6 +636,12 @@ export class HttpBackend implements FulfillmentPort {
     return r.items ?? [];
   }
 
+  /** mfc-inbound listReturnReceipts(0.12.0) — from 이후 반입, 최근 순(검수 상태 inspectionState 포함). 관찰 화면의 회수품 반입 단계 표시 */
+  async listRecentReturnReceipts(mfcId: string, fromIso: string): Promise<ReturnReceipt[]> {
+    const r: { items?: ReturnReceipt[] } = await this.request('GET', `/return-receipts?${new URLSearchParams({ mfcId, from: fromIso, size: '50' })}`);
+    return r.items ?? [];
+  }
+
   /** mfc-quality createReturnInspection — 회수품 검수 RESALE/DISPOSE(반입한 사람은 안 됨 422 SELF_APPROVAL) */
   createReturnInspection(
     body: { mfcId: string; returnReceiptId: string; claimId?: string | null; inspectedBy: string; lines: ReturnInspectionLine[] },

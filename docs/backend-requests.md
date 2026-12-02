@@ -42,7 +42,7 @@
 | mfc-location 0.7.1 | 위치 목록 `GET /locations?mfcId&zone&temperatureZone&state`(cursor), 단건·상태 전이, 적치 후보 `GET /putaway-candidates` | 목록 200 (옛 문법 위치가 `CLOSED` 로 남아 있음 — 예 `A-01` "새 문법 위치로 이전(ADR-0042)"), 적치 후보 200 | 평면 대조 후보(`state=ACTIVE`). 적치 후보는 **사용** — 가상 작업자 적치 칸(11-17, 시뮬 값) |
 | mfc-inbound 0.9.0 | 입고 작업 `GET /inbound-tasks`(품질검사·적치, 상품명·바코드), 실행 `…/inspections`·`…/putaways` | 목록 200 (500건 — 11-17 READY 0건) | **사용** — 가상 작업자 품질검사(11-18 부터 PDA 판정 기준 — 0.11.0 `minRemainingDays`·`maxDaysSinceManufacture`)·적치(11-17, 실서버 작업이 없어 실제 확인 전) |
 | | 이동·보충 `GET/POST /move-orders`, 집기·내려놓기·취소 | 목록 200 (0건) | **사용** — 가상 작업자 보충·이동(집기 → 장바구니 → 내려놓기, 11-17, 실제 확인 전) |
-| | 회수 반입 `/return-receipts`, 초기 재고 `/initial-stock-loads` | 미호출 | 회수 반입 자리 표시는 배송 쪽(아래 delivery) 회수 배송으로 |
+| | 회수 반입 `GET /return-arrivals`(WAITING)·`GET /return-receipts?mfcId&from`, 초기 재고 `/initial-stock-loads` | 반입 쪽 12-02 부터 호출(실서버 응답 화면 확인 전), 초기 재고 미호출 | **사용**(12-02) — 관찰 화면 회수품 반입 단계: 반입 자리 상자 = 대기 건수, PDA 찍을 코드 팝업(반품 칸 → 상품), 실제 PDA 로 반입한 사람(receivedBy)을 반입 자리에 잠깐 세움. 가상 작업자 반입·검수는 11-22 부터 |
 | | 입고 예정 `/inbound-promises/*` | **501** (미구현) | R-10 남은 질문 |
 | product 0.1.0 | SKU `GET /skus/{sku}`(무게·`logistics.storageType`·바코드), 바코드 `GET /barcodes/{barcode}` | 200 (`B-00000463`: 500g·AMBIENT, 바코드 빈 배열) | 필요 시 |
 | employee-auth 0.9.0 | 브라우저 로그인 `/employee-auth/logins`→`/tokens`(PKCE), 갱신 `/tokens/refresh`, LAN 시험 교환 `/internal/dev-token-exchange` | 교환 200 | **사용** — Vite 서버 토큰 발급(R-14) |

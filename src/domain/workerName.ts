@@ -21,6 +21,28 @@ export function assignInboundNumbers(active: readonly string[]): void {
 }
 export const isInboundAccount = (id: string) => /^mfcw-(mk-|sj-|cc-|bn-)?(qc|rcv)-\d+$/.test(id); // mk- = 2호점 목포(2026-11-22), sj- = 3호점 세종(2026-11-23), cc- = 4호점 춘천, bn- = 5호점 부산남구(2026-11-24)
 
+/**
+ * 실제 PDA 작업자 화면 id — 서버 작업자 ID 마다 번호 하나("PDA #1"). 전엔 "PDA {이름}" 이라 이름을 아직 못 읽었거나 이름이 같으면
+ * 여러 사람이 한 id 가 되어 3D 에 한 명만 그려졌다(사용자 2026-12-02 "작업자 여러명일때 각각 mfc pda 작업자 안그리고 있는것같은데").
+ * 운영자 ID(OP-…)는 화면에 내지 않는다(ADR-0070) — 그래서 id 에 넣지 않고 번호만.
+ */
+const observedNo = new Map<string, number>();
+const observedName = new Map<string, string>();
+export function observedWorkerId(workerId: string): string {
+  let n = observedNo.get(workerId);
+  if (n === undefined) {
+    n = observedNo.size + 1;
+    observedNo.set(workerId, n);
+  }
+  return `PDA #${n}`;
+}
+/** 서버에서 읽은 이름("이름 · 사번")을 화면 id 에 붙인다. 모르면 지운다(→ "PDA 작업자N") */
+export function setObservedWorkerName(id: string, name: string | null | undefined): void {
+  const n = name?.split(' · ')[0].trim();
+  if (n && n !== '작업자 확인 중' && n !== '미배정') observedName.set(id, n);
+  else observedName.delete(id);
+}
+
 export function workerShortName(id: string): string {
   const no = inboundNo.get(id);
   if (no !== undefined) return `입고${no}`;
@@ -32,11 +54,9 @@ export function workerShortName(id: string): string {
   const mi = /^IB0*(\d+)$/.exec(id);
   if (mi) return `입고${mi[1]}`;
   if (/^OP-[0-9a-f-]{8,}$/i.test(id)) return `OP·${id.replace(/-/g, '').slice(-4)}`;
-  // 실제 PDA 작업자(ObservedWorker id = "PDA {이름}") — 이름을 아직 못 읽었으면 "PDA 작업자"(전엔 끝 6글자를 잘라 "…자 확인 중", 사용자 2026-11-24 "…자 확인 중이 뭔데")
-  if (id.startsWith('PDA ')) {
-    const n = id.slice(4).split(' · ')[0].trim();
-    return !n || n === '작업자 확인 중' ? 'PDA 작업자' : n;
-  }
+  // 실제 PDA 작업자(ObservedWorker id = "PDA #{번호}") — 서버에서 읽은 이름, 아직 못 읽었으면 "PDA 작업자{번호}"(사용자 2026-11-24 "…자 확인 중이 뭔데")
+  const mp = /^PDA #(\d+)$/.exec(id);
+  if (mp) return observedName.get(id) ?? `PDA 작업자${mp[1]}`;
   return id.length > 8 ? `…${id.slice(-6)}` : id;
 }
 

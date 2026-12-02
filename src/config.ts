@@ -424,6 +424,13 @@ export const REAL_LINK = {
   returnPickupRefreshSec: 15,
   /** MFC 에 반납된(RETURNED_TO_STORE) 회수 배송을 회수 반입 자리에 두는 시간(분) — 점원 수령 확인 API 가 없어 [시뮬] */
   returnShownMin: 60,
+  /**
+   * 회수품 반입 목록(GET /return-receipts?from=)을 이만큼(분) 앞부터 읽는다 — 검수 대기·최근 반입 표시용(회수 배송 간격마다 같이 읽음) [시뮬]
+   * (사용자 2026-12-02 "회수반입 하는 단계는 그릴수있어?")
+   */
+  returnReceiptLookMin: 180,
+  /** 실제 PDA 로 회수품을 반입한 사람을 반입 자리(인계 창 안쪽)에 세워 두는 시간(초) — 서버는 반입 "중"·사람 위치를 모르고 끝난 반입(receivedBy·receivedAt)만 준다 [시뮬] */
+  returnReceiptStandSec: 90,
   /** 작업이 끝난 뒤에도 인계 전(출하 대기·픽업 전) 출고를 화면에 두는 최대 시간(초) — 배차 시도 10분 × 재시도 2회 넉넉히 [시뮬] */
   handoverKeepSec: 3 * 3600,
   /** 화면을 연(새로고침한) 첫 조회 때 이만큼(초) 안에 만든 끝난 작업 중 출고가 인계 전인 것을 한 번 불러 둔다 — 새로고침해도 출하 대기 주문이 안 빠지게 [시뮬] */

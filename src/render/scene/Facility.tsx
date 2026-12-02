@@ -508,7 +508,10 @@ function ReturnIntake() {
   const p = sim.layout.geo.returnIntake;
   useTick();
   const rp = sim.real?.returnPickups ?? [];
-  const arrived = rp.filter((d) => d.state === 'RETURNED_TO_STORE' || d.state === 'COMPLETED').length;
+  // 반납 도착 대기(mfc-inbound WAITING — 아직 반입 안 함)가 읽히면 그 건수만큼 상자(최대 4), 못 읽는 서버면 전처럼 반납된 회수 배송이 있으면 하나
+  // (사용자 2026-12-02 "회수반입 하는 단계는 그릴수있어?" — 반입하면 대기에서 빠지고 상자가 줄어든다)
+  const waiting = sim.real?.returnArrivals.length ?? 0;
+  const arrived = sim.real?.returnIntakeLoaded ? waiting : rp.filter((d) => d.state === 'RETURNED_TO_STORE' || d.state === 'COMPLETED').length;
   // 이름 카드: 화면 고정 크기 이름표 → 격리 카드처럼 바닥에 눕힌 둥근 판(확대·축소 때 장면과 같은 비율, 사용자 2026-11-21 "회수반입1 이라고 바꾸고 이 카드 확대축소할 떄 비율이 이상하네")
   // 카드는 이름만(사용자 2026-11-21 "회수반입1이라고만 하고 오는중을 없애라고") — 회수 배송 수는 오른쪽 패널에
   const card = useMemo(() => makePill('회수반입1', null, null, SCENE.pillDim, '#44528a'), []);
@@ -525,12 +528,12 @@ function ReturnIntake() {
         <planeGeometry args={[cw, cw / card.aspect]} />
         <meshBasicMaterial map={card.tex} transparent depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
-      {arrived > 0 && (
-        <mesh position={[p.x, 0.25, p.z]} castShadow>
-          <boxGeometry args={[0.5, 0.5, 0.4]} />
+      {Array.from({ length: Math.min(4, arrived) }, (_, i) => (
+        <mesh key={i} position={[p.x + (i % 2 ? 0.28 : -0.28) * (arrived > 1 ? 1 : 0), 0.21 + Math.floor(i / 2) * 0.42, p.z]} castShadow>
+          <boxGeometry args={[0.48, 0.4, 0.4]} />
           <meshStandardMaterial color={0xb98c5a} roughness={0.8} />
         </mesh>
-      )}
+      ))}
     </>
   );
 }

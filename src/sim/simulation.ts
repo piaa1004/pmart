@@ -8,7 +8,7 @@
 //  - 피킹·패킹·밀봉·QR 인계            → 현장(점원 PDA·라이더 앱) = 이 시뮬레이터가 가상 현장으로서 계약 API 를 부른다
 //  - 하차·검수·수령 등록·적치·보충      → 현장(입고 작업자 PDA) — 적치·보충 단말 API 는 계약 공백(R-10)
 
-import { assignInboundNumbers } from '../domain/workerName';
+import { assignInboundNumbers, observedWorkerId, setObservedWorkerName } from '../domain/workerName';
 import { cdcName, INBOUND_TRACK, INBOUND_UNLOAD, REAL_DC, TRUCK_QUEUE_GAP, BACKEND_FACTS, DEFAULT_PARAMS, INBOUND_ORDER, MOCK_BUNDLE, MOCK_HIGH_TURNOVER_TOP, REAL_LINK, REAL_TRUCK, REAL_WORKERS, RETURN_FLOW, TEST_INBOUND, type SimParams, MFC_SITES, activeSite } from '../config';
 import { QUARANTINE_OF, ReturnRider, quarantineSlot, returnSlot, type ReturnItem } from './returns';
 import { inboundCandidates, receiptTemp, recommendationLines, splitOrder, type InboundTemp, type OrderDraftLine, type SearchHit } from '../domain/testInbound';
@@ -330,6 +330,7 @@ export class Simulation {
         handoverKeepSec: REAL_LINK.handoverKeepSec,
         returnPickupRefreshSec: REAL_LINK.returnPickupRefreshSec,
         returnShownMin: REAL_LINK.returnShownMin,
+        returnReceiptLookMin: REAL_LINK.returnReceiptLookMin,
         backfillSec: REAL_LINK.backfillSec,
       });
       this.real.fullStockOpt = { everySec: REAL_LINK.fullStockSec, maxPages: REAL_LINK.fullStockMaxPages };
@@ -1812,7 +1813,7 @@ export class Simulation {
           key = `${s.taskId}:${last.code}`;
         }
         if (!w) {
-          w = new ObservedWorker(`PDA ${name}`, wid, lastLoc ? target : cart, this.nav, this.params.walkSpeed);
+          w = new ObservedWorker(observedWorkerId(wid), wid, lastLoc ? target : cart, this.nav, this.params.walkSpeed);
           this.observedWorkers.push(w);
         }
         // 스캔 안내: PDA 와 같은 순서(nextPickStop)로 카트 → 지금 갈 칸에 세우고, 도착하면 찍을 바코드를 띄운다
@@ -1863,7 +1864,7 @@ export class Simulation {
         const lines = t.detail?.lines ?? [];
         const piece = s.state === 'ASSIGNED' || s.state === 'IN_PROGRESS' ? nextReturnPiece(lines) : null;
         if (!w) {
-          w = new ObservedWorker(`PDA ${name}`, wid, (piece && this.backendPoint(piece.from)) ?? cart, this.nav, this.params.walkSpeed);
+          w = new ObservedWorker(observedWorkerId(wid), wid, (piece && this.backendPoint(piece.from)) ?? cart, this.nav, this.params.walkSpeed);
           this.observedWorkers.push(w);
         }
         w.cue = null;
@@ -1903,7 +1904,7 @@ export class Simulation {
         target = this.layout.points.packQueue;
         key = `${s.taskId}:pack`;
         if (!w) {
-          w = new ObservedWorker(`PDA ${name}`, wid, target, this.nav, this.params.walkSpeed);
+          w = new ObservedWorker(observedWorkerId(wid), wid, target, this.nav, this.params.walkSpeed);
           this.observedWorkers.push(w);
         }
         w.state = s.state === 'IN_PROGRESS' ? 'PACKING' : 'WAIT_STATION';
@@ -1951,13 +1952,57 @@ export class Simulation {
       }
       w.pda = view;
       w.lastSeenMs = now;
+      setObservedWorkerName(w.id, name);
       // 걷는 속도 = 기본 × 서버 속도 배율(capacity speedFactor) — 실제 PDA 작업자 아바타도 그 사람 속도로
       w.setSpeed(this.params.walkSpeed * real.speedFactor(wid) * this.speedBoost);
       w.aim(target, key);
     }
+    // 회수품 반입(실제 PDA, 사용자 2026-12-02 "회수반입 하는 단계는 그릴수있어?"): 반입은 작업이 아니고 서버는 반입 "중"·사람 위치를 모른다.
+    // 끝난 반입(receivedBy·receivedAt)만 오므로 반입한 사람을 반입 자리(인계 창 안쪽)에 returnReceiptStandSec 동안 세운다(마지막 확정 기준, SIM-2a)
+    const atReturn = new Set<string>();
+    for (const rc of real.returnReceipts) {
+      const wid = rc.receivedBy;
+      const at = rc.receivedAt ? Date.parse(rc.receivedAt) : NaN;
+      if (!wid || virtualIds.has(wid) || byWorker.has(wid) || atReturn.has(wid) || !(now - at < REAL_LINK.returnReceiptStandSec * 1000)) continue;
+      atReturn.add(wid);
+      let w = this.observedWorkers.find((x) => x.workerId === wid);
+      if (!w) {
+        w = new ObservedWorker(observedWorkerId(wid), wid, RETURN_FLOW.windowInside, this.nav, this.params.walkSpeed);
+        this.observedWorkers.push(w);
+      }
+      const units = rc.lines.reduce((a, l) => a + l.qty, 0);
+      const ok = rc.inventoryApplyStatus === 'APPLIED';
+      w.state = 'PICKING';
+      w.cue = null;
+      w.hasCart = false;
+      w.carrying = [];
+      w.currentTarget = null;
+      w.activity = ok
+        ? `회수품 반입 ${rc.lines.length}품목 ${units}개 → ${rc.toLocationCode} 격리 · ${rc.inspectionState === 'PENDING' ? '검수 대기(반입한 사람 말고)' : '검수 끝'}`
+        : `회수품 반입 ${rc.inventoryApplyStatus === 'REJECTED' ? '재고 거절' : '반영 확인 중'} ${rc.toLocationCode}`;
+      w.pda = {
+        taskId: rc.returnReceiptId,
+        taskType: 'PUTAWAY',
+        orderId: '',
+        shipmentId: '',
+        step: ok ? '반입됨 — 격리(검수 대기)' : rc.inventoryApplyStatus,
+        progress: `회수품 반입 (${rc.lines.length}품목)`,
+        location: rc.toLocationCode,
+        nextLocation: null,
+        temp: null,
+        productName: rc.lines.map((l) => l.productName ?? l.sku).join(', '),
+        barcode: null,
+        plannedQty: units,
+        pickedQty: ok ? units : null,
+      };
+      w.lastSeenMs = now;
+      setObservedWorkerName(w.id, real.workerName(wid));
+      w.setSpeed(this.params.walkSpeed * real.speedFactor(wid) * this.speedBoost);
+      w.aim(RETURN_FLOW.windowInside, `rtn:${rc.returnReceiptId}`);
+    }
     for (let i = this.observedWorkers.length - 1; i >= 0; i--) {
       const w = this.observedWorkers[i];
-      if (byWorker.has(w.workerId)) continue;
+      if (byWorker.has(w.workerId) || atReturn.has(w.workerId)) continue;
       // 피킹이 막 끝나 PACK 이 그 사람 것으로 보이기 전(작업이 바뀌는 사이)은 그대로 둔다 — 바로 대기 자리로 보내면 카트를 내려놓고 갔다 다시 온다.
       // 랙까지 끝난 것(PACK·복귀)은 기다리지 않는다
       const between = w.cue?.kind === 'PICK' || w.cue?.kind === 'CART' || w.cue?.kind === 'NEXT';

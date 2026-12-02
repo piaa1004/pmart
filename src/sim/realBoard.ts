@@ -52,6 +52,8 @@ import type {
   OrderFulfillmentView,
   EmployeeLabel,
   ReturnHandover,
+  ReturnArrival,
+  ReturnReceipt,
   TaskLine,
   TaskPick,
   CapacityWorker,
@@ -86,6 +88,10 @@ export interface RealReader {
   getEmployeeLabels?(operatorIds: string[]): Promise<EmployeeLabel[]>;
   /** (delivery-execution 0.28.0) MFC 반납 인증번호 — 없으면 화면이 보이지 않는다 */
   listReturnHandovers?(mfcId: string): Promise<ReturnHandover[]>;
+  /** (mfc-inbound 0.13.0) 반납 도착 대기(WAITING) — 회수품 반입 전 */
+  listReturnArrivals?(mfcId: string): Promise<ReturnArrival[]>;
+  /** (mfc-inbound 0.12.0) 회수품 반입 목록 — from 이후 반입, 최근 순(검수 상태 포함) */
+  listRecentReturnReceipts?(mfcId: string, fromIso: string): Promise<ReturnReceipt[]>;
   /** (rider 0.18.0) 라이더 번호·가린 이름 — 없거나 실패하면 화면은 라이더 ID 그대로 */
   getRiderDisplayNames?(riderIds: string[]): Promise<RiderDisplayName[]>;
   /** (fulfillment 0.10.0) 없으면 화면이 현장 기록을 보이지 않는다 */
@@ -124,6 +130,8 @@ export interface RealBoardOptions {
   returnPickupRefreshSec?: number;
   /** 반납된 회수 배송을 두는 시간(분). 없으면 60 */
   returnShownMin?: number;
+  /** 회수품 반입 목록을 이만큼(분) 앞부터 읽는다. 없으면 180 */
+  returnReceiptLookMin?: number;
   /**
    * 화면을 연 뒤 첫 조회 때, 이만큼(초) 안에 만든 끝난 작업(COMPLETED) 중 출고가 아직 인계 전(출하 대기 등)인 것을 한 번 불러 둔다.
    * 열린 작업만 주기 조회하므로, 새로고침 전에 포장까지 끝난 주문이 배차·라이더 단계에서 화면에서 빠지지 않게. 없으면 안 함
@@ -322,6 +330,17 @@ export class RealBoard {
   /** MFC 반납 기다리는 배송과 반납 인증번호(GET /return-handovers?mfcId=, 회수 배송 간격마다). 못 읽으면 이유 */
   returnHandovers: ReturnHandover[] = [];
   returnHandoverError: string | null = null;
+  /**
+   * 회수품 반입 단계(사용자 2026-12-02 "회수반입 하는 단계는 그릴수있어?") — 반납 도착 대기(WAITING, 오래된 순)와
+   * 최근 반입(검수 대기 PENDING·검수 끝 INSPECTED, 최근 순). 회수 배송 간격마다 읽는다. 못 읽으면 지난 값 그대로 + 이유
+   */
+  returnArrivals: ReturnArrival[] = [];
+  returnReceipts: ReturnReceipt[] = [];
+  returnIntakeError: string | null = null;
+  /** 반입 단계 목록을 한 번이라도 읽었나(못 읽는 서버면 화면이 예전 표시로) */
+  returnIntakeLoaded = false;
+  /** 반입 단계 목록이 바뀔 때마다 올라간다 */
+  returnIntakeVersion = 0;
   private lastHandoverMs = -Infinity;
   private lastReturnMs = -Infinity;
   private lastPollMs = -Infinity;
@@ -812,6 +831,29 @@ export class RealBoard {
       this.returnHandoverError = null;
     } catch (e) {
       this.returnHandoverError = describe(e);
+    }
+    await this.refreshReturnIntake(now);
+  }
+
+  /** 반납 도착 대기·최근 반입 — 회수 배송과 같은 간격(refreshReturnHandovers 가 부른다) */
+  private async refreshReturnIntake(now: number) {
+    const { listReturnArrivals, listRecentReturnReceipts } = this.reader;
+    if (!listReturnArrivals || !listRecentReturnReceipts) return;
+    try {
+      const from = new Date(now - (this.opt.returnReceiptLookMin ?? 180) * 60_000).toISOString();
+      const [arr, rcp] = await Promise.all([listReturnArrivals.call(this.reader, this.mfcId), listRecentReturnReceipts.call(this.reader, this.mfcId, from)]);
+      const waiting = arr.filter((a) => a.state === 'WAITING');
+      const sig = `${waiting.map((a) => a.arrivalId).join(',')}|${rcp.map((r) => `${r.returnReceiptId}:${r.inventoryApplyStatus}:${r.inspectionState}`).join(',')}`;
+      const old = `${this.returnArrivals.map((a) => a.arrivalId).join(',')}|${this.returnReceipts.map((r) => `${r.returnReceiptId}:${r.inventoryApplyStatus}:${r.inspectionState}`).join(',')}`;
+      if (sig !== old) this.returnIntakeVersion++;
+      this.returnArrivals = waiting;
+      this.returnReceipts = rcp;
+      this.returnIntakeError = null;
+      this.returnIntakeLoaded = true;
+      // 대기 건 상품 바코드 — PDA 찍을 코드 팝업이 쓴다
+      this.requestSkuBarcodes(waiting.flatMap((a) => a.lines.map((l) => l.sku).filter((s): s is string => !!s)));
+    } catch (e) {
+      this.returnIntakeError = describe(e);
     }
   }
 
