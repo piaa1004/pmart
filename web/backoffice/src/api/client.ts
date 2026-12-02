@@ -1,6 +1,5 @@
 import createClient from 'openapi-fetch';
 
-import type { paths as AssistantPaths } from './generated/ai-assistant';
 import type { paths as ApprovalPaths } from './generated/approval';
 import type { paths as AuditPaths } from './generated/audit';
 import type { paths as BffPaths } from './generated/backoffice-bff';
@@ -55,7 +54,6 @@ export function createApi(pmartFetch: PmartFetch, baseUrl = API_BASE) {
     mfcInventory: createClient<MfcInventoryPaths>(options),
     cdcInventory: createClient<CdcInventoryPaths>(options),
     center: createClient<CenterPaths>(options),
-    assistant: createClient<AssistantPaths>(options),
     cases: createClient<CasePaths>(options),
     // 고객센터·라이더 운영(백엔드 요청 2026-11-15 cs-rider-menus)
     orders: createClient<OrderPaths>(options),

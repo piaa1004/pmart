@@ -388,7 +388,9 @@ export function NewCsIntakePage() {
                   <div role="status" className="space-y-1 rounded-box bg-success/10 px-3 py-2 text-success" data-testid="cs-intake-saved">
                     <p className="font-medium">{r.linked ? m.savedLinked : m.savedNew}</p>
                     <p className="flex flex-wrap gap-3">
-                      {r.caseId && <CaseLinkIfVisible caseId={r.caseId} />}
+                      {/* 문의 사건(새 문의를 만들었거나 문의에서 넘어와 이은 건)은 사건 상세가 404 라 사건 링크를 두지 않고 문의로만
+                          (2026-12-02 PC1 백엔드 요청). 사건 상세에서 넘어와 그 사건(배송 쪽 등)에 이은 건만 사건 링크. */}
+                      {r.caseId && !r.inquiryId && !(fromInquiry && r.caseId === fromInquiryCase) && <CaseLinkIfVisible caseId={r.caseId} />}
                       {/* 문의에서 넘어와 그 문의 건에 이었으면 그 문의로 돌아간다 */}
                       {r.linked && fromInquiry && r.caseId === fromInquiryCase && (
                         <Link className="link" to={`/inquiries/${encodeURIComponent(fromInquiry)}`} data-testid="cs-intake-back-inquiry">

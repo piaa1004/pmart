@@ -822,8 +822,7 @@ class ProductBuySheet extends ConsumerStatefulWidget {
 /// 단위가격(11.8) · 오른쪽 수량 칸(98×35, 0 부터). 아래 [상품을 선택해 주세요](회색) → 고르면 [N개 담기].
 /// 옵션 사진·"최대 N개 구매 가능(1회당)"은 계약에 없어(BR-101) 상품 대표 사진을 쓰고 최대 줄은 뺀다.
 /// 장바구니에 더 담을 묶음 수 — 장바구니에 이미 담긴 낱개([cartUnits]) + 더할 낱개가 1회 최대([limitUnits], 서버 정책값)를
-/// 넘으면 넘지 않는 만큼만(0 이면 못 담음). 한도가 없으면 [wanted] 그대로.
-@visibleForTesting
+/// 넘으면 넘지 않는 만큼만(0 이면 못 담음). 한도가 없으면 [wanted] 그대로. 장바구니 수량 + 막기에도 쓴다.
 int addableQuantity({
   required int wanted,
   required int? limitUnits,

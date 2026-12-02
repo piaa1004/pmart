@@ -14,6 +14,10 @@ import '../../../shared/cart_recommendations.dart'
     show cartRecommendationsProvider;
 import '../../catalog/domain/catalog.dart' show ProductTile, SaleState;
 import '../../catalog/presentation/widgets/discount_price.dart';
+import '../../catalog/presentation/catalog_providers.dart'
+    show productDetailProvider;
+import '../../catalog/presentation/product_detail_screen.dart'
+    show addableQuantity;
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage, ProductTileCard, TileLook;
 import '../domain/cart.dart';
@@ -819,6 +823,34 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
     super.dispose();
   }
 
+  /// 이 줄로 담을 수 있는 최대 수량(1회 최대 — 상품 정보 `purchaseLimitUnits`·`unitsPerSku`, 같은 상품 다른 옵션 줄 포함).
+  /// 상품 정보를 아직 모르면 null(앱이 막지 않음 — 서버가 판정). 사용자 2026-12-02: + 가 막히지 않고 올라갔다가
+  /// 서버 거절(QUANTITY_LIMIT_EXCEEDED)로 되돌아갔다(들기름 곤드레나물밥 4개입·낱개 10).
+  int? _maxQuantity() {
+    final productId = line.productId;
+    if (productId == null) return null;
+    final detail = ref.watch(productDetailProvider(productId)).value;
+    final limit = detail?.purchaseLimitUnits;
+    if (detail == null || limit == null) return null;
+    int per(String sku) =>
+        detail.options.where((o) => o.sku == sku).firstOrNull?.unitsPerSku ?? 1;
+    final others =
+        ref
+            .watch(cartControllerProvider)
+            .value
+            ?.cart
+            .lines
+            .where((l) => l.productId == productId && l.sku != line.sku)
+            .fold<int>(0, (a, l) => a + l.quantity * per(l.sku)) ??
+        0;
+    return addableQuantity(
+      wanted: 1 << 30,
+      limitUnits: limit,
+      cartUnits: others,
+      unitsPerSku: per(line.sku),
+    );
+  }
+
   /// ± 한 번. 잠깐 기다렸다가 최종 수량 한 번만 보낸다(탭마다 왕복 2번 하지 않게). 1 아래로는 삭제 확인.
   void _bump(int delta) {
     final next = (_pending ?? line.quantity) + delta;
@@ -921,6 +953,10 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
     };
     final id = line.cartItemId;
     final shown = _pending ?? line.quantity;
+    // 1회 최대에 닿으면 + 를 막는다(올렸다가 서버 거절로 되돌아가지 않게).
+    final max = _maxQuantity();
+    final canIncrease =
+        !widget.unknown && line.purchasable && (max == null || shown < max);
     // 품절·판매 불가가 확정된 줄만 회색. 결과 확인 중이라 잠깐 잠긴 것은 칠하지 않는다.
     final greyed =
         line.definitelyUnavailable && !(_selectTarget ?? line.selected);
@@ -1114,13 +1150,9 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
                     icon: PmartLineIcon(
                       PmartLineIcons.plus,
                       size: 18,
-                      color: (!widget.unknown && line.purchasable)
-                          ? stepIcon
-                          : scheme.outlineVariant,
+                      color: canIncrease ? stepIcon : scheme.outlineVariant,
                     ),
-                    onPressed: (!widget.unknown && line.purchasable)
-                        ? () => _bump(1)
-                        : null,
+                    onPressed: canIncrease ? () => _bump(1) : null,
                   ),
                 ],
               ),

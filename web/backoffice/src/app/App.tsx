@@ -92,10 +92,6 @@ const NewProductDraftPage = lazy(() => import('../features/products/ProductDraft
 const ProductDraftPage = lazy(() => import('../features/products/ProductDraftPage').then((x) => ({ default: x.ProductDraftPage })));
 const NewProductImportPage = lazy(() => import('../features/products/ProductImportPage').then((x) => ({ default: x.NewProductImportPage })));
 const ProductImportPage = lazy(() => import('../features/products/ProductImportPage').then((x) => ({ default: x.ProductImportPage })));
-const KnowledgeDocumentsPage = lazy(() => import('../features/knowledge/KnowledgeDocumentsPage').then((x) => ({ default: x.KnowledgeDocumentsPage })));
-const KnowledgeDocumentPage = lazy(() => import('../features/knowledge/KnowledgeEditPages').then((x) => ({ default: x.KnowledgeDocumentPage })));
-const NewKnowledgeDraftPage = lazy(() => import('../features/knowledge/KnowledgeEditPages').then((x) => ({ default: x.NewKnowledgeDraftPage })));
-const KnowledgeDraftPage = lazy(() => import('../features/knowledge/KnowledgeEditPages').then((x) => ({ default: x.KnowledgeDraftPage })));
 const ProductListPage = lazy(() => import('../features/products/ProductListPage').then((x) => ({ default: x.ProductListPage })));
 
 const RagSearchPage = lazy(() => import('../features/ragSearch/RagSearchPage').then((x) => ({ default: x.RagSearchPage })));
@@ -452,10 +448,6 @@ const routes: RouteObject[] = [
       { path: 'assistant', element: guarded(<AssistantPage />), children: [{ index: true }, { path: 'chats/:sessionId' }] },
       { path: 'assistant/answers/:answerId', element: <Navigate to="/assistant" replace /> },
       // 운영자 RAG 문서 관리(ai-assistant 1.4.0 + approval 0.7.0 RAG_DOCUMENT, ADR-0092 — 2026-11-28)
-      { path: 'assistant/documents', element: guarded(<KnowledgeDocumentsPage />) },
-      { path: 'assistant/documents/view', element: guarded(<KnowledgeDocumentPage />) },
-      { path: 'assistant/documents/new', element: guarded(<NewKnowledgeDraftPage />) },
-      { path: 'assistant/documents/drafts/:draftId', element: guarded(<KnowledgeDraftPage />) },
     ],
   },
 ];

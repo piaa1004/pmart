@@ -72,6 +72,9 @@ describe('고객 상세', () => {
     expect(within(screen.getByTestId('customer-inquiries')).getByRole('link', { name: '30418' })).toHaveAttribute('href', '/inquiries/INQ-MOCK-3');
     expect(screen.getByTestId('customer-inquiry-answered-by')).toHaveTextContent('[목] 최상담'); // bff 0.27.0 마지막으로 답한 직원
     expect(within(screen.getByTestId('customer-intakes')).getByText('[목] 상담원')).toBeInTheDocument();
+    // 상담 기록은 문의로 잇는다 — 문의 사건(CS_INQUIRY)은 사건 상세가 404(2026-12-02 PC1 백엔드 요청)
+    const intakeLinks = within(screen.getByTestId('customer-intakes')).queryAllByRole('link');
+    expect(intakeLinks.every((a) => !a.getAttribute('href')?.startsWith('/cases/'))).toBe(true);
   });
 
   it('원천을 못 읽은 칸은 "확인 못 함" — 0건으로 보이지 않는다', async () => {

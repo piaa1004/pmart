@@ -193,7 +193,21 @@ describe('라이더 컴플레인', () => {
     expect(post?.headers.get('Idempotency-Key')).toBeTruthy();
     expect(post?.headers.get('X-Source-System')).toBe('backoffice-web');
     expect(await post?.json()).toEqual({ deliveryId: 'DLV-MOCK-1', complaintType: 'DAMAGE', orderId: 'ORD-MOCK-1001', note: '상자가 찌그러짐' });
+    // 문의 없이 기록한 컴플레인 — 이어서 갈 문의가 없다(사건 상세 링크도 없음 — 2026-12-02)
+    expect(screen.queryByTestId('complaint-inquiry-link')).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('link').some((a) => a.getAttribute('href')?.startsWith('/cases/CASE'))).toBe(false);
     view.stop();
+  });
+
+  it('문의에서 넘어와 기록한 컴플레인은 "문의 열기"로 그 문의에 잇는다(컴플레인의 사건은 문의 사건 — 사건 상세 404, 2026-12-02)', async () => {
+    const user = userEvent.setup();
+    renderAt('/rider-complaints/new?deliveryId=DLV-MOCK-1&orderId=ORD-MOCK-1001&inquiryId=INQ-MOCK-3', as.cs);
+    await user.click(await screen.findByLabelText('오배송'));
+    await user.click(screen.getByRole('button', { name: '기록하기' }));
+    await user.click(await screen.findByRole('link', { name: '기록한 컴플레인 보기' }));
+    const link = await screen.findByTestId('complaint-inquiry-link');
+    expect(link).toHaveTextContent('문의 열기');
+    expect(link).toHaveAttribute('href', '/inquiries/INQ-MOCK-3');
   });
 
   it('배정 라이더가 없으면 422 RIDER_NOT_ASSIGNED 를 그대로 안내한다', async () => {

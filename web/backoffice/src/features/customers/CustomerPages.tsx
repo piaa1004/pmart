@@ -441,9 +441,8 @@ function CustomerDetail({ d }: { readonly d: Detail }) {
                     {/* 직원은 있는데 이름만 못 읽었으면 "확인 불가"(없음 "-" 과 구분, 2026-11-23 #423 리뷰) */}
                     <td>{x.receivedByLabel?.name ?? (x.receivedBy ? messages.displayNumber.staffFailed : messages.none)}</td>
                     <td>
-                      {x.caseId ? (
-                        <Link to={`/cases/${encodeURIComponent(x.caseId)}`}>{messages.nav.cases}</Link>
-                      ) : x.inquiryId ? (
+                      {/* 상담 기록의 사건은 문의 사건(CS_INQUIRY — 사건 상세 404) — 문의로 잇는다(2026-12-02 PC1 백엔드 요청) */}
+                      {x.inquiryId ? (
                         <Link to={`/inquiries/${encodeURIComponent(x.inquiryId)}`}>{m.inquiries}</Link>
                       ) : (
                         messages.none

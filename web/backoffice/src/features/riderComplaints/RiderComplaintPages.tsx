@@ -436,10 +436,11 @@ export function RiderComplaintDetailPage() {
                 </>
               }
             />
-            {/* 다음 할 일 — 서버가 준 접수 건이 있으면 거기서 이어서, 없으면 할 일 없음(제한 검토는 서버) */}
-            {c.caseId ? (
+            {/* 다음 할 일 — 문의에서 넘어온 컴플레인이면 그 문의에서 이어서(컴플레인의 caseId 는 문의 사건 — 사건 상세 404,
+                2026-12-02 PC1 백엔드 요청), 없으면 할 일 없음(제한 검토는 서버) */}
+            {c.inquiryId ? (
               <NextAction tone="info" title={m.complaints.nextStep.caseTitle}>
-                <Link className="btn btn-sm" to={`/cases/${encodeURIComponent(c.caseId)}`}>
+                <Link className="btn btn-sm" to={`/inquiries/${encodeURIComponent(c.inquiryId)}`} data-testid="complaint-inquiry-link">
                   {m.complaints.nextStep.caseGo}
                 </Link>
               </NextAction>

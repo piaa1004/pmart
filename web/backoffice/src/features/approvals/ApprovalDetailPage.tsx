@@ -28,7 +28,6 @@ import { ContentRegistration } from '../contents/ContentRegistration';
 import { CodeLabel, DataTable, DetailHeader, NextAction, Section, StatusBadge, type Tone } from '../../shared/admin';
 import { KindChip, Person, SideFields, Timeline, When } from '../lookup/parts';
 import { LayoutDraftPreview } from '../display/HomeLayoutPages';
-import { KnowledgeDraftReview } from '../knowledge/KnowledgeParts';
 
 const OPEN_REVIEW: readonly ReviewState[] = ['REVIEW_PENDING', 'EVIDENCE_REQUIRED'];
 const FINAL_EXECUTION: readonly ExecutionState[] = ['APPLIED', 'PARTIAL', 'REJECTED'];
@@ -300,12 +299,7 @@ export function ApprovalDetailPage() {
                       <LayoutDraftPreview draftId={a.targetRef} />
                     </Section>
                   )}
-                  {/* 업무 도우미 문서(approval 0.7.0 RAG_DOCUMENT, ADR-0092): 초안(targetRef) ↔ 지금 판 비교 */}
-                  {a.type === 'RAG_DOCUMENT' && a.targetRef && (
-                    <Section title={m.knowledge.reviewTitle} testId="approval-knowledge-review">
-                      <KnowledgeDraftReview draftId={a.targetRef} />
-                    </Section>
-                  )}
+                  {/* 업무 도우미 문서(RAG_DOCUMENT) 초안 비교 칸은 뺐다 — 옛 ai-assistant(꺼짐)의 문서 관리와 함께 지움(사용자 2026-12-02 "문서 관리는 지워") */}
                   <Section title={m.approvals.lines} aside={<span className="text-base-content/55">{m.approvals.lineCount((a.lines ?? []).length)}</span>}>
                     <DataTable>
                       <thead>

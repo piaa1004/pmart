@@ -117,6 +117,32 @@ void main() {
     expect(find.text('화면을 불러오지 못했어요'), findsOneWidget);
   });
 
+  testWidgets(
+    '수량 +는 1회 최대(상품 정보 purchaseLimitUnits)에 닿으면 막힌다 — 올렸다가 서버 거절로 되돌아가지 않게(사용자 2026-12-02)',
+    (t) async {
+      await t.pumpWidget(testApp(const [], cart: cart));
+      await _openCartTab(t);
+      // ci-1 = E-00000001(P-0001, 낱개) 2개, 상품 한도 낱개 10 → 8번 더 누르면 10, 그다음은 막힘
+      for (var i = 0; i < 8; i++) {
+        await t.tap(find.byKey(const ValueKey('cart-inc-ci-1')));
+        await t.pump();
+      }
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('cart-qty-ci-1'))).data,
+        contains('10'),
+      );
+      expect(
+        t
+            .widget<IconButton>(find.byKey(const ValueKey('cart-inc-ci-1')))
+            .onPressed,
+        isNull,
+      );
+      await t.pumpAndSettle();
+      expect(cart.changes.whereType<SetQuantity>().last.quantity, 10);
+      expect(find.textContaining('까지 담을 수 있어요'), findsNothing); // 거절 안내 없음
+    },
+  );
+
   testWidgets('수량 +는 서버 반영 뒤에만 숫자가 바뀐다', (t) async {
     await t.pumpWidget(testApp(const [], cart: cart));
     await _openCartTab(t);

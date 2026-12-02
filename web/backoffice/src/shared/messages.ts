@@ -1407,8 +1407,8 @@ export const messages = {
     riderUnknown: '라이더 번호 확인 중',
     riderFailed: '라이더 번호 확인 불가',
     nextStep: {
-      caseTitle: '연결된 접수 건에서 이어서 처리해요',
-      caseGo: '접수 건 열기',
+      caseTitle: '연결된 고객 문의에서 이어서 처리해요',
+      caseGo: '문의 열기',
       noneTitle: '할 일 없음',
       noneBody: '기록만 남아요',
     },

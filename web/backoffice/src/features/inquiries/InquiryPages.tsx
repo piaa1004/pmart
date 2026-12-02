@@ -765,11 +765,8 @@ export function InquiryDetailPage({ kind = 'CUSTOMER' }: { readonly kind?: Reque
                               'inquiry-satisfaction',
                             ]
                           : null,
-                        // 문의의 사건(CS_INQUIRY·RIDER_INQUIRY)은 접수 번호가 없다(계약 caseNumber null — 문의는 inquiryNumber) — 번호를 읽으려다
-                        // "번호 확인 불가"가 떴다(사용자 2026-12-02). 사건 상세는 관리자만 연다(상담원·라이더 운영은 404) — 관리자에게만 "열기" 링크.
-                        (session?.roles ?? []).includes('OPERATOR_ADMIN')
-                          ? [m.inquiries.caseId, <Link key="c" className="link text-sm" data-testid="inquiry-case-link" to={`/cases/${encodeURIComponent(q.caseId)}`}>{m.inquiries.openCase}</Link>]
-                          : null,
+                        // 문의의 사건(CS_INQUIRY·RIDER_INQUIRY)으로 가는 링크는 두지 않는다 — 번호가 없고(caseNumber null), 사건 상세는
+                        // 관리자에게도 404(case 사건함 종류가 아님, PC1 백엔드 LAN 확인 2026-12-02). 이 문의 화면이 곧 그 사건 화면이다.
                       ]}
                     />
                   </Card>

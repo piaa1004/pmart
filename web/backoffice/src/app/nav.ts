@@ -153,7 +153,7 @@ export const navGroups: readonly NavGroup[] = [
     id: 'assistant',
     label: m.nav.group.assistant,
     visibleTo: 'ALL',
-    // 문서 관리(/assistant/documents, ai-assistant 11-29 중지)는 메뉴에서 숨김(사용자 2026-11-30 "숨겨 일단") — 화면·경로는 남겨 둠.
+    // 문서 관리(/assistant/documents, 옛 ai-assistant)는 화면·경로째 지웠다(사용자 2026-12-02 "문서 관리는 지워" — ai-assistant 꺼짐).
     items: [
       // 업무 도우미: 기존 화면을 새 RAG(rag-query 0.5.0 — 문서 답·주문 답)로(사용자 2026-11-30 "기존 화면을 쓰라고"). 직원 누구나.
       // 같은 일을 하던 "문서 질문"(/rag-search)은 메뉴에서 뺐다.
