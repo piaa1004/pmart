@@ -38,6 +38,7 @@ class ChatEvidence {
     this.content,
     this.heading,
     this.isFaq = false,
+    this.faqId,
   });
 
   /// 문서 위치(`sectionPath`, 예 "포인트 > 적립").
@@ -47,8 +48,11 @@ class ChatEvidence {
   /// 조각 제목(`heading`) — FAQ 조각이면 질문 하나(rag-customer 색인, 조각 하나 = 질문 하나).
   final String? heading;
 
-  /// `documentType == FAQ` — 누르면 FAQ 화면으로 잇는다.
+  /// FAQ 조각(`documentType == FAQ` 또는 `faqId` 있음) — 누르면 FAQ 화면으로 잇는다.
   final bool isFaq;
+
+  /// (hybrid-query 0.18.0 BR-117) `GET /rag-faqs/{faqId}` 와 같은 ID — 있으면 그 FAQ 상세로 바로, 없으면 질문으로 찾기.
+  final String? faqId;
 }
 
 /// 주문 질문의 결과 상태(계약 `orders.status`).
@@ -136,6 +140,8 @@ class ChatAnswer {
     this.orders = const [],
     this.claimsStatus,
     this.claims = const [],
+    this.policyNote,
+    this.policyClaims = const [],
   });
 
   final ChatAnswerState state;
@@ -151,6 +157,13 @@ class ChatAnswer {
   /// 취소·반품·교환 진행 질문일 때만(0.17 — exit ORDER, orders 없음). 상태 값은 orders 와 같은 3가지.
   final ChatOrdersStatus? claimsStatus;
   final List<ChatClaim> claims;
+
+  /// 고른 주문 + 정책·방법 질문("이 주문 취소할 수 있어요?")일 때 서버가 정한 안내(`orderPolicy.note`, 0.15) —
+  /// 가능 여부를 단정하지 않는 문장. 그 밖 null.
+  final String? policyNote;
+
+  /// 그 주문에 이미 접수된 취소·반품·교환(`orderPolicy.claims`, 0.17). 못 읽었거나 없으면 빈 목록.
+  final List<ChatClaim> policyClaims;
 }
 
 /// "주문 건에 대한 문의"에서 고르는 최근 주문(rag-query 0.10.0 `GET /rag-recent-orders` OrderBrief).

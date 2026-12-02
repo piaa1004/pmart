@@ -738,6 +738,23 @@ class _Answer extends StatelessWidget {
                 answer.ordersStatus ??
                 ChatOrdersStatus.unavailable) ==
             ChatOrdersStatus.unavailable;
+    // 고른 주문 + 정책 질문(orderPolicy, 2026-12-02 사용자 "고쳐줘"): 서버 안내 문장을 맨 위에, 그 주문의 클레임은 주문 카드 아래에.
+    final policyNote = [
+      if (answer.policyNote case final n?) ...[
+        Text(
+          n,
+          key: const ValueKey('chat-policy-note'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+      ],
+    ];
+    final policyClaims = [
+      for (final c in answer.policyClaims) ...[
+        const SizedBox(height: 8),
+        _ClaimCard(claim: c),
+      ],
+    ];
     return _Bubble(
       key: ValueKey('chat-answer-${answer.state.name}'),
       color: theme.colorScheme.surfaceContainer,
@@ -749,12 +766,14 @@ class _Answer extends StatelessWidget {
             ChatAnswerState.noAnswer => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                ...policyNote,
                 Text(l10n.chatNoAnswer, key: const ValueKey('chat-no-answer')),
                 if (answer.ordersStatus == ChatOrdersStatus.ready)
                   for (final o in answer.orders) ...[
                     const SizedBox(height: 8),
                     _OrderCard(order: o),
                   ],
+                ...policyClaims,
                 _HandoffButton(question: turn.question),
               ],
             ),
@@ -762,6 +781,7 @@ class _Answer extends StatelessWidget {
             ChatAnswerState.evidence => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                ...policyNote,
                 Text(text.isNotEmpty ? text : l10n.chatEvidenceIntro),
                 // 1순위 안내 하나만, 나머지는 "더 보기"로 편다(사용자 2026-12-02 — 백오피스 근거 접기처럼).
                 if (answer.evidence.isNotEmpty) ...[
@@ -774,6 +794,7 @@ class _Answer extends StatelessWidget {
                     const SizedBox(height: 8),
                     _OrderCard(order: o),
                   ],
+                ...policyClaims,
               ],
             ),
             // 주문 질문 — 서버가 정한 문장 그대로 + 주문 카드.
@@ -870,7 +891,7 @@ class _EvidenceListState extends State<_EvidenceList> {
 }
 
 /// 안내 한 조각: 제목(FAQ 는 질문) + 본문 미리보기 3줄(넘치면 …).
-/// FAQ 는 누르면 FAQ 화면(그 질문으로 찾기 — 응답에 faqId 가 없어 상세로 바로 못 간다, BR 요청), 그 밖 안내는 눌러서 전문을 펴고 접는다.
+/// FAQ 는 누르면 그 FAQ 상세(faqId, BR-117 — 없으면 그 질문으로 찾기), 그 밖 안내는 눌러서 전문을 펴고 접는다.
 class _EvidenceCard extends StatefulWidget {
   const _EvidenceCard({required this.evidence});
 
@@ -897,9 +918,13 @@ class _EvidenceCardState extends State<_EvidenceCard> {
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: e.isFaq
-            ? () => context.push(
-                '/support/faqs?q=${Uri.encodeQueryComponent(heading.isNotEmpty ? heading : e.title)}',
-              )
+            ? () => context.push(switch (e.faqId) {
+                // BR-117(0.18.0): 그 FAQ 상세로 바로
+                final id? => '/support/faqs/${Uri.encodeComponent(id)}',
+                // faqId 가 없으면(옛 응답) 그 질문으로 찾기
+                null =>
+                  '/support/faqs?q=${Uri.encodeQueryComponent(heading.isNotEmpty ? heading : e.title)}',
+              })
             : body.isEmpty
             ? null
             : () => setState(() => _full = !_full),

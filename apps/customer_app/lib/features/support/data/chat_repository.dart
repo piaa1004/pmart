@@ -89,7 +89,11 @@ ChatAnswer chatAnswerFromContract(api.RagSearchResult r) {
           title: h.sectionPath,
           content: h.content,
           heading: h.heading,
-          isFaq: h.documentType == api.HitDocumentTypeEnum.FAQ,
+          // 벡터 결과는 documentType 이 비어도 FAQ 문서면 faqId 가 온다(0.18.0)
+          isFaq:
+              h.documentType == api.HitDocumentTypeEnum.FAQ ||
+              (h.faqId?.isNotEmpty ?? false),
+          faqId: (h.faqId?.isNotEmpty ?? false) ? h.faqId : null,
         ),
     ],
     ordersStatus: switch (orders) {
@@ -126,16 +130,29 @@ ChatAnswer chatAnswerFromContract(api.RagSearchResult r) {
     claims: [
       for (final c
           in r.claims?.items ?? const <api.RagSearchResultClaimsItemsInner>[])
-        ChatClaim(
-          claimId: c.claimId,
-          typeLabel: c.typeLabel,
-          stateLabel: c.stateLabel,
-          orderNumber: c.orderNumber,
-          openedAt: c.openedAt,
-          returnDeadlineAt: c.returnDeadlineAt,
-          refundLabel: c.refundLabel,
-          productSummary: c.productSummary,
-        ),
+        _claim(c),
+    ],
+    // 고른 주문 + 정책 질문(0.15·0.17): 서버 안내 문장과 그 주문의 클레임
+    policyNote: switch (r.orderPolicy?.note.trim()) {
+      final n? when n.isNotEmpty => n,
+      _ => null,
+    },
+    policyClaims: [
+      for (final c
+          in r.orderPolicy?.claims ??
+              const <api.RagSearchResultClaimsItemsInner>[])
+        _claim(c),
     ],
   );
 }
+
+ChatClaim _claim(api.RagSearchResultClaimsItemsInner c) => ChatClaim(
+  claimId: c.claimId,
+  typeLabel: c.typeLabel,
+  stateLabel: c.stateLabel,
+  orderNumber: c.orderNumber,
+  openedAt: c.openedAt,
+  returnDeadlineAt: c.returnDeadlineAt,
+  refundLabel: c.refundLabel,
+  productSummary: c.productSummary,
+);

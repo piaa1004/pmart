@@ -22,7 +22,7 @@ import 'package:customer_app/features/support/presentation/chat_controller.dart'
 import 'package:customer_app/features/support/presentation/chat_screen.dart'
     show markdownPreview;
 import 'package:customer_app/features/support/presentation/faq_screens.dart'
-    show FaqListScreen;
+    show FaqDetailScreen, FaqListScreen;
 import 'package:customer_app/features/support/presentation/inquiry_controller.dart';
 import 'package:customer_app/shared/providers.dart' show sourceSystem;
 
@@ -48,6 +48,40 @@ void main() {
         'millis': <String, dynamic>{},
         ...extra,
       }),
+    );
+
+    test(
+      '근거 FAQ(0.18.0 BR-117): faqId 가 있으면 FAQ(문서 종류가 비어도), 없거나 빈 값이면 null',
+      () {
+        Map<String, dynamic> hit(String id, {String? type, String? faqId}) => {
+          'chunkId': id,
+          'documentId': 'd-$id',
+          'sectionPath': 's-$id',
+          'heading': 'q-$id',
+          'documentType': type,
+          'faqId': faqId,
+          'raw': 1,
+          'score': 1,
+        };
+        final a = from({
+          'exit': 'ES',
+          'evidence': [
+            hit('1', type: 'FAQ', faqId: 'cancel-f8daeb0a58'),
+            hit('2', faqId: 'refund-0123456789'), // 벡터 결과 — 종류 없음
+            hit('3', type: 'FAQ'), // 옛 응답 — 질문으로 찾기
+            hit('4', type: 'POLICY', faqId: ''),
+          ],
+        });
+        expect(
+          [for (final e in a.evidence) e.faqId],
+          ['cancel-f8daeb0a58', 'refund-0123456789', null, null],
+        );
+        expect(
+          [for (final e in a.evidence) e.isFaq],
+          [true, true, true, false],
+        );
+        expect(a.evidence[0].heading, 'q-1');
+      },
     );
 
     test('문서 질문: 답 없이 근거(sectionPath·content)를 옮긴다', () {
@@ -155,6 +189,44 @@ void main() {
         ChatOrdersStatus.unavailable,
       );
     });
+
+    test(
+      '고른 주문 정책 답(0.15·0.17): orderPolicy.note·claims 를 옮긴다(빈 note 는 null)',
+      () {
+        Map<String, dynamic> policy(String note, Object? claims) => {
+          'exit': 'ES',
+          'orderPolicy': {
+            'claimType': 'CANCEL',
+            'facts': {
+              'orderId': 'o-1',
+              'status': 'CONFIRMED',
+              'statusLabel': '주문 확인',
+            },
+            'questions': <String>[],
+            'note': note,
+            'claims': claims,
+          },
+        };
+        final a = from(
+          policy(' 취소할 수 있는지는 취소 신청에서 확정돼요. ', [
+            {
+              'claimId': 'c-9',
+              'type': 'CANCEL',
+              'typeLabel': '취소',
+              'state': 'REQUESTED',
+              'stateLabel': '접수',
+            },
+          ]),
+        );
+        expect(a.policyNote, '취소할 수 있는지는 취소 신청에서 확정돼요.');
+        expect(a.policyClaims.single.claimId, 'c-9');
+        expect(a.policyClaims.single.stateLabel, '접수');
+        final b = from(policy('  ', null));
+        expect(b.policyNote, isNull);
+        expect(b.policyClaims, isEmpty);
+        expect(from({}).policyNote, isNull);
+      },
+    );
 
     test('NO_ANSWER·NO_MATCH·UNAVAILABLE', () {
       expect(from({'exit': 'NO_ANSWER'}).state, ChatAnswerState.noAnswer);
@@ -420,7 +492,7 @@ void main() {
         );
         expect(find.text('관련 안내를 찾았어요'), findsOneWidget);
         expect(find.byKey(const ValueKey('chat-evidence')), findsOneWidget);
-        expect(find.text('[목] 반품은 언제까지 신청할 수 있나요?'), findsOneWidget);
+        expect(find.text('주문을 취소하고 싶어요'), findsOneWidget);
         final preview = t.widget<Text>(
           find.byKey(const ValueKey('chat-evidence-preview')),
         );
@@ -448,16 +520,51 @@ void main() {
       },
     );
 
-    testWidgets('FAQ 안내 카드를 누르면 자주 묻는 질문 화면(그 질문으로 찾기)', (t) async {
+    testWidgets('FAQ 안내 카드를 누르면 그 FAQ 상세(faqId, BR-117)', (t) async {
       final repo = mock();
       await open(t, repo);
-      await ask(t, '반품 기한이 어떻게 돼요?');
-      await t.tap(find.text('[목] 반품은 언제까지 신청할 수 있나요?'));
+      await ask(t, '주문 취소는 어떻게 하나요?');
+      await t.tap(find.text('주문을 취소하고 싶어요'));
       await t.pumpAndSettle();
-      final faq = t.widget<FaqListScreen>(find.byType(FaqListScreen));
-      expect(faq.q, '[목] 반품은 언제까지 신청할 수 있나요?');
+      final faq = t.widget<FaqDetailScreen>(find.byType(FaqDetailScreen));
+      expect(faq.faqId, 'faq-cancel-1');
+      expect(find.byType(FaqListScreen), findsNothing);
       expect(repo.sentKeys, hasLength(1));
     });
+
+    testWidgets(
+      '고른 주문 + 정책 질문: 서버 안내 문장(orderPolicy.note)을 맨 위에, 그 주문 클레임 카드를 주문 카드 아래에',
+      (t) async {
+        final repo = mock();
+        await open(t, repo, general: false);
+        await t.tap(find.byKey(const ValueKey('chat-topic-order')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('chat-recent-order-seed-4')));
+        await t.pumpAndSettle();
+        await ask(t, '이 주문 취소할 수 있어요?');
+        expect(repo.sentOrderIds, ['order-seed-4']);
+        final note = find.byKey(const ValueKey('chat-policy-note'));
+        expect(note, findsOneWidget);
+        expect(
+          t.widget<Text>(note).data,
+          '[목] 취소할 수 있는지는 주문 상태에 따라 취소 신청에서 확정돼요.',
+        );
+        final answer = find.byKey(const ValueKey('chat-answer-evidence'));
+        final order = find.descendant(
+          of: answer,
+          matching: find.byKey(const ValueKey('chat-order-order-seed-4')),
+        );
+        final claim = find.byKey(const ValueKey('chat-claim-claim-seed-2'));
+        expect(order, findsOneWidget);
+        expect(claim, findsOneWidget);
+        expect(t.getTopLeft(note).dy, lessThan(t.getTopLeft(order).dy));
+        expect(t.getTopLeft(order).dy, lessThan(t.getTopLeft(claim).dy));
+        expect(
+          find.descendant(of: claim, matching: find.text('취소 · 접수')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('주문 카드만 오고 서버 문장이 없으면 안내 한 줄(답을 지어내지 않음)', (t) async {
       await open(t, mock(MockChatScenario.orderNoText));

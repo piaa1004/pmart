@@ -2587,6 +2587,11 @@ void main() {
     await t.pumpAndSettle();
     await ask('언제 도착해요? #주문문장없음');
     await shot('chat-order-guide');
+    // 고른 주문 + 정책 질문: 서버 안내 문장(orderPolicy.note) 위, 그 주문 클레임 카드는 주문 카드 아래.
+    await ask('이 주문 취소할 수 있어요?');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await t.pumpAndSettle();
+    await shot('chat-policy-note');
   });
   // 빈 주문내역(검색 결과 없음) — 당겨서 새로고침을 붙인 뒤에도 가운데 그대로인지(2026-12-02).
   testWidgets('orders-empty-pull', (t) async {
