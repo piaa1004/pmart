@@ -81,7 +81,7 @@ services:
     environment:
       - PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}
       - PMART_DEV_CUSTOMER_ACCOUNTS=${PMART_DEV_CUSTOMER_ACCOUNTS:-}
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-auth-service:5cd6f0e-cee0e32c-n588adda
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-auth-service:4b03ac0-c7fb2c63-n588adda
     network_mode: service:netns
     restart: on-failure:5
   config-server:
@@ -108,7 +108,7 @@ services:
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/,file:/config-home/
       SPRING_CLOUD_CONFIG_SERVER_VAULT_SCHEME: http
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/config-server/
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:5cd6f0e-cee0e32c-n6f0789e
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:4b03ac0-c7fb2c63-n6f0789e
     network_mode: service:netns
     restart: on-failure
     volumes:
@@ -610,7 +610,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-product-content-service:6f481c9-cdb24632-nf3daff7
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-product-content-service:4b03ac0-c7fb2c63-nf3daff7
     network_mode: service:netns
     restart: on-failure:5
   product-service:

@@ -78,7 +78,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-approval-service:5cd6f0e-cee0e32c-n2233ac8
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-approval-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   audit-service:
@@ -99,7 +99,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-audit-service:5cd6f0e-cee0e32c-n2233ac8
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-audit-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   auth-service:
@@ -123,7 +123,7 @@ services:
     environment:
       - PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}
       - PMART_DEV_CUSTOMER_ACCOUNTS=${PMART_DEV_CUSTOMER_ACCOUNTS:-}
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-auth-service:5cd6f0e-cee0e32c-n588adda
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-auth-service:4b03ac0-c7fb2c63-n588adda
     network_mode: service:netns
     restart: on-failure:5
   backoffice-bff:
@@ -144,7 +144,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-backoffice-bff:5cd6f0e-cee0e32c-n2233ac8
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-backoffice-bff:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   case-service:
@@ -165,7 +165,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-case-service:5cd6f0e-cee0e32c-n4f33492
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-case-service:4b03ac0-c7fb2c63-n4f33492
     network_mode: service:netns
     restart: on-failure:5
   center-master-service:
@@ -186,7 +186,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-center-master-service:5cd6f0e-cee0e32c-n2233ac8
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-center-master-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   config-server:
@@ -213,7 +213,7 @@ services:
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/,file:/config-home/
       SPRING_CLOUD_CONFIG_SERVER_VAULT_SCHEME: http
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/config-server/
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:5cd6f0e-cee0e32c-n6f0789e
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:4b03ac0-c7fb2c63-n6f0789e
     network_mode: service:netns
     restart: on-failure
     volumes:
@@ -350,7 +350,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-employee-auth-service:5cd6f0e-cee0e32c-nd2e3234
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-employee-auth-service:4b03ac0-c7fb2c63-nd2e3234
     network_mode: service:netns
     restart: on-failure:5
   es-init:
@@ -402,7 +402,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-hr-service:5cd6f0e-cee0e32c-n3bfdfc3
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-hr-service:4b03ac0-c7fb2c63-n3bfdfc3
     network_mode: service:netns
     restart: on-failure:5
   kafka:
