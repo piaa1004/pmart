@@ -3,6 +3,8 @@
 바로픽(PMart) 백엔드를 **팀원 각자의 로컬 PC 1대(32GB)** 에서 기능별로 골라 띄우는 개발 환경을 만드는 저장소.
 실행 메모리는 가급적 **16GiB 이내**. 기존 5대 LAN 환경(`deploy/lan`)은 그대로 둔다.
 
+> **fork `piaa1004/pmart-native`(노트북 seo·GCP VM, 사용자 개인 계정 piaa73)**: 먼저 `docs/handover/2026-12-02-seo-gcp-run.md`(GCP Native 빌드·gcloud 기록), VM 실행은 `docs/gcp-vm-run.md`(`runtime/compose.vm.<묶음>.yml`).
+>
 > **새 세션·다른 PC 는 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: **`2026-12-01-pc6.md`**(전체 시험 데이터·mail 묶음·Native 고침·남은 일), 실행은 **`launcher/README.md`**, 고친 것 `docs/fixes-2026-11-30.md`. 그 앞 `2026-11-29-account.md`·`2026-11-28-pc6.md`, Vault 정본 `docs/vault.md`, 기동 순서 `docs/pc6-setup.md` §4-1). 그다음 `docs/worklog/` 최신 일지(지금 `2026-12-01.md`, 그 앞 `2026-11-30.md`).
 
 ## 실행 대상과 이 PC

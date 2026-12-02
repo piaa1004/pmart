@@ -127,6 +127,7 @@ compose `depends_on` 이 지킨다(파일 하나로 올려도 같다).
 runtime/
 ├─ ① 띄우기(compose)
 │  ├─ compose.<묶음>.yml ×11   묶음 하나 = 파일 하나(앱 + 기본 인프라, profiles 없음)            [생성·커밋]
+│  ├─ compose.vm.<묶음>.yml    같은 묶음의 GCP Linux VM(42GB)용 — 이미지 piaa73·Linux 키 폴더·인프라 힙(../docs/gcp-vm-run.md) [생성·커밋]
 │  ├─ infra.yml                 인프라 정본: netns·postgres·kafka·connect·vault·config-server·redis·s3·ES·logstash·keycloak·pgvector·zipkin·메일
 │  ├─ apps.yml                  앱 47개(profiles 붙음) — profiles.txt 에서 만든다                  [생성·Git 제외]
 │  ├─ up.sh                     docker compose -f infra.yml -f apps.yml 래퍼(여러 묶음·PMART_OFF·이미지 태그)
@@ -137,7 +138,7 @@ runtime/
 │  ├─ images.env                앱마다 이미지 태그(빌드가 갱신)
 │  ├─ versions.env              고정한 백엔드·pmart-config 커밋, JVM 앱(빌드 PC 의 scripts/sync-runtime.sh 가 만듦)
 │  ├─ gen-apps.sh               profiles.txt + images.env → apps.yml(up.sh 가 필요할 때 부름)
-│  └─ gen-compose.sh            infra.yml + apps.yml → compose.<묶음>.yml — 손으로만, 이미지 push 뒤(빌드 중 새 태그가 안 들어가게)
+│  └─ gen-compose.sh            infra.yml + apps.yml → compose.<묶음>.yml — 손으로만, 이미지 push 뒤(빌드 중 새 태그가 안 들어가게) + compose.vm.<묶음>.yml
 ├─ ③ 설정(config-server 가 앱에 내려줌)
 │  ├─ pmart-config/             고정 커밋의 pmart-config 사본                                     [생성·Git 제외]
 │  ├─ config-home/              로컬 전용 덧붙임 <앱>-home.yml 등 — LAN 기능·규칙 중 주소·비밀이 아닌 것

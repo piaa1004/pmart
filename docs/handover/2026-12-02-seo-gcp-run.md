@@ -11,6 +11,7 @@
 - 지금 `runtime/compose.*.yml` 은 **팀원 노트북(Windows, Docker 8~16GB)** 기준으로 만든 것이다 → 42GB Linux VM 에 맞게 묶음별로 다시 쓴다. 자세한 출발점·바꿀 후보·정할 것은 맨 아래 **"다음 일: 42GB GCP VM 용 compose 다시 쓰기"**.
 - 결과물(piaa73 태그·VM 용 compose)은 **사용자 개인 계정 전용** — fork 에만 두고, 팀 저장소(code-and-pick) main·PR 에는 넣지 않는다.
 - 아직 **아무것도 시작하지 않았다**. VM 도 없다(빌드 VM 은 삭제, GCP 에 VM 0대).
+- **진행(2026-12-02, 이 fork main)**: 사용자 결정 — fork main 에 바로 / 생성기를 고쳐서 / 묶음 12개 그대로. `gen-compose.sh` 가 **`runtime/compose.vm.<묶음>.yml` 16개**를 같이 만든다(`config -q` 16/16). VM 에서 켜는 절차는 **`docs/gcp-vm-run.md`**. VM 에서 켜 보는 것은 아직.
 
 ## 지금 상태 한 줄
 이 PC 는 **노트북 `seo`(메모리 16GB, 드라이브 C: 하나)** 다. Native 이미지 53개를 GCP VM 에서 빌드해 Docker Hub `piaa73` 에 올렸고 VM 은 백업 후 삭제했다. 노트북에서 직접 켜기엔 메모리가 빠듯해서(Docker 상한 8GB) GCP VM(42GB)에서 돌리기로 했다.
