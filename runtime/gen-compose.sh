@@ -13,6 +13,8 @@ cd "$(dirname "$0")"
 [ -f versions.env ] && [ -f apps.yml ] || { echo "versions.env·apps.yml 이 먼저 있어야 한다(./gen-apps.sh)" >&2; exit 1; }
 CST="$(awk -F= '$1=="config-server"{print $2}' images.env)"
 [ -n "$CST" ] || { echo "images.env 에 config-server 태그가 없다" >&2; exit 1; }
+tagof() { awk -F= -v k="$1" '$1==k{print $2}' images.env; }
+WEBT="$(tagof web)"; SMT="$(tagof sim-mfc)"; SCT="$(tagof sim-cdc)"; SRT="$(tagof sim-rider)"   # 없으면 그 덧붙임 파일은 만들지 않는다
 # 이름=고를 profile. first = 첫 기동·시험 데이터 넣기(launcher/6-seed-all.sh 가 요구하는 묶음 — 2026-12-01 사용자 "compose 파일로")
 BUNDLES="setup shop checkout delivery mfc cdc backoffice search ai mail all first=setup,backoffice,mfc,mail,cdc web sim-mfc sim-cdc sim-rider"
 # web·sim-* 는 덧붙여 켜는 파일 — 묶음 파일로 켠 뒤 `docker compose -f compose.web.yml up -d`(--remove-orphans 없이 — 붙이면 묶음 앱이 내려간다)
@@ -21,10 +23,14 @@ full="$(mktemp)"; trap 'rm -f "$full"' EXIT
 dc config --no-interpolate --no-path-resolution > "$full"
 for e in $BUNDLES; do
   b=${e%%=*}; sel=${e#*=}
+  case $b in web) t=$WEBT;; sim-mfc) t=$SMT;; sim-cdc) t=$SCT;; sim-rider) t=$SRT;; *) t=x;; esac
+  [ -n "$t" ] || { rm -f "compose.$b.yml"; echo "compose.$b.yml  건너뜀(images.env 에 $b 태그 없음 — 먼저 빌드·push)"; continue; }
   # up.sh 기본값과 같은 인프라: es·keycloak·zipkin·pgvector 는 늘, indexer(logstash)는 상품 색인이 도는 묶음만
   p="$sel,es,keycloak,zipkin,pgvector"
   case ",$sel," in *,setup,*|*,shop,*|*,checkout,*|*,delivery,*|*,search,*|*,all,*) p="$p,indexer";; esac
   keep=" $(COMPOSE_PROFILES=$p dc config --services 2>/dev/null | tr '\n' ' ') "
+  # 덧붙여 켜는 파일은 그 서비스 + netns(같은 네트워크)만 — 인프라는 묶음 파일이 이미 띄웠다(넣으면 켤 때 인프라 설정을 다시 맞춘다)
+  case $b in web|sim-*) keep=" netns $b ";; esac
   out="compose.$b.yml"
   {
     echo "# 생성 파일(gen-compose.sh) — 묶음 '$b'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)"
@@ -47,6 +53,7 @@ for e in $BUNDLES; do
       { print }
     ' | sed \
       -e "s|\${CONFIG_SERVER_TAG:?images.env}|$CST|" \
+      -e "s|\${WEB_TAG:-none}|$WEBT|" -e "s|\${SIM_MFC_TAG:-none}|$SMT|" -e "s|\${SIM_CDC_TAG:-none}|$SCT|" -e "s|\${SIM_RIDER_TAG:-none}|$SRT|" \
       -e "s|\${PMART_EMPLOYEE_AUTH_PROFILES:-local,home}|\${PMART_EMPLOYEE_AUTH_PROFILES:-local,home,keycloak}|"
   } > "$out"
   echo "$out  서비스 $(echo $keep | wc -w)"

@@ -3,9 +3,10 @@
 # - 원본: <pmart-project>/pmart-clients 의 지금 HEAD(커밋한 것만, git archive — 저장소는 읽기만) + 백엔드 고정 커밋(versions.env BACKEND_SHA)의 contracts/openapi
 # - 이미지: $IMAGE_REGISTRY/pmart-native-web:<clients 7자리>-b<백엔드 7자리>, 태그는 runtime/images.env 의 web. push 는 scripts/push.sh(요청할 때만)
 . "$(dirname "$0")/common.sh"; need_versions
-PROJ=$(cd "$W/.." && pwd); C="${PMART_CLIENTS_DIR:-$PROJ/pmart-clients}"
+PROJ=$(cd "$W/.." && { pwd -W 2>/dev/null || pwd; })   # D:/… — common.sh 가 MSYS_NO_PATHCONV=1 이라 Windows git 은 /d/… 를 못 읽는다
+C="${PMART_CLIENTS_DIR:-$PROJ/pmart-clients}"
 [ -d "$C/.git" ] || { echo "없다: $C"; exit 1; }
-ref=$(git -C "$C" rev-parse --short=7 HEAD); tag="$ref-b${BACKEND_SHA:0:7}"
+ref=$(git -C "$C" rev-parse --short=7 HEAD) || exit 1; tag="$ref-b${BACKEND_SHA:0:7}"
 [ -z "$(git -C "$C" status --porcelain -- web tools/web-tools package.json package-lock.json)" ] || echo "참고: $C 에 커밋하지 않은 변경 — 이미지에는 HEAD($ref)만"
 ctx="$W/out/web-build"; rm -rf "$ctx"; mkdir -p "$ctx/src" "$ctx/contracts"
 git -C "$C" archive HEAD web tools/web-tools package.json package-lock.json contracts.lock | tar -x -C "$ctx/src"
