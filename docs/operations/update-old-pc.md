@@ -75,6 +75,7 @@ flutter pub get
 ```
 
 ## 이럴 때는
+- **빌드할 때마다 생성을 돌려야 하나·동시에 돌리면 안 되나·`pub get … 실패(66)`**: [gen-api-and-build.md](gen-api-and-build.md)(2026-12-02). 요약 — 평소엔 그냥 빌드(빌드가 `--check` 를 저절로 돌려 경고만), ⚠ 가 나오면 빌드 전에 전체 생성 한 번, 생성과 빌드·생성 두 개를 동시에 돌리지 않는다.
 - **`--check` 결과가 "기록 없음"·"생성 코드 없음" 으로 거의 전부**: `--only` 대신 전부 다시 만든다 — `dart tools/gen_api.dart`(약 6분, 서비스 이름이 한 줄씩 찍히는 것이 정상). 2026-11-30 전에 만든 생성 코드는 비교 기록이 없어 한 번은 이렇게 나온다.
 - **`... does not have resolution: workspace` 와 `pub get … 실패`**: 그 생성 코드(예 `gen\rider`)가 아주 옛것. 그 서비스를 다시 만들거나 전부 다시 만든다.
 - **case 에서 `'InquiryMisdeliveryStateEnum' is exported from both …`**: 옛 도구로 만든 것 — 계약이 같아도 `--check` 가 못 잡는다. `dart tools/gen_api.dart --only=case`.
