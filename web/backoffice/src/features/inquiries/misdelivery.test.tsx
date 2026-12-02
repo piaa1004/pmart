@@ -30,7 +30,13 @@ describe('오배송 문의', () => {
     expect(params.get('deliveryId')).toBe('DLV-MOCK-1');
     expect(params.get('inquiryId')).toBe('INQ-MOCK-3');
     await user.click(link);
-    expect(await screen.findByLabelText('배송 번호')).toHaveValue('DLV-MOCK-1');
+    // 칸에는 "찾아서 고르기"와 같은 화면 배송 번호로(시스템 ID DLV-… 가 아니라 — 사용자 2026-12-02)
+    const box = await screen.findByLabelText('배송 번호');
+    await waitFor(() => expect((box as HTMLInputElement).value).not.toBe('DLV-MOCK-1'));
+    expect((box as HTMLInputElement).value).toMatch(/^D?[\d-]+$/);
+    // 주문도 같은 방식 — 시스템 주문 ID 대신 화면 주문번호(8자리)
+    const order = screen.getByLabelText('주문 ID');
+    await waitFor(() => expect((order as HTMLInputElement).value).toMatch(/^\d{8}$/));
   });
 
   it('상담원이 대신 고르기: 사유 필수 → 한 번 더 눌러 확정 → 서버 결과(상담원이 대신 고름)·사유, 같은 키 한 번', async () => {

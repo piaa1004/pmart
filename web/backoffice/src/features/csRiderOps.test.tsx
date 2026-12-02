@@ -255,7 +255,8 @@ describe('라이더 컴플레인', () => {
     renderAt('/inquiries/INQ-MOCK-3', as.cs);
     await user.click(await screen.findByRole('link', { name: '이 문의로 라이더 컴플레인 기록' }));
     expect(await screen.findByLabelText('문의 ID')).toHaveValue('INQ-MOCK-3');
-    expect(screen.getByLabelText('주문 ID')).toHaveValue('ORD-MOCK-1001');
+    // 칸에는 시스템 주문 ID 대신 화면 주문번호(2026-12-02 — 배송 번호와 같은 방식, 보내는 값은 같은 주문)
+    await waitFor(() => expect(screen.getByLabelText('주문 ID')).toHaveValue('74939001'));
   });
 });
 

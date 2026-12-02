@@ -16,7 +16,7 @@ import { useApi } from '../../app/ApiContext';
 import { CommandFeedback } from '../../shared/Feedback';
 import { LeaveGuard } from '../../shared/LeaveGuard';
 import { DisplayNumber, RIDER_SOURCE, RiderLabel, SystemNumbers } from '../../shared/displayNumber';
-import { useDeliveryNumbers, useOrderNumbers, useRiderLabels } from '../../shared/numberLookups';
+import { useDeliveryNumber, useDeliveryNumbers, useOrderNumbers, useRiderLabels } from '../../shared/numberLookups';
 import { messages as m } from '../../shared/messages';
 import { isSeoulDate, label, seoulDayEnd, seoulDayStart, text, when } from '../../shared/ops';
 import { useResolvedRef } from '../../shared/numberLookups';
@@ -24,7 +24,7 @@ import { RefStatus } from '../../shared/RefField';
 import { DeliveryPicker } from '../../shared/DeliveryPicker';
 import { PreviewDrawer, PreviewFacts, usePreview } from '../../shared/Preview';
 import { CodeLabel, DataTable, DetailHeader, FieldList, NextAction, PageHeader, PropertyFilter, Section, StatCard, StatStrip, type Tone } from '../../shared/admin';
-import { isDeliveryNumber, isRiderNumber } from '../../shared/numberLookups';
+import { isDeliveryNumber, isOrderNumber, isRiderNumber } from '../../shared/numberLookups';
 import { EmptyBox, Icon, KindChip, ListFoot, Person, SideFields, StaffName, When, type IconName } from '../lookup/parts';
 import { PeriodPresets } from '../../shared/PeriodPresets';
 
@@ -286,6 +286,17 @@ export function NewRiderComplaintPage() {
   const [baseline, setBaseline] = useState(() => JSON.stringify(form));
   const dirty = JSON.stringify(form) !== baseline;
 
+  // 다른 화면에서 시스템 배송 ID(DLV-…)로 넘어오면 칸에는 "찾아서 고르기"와 같은 화면 배송 번호(D…)로 바꿔 보인다
+  // (사용자 2026-12-02 — 문의에서 오면 DLV-…, 고르면 D… 로 달랐다). 보내는 값은 어느 쪽이든 찾은 배송 ID 그대로.
+  // 칸 값(form)은 넘어온 ID 그대로 두고(찾기·작성 중 판단 그대로) 보이는 글자만 화면 번호로 — 상담원이 고치면 그 값.
+  const passedDelivery = search.get('deliveryId') ?? '';
+  const passedNumber = useDeliveryNumber(passedDelivery && !isDeliveryNumber(passedDelivery) ? passedDelivery : null).number;
+  const deliveryShown = form.deliveryId === passedDelivery && passedNumber ? passedNumber : form.deliveryId;
+  // 주문도 같은 방식 — 시스템 주문 ID(ORD-…)로 넘어오면 칸에는 화면 주문번호(8자리)로
+  const passedOrder = search.get('orderId') ?? '';
+  const passedOrderNumber = useOrderNumbers([passedOrder && !isOrderNumber(passedOrder) ? passedOrder : null]).get(passedOrder);
+  const orderShown = form.orderId === passedOrder && passedOrderNumber ? passedOrderNumber : form.orderId;
+
   const record = useCommand(async (body: NewComplaint, key) => {
     const saved = await request('POST', api.cases.POST('/rider-complaints', { ...commandParams(key), body }));
     void queryClient.invalidateQueries({ queryKey: ['rider-complaints'] });
@@ -327,7 +338,7 @@ export function NewRiderComplaintPage() {
           <LeaveGuard when={dirty} />
           <label className="block space-y-1 text-sm">
             <span className="font-medium">{m.complaints.deliveryId}</span>
-            <input className="input input-sm w-full font-mono" required maxLength={64} placeholder={m.refField.deliveryHint} {...field('deliveryId')} />
+            <input className="input input-sm w-full font-mono" required maxLength={64} placeholder={m.refField.deliveryHint} {...field('deliveryId')} value={deliveryShown} />
             <RefStatus r={delivery} kind="delivery" />
           </label>
           {!locked && <DeliveryPicker onPick={(v) => setForm((f) => ({ ...f, deliveryId: v }))} />}
@@ -349,7 +360,7 @@ export function NewRiderComplaintPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-sm">
               <span className="font-medium">{m.complaints.orderId}</span>
-              <input className="input input-sm w-full font-mono" maxLength={64} placeholder={m.refField.orderHint} {...field('orderId')} />
+              <input className="input input-sm w-full font-mono" maxLength={64} placeholder={m.refField.orderHint} {...field('orderId')} value={orderShown} />
               <RefStatus r={order} kind="order" />
             </label>
             <label className="block space-y-1 text-sm">
