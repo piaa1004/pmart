@@ -113,11 +113,11 @@ class ReturnedLine {
   final String? lotId;
   final String? conditionNote;
 
-  /// 표시용 — 계약에 없다(목만).
+  /// 표시용 상품명 — 서버 값(mfc-inbound 0.15.0 반입 줄 `productName`). 모르면 null → SKU 로 보인다.
   final String? productName;
 
-  /// 보관 온도대(AMBIENT·CHILLED·FROZEN)·신선 여부 — 상품 정보 값. 반입 조회에 없다(BR-52 R12). 목만.
-  /// 작업자가 고르지 않는다.
+  /// 보관 온도대(AMBIENT·CHILLED·FROZEN, 0.15.0 `temperatureZone`)·신선 여부(0.17.0 `fresh`) — 서버 값.
+  /// 작업자가 고르지 않는다. 모르면 null → 판정하지 않고 관리자 확인.
   final String? zone;
   final bool? fresh;
 }

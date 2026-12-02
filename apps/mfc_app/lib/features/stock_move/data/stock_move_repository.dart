@@ -213,6 +213,14 @@ final class ApiStockMoveRepository implements StockMoveRepository {
             orderLineId: l.orderLineId,
             lotId: l.lotId,
             conditionNote: l.conditionNote,
+            // 서버 표시값(mfc-inbound 0.15.0 productName·temperatureZone, 0.17.0 fresh) — 빠뜨려서 회수품 검수에
+            // 상품명 대신 SKU 가 보이고 판정 정보가 비었다(PC1 백엔드 LAN 확인, 2026-12-02).
+            productName: switch (l.productName?.trim()) {
+              final n? when n.isNotEmpty => n,
+              _ => null,
+            },
+            zone: l.temperatureZone,
+            fresh: l.fresh,
           ),
       ],
       rejectReason: r.rejectReason,

@@ -366,6 +366,39 @@ void main() {
       ]);
     });
 
+    test('회수품 반입 조회: 줄의 상품명·온도대·신선 여부(서버 값)를 옮긴다 — 빠지면 검수에 SKU 가 보이고 판정을 못 했다(2026-12-02)', () async {
+      final a = FakeAdapter(
+        (_, _) async => const FakeReply(
+          200,
+          body: {
+            'returnReceiptId': 'rr-1',
+            'claimId': 'clm-1',
+            'inventoryApplyStatus': 'APPLIED',
+            'inspectionState': 'PENDING',
+            'lines': [
+              {
+                'sku': 'E-00000112',
+                'qty': 1,
+                'productName': ' [냉동]상하목장 아이스크림 밀크 474ml (파인트) ',
+                'temperatureZone': 'FROZEN',
+                'fresh': true,
+              },
+              {'sku': 'S-2', 'qty': 2, 'productName': '  '},
+            ],
+          },
+        ),
+      );
+      final v = await ApiStockMoveRepository(_dio(a)).returnReceipt('rr-1');
+      expect(a.requests.single.uri.path, '/api/v1/return-receipts/rr-1');
+      final [first, second] = v.lines;
+      expect(first.productName, '[냉동]상하목장 아이스크림 밀크 474ml (파인트)');
+      expect(first.zone, 'FROZEN');
+      expect(first.fresh, isTrue);
+      expect(second.productName, isNull); // 빈 이름은 없음으로 → SKU 로 보인다
+      expect(second.zone, isNull);
+      expect(second.fresh, isNull);
+    });
+
     test('목: 집은 만큼만 내려놓고, 다 내려놓으면 완료. 같은 키는 한 번', () async {
       final m = MockStockMoveRepository(latency: Duration.zero);
       final k = IdempotencyKey('up');
