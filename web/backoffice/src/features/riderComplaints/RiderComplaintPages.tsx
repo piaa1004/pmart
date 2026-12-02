@@ -7,7 +7,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
-import { request } from '@pmart/web-core';
+import { ProblemFailure, request } from '@pmart/web-core';
 import { QueryState, toUiState, uiStateFromError, useCommand } from '@pmart/web-ui';
 import { commandParams } from '../../api/command';
 import type { components } from '../../api/generated/case';
@@ -318,7 +318,21 @@ export function NewRiderComplaintPage() {
   const order = useResolvedRef('order', form.orderId);
   // 주문은 고르지 않아도 되지만, 넣었는데 못 찾았으면 보내지 않는다(다른 값으로 바꾸지 않음)
   const orderOk = order.state === 'empty' || order.id !== null;
-  const ready = delivery.id !== null && orderOk && form.complaintType !== '';
+  // 같은 배송·같은 종류로 이미 기록한 컴플레인(BR-120, 사용자 2026-12-02) — 있으면 안내하고 [기록]을 막는다.
+  // 서버가 막기 전까지는 화면이 미리 찾는다. 찾기에 실패하면 막지 않고 그렇다고만 보인다(서버가 판정).
+  const dupCheck = useQuery({
+    queryKey: ['rider-complaints', 'dup', delivery.id ?? '', form.complaintType],
+    enabled: delivery.id !== null && form.complaintType !== '' && record.phase.kind !== 'done',
+    queryFn: () =>
+      request('GET', api.bff.GET('/views/rider-complaints', { params: { query: { deliveryId: delivery.id ?? '', complaintType: form.complaintType } } })),
+  });
+  const duplicate = record.phase.kind === 'done' ? undefined : dupCheck.data?.items?.find((c) => c.complaintId && c.deliveryId === delivery.id && c.complaintType === form.complaintType);
+  // 서버가 409 RIDER_COMPLAINT_DUPLICATE 로 막으면(미리 찾기 사이에 다른 상담원이 기록 등) 그 기록으로 잇는다
+  const serverDuplicateId =
+    record.phase.kind === 'rejected' && record.phase.failure instanceof ProblemFailure && record.phase.failure.problem.code === 'RIDER_COMPLAINT_DUPLICATE'
+      ? record.phase.failure.problem.details.find((d) => d.field === 'complaintId')?.reason
+      : undefined;
+  const ready = delivery.id !== null && orderOk && form.complaintType !== '' && !duplicate;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!ready || locked || form.complaintType === '') return;
@@ -385,6 +399,15 @@ export function NewRiderComplaintPage() {
             <span>{m.complaints.noteHint}</span>
             <span className="tabular-nums">{`${form.note.length} / ${MAX_NOTE}`}</span>
           </p>
+          {duplicate?.complaintId && (
+            <p role="alert" className="alert alert-warning alert-soft text-sm" data-testid="complaint-duplicate">
+              {`${m.complaints.duplicate(label(m.complaints.typeName, duplicate.complaintType), when(duplicate.recordedAt))} `}
+              <Link className="link" to={`/rider-complaints/${encodeURIComponent(duplicate.complaintId)}`}>
+                {m.complaints.openDetail}
+              </Link>
+            </p>
+          )}
+          {dupCheck.isError && <p className="text-xs text-warning" data-testid="complaint-duplicate-unknown">{m.complaints.duplicateUnknown}</p>}
           <div className="flex items-center justify-end gap-2 border-t border-base-300 pt-4">
             <button type="submit" className="btn btn-primary btn-sm" disabled={!ready || locked}>
               {m.complaints.submit}
@@ -400,6 +423,11 @@ export function NewRiderComplaintPage() {
               </p>
             )}
           </CommandFeedback>
+          {serverDuplicateId && (
+            <Link className="link link-primary text-sm" to={`/rider-complaints/${encodeURIComponent(serverDuplicateId)}`} data-testid="complaint-duplicate-server">
+              {m.complaints.openDetail}
+            </Link>
+          )}
         </form>
         <aside className="space-y-3 rounded-box border border-base-300 bg-base-100 p-5 text-sm shadow-sm">
           <h2 className="flex items-center gap-2 font-semibold">

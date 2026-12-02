@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { API_BASE } from '../api/client';
+import { API_BASE, BFF_BASE } from '../api/client';
 import { as, renderAt } from '../test/render';
 import { server } from '../test/server';
 import { filterBy } from '../test/filter';
@@ -208,6 +208,32 @@ describe('라이더 컴플레인', () => {
     const link = await screen.findByTestId('complaint-inquiry-link');
     expect(link).toHaveTextContent('문의 열기');
     expect(link).toHaveAttribute('href', '/inquiries/INQ-MOCK-3');
+  });
+
+  it('같은 배송·같은 종류로 이미 기록이 있으면 안내하고 [기록하기]를 막는다 — 종류가 다르면 기록할 수 있다(BR-120, 2026-12-02)', async () => {
+    const user = userEvent.setup();
+    const view = renderAt('/rider-complaints/new?deliveryId=DLV-MOCK-21', as.cs);
+    await user.click(await screen.findByLabelText('오배송'));
+    const dup = await screen.findByTestId('complaint-duplicate');
+    expect(dup).toHaveTextContent('이미 기록한 오배송 컴플레인이 있어요');
+    expect(within(dup).getByRole('link', { name: '기록한 컴플레인 보기' })).toHaveAttribute('href', '/rider-complaints/RCP-MOCK-2');
+    expect(screen.getByRole('button', { name: '기록하기' })).toBeDisabled();
+    await user.click(screen.getByLabelText('파손'));
+    await waitFor(() => expect(screen.queryByTestId('complaint-duplicate')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: '기록하기' })).toBeEnabled());
+    expect(view.mutations('/rider-complaints')).toHaveLength(0);
+  });
+
+  it('미리 찾기를 지나 서버가 409 RIDER_COMPLAINT_DUPLICATE 로 막으면 그 안내와 있는 기록 링크(백엔드 회신 2026-12-02)', async () => {
+    const user = userEvent.setup();
+    // 미리 찾기가 빈 목록을 돌려준 사이(다른 상담원이 막 기록) — 서버만 막는다
+    server.use(http.get(`${BFF_BASE}/views/rider-complaints`, () => HttpResponse.json({ composedAt: new Date().toISOString(), sources: [], unavailableSources: [], items: [], page: { hasMore: false } })));
+    renderAt('/rider-complaints/new?deliveryId=DLV-MOCK-21', as.cs);
+    await user.click(await screen.findByLabelText('오배송'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '기록하기' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: '기록하기' }));
+    expect(await screen.findByText(/같은 종류의 컴플레인이 이미 기록돼 있어요/)).toBeInTheDocument();
+    expect(screen.getByTestId('complaint-duplicate-server')).toHaveAttribute('href', '/rider-complaints/RCP-MOCK-2');
   });
 
   it('배정 라이더가 없으면 422 RIDER_NOT_ASSIGNED 를 그대로 안내한다', async () => {

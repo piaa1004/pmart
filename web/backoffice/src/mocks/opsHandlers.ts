@@ -709,6 +709,9 @@ export const opsHandlers = [
     const body = (await request.clone().json()) as { deliveryId?: string; complaintType?: Complaint['complaintType']; orderId?: string; note?: string; inquiryId?: string };
     return idempotent(request, () => {
       if (!body.deliveryId || !body.complaintType) return problem(400, 'VALIDATION_FAILED');
+      // BR-120(백엔드 회신 2026-12-02): 같은 배송·같은 종류는 409 RIDER_COMPLAINT_DUPLICATE, details complaintId
+      const same = ops.complaints.find((c) => c.deliveryId === body.deliveryId && c.complaintType === body.complaintType);
+      if (same) return problem(409, 'RIDER_COMPLAINT_DUPLICATE', [{ field: 'complaintId', reason: same.complaintId }]);
       const d = ops.dispatches.get(body.deliveryId);
       if (!d) return problem(422, 'DELIVERY_NOT_FOUND');
       const riderId = d.assignment?.riderId;

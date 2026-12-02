@@ -1394,6 +1394,9 @@ export const messages = {
     unknown: '기록됐는지 확인하지 못했어요. 같은 요청으로 결과를 확인해 주세요(새로 기록하지 않아요).',
     detailTitle: '컴플레인',
     openDetail: '기록한 컴플레인 보기',
+    // BR-120(2026-12-02): 같은 배송·같은 종류는 한 번만
+    duplicate: (type: string, at: string) => `이 배송으로 이미 기록한 ${type} 컴플레인이 있어요(${at}). 같은 일은 한 번만 기록해요.`,
+    duplicateUnknown: '이미 기록한 컴플레인이 있는지 확인하지 못했어요. 기록하면 서버가 다시 확인해요.',
     back: '컴플레인 목록',
     guideTitle: '기록 전에',
     linked: '연결된 배송·주문',
@@ -3125,7 +3128,8 @@ export const messages = {
       badgeWaiting: '오배송 · 선택 대기',
       badgeChosen: '오배송 · 정해짐',
       systemName: '안내',
-      systemKind: { MISDELIVERY_CHOICE_REQUEST: '오배송 선택 안내', MISDELIVERY_CHOSEN: '오배송 선택 결과' } as Readonly<Record<string, string>>,
+      // case 0.44.0 MISDELIVERY_RESULT — 다시 보낸 상품 도착·환불 끝 안내(모르는 종류는 systemName 으로)
+      systemKind: { MISDELIVERY_CHOICE_REQUEST: '오배송 선택 안내', MISDELIVERY_CHOSEN: '오배송 선택 결과', MISDELIVERY_RESULT: '오배송 처리 결과' } as Readonly<Record<string, string>>,
       fromCustomer: '고객',
     },
     /** 문의 목록(2026-11-19 쿠팡 윙 고객문의 참고) */
@@ -4262,6 +4266,7 @@ export const messages = {
     VERSION_CONFLICT: '그 사이 다른 변경이 있었어요. 새로 불러온 뒤 다시 해 주세요.',
     INQUIRY_CLOSED: '종료된 문의라 답변할 수 없어요.',
     RIDER_NOT_ASSIGNED: '그 배송에 배정된 라이더가 없어요.',
+    RIDER_COMPLAINT_DUPLICATE: '이 배송으로 같은 종류의 컴플레인이 이미 기록돼 있어요. 같은 일은 한 번만 기록해요.',
     DELIVERY_NOT_FOUND: '없는 배송 번호예요.',
     INQUIRY_NOT_FOUND: '없는 문의 ID 예요.',
     PICKED_UP_CASE_REQUIRED: '이미 픽업한 배송이라 배차를 취소할 수 없어요. 지원센터로 처리해 주세요.',
