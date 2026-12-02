@@ -227,6 +227,10 @@ abstract final class InquiryProblemCode {
   /// 다른 곳에 왔어요인데 배달이 끝나지 않은 주문(422, case 0.41.0).
   static const orderNotDelivered = 'ORDER_NOT_DELIVERED';
 
+  /// 같은 주문·같은 배송 신고 묶음(늦어요 / 못 받았어요·다른 곳에 옴)으로 열린 문의가 있음(409, case 0.43.0).
+  /// details field `inquiryId` = 열린 문의. 앞 문의가 닫히면 다시 받는다.
+  static const duplicateOpen = 'DUPLICATE_OPEN_INQUIRY';
+
   /// 오배송 고르기 기한 지남(409) — 서버가 곧 자동 환불.
   static const misdeliveryExpired = 'MISDELIVERY_CHOICE_EXPIRED';
 

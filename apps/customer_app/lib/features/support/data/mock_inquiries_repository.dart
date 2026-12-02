@@ -33,6 +33,9 @@ final class MockInquiriesRepository implements InquiriesRepository {
   final misdeliveryChoices = <(String, MisdeliveryResolution)>[];
 
   final _items = <InquiryDetail>[]; // 앞이 최신
+
+  /// 문의마다 배송 신고 종류(중복 접수 409 판단용 — 상세 모델에는 없다).
+  final _issues = <String, DeliveryIssue>{};
   final _byKey = <String, InquiryDetail>{};
   var _seq = 0;
 
@@ -165,6 +168,27 @@ final class MockInquiriesRepository implements InquiriesRepository {
         Problem(status: 422, code: InquiryProblemCode.orderNotDelivered),
       );
     }
+    // case 0.43.0: 같은 주문·같은 배송 신고 묶음(늦어요 / 못 받았어요·다른 곳에 옴)으로 열린 문의가 있으면 409.
+    Set<DeliveryIssue> group(DeliveryIssue i) => i == DeliveryIssue.delayed
+        ? {DeliveryIssue.delayed}
+        : {DeliveryIssue.notReceived, DeliveryIssue.misdelivered};
+    if ((draft.deliveryIssue, orderId) case (final issue?, final order?)) {
+      for (final i in _items) {
+        if (i.summary.orderId == order &&
+            !i.closed &&
+            group(issue).contains(_issues[i.summary.inquiryId])) {
+          throw ProblemFailure(
+            Problem(
+              status: 409,
+              code: InquiryProblemCode.duplicateOpen,
+              details: [
+                ProblemDetail(field: 'inquiryId', reason: i.summary.inquiryId),
+              ],
+            ),
+          );
+        }
+      }
+    }
     // 서버처럼 내가 올린, 아직 안 붙은 사진만 받는다(하나라도 아니면 문의도 남지 않음).
     if (draft.photoIds.any(
       (p) => !photos.containsKey(p) || _attached.contains(p),
@@ -211,6 +235,9 @@ final class MockInquiriesRepository implements InquiriesRepository {
     );
     _byKey[key.value] = made;
     _items.insert(0, made);
+    if (draft.deliveryIssue case final issue?) {
+      _issues[made.summary.inquiryId] = issue;
+    }
     if (fail != null) {
       failNextCreate = null;
       failNextCreateStored = false;

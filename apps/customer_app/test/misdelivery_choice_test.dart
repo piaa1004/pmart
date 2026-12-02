@@ -108,6 +108,30 @@ void main() {
     );
   });
 
+  testWidgets(
+    '같은 주문에 못 받았어요 문의가 열려 있으면 다른 곳에 왔어요도 409 — 안내하고 그 문의로(case 0.43.0)',
+    (t) async {
+      final repo = MockInquiriesRepository(latency: Duration.zero, seed: false);
+      final open = await seedMisdelivery(repo);
+      await login(t, repo);
+      await push(t, '/orders/order-seed-2/help');
+      await t.tap(find.byKey(k('order-help-misdelivered')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(k('proof-inquiry')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(k('inq-body')), '다시 남겨요');
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(k('inq-submit')));
+      await t.pumpAndSettle();
+
+      expect(repo.created, 1, reason: '새 문의는 생기지 않는다');
+      expect(find.text('이미 접수한 문의가 있어요. 그 문의에서 이어서 확인해 주세요'), findsOneWidget);
+      expect(find.byKey(k('inquiry-misdelivery')), findsOneWidget);
+      expect(find.text('상품을 받지 못했어요'), findsWidgets); // 열린 문의 본문
+      expect(open, isNotEmpty);
+    },
+  );
+
   testWidgets('다시 보내기: 확인 창 → 한 번만 보내고, 서버가 정한 결과만 보인다', (t) async {
     final repo = MockInquiriesRepository(latency: Duration.zero, seed: false);
     final id = await seedMisdelivery(repo);

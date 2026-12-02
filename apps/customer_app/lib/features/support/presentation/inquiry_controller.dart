@@ -129,10 +129,18 @@ final class InquirySubmitted extends InquirySubmitOutcome {
 
 /// 서버가 거절했다(확정). [code] 는 Problem code.
 final class InquiryRejected extends InquirySubmitOutcome {
-  const InquiryRejected(this.code, {this.status, this.until});
+  const InquiryRejected(
+    this.code, {
+    this.status,
+    this.until,
+    this.openInquiryId,
+  });
 
   /// 이용제한·정지(403 ACCOUNT_RESTRICTED)가 풀리는 시각.
   final DateTime? until;
+
+  /// 409 DUPLICATE_OPEN_INQUIRY(case 0.43.0)의 이미 열린 문의(details field `inquiryId`).
+  final String? openInquiryId;
 
   final String code;
   final int? status;
@@ -170,6 +178,13 @@ class InquirySubmitter {
         f.problem.code,
         status: f.problem.status,
         until: restrictionUntilOf(f.problem),
+        openInquiryId: f.problem.code == InquiryProblemCode.duplicateOpen
+            ? f.problem.details
+                  .where((d) => d.field == 'inquiryId')
+                  .map((d) => d.reason)
+                  .nonNulls
+                  .firstOrNull
+            : null,
       );
     } on PmartFailure {
       return const InquiryUnknown();

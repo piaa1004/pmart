@@ -2005,6 +2005,13 @@ class _InquiryFormScreenState extends ConsumerState<InquiryFormScreen> {
           _busy = false;
           _done = (category: category, photos: _photos.length);
         });
+      case InquiryRejected(:final code, :final openInquiryId?)
+          when code == InquiryProblemCode.duplicateOpen:
+        // 같은 신고로 열린 문의가 이미 있다(case 0.43.0) — 안내하고 그 문의로(새로 접수하지 않는다).
+        ScaffoldMessenger.of(context).notice(l10n.inqDuplicateOpen);
+        context.pushReplacement(
+          '/support/inquiries/${Uri.encodeComponent(openInquiryId)}',
+        );
       case InquiryRejected(:final code, :final status, :final until):
         // 이용제한·정지면 내 정보(제한 상태)를 다시 읽어 화면도 막는다.
         if (code == AccountRestrictionCode.restricted) {
@@ -2018,6 +2025,8 @@ class _InquiryFormScreenState extends ConsumerState<InquiryFormScreen> {
             InquiryProblemCode.orderNotFound => l10n.inqOrderNotFound,
             InquiryProblemCode.orderNotInProgress => l10n.inqOrderNotInProgress,
             InquiryProblemCode.orderNotDelivered => l10n.inqOrderNotDelivered,
+            // 열린 문의 ID 가 안 왔을 때 — 안내만
+            InquiryProblemCode.duplicateOpen => l10n.inqDuplicateOpen,
             InquiryProblemCode.photoNotFound => l10n.inqPhotoNotFound,
             _ when status == 403 => l10n.inqLoginNeeded,
             _ => l10n.inqRejected,
