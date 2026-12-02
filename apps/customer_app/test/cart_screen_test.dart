@@ -427,6 +427,9 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('최대 10개 구매 가능(1회당)'), findsWidgets);
+    // 묶음 옵션은 이 옵션으로 담을 수 있는 수로(사용자 2026-12-02 — "최대 10개"인데 묶음은 5개에서 막혔다)
+    expect(find.text('최대 5개 구매 가능(1회당 · 낱개 10개 기준)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('buy-sheet-limit-reached')), findsNothing);
     // 2개 묶음 4개(낱개 8) + 낱개 2 = 10 → 더는 못 더한다(묶음은 2 를 넘는다).
     for (var i = 0; i < 4; i++) {
       await t.tap(find.byKey(const ValueKey('add-inc-B-00000011')));
@@ -441,6 +444,12 @@ void main() {
       find.byKey(const ValueKey('add-inc-B-00000011')),
     );
     expect(inc.onTap, isNull);
+    // 막힌 까닭을 말한다(재고 없음과 헷갈리지 않게)
+    expect(
+      find.byKey(const ValueKey('buy-sheet-limit-reached')),
+      findsOneWidget,
+    );
+    expect(find.text('한 번에 담을 수 있는 최대 수량이에요'), findsOneWidget);
   });
 
   group('장바구니 구성 보강(레퍼런스 반영 A)', () {

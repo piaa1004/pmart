@@ -883,6 +883,15 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
     final canChange = cart?.canChange ?? false;
     final total = _total;
     final soldOut = ref.watch(cartSoldOutSkusProvider);
+    final limit = p.purchaseLimitUnits;
+    bool limitBlocks(SaleOption o) =>
+        limit != null && _units + (o.unitsPerSku ?? 1) > limit;
+    // 담을 수 있는 옵션인데 한도 때문에 + 가 막힌 게 하나라도 있으면
+    final limitReached =
+        total > 0 &&
+        p.options.any(
+          (o) => !soldOut.contains(o.sku) && o.canOfferAdd && limitBlocks(o),
+        );
     return SafeArea(
       child: Column(
         key: const ValueKey('buy-sheet'),
@@ -919,20 +928,32 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
                 final o = soldOut.contains(option.sku)
                     ? option.asSoldOut()
                     : option;
-                final limit = p.purchaseLimitUnits;
                 return _BuyOptionRow(
                   product: p,
                   option: o,
                   quantity: _qty[o.sku] ?? 0,
                   // 1회 최대를 넘게는 더하지 않는다(확정은 서버 거절 — BR-101).
-                  canIncrease:
-                      limit == null || _units + (o.unitsPerSku ?? 1) <= limit,
+                  canIncrease: !limitBlocks(o),
                   enabled: o.canOfferAdd && canChange && !_busy,
                   onChanged: (q) => setState(() => _qty[o.sku] = q),
                 );
               },
             ),
           ),
+          // 1회 최대에 닿아 더 못 늘리면 까닭을 말한다(재고 없음과 헷갈리지 않게, 사용자 2026-12-02).
+          if (limitReached)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20.5, 4, 20.5, 6),
+              child: Text(
+                l10n.buySheetLimitReached,
+                key: const ValueKey('buy-sheet-limit-reached'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.35,
+                  color: Color(0xFFE5483C),
+                ),
+              ),
+            ),
           Container(
             decoration: const BoxDecoration(
               border: Border(top: BorderSide(color: Color(0xFFF2F3F4))),
@@ -1037,10 +1058,15 @@ class _BuyOptionRow extends StatelessWidget {
                 ],
                 // "최대 N개 구매 가능(1회당)"(레퍼런스 7-3 — 보통 12, #7E807F, product-content 0.11.0
                 // `purchaseLimitUnits` — 상품 단위 합).
+                // 한도는 낱개 기준 — 묶음 옵션(4개입 = 낱개 4)은 이 옵션으로 담을 수 있는 수로 바꿔 보인다
+                // (사용자 2026-12-02: "최대 10개"인데 2개에서 막혀 재고 없음처럼 보였다).
                 if (product.purchaseLimitUnits case final max?) ...[
                   const SizedBox(height: 4),
                   Text(
-                    l10n.buySheetMax(max),
+                    switch (o.unitsPerSku ?? 1) {
+                      final u when u > 1 => l10n.buySheetMaxPack(max ~/ u, max),
+                      _ => l10n.buySheetMax(max),
+                    },
                     key: ValueKey('option-max-${o.sku}'),
                     style: const TextStyle(
                       fontSize: 12,
