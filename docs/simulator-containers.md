@@ -84,7 +84,7 @@ cd launcher
 | sim-cdc | `999ecf4` | 549MB | 14s |
 | sim-rider | `dd1eec7` | 762MB | 18s |
 - push 함. 덧붙여 켜는 compose 파일 `compose.sim-mfc·sim-cdc·sim-rider.yml`(netns + 그 시뮬레이터만).
-- 빌드에서 고친 것: `sim-build.sh`·`web-build.sh` 가 `/d/…` 경로를 Windows git 에 넘겨 실패(`common.sh` 의 `MSYS_NO_PATHCONV=1`) → `pwd -W`(D:/…). (전에 sim-build 가 안 됐던 것은 권한 확인 단계에서 막힌 것이고 이것과 별개.)
+- 빌드에서 고친 것: `sim-build.sh`·`web-build.sh` 가 `/c/…` 경로를 Windows git 에 넘겨 실패(`common.sh` 의 `MSYS_NO_PATHCONV=1`) → `pwd -W`(C:/…). (전에 sim-build 가 안 됐던 것은 권한 확인 단계에서 막힌 것이고 이것과 별개.)
 - 비밀 폴더: compose 만으로 켤 수 있게 `vault-keys`(`runtime/vault-home/rider-key.sh`)가 `.pmart-vault/sim-secrets` 를 만든다(시험 비밀번호 10개 + 로컬 라이더 서명키·kid, 12개 — `7-sim.sh` make_secrets 와 같은 내용).
 - 하나씩 켬(묶음 파일 → 시뮬레이터 파일):
   - **MFC**(mfc 묶음): 15180 200 「PMart MFC 가상 현장」. `POST /sim-auth/tokens {"account":"claude-mfc-wrk"}` → 토큰 발급(Keycloak·employee-auth 통과). 그 토큰으로 `/api/v1/tasks` → 400(mfcId 필요)·`?mfcId=MFC-BUSANJIN` → 403 — 게이트웨이·서비스까지 감(권한·조건 판단). 라벨 확인은 안 함.

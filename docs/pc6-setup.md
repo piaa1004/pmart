@@ -226,7 +226,7 @@ PC 6 = `d603-14`, 192.168.0.217. 14개:
 - Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). PC 6 에서 `docker login -u heeji4445` → Password 에 토큰. 로그인은 Windows 자격 증명 관리자에 저장된다.
   - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u heeji4445`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
 =======
-- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `D:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
+- `pmart-native/.env`(Git 제외): `BACKEND_DIR=<pmart-backend 경로>`(예 `C:/development/pmart-project/pmart-backend`), 필요하면 `BACKEND_REF`·`CONFIG_REF`(기본 HEAD). `CONFIG_DIR` 기본은 `$BACKEND_DIR/deploy/lan/.config-repo`.
 - Docker Hub 푸시: 비밀번호 대신 **개인 액세스 토큰**(hub.docker.com → Account settings → Personal access tokens → 설명 예 `pc6-pmart-native`, 권한 **Read & Write**, 만료는 짧게). 그 PC 에서 `docker login -u <본인 계정>`(PC 6 은 heeji4445) → Password 에 토큰. `pmart-native/.env` 에 `IMAGE_REGISTRY=docker.io/<본인 계정>`. 로그인은 Windows 자격 증명 관리자에 저장된다.
   - 토큰은 사용자가 직접 입력한다(Claude 세션에서는 `! docker login -u <본인 계정>`). Claude 세션·`.env`·문서·다른 세션 메시지에 넣지 않는다.
 >>>>>>> fc7a3cf13d1200473955bee754052741639fdc84

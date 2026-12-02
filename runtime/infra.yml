@@ -126,7 +126,7 @@ services:
       - ./vault-home/vault-setup.sh:/setup/vault-setup.sh:ro
       - ./vault/policies:/vault/policies:ro
       - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vdir
-      - ${SECRETS_DIR:-D:/pmart-keys}:/keys:ro   # 외부 키 파일 폴더(launcher/1-keys-fetch.sh 가 채운다). 없으면 빈 폴더 — 그 기능만 꺼진다
+      - ${SECRETS_DIR:-C:/pmart-keys}:/keys:ro   # 외부 키 파일 폴더(launcher/1-keys-fetch.sh 가 채운다). 없으면 빈 폴더 — 그 기능만 꺼진다
     depends_on: { vault: { condition: service_started }, vault-keys: { condition: service_completed_successfully } }
     restart: "no"
   config-server:

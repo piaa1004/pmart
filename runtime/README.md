@@ -6,9 +6,9 @@
 ## 1. 처음 한 번
 
 ```bash
-cd /d/development/pmart-project/pmart-native/runtime
+cd /c/development/pmart-project/pmart-native/runtime
 ./fetch-config.sh            # versions.env 의 커밋으로 pmart-config 받기(→ pmart-config/, Git 밖)
-cp .env.example .env         # 외부 키가 들어 있는 폴더를 적는다: SECRETS_DIR=D:/pmart-keys (키가 없으면 그 기능만 안 된다)
+cp .env.example .env         # 외부 키가 들어 있는 폴더를 적는다: SECRETS_DIR=C:/pmart-keys (키가 없으면 그 기능만 안 된다)
 docker login                 # 익명 pull 횟수 제한 피하기
 ```
 - 외부 키 파일(카카오·토스·FCM 등)은 Git 에 없다. 키 폴더를 채우는 방법은 `../launcher/README.md` "키는 어디서 오나"(드라이브 묶음 내려받기 — 컨테이너를 띄우는 단계가 아니다).
@@ -20,7 +20,7 @@ docker compose -f compose.first.yml up -d                  # 처음 — 시험 �
 docker compose -f compose.shop.yml up -d --remove-orphans  # 평소 — 묶음 하나(파일 안에 Vault 준비 + 인프라 + 앱이 다 있다)
 ./check-apps.sh                                            # 앱 상태·헬스(모두 UP 까지 1~2분)
 ```
-- Vault 준비도 파일 안에 있다(2026-12-01): `vault-keys`(로컬 라이더 서명키 처음 한 번) → `vault-setup`(처음이면 init — 열쇠는 `<pmart-project>/.pmart-vault/`, **지우지 않는다** · 풀기 · 키 폴더 `SECRETS_DIR`(기본 `D:/pmart-keys`, `runtime/.env` 로 바꿈)의 값을 Vault 에 채우기)가 먼저 돌고 끝난 뒤 config-server·앱이 뜬다. 외부 키는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 그래서 compose 파일 하나로 처음 기동부터 된다.
+- Vault 준비도 파일 안에 있다(2026-12-01): `vault-keys`(로컬 라이더 서명키 처음 한 번) → `vault-setup`(처음이면 init — 열쇠는 `<pmart-project>/.pmart-vault/`, **지우지 않는다** · 풀기 · 키 폴더 `SECRETS_DIR`(기본 `C:/pmart-keys`, `runtime/.env` 로 바꿈)의 값을 Vault 에 채우기)가 먼저 돌고 끝난 뒤 config-server·앱이 뜬다. 외부 키는 앱 환경변수가 아니라 Vault → config-server 로 들어간다. 그래서 compose 파일 하나로 처음 기동부터 된다.
 - 처음 켤 때는 이미지를 받느라 몇 분 걸린다(`docker compose -f compose.shop.yml pull` 로 미리 받아도 된다).
 - 게이트웨이 `http://localhost:18080`, Keycloak(직원 로그인) `http://localhost:18180`, 웹메일(mail 묶음) `http://localhost:18190`. 모두 이 PC 의 127.0.0.1 에만 열린다.
 
@@ -43,7 +43,7 @@ docker compose -f compose.shop.yml up -d --remove-orphans  # 평소 — 묶음 �
 
 ## 2-1. 묶음별 켜기·끄기 명령 (전부)
 
-모두 `runtime` 폴더에서(`cd /d/development/pmart-project/pmart-native/runtime`). 켜면 그 파일에 없는 앱(다른 묶음)은 내려가고(`--remove-orphans`), 데이터는 볼륨에 남는다. Vault 준비도 파일 안에서 먼저 돈다.
+모두 `runtime` 폴더에서(`cd /c/development/pmart-project/pmart-native/runtime`). 켜면 그 파일에 없는 앱(다른 묶음)은 내려가고(`--remove-orphans`), 데이터는 볼륨에 남는다. Vault 준비도 파일 안에서 먼저 돈다.
 
 | 묶음 | 켜기 | 끄기 |
 |---|---|---|
