@@ -27,6 +27,8 @@ import '../../reviews/presentation/reviews_controller.dart'
 import '../../profile/presentation/profile_controller.dart'
     show profileProvider;
 import '../domain/inquiry.dart';
+import '../../checkout/presentation/checkout_controller.dart'
+    show clockProvider;
 import 'faq_screens.dart' show SupportFaqBlock, faqEnabledProvider;
 import 'inquiry_controller.dart';
 import '../../../shared/notice.dart';
@@ -474,6 +476,23 @@ class _InquiryTile extends StatelessWidget {
                 ),
               ),
               if (item.orderId case final id?) _OrderNumberLine(orderId: id),
+              // 오배송 고르기 대기(서버 목록 값) — 기한까지
+              if (item.misdeliveryAwaitingUntil case final until?) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.misWaitingUntil(
+                    DateFormat(
+                      'M/d HH:mm',
+                      'ko',
+                    ).format(toSeoulWallClock(until)),
+                  ),
+                  key: ValueKey('inquiry-mis-${item.inquiryId}'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
               if (answered) ...[
                 const SizedBox(height: 12),
                 const Divider(height: 1),
@@ -703,6 +722,8 @@ class InquiryDetailScreen extends ConsumerWidget {
                   dot: _Dot.ring,
                   title: l10n.inqStepAsked,
                   meta: formatSeoulDateTime(s.createdAt),
+                  // 아래가 오배송 카드뿐이면 세로선을 카드까지 잇지 않는다.
+                  last: d.misdelivery != null && d.replies.isEmpty,
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
@@ -726,8 +747,14 @@ class InquiryDetailScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                // 오배송 접수 건이면 고르기 카드(서버 misdelivery — 2026-12-02 사용자 "1번")
+                if (d.misdelivery case final m?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _MisdeliveryCard(inquiryId: inquiryId, m: m),
+                  ),
                 // ● 답변이 왔어요(답변마다) — 없으면 ○ 답변을 기다리고 있어요
-                if (d.replies.isEmpty && !d.closed)
+                if (d.replies.isEmpty && !d.closed && d.misdelivery == null)
                   _TimelineStep(
                     dot: _Dot.dashed,
                     title: l10n.inqStepWaiting,
@@ -841,6 +868,195 @@ class InquiryDetailScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// 오배송 고르기 카드(case 0.39.0 R-16·0.41.0, ADR-0086 — 설계 `docs/handoff/customer-app/2026-11-24-…` D2).
+/// 기한·결과는 서버 값만. 고르면 확인 창 → 선택 API 한 번(재시도는 같은 키), 보내는 동안 두 버튼을 막는다.
+class _MisdeliveryCard extends ConsumerStatefulWidget {
+  const _MisdeliveryCard({required this.inquiryId, required this.m});
+
+  final String inquiryId;
+  final InquiryMisdelivery m;
+
+  @override
+  ConsumerState<_MisdeliveryCard> createState() => _MisdeliveryCardState();
+}
+
+class _MisdeliveryCardState extends ConsumerState<_MisdeliveryCard> {
+  bool _busy = false;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // 남은 시간은 1분마다 다시 센다(기한은 서버 값).
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _choose(MisdeliveryResolution r) async {
+    final l10n = AppLocalizations.of(context);
+    final reship = r == MisdeliveryResolution.reship;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          reship ? l10n.misConfirmReshipTitle : l10n.misConfirmRefundTitle,
+        ),
+        content: Text(
+          reship ? l10n.misConfirmReshipBody : l10n.misConfirmRefundBody,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.misConfirmCancel),
+          ),
+          TextButton(
+            key: const ValueKey('mis-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.misConfirmOk),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    String? message;
+    try {
+      final d = await runInquiryCommand(
+        ref,
+        widget.inquiryId,
+        (key) => ref
+            .read(inquiriesRepositoryProvider)
+            .chooseMisdelivery(widget.inquiryId, r, key: key),
+        applied: (d) => d.misdelivery?.awaitingChoice == false,
+      );
+      if (d == null) message = l10n.misFailed;
+    } on ProblemFailure catch (f) {
+      // 이미 고름·기한 지남은 최신 상세로 다시 보인다(결과는 서버 값).
+      ref.invalidate(inquiryProvider(widget.inquiryId));
+      message = switch (f.problem.code) {
+        InquiryProblemCode.misdeliveryAlreadyChosen => l10n.misAlreadyChosen,
+        InquiryProblemCode.misdeliveryExpired => l10n.misExpired,
+        _ => l10n.misFailed,
+      };
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (message != null) messenger.notice(message);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final m = widget.m;
+    final meta = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final List<Widget> body;
+    if (m.awaitingChoice) {
+      final left = m.deadlineAt.difference(ref.read(clockProvider)().toUtc());
+      body = [
+        Text(
+          l10n.misChoiceTitle,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(l10n.misChoiceNote, style: meta),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                key: const ValueKey('mis-reship'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: _busy || left.isNegative
+                    ? null
+                    : () => _choose(MisdeliveryResolution.reship),
+                child: Text(l10n.misReship),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                key: const ValueKey('mis-refund'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: _busy || left.isNegative
+                    ? null
+                    : () => _choose(MisdeliveryResolution.refund),
+                child: Text(l10n.misRefund),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          left.isNegative
+              ? l10n.misExpiredPending
+              : [
+                  l10n.misDeadline(formatSeoulDateTime(m.deadlineAt)),
+                  l10n.misLeft('${left.inHours}', '${left.inMinutes % 60}'),
+                ].join(' · '),
+          key: const ValueKey('mis-deadline'),
+          style: meta,
+        ),
+      ];
+    } else {
+      final refund = m.resolution == MisdeliveryResolution.refund;
+      body = [
+        Text(
+          switch (m.chosenBy) {
+            MisdeliveryChooser.auto => l10n.misAutoRefund,
+            MisdeliveryChooser.staff =>
+              refund ? l10n.misStaffRefund : l10n.misStaffReship,
+            _ => refund ? l10n.misChoseRefund : l10n.misChoseReship,
+          },
+          key: const ValueKey('mis-result'),
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (m.chosenAt case final t?) ...[
+          const SizedBox(height: 4),
+          Text(l10n.misChosenAt(formatSeoulDateTime(t)), style: meta),
+        ],
+      ];
+    }
+    return Container(
+      key: const ValueKey('inquiry-misdelivery'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: m.awaitingChoice
+            ? PmartBrand.lavenderMist
+            : scheme.surfaceContainer,
+        border: Border.all(
+          color: m.awaitingChoice ? PmartBrand.lavender : scheme.outlineVariant,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: body,
       ),
     );
   }
@@ -1776,6 +1992,12 @@ class _InquiryFormScreenState extends ConsumerState<InquiryFormScreen> {
     );
     if (!mounted) return;
     switch (outcome) {
+      case InquirySubmitted(:final inquiry) when inquiry.misdelivery != null:
+        // 오배송 접수 건이 열렸으면 바로 그 문의 상세의 고르기 카드로(설계 D1 — 2026-11-24).
+        ref.invalidate(inquiryListProvider);
+        context.pushReplacement(
+          '/support/inquiries/${inquiry.summary.inquiryId}',
+        );
       case InquirySubmitted():
         ref.invalidate(inquiryListProvider);
         // 초안 17 D: 알림 한 줄 뒤 닫히지 않고 접수 완료 화면(서버가 확정한 뒤에만).
@@ -1795,6 +2017,7 @@ class _InquiryFormScreenState extends ConsumerState<InquiryFormScreen> {
             AccountRestrictionCode.restricted => restrictedText(l10n, until),
             InquiryProblemCode.orderNotFound => l10n.inqOrderNotFound,
             InquiryProblemCode.orderNotInProgress => l10n.inqOrderNotInProgress,
+            InquiryProblemCode.orderNotDelivered => l10n.inqOrderNotDelivered,
             InquiryProblemCode.photoNotFound => l10n.inqPhotoNotFound,
             _ when status == 403 => l10n.inqLoginNeeded,
             _ => l10n.inqRejected,

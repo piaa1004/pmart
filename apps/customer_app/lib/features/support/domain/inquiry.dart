@@ -62,7 +62,8 @@ enum DeliveryIssue {
   /// 못 받았어요(완료 뒤).
   notReceived('NOT_RECEIVED'),
 
-  /// 다른 곳에 왔어요.
+  /// 다른 곳에 왔어요 — 배달이 끝난 주문만(case 0.41.0, 그 밖 422 `ORDER_NOT_DELIVERED`).
+  /// 못 받았어요와 같은 오배송 흐름(전달 완료 배송이면 [InquiryMisdelivery]).
   misdelivered('MISDELIVERED');
 
   const DeliveryIssue(this.wire);
@@ -114,6 +115,7 @@ class InquirySummary {
     this.orderId,
     this.title,
     this.answeredAt,
+    this.misdeliveryAwaitingUntil,
   });
 
   final String inquiryId;
@@ -123,6 +125,34 @@ class InquirySummary {
   final String? orderId;
   final String? title;
   final DateTime? answeredAt;
+
+  /// 오배송 선택을 기다리면 그 기한(목록 `misdeliveryState` AWAITING_CHOICE·`misdeliveryDeadlineAt`). 아니면 null.
+  final DateTime? misdeliveryAwaitingUntil;
+}
+
+/// 오배송 처리 방법(case 0.39.0 R-16, ADR-0086).
+enum MisdeliveryResolution { reship, refund }
+
+/// 누가 골랐나 — 고객 본인·상담원 대신·기한 지나 자동 환불.
+enum MisdeliveryChooser { customer, staff, auto }
+
+/// 오배송 문의의 고르기(문의 상세 `misdelivery`). 서버 값만 — 앱이 기한·결과를 정하지 않는다.
+@immutable
+class InquiryMisdelivery {
+  const InquiryMisdelivery({
+    required this.awaitingChoice,
+    required this.deadlineAt,
+    this.resolution,
+    this.chosenBy,
+    this.chosenAt,
+  });
+
+  /// AWAITING_CHOICE(아직 안 고름). 아니면 CHOSEN.
+  final bool awaitingChoice;
+  final DateTime deadlineAt;
+  final MisdeliveryResolution? resolution;
+  final MisdeliveryChooser? chosenBy;
+  final DateTime? chosenAt;
 }
 
 @immutable
@@ -152,7 +182,11 @@ class InquiryDetail {
     this.photoIds = const [],
     this.satisfaction,
     this.closedAt,
+    this.misdelivery,
   });
+
+  /// 오배송 접수 건이 자동으로 열린 문의면 고르기 상태(없으면 상담원 문의).
+  final InquiryMisdelivery? misdelivery;
 
   final InquirySummary summary;
   final String body;
@@ -189,6 +223,15 @@ abstract final class InquiryProblemCode {
 
   /// 지연 신고인데 진행 중 주문이 아님(422, case 0.23.0).
   static const orderNotInProgress = 'ORDER_NOT_IN_PROGRESS';
+
+  /// 다른 곳에 왔어요인데 배달이 끝나지 않은 주문(422, case 0.41.0).
+  static const orderNotDelivered = 'ORDER_NOT_DELIVERED';
+
+  /// 오배송 고르기 기한 지남(409) — 서버가 곧 자동 환불.
+  static const misdeliveryExpired = 'MISDELIVERY_CHOICE_EXPIRED';
+
+  /// 이미 골랐음(409).
+  static const misdeliveryAlreadyChosen = 'MISDELIVERY_ALREADY_CHOSEN';
 
   /// 내가 올린 사진이 아니거나 이미 다른 문의에 붙음(422) — 문의도 남지 않는다.
   static const photoNotFound = 'PHOTO_NOT_FOUND';

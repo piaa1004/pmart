@@ -44,6 +44,14 @@ abstract interface class InquiriesRepository {
 
   /// `POST /inquiries/{id}/closures`(case 0.19.0) — 닫기(다시 열기 없음). 이미 닫힘 409 INQUIRY_CLOSED.
   Future<InquiryDetail> close(String inquiryId, {required IdempotencyKey key});
+
+  /// `POST /inquiries/{id}/misdelivery-choices`(case 0.39.0 R-16) — 오배송 처리 방법을 한 번 고른다.
+  /// 409 MISDELIVERY_CHOICE_EXPIRED·MISDELIVERY_ALREADY_CHOSEN, 404 MISDELIVERY_NOT_FOUND. 같은 키 = 같은 결과.
+  Future<InquiryDetail> chooseMisdelivery(
+    String inquiryId,
+    MisdeliveryResolution resolution, {
+    required IdempotencyKey key,
+  });
 }
 
 final class ApiInquiriesRepository implements InquiriesRepository {
@@ -115,6 +123,33 @@ final class ApiInquiriesRepository implements InquiriesRepository {
         idempotencyKey: key.value,
         xSourceSystem: sourceSystem,
         closeInquiryRequest: api.CloseInquiryRequest(),
+        extra: commandOptions(key).extra,
+      ),
+    );
+    return inquiryFromContract(
+      res.data ?? (throw UnknownResultFailure(requestId: key.value)),
+    );
+  }
+
+  @override
+  Future<InquiryDetail> chooseMisdelivery(
+    String inquiryId,
+    MisdeliveryResolution resolution, {
+    required IdempotencyKey key,
+  }) async {
+    final res = await pmartGuard(
+      () => _api.chooseInquiryMisdelivery(
+        inquiryId: inquiryId,
+        idempotencyKey: key.value,
+        xSourceSystem: sourceSystem,
+        chooseInquiryMisdeliveryRequest: api.ChooseInquiryMisdeliveryRequest(
+          resolution: switch (resolution) {
+            MisdeliveryResolution.reship =>
+              api.ChooseInquiryMisdeliveryRequestResolutionEnum.RESHIP,
+            MisdeliveryResolution.refund =>
+              api.ChooseInquiryMisdeliveryRequestResolutionEnum.REFUND,
+          },
+        ),
         extra: commandOptions(key).extra,
       ),
     );
@@ -206,9 +241,42 @@ InquirySummary inquirySummaryFromContract(api.InquirySummary s) =>
       orderId: _text(s.orderId),
       title: _text(s.title),
       answeredAt: s.answeredAt,
+      misdeliveryAwaitingUntil:
+          s.misdeliveryState ==
+              api.InquirySummaryMisdeliveryStateEnum.AWAITING_CHOICE
+          ? s.misdeliveryDeadlineAt
+          : null,
     );
 
+/// 생성 코드에 같은 이름 `InquiryMisdeliveryStateEnum` 이 둘(Inquiry.misdeliveryState 와 InquiryMisdelivery.state)이라
+/// enum 상수로 비교하면 다른 타입이 된다 — 계약 값(wire)으로 비교한다.
+bool _awaiting(api.InquiryMisdelivery m) => m.state.value == 'AWAITING_CHOICE';
+
+InquiryMisdelivery? _misdelivery(api.InquiryMisdelivery? m) => switch (m) {
+  null => null,
+  final m => InquiryMisdelivery(
+    awaitingChoice: _awaiting(m),
+    deadlineAt: m.deadlineAt,
+    resolution: switch (m.resolution) {
+      api.InquiryMisdeliveryResolutionEnum.RESHIP =>
+        MisdeliveryResolution.reship,
+      api.InquiryMisdeliveryResolutionEnum.REFUND =>
+        MisdeliveryResolution.refund,
+      _ => null,
+    },
+    chosenBy: switch (m.chosenByType) {
+      api.InquiryMisdeliveryChosenByTypeEnum.CUSTOMER =>
+        MisdeliveryChooser.customer,
+      api.InquiryMisdeliveryChosenByTypeEnum.STAFF => MisdeliveryChooser.staff,
+      api.InquiryMisdeliveryChosenByTypeEnum.AUTO => MisdeliveryChooser.auto,
+      _ => (m.autoResolved ?? false) ? MisdeliveryChooser.auto : null,
+    },
+    chosenAt: m.chosenAt,
+  ),
+};
+
 InquiryDetail inquiryFromContract(api.Inquiry i) => InquiryDetail(
+  misdelivery: _misdelivery(i.misdelivery),
   summary: InquirySummary(
     inquiryId: i.inquiryId,
     category: InquiryCategory.fromWire(i.category.value),
@@ -217,6 +285,10 @@ InquiryDetail inquiryFromContract(api.Inquiry i) => InquiryDetail(
     orderId: _text(i.orderId),
     title: _text(i.title),
     answeredAt: i.answeredAt,
+    misdeliveryAwaitingUntil: switch (i.misdelivery) {
+      final m? when _awaiting(m) => m.deadlineAt,
+      _ => null,
+    },
   ),
   body: i.body,
   replies: [

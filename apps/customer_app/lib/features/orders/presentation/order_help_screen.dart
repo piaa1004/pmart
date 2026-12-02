@@ -19,9 +19,11 @@ List<DeliveryIssue> deliveryIssuesFor(OrderStatus s) => switch (s) {
   OrderStatus.preparing ||
   OrderStatus.partiallyHandedOver ||
   OrderStatus.inDelivery => const [DeliveryIssue.delayed],
-  // 일부만 전달됐으면 남은 것이 늦을 수도, 전달된 것이 다른 곳에 갔을 수도 있다.
+  // 일부만 전달됐으면 남은 것이 늦을 수도, 전달된 것을 못 받았거나 다른 곳에 갔을 수도 있다.
+  // 못 받았어요·다른 곳에 왔어요는 배달이 끝난 주문만(case 0.41.0) — 같은 오배송 고르기로 간다.
   OrderStatus.partiallyDelivered => const [
     DeliveryIssue.delayed,
+    DeliveryIssue.notReceived,
     DeliveryIssue.misdelivered,
   ],
   OrderStatus.completed => const [

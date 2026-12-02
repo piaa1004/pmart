@@ -966,6 +966,63 @@ void main() {
     debugDisableShadows = true;
   });
 
+  // 오배송 고르기 카드(case 0.39.0·0.41.0, 사용자 2026-12-02 "1번"): 고르기 전 / 다시 보내기 고른 뒤.
+  testWidgets('misdelivery', (t) async {
+    if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');
+    Directory(_dir).createSync(recursive: true);
+    await t.runAsync(_loadFonts);
+    debugDisableShadows = false;
+    t.view
+      ..physicalSize = const Size(1080, 2180)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final repo = MockInquiriesRepository(
+      latency: Duration.zero,
+      seed: false,
+      now: () => now.subtract(const Duration(minutes: 40)),
+    );
+    final made = await repo.create(
+      const InquiryDraft(
+        category: InquiryCategory.delivery,
+        body: '옆집 문 앞에 놓여 있었어요',
+        orderId: 'order-seed-2',
+        deliveryIssue: DeliveryIssue.misdelivered,
+      ),
+      key: IdempotencyKey.generate(),
+    );
+    await t.pumpWidget(
+      testApp([
+        inquiriesRepositoryProvider.overrideWithValue(repo),
+        clockProvider.overrideWithValue(() => now),
+      ], orders: MockOrdersRepository(latency: Duration.zero, now: () => now)),
+    );
+    await t.pumpAndSettle();
+    Future<void> shot(String name) async {
+      await t.pumpAndSettle();
+      await expectLater(
+        find.byType(CustomerApp),
+        matchesGoldenFile(File('$_dir/m-$name.png').uri),
+      );
+    }
+
+    await t.tap(find.text('마이페이지').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('my-login')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('login-kakao')));
+    await t.pumpAndSettle();
+    unawaited(
+      GoRouter.of(t.element(find.byType(Scaffold).first))
+          .push('/support/inquiries/${made.summary.inquiryId}'),
+    );
+    await shot('awaiting');
+    await t.tap(find.byKey(const ValueKey('mis-reship')));
+    await shot('confirm');
+    await t.tap(find.byKey(const ValueKey('mis-confirm')));
+    await shot('chosen');
+    debugDisableShadows = true;
+  });
+
   // 새 가입 약관 동의 E안(사용자 2026-11-21): 처음 / 필수만 / 전체 동의, 이어서 휴대폰 확인(2/3)·내 정보(3/3).
   testWidgets('signup', (t) async {
     if (_dir.isEmpty) fail('--dart-define=SHOT_DIR=<절대 경로> 가 필요하다');

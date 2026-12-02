@@ -288,6 +288,13 @@ void main() {
 
 final class _FailingRepository implements InquiriesRepository {
   @override
+  Future<InquiryDetail> chooseMisdelivery(
+    String inquiryId,
+    MisdeliveryResolution resolution, {
+    required IdempotencyKey key,
+  }) => throw const NetworkFailure(DioExceptionType.connectionError);
+
+  @override
   Future<InquiryDetail> create(
     InquiryDraft draft, {
     required IdempotencyKey key,
