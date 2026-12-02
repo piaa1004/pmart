@@ -783,9 +783,9 @@ class _Answer extends StatelessWidget {
               children: [
                 ...policyNote,
                 Text(text.isNotEmpty ? text : l10n.chatEvidenceIntro),
-                // 1순위 안내 하나만, 나머지는 "더 보기"로 편다(사용자 2026-12-02 — 백오피스 근거 접기처럼).
+                // 안내 카드는 모두 접어 두고 "관련 안내 N개 보기"로 편다(사용자 2026-12-02 — 백오피스 근거 접기처럼).
                 if (answer.evidence.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   _EvidenceList(evidence: answer.evidence),
                 ],
                 // 0.10.0: 고른 주문으로 방법·정책을 물으면 그 주문의 지금 상태도 온다(READY 일 때만).
@@ -835,7 +835,7 @@ class _Answer extends StatelessWidget {
   }
 }
 
-/// 안내 카드 묶음: 1순위 하나만 보이고 "다른 안내 N개 더 보기"로 나머지를 펴고 접는다(사용자 2026-12-02).
+/// 안내 카드 묶음: 처음엔 모두 접힘, "관련 안내 N개 보기 / 접기"로 펴고 접는다(사용자 2026-12-02).
 class _EvidenceList extends StatefulWidget {
   const _EvidenceList({required this.evidence});
 
@@ -851,40 +851,39 @@ class _EvidenceListState extends State<_EvidenceList> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final [first, ...rest] = widget.evidence;
+    final toggle = TextButton(
+      key: const ValueKey('chat-evidence-more'),
+      onPressed: () => setState(() => _open = !_open),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        minimumSize: const Size(0, 36),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _open
+                ? l10n.chatEvidenceLess
+                : l10n.chatEvidenceMore(widget.evidence.length),
+          ),
+          const SizedBox(width: 2),
+          PmartLineIcon(
+            _open ? PmartLineIcons.chevronUp : PmartLineIcons.chevronDown,
+            size: 16,
+          ),
+        ],
+      ),
+    );
+    // 처음엔 모두 접어 두고 "관련 안내 N개 보기"로 편다(사용자 2026-12-02 "기본으로 이 근거들을 접으라고 전부").
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _EvidenceCard(evidence: first),
+        toggle,
         if (_open)
-          for (final e in rest) ...[
+          for (final e in widget.evidence) ...[
             const SizedBox(height: 8),
             _EvidenceCard(evidence: e),
           ],
-        if (rest.isNotEmpty)
-          TextButton(
-            key: const ValueKey('chat-evidence-more'),
-            onPressed: () => setState(() => _open = !_open),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, 36),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _open
-                      ? l10n.chatEvidenceLess
-                      : l10n.chatEvidenceMore(rest.length),
-                ),
-                const SizedBox(width: 2),
-                PmartLineIcon(
-                  _open ? PmartLineIcons.chevronUp : PmartLineIcons.chevronDown,
-                  size: 16,
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }

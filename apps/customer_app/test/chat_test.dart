@@ -482,7 +482,7 @@ void main() {
     });
 
     testWidgets(
-      '문서 질문: 1순위 안내 하나만(FAQ 는 질문 제목·본문 3줄 미리보기), 나머지는 "더 보기"로 펴고 접는다',
+      '문서 질문: 안내 카드는 처음엔 모두 접힘 → "관련 안내 N개 보기"로 편다(FAQ 는 질문 제목·본문 3줄 미리보기)',
       (t) async {
         await open(t, mock());
         await ask(t, '반품 기한이 어떻게 돼요?');
@@ -491,10 +491,14 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('관련 안내를 찾았어요'), findsOneWidget);
-        expect(find.byKey(const ValueKey('chat-evidence')), findsOneWidget);
+        expect(find.byKey(const ValueKey('chat-evidence')), findsNothing);
+        expect(find.text('관련 안내 3개 보기'), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(3));
         expect(find.text('주문을 취소하고 싶어요'), findsOneWidget);
         final preview = t.widget<Text>(
-          find.byKey(const ValueKey('chat-evidence-preview')),
+          find.byKey(const ValueKey('chat-evidence-preview')).first,
         );
         expect(preview.maxLines, 3);
         expect(preview.overflow, TextOverflow.ellipsis);
@@ -502,10 +506,6 @@ void main() {
         expect(preview.data, isNot(contains('**')));
         expect(find.byType(MarkdownBody), findsNothing);
         expect(find.text('자주 묻는 질문에서 보기'), findsOneWidget);
-
-        await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
-        await t.pumpAndSettle();
-        expect(find.byKey(const ValueKey('chat-evidence')), findsNWidgets(3));
         expect(find.text('[목] 포인트 > 적립'), findsOneWidget);
         expect(find.text('이 안내는 내용을 불러오지 못했어요'), findsOneWidget);
         // FAQ 가 아닌 안내는 눌러서 전문(마크다운 표)을 편다
@@ -515,7 +515,7 @@ void main() {
         expect(find.byType(Table), findsOneWidget);
         await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
         await t.pumpAndSettle();
-        expect(find.byKey(const ValueKey('chat-evidence')), findsOneWidget);
+        expect(find.byKey(const ValueKey('chat-evidence')), findsNothing);
         expect(find.byKey(const ValueKey('chat-handoff')), findsNothing);
       },
     );
@@ -524,6 +524,8 @@ void main() {
       final repo = mock();
       await open(t, repo);
       await ask(t, '주문 취소는 어떻게 하나요?');
+      await t.tap(find.byKey(const ValueKey('chat-evidence-more')));
+      await t.pumpAndSettle();
       await t.tap(find.text('주문을 취소하고 싶어요'));
       await t.pumpAndSettle();
       final faq = t.widget<FaqDetailScreen>(find.byType(FaqDetailScreen));
@@ -739,12 +741,12 @@ void main() {
     testWidgets('상담종료: 대화와 고른 상담 종류 기록을 모두 비우고 처음 선택으로', (t) async {
       await open(t, mock());
       await ask(t, '포인트 적립 돼요?');
-      expect(find.byKey(const ValueKey('chat-evidence')), findsWidgets);
+      expect(find.byKey(const ValueKey('chat-evidence-more')), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('chat-end')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('chat-end-ok')));
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chat-evidence')), findsNothing);
+      expect(find.byKey(const ValueKey('chat-evidence-more')), findsNothing);
       expect(
         find.byKey(const ValueKey('chat-topic-general-chosen')),
         findsNothing,

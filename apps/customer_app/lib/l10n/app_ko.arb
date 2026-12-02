@@ -2005,7 +2005,7 @@
   "chatRateLimited": "질문을 너무 많이 보냈어요. 잠시 뒤에 다시 물어봐 주세요.",
   "chatRejected": "질문을 처리하지 못했어요. 다시 물어봐 주세요.",
   "chatEvidenceIntro": "관련 안내를 찾았어요",
-  "chatEvidenceMore": "다른 안내 {count}개 더 보기",
+  "chatEvidenceMore": "관련 안내 {count}개 보기",
   "@chatEvidenceMore": {"placeholders": {"count": {"type": "int"}}},
   "chatEvidenceLess": "접기",
   "chatEvidenceReadAll": "전체 보기",
