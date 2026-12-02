@@ -254,7 +254,8 @@ describe('라이더 컴플레인', () => {
     const user = userEvent.setup();
     renderAt('/inquiries/INQ-MOCK-3', as.cs);
     await user.click(await screen.findByRole('link', { name: '이 문의로 라이더 컴플레인 기록' }));
-    expect(await screen.findByLabelText('문의 ID')).toHaveValue('INQ-MOCK-3');
+    // 칸에는 원문 ID 대신 문의 번호(2026-12-02 — 보내는 값은 INQ-MOCK-3 그대로)
+    await waitFor(async () => expect(await screen.findByLabelText('문의 ID')).toHaveValue('Q-1119-0003'));
     // 칸에는 시스템 주문 ID 대신 화면 주문번호(2026-12-02 — 배송 번호와 같은 방식, 보내는 값은 같은 주문)
     await waitFor(() => expect(screen.getByLabelText('주문 ID')).toHaveValue('74939001'));
   });

@@ -296,6 +296,15 @@ export function NewRiderComplaintPage() {
   const passedOrder = search.get('orderId') ?? '';
   const passedOrderNumber = useOrderNumbers([passedOrder && !isOrderNumber(passedOrder) ? passedOrder : null]).get(passedOrder);
   const orderShown = form.orderId === passedOrder && passedOrderNumber ? passedOrderNumber : form.orderId;
+  // 문의도 같은 방식(백엔드 요청·사용자 2026-12-02) — INQ-… 로 넘어오면 칸에는 문의 번호(Q-MMDD-####, case 문의 상세 inquiryNumber)
+  const passedInquiry = search.get('inquiryId') ?? '';
+  const inquiryNo = useQuery({
+    queryKey: ['inquiries', 'detail', passedInquiry],
+    enabled: passedInquiry !== '',
+    staleTime: 60_000,
+    queryFn: () => request('GET', api.cases.GET('/inquiries/{inquiryId}', { params: { path: { inquiryId: passedInquiry } } })),
+  }).data?.inquiryNumber;
+  const inquiryShown = form.inquiryId === passedInquiry && inquiryNo ? inquiryNo : form.inquiryId;
 
   const record = useCommand(async (body: NewComplaint, key) => {
     const saved = await request('POST', api.cases.POST('/rider-complaints', { ...commandParams(key), body }));
@@ -365,7 +374,7 @@ export function NewRiderComplaintPage() {
             </label>
             <label className="block space-y-1 text-sm">
               <span className="font-medium">{m.complaints.inquiryId}</span>
-              <input className="input input-sm w-full font-mono" maxLength={64} {...field('inquiryId')} />
+              <input className="input input-sm w-full font-mono" maxLength={64} {...field('inquiryId')} value={inquiryShown} />
             </label>
           </div>
           <label className="block space-y-1 text-sm">

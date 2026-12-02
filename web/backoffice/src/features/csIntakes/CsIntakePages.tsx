@@ -20,7 +20,7 @@ import { useSession } from '../../app/SessionContext';
 import { CommandFeedback } from '../../shared/Feedback';
 import { LeaveGuard } from '../../shared/LeaveGuard';
 import { CaseNumber } from '../../shared/CaseNumber';
-import { isCustomerNumber, useCaseNumber, useResolvedRef } from '../../shared/numberLookups';
+import { isCaseNumber, isCustomerNumber, isOrderNumber, useCaseNumber, useOrderNumbers, useResolvedRef } from '../../shared/numberLookups';
 import { RefStatus } from '../../shared/RefField';
 import { messages } from '../../shared/messages';
 import { when } from '../../shared/ops';
@@ -175,6 +175,33 @@ export function NewCsIntakePage() {
   // 상담 도우미(ADR-0093): 회원 조회 결과(찾음·못 찾음만 — 직접 넣은 ID 는 보내지 않음)와 연결한 주문의 상태 이름
   const memberFound = customer.state === 'found' ? true : customer.state === 'notFound' ? false : undefined;
   const orderStatus = useOrderStatus(subject.id);
+  // 문의 상세에서 원문 ID(CU-…·ORD-…)로 넘어오면 칸에는 화면 번호(고객번호 6자리·주문번호 8자리)로 — 보내는 값은 넘어온 ID 그대로,
+  // 상담원이 고치면 그 값(백엔드 요청·사용자 2026-12-02, 라이더 컴플레인 0bc4aa65 와 같은 방식)
+  const passedCustomer = search.get('customerRef') ?? '';
+  const passedSubject = search.get('subjectRef') ?? '';
+  const passedCustomerView = useQuery({
+    // 고객 상세와 같은 캐시
+    queryKey: ['customers', 'detail', passedCustomer],
+    enabled: passedCustomer !== '' && !isCustomerNumber(passedCustomer),
+    staleTime: 60_000,
+    queryFn: () => request('GET', api.bff.GET('/views/customer/{customerId}', { params: { path: { customerId: passedCustomer } } })),
+  }).data?.customer;
+  const passedSubjectNo = useOrderNumbers([passedSubject && !isOrderNumber(passedSubject) ? passedSubject : null]).get(passedSubject);
+  const customerPrefilled = d.customerRef === passedCustomer && Boolean(passedCustomerView?.customerNumber);
+  const customerShown = customerPrefilled ? (passedCustomerView?.customerNumber ?? d.customerRef) : d.customerRef;
+  const subjectShown = d.subjectRef === passedSubject && passedSubjectNo ? passedSubjectNo : d.subjectRef;
+  // 연결 접수 건도 원문 ID(CASE-…) 대신 — 접수 번호(C-…)가 있으면 그것, 문의 건(번호 없음 — 상담원은 사건도 못 연다)이면 그 문의 번호(Q-…)
+  const passedCase = search.get('linkCaseId') ?? '';
+  const passedCaseNo = useCaseNumber(passedCase && !isCaseNumber(passedCase) ? passedCase : null).data;
+  const fromInquiryNo = useQuery({
+    queryKey: ['inquiries', 'detail', fromInquiry ?? ''],
+    enabled: Boolean(fromInquiry),
+    staleTime: 60_000,
+    queryFn: () => request('GET', api.cases.GET('/inquiries/{inquiryId}', { params: { path: { inquiryId: fromInquiry ?? '' } } })),
+  }).data?.inquiryNumber;
+  const linkCaseShown = d.linkCaseId === passedCase ? (passedCaseNo ?? fromInquiryNo ?? d.linkCaseId) : d.linkCaseId;
+  // 칸에 보이는 고객번호(넘어온 고객의 번호 또는 상담원이 넣은 6자리) — 고객 찾기 링크에
+  const customerNumberShown = isCustomerNumber(customerShown) ? customerShown.trim() : null;
   const unresolved = (r: { readonly state: string }) => r.state === 'loading' || r.state === 'notFound' || r.state === 'failed';
   const missing = [...problems(d), ...(unresolved(linkCase) ? [m.need.linkCaseResolved] : []), ...(unresolved(subject) ? [m.need.subjectResolved] : []), ...(unresolved(customer) ? [m.need.customerResolved] : [])];
 
@@ -233,8 +260,13 @@ export function NewCsIntakePage() {
               <div>
                 <label className="block text-xs font-medium text-base-content/60">
                   {m.customerRef}
-                  <input className={`input input-sm font-mono text-base-content ${field}`} maxLength={64} placeholder={m.customerPlaceholder} value={d.customerRef} disabled={locked} onChange={(e) => set('customerRef', e.target.value)} />
+                  <input className={`input input-sm font-mono text-base-content ${field}`} maxLength={64} placeholder={m.customerPlaceholder} value={customerShown} disabled={locked} onChange={(e) => set('customerRef', e.target.value)} />
                 </label>
+                {customerPrefilled && passedCustomerView && (
+                  <span className="text-xs text-success" role="status" data-testid="intake-customer-status" data-state="found">
+                    {m.customerFound([passedCustomerView.nameMasked, passedCustomerView.customerNumber].filter(Boolean).join(' · '))}
+                  </span>
+                )}
                 {customer.state !== 'empty' && customer.state !== 'id' && (
                   <span className={`text-xs ${customer.state === 'found' ? 'text-success' : customer.state === 'loading' ? 'text-base-content/50' : 'text-warning'}`} role="status" data-testid="intake-customer-status" data-state={customer.state}>
                     {customer.state === 'found' ? m.customerFound(customer.label ?? '') : customer.state === 'loading' ? messages.refField.loading : customer.state === 'notFound' ? m.customerNotFound : messages.refField.failed}
@@ -242,7 +274,8 @@ export function NewCsIntakePage() {
                 )}
                 <p className="mt-1 text-xs text-base-content/50">
                   {m.customerHint}{' '}
-                  <Link className="link link-primary" to="/customers" target="_blank" rel="noreferrer">
+                  {/* 고객번호를 알면 고객 찾기에 그 번호를 넣어 연다(사용자 2026-12-02) — 번호만 주소에, 이름·연락처는 넣지 않는다 */}
+                  <Link className="link link-primary" to={customerNumberShown ? `/customers?customerNumber=${customerNumberShown}` : '/customers'} target="_blank" rel="noreferrer" data-testid="intake-find-customer">
                     {m.findCustomer}
                   </Link>
                 </p>
@@ -250,7 +283,7 @@ export function NewCsIntakePage() {
               <div>
                 <label className="block text-xs font-medium text-base-content/60">
                   {m.subjectRef}
-                  <input className={`input input-sm font-mono text-base-content ${field}`} maxLength={64} placeholder={messages.refField.orderHint} value={d.subjectRef} disabled={locked} onChange={(e) => set('subjectRef', e.target.value)} />
+                  <input className={`input input-sm font-mono text-base-content ${field}`} maxLength={64} placeholder={messages.refField.orderHint} value={subjectShown} disabled={locked} onChange={(e) => set('subjectRef', e.target.value)} />
                 </label>
                 <RefStatus r={subject} kind="order" />
                 {subject.id && (
@@ -348,7 +381,7 @@ export function NewCsIntakePage() {
             <div>
               <label className="block text-xs font-medium text-base-content/60">
                 {m.linkCaseId}
-                <input className={`input input-sm font-mono text-base-content ${field}`} maxLength={64} placeholder={messages.refField.caseHint} value={d.linkCaseId} disabled={locked} onChange={(e) => set('linkCaseId', e.target.value)} />
+                <input className={`input input-sm font-mono text-base-content ${field}`} maxLength={64} placeholder={messages.refField.caseHint} value={linkCaseShown} disabled={locked} onChange={(e) => set('linkCaseId', e.target.value)} />
                 <RefStatus r={linkCase} kind="case" />
               </label>
             </div>

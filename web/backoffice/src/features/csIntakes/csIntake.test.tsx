@@ -111,7 +111,8 @@ describe('전화·채팅 접수', () => {
   it('접수 건 상세에서 "이 건으로 고객 연락 남기기" → 연결 접수, 상세 연락 기록에 보인다', async () => {
     const view = renderAt('/cases/CASE-MOCK-1', as.cs);
     await userEvent.click(await screen.findByRole('link', { name: '이 건으로 고객 연락 남기기' }));
-    expect(await screen.findByLabelText('기존 접수 건에 연결(선택)')).toHaveValue('CASE-MOCK-1');
+    // 칸에는 원문 ID 대신 접수 번호(2026-12-02 — 보내는 값은 CASE-MOCK-1 그대로)
+    await waitFor(async () => expect(await screen.findByLabelText('기존 접수 건에 연결(선택)')).toHaveValue('C-1119-0001'));
     await fill({ channel: '메일', customer: 'CUS-1001', method: '기타', note: '가입 메일 주소로 회신', relation: '본인', summary: '추가 문의 메일' });
     await userEvent.click(screen.getByRole('button', { name: '접수 남기기' }));
     const saved = await screen.findByTestId('cs-intake-saved');
@@ -140,6 +141,26 @@ describe('전화·채팅 접수', () => {
     expect(within(saved).getByTestId('cs-intake-back-inquiry')).toHaveAttribute('href', '/inquiries/INQ-MOCK-7');
     await waitFor(() => expect(within(saved).queryByTestId('cs-intake-case-link')).not.toBeInTheDocument());
     expect(saved).not.toHaveTextContent('번호 확인 불가');
+  });
+
+  it('문의에서 원문 ID(CUS-…·ORD-…)로 넘어오면 칸에는 고객번호·주문번호로 보이고, 보내는 값은 원문 ID 그대로(2026-12-02)', async () => {
+    server.use(
+      http.get(`${API_BASE}/cases/:caseId`, () =>
+        HttpResponse.json({ type: 'about:blank', title: 'x', status: 404, code: 'NOT_FOUND' }, { status: 404, headers: { 'content-type': 'application/problem+json' } }),
+      ),
+    );
+    const view = renderAt('/cs-intakes/new?linkCaseId=CASE-MOCK-3&fromInquiry=INQ-MOCK-3&customerRef=CUS-1001&subjectRef=ORD-MOCK-1001', as.cs);
+    await waitFor(() => expect(screen.getByLabelText('고객')).toHaveValue('482913'));
+    // 연결 접수 건: 문의 건은 접수 번호가 없고 상담원은 사건을 못 연다 — 그 문의 번호로 보인다
+    await waitFor(() => expect(screen.getByLabelText(/연결/)).toHaveValue('Q-1119-0003'));
+    await waitFor(() => expect(screen.getByLabelText('주문 번호(선택)')).toHaveValue('74939001'));
+    expect(screen.getByTestId('intake-customer-status')).toHaveTextContent('김*객 · 482913 고객으로 남겨요');
+    // 고객 찾기는 그 고객번호를 넣어 연다(사용자 2026-12-02)
+    expect(screen.getByTestId('intake-find-customer')).toHaveAttribute('href', '/customers?customerNumber=482913');
+    await fill({ channel: '전화', method: '기타', note: '가입 이메일 확인', relation: '본인', summary: '추가 문의 전화' });
+    await userEvent.click(screen.getByRole('button', { name: '접수 남기기' }));
+    await screen.findByTestId('cs-intake-saved');
+    expect(await view.mutations('/cs-intakes')[0]!.json()).toMatchObject({ customerRef: 'CUS-1001', subjectRef: 'ORD-MOCK-1001', linkCaseId: 'CASE-MOCK-3' });
   });
 
   it('사건 번호를 못 읽은 이유가 장애(503)면 칸은 두고 "번호 확인 불가"(못 봄과 구분)', async () => {
