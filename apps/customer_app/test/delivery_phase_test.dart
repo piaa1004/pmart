@@ -149,7 +149,7 @@ void main() {
       await go(t, '/orders/order-seed-2');
       expect(find.textContaining('나눠 배달해요'), findsNothing);
       // 맨 위 문구는 "배달이 완료됐어요"가 아니라 다시 보내는 중, 배송 칸 위 제목(사용자 2026-12-02)
-      expect(t.widget<Text>(key('order-headline')).data, '상품을 다시 보내고 있어요');
+      expect(t.widget<Text>(key('order-headline')).data, '재배송 중이에요');
       expect(
         t
             .widget<Text>(
@@ -159,8 +159,12 @@ void main() {
               ),
             )
             .data,
-        '다시 보내는 배송',
+        '재배송 상품',
       );
+      // 교환·재배송 칸(사용자 2026-12-02): 꼬리표·서버 배송 상태·3단계
+      // 다른 배송 칸과 같은 모양 + 한 줄 설명(사용자 2026-12-02 "다른 컴포넌트랑 비슷하게")
+      expect(t.widget<Text>(key('reship-state')).data, '배송 중');
+      expect(t.widget<Text>(key('reship-note')).data, startsWith('교환·재배송 · '));
       await t.ensureVisible(key('order-track'));
       await t.tap(key('order-track'));
       await t.pumpAndSettle();

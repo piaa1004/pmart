@@ -1637,12 +1637,15 @@ class _OrderBody extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              o.isSplit
+                              o.isSplit && !s.isReshipment
                                   ? l10n.shipmentN(
                                       i + 1,
                                       shipmentStateText(l10n, s.state),
                                     )
                                   : shipmentStateText(l10n, s.state),
+                              key: s.isReshipment
+                                  ? const ValueKey('reship-state')
+                                  : null,
                               style: theme.textTheme.titleMedium,
                             ),
                           ),
@@ -1656,6 +1659,18 @@ class _OrderBody extends ConsumerWidget {
                             ),
                         ],
                       ),
+                      // 교환·재배송 출고(사용자 2026-12-02): 같은 칸 모양에 한 줄 설명만 — 품목 줄은 비어 온다(order 계약)
+                      if (s.isReshipment)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Text(
+                            l10n.reshipNote,
+                            key: const ValueKey('reship-note'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                       // 주문 당시 상품명·옵션 사본(BR-35). 없을 때만 sku.
                       for (final sl in s.lines)
                         Text(
