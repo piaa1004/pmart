@@ -1,0 +1,362 @@
+# gcloud CLI 를 부른 명령 전부(2026-12-01~02, 노트북 seo, 세션 7803a37d 기록에서 뽑음)
+# 시각은 UTC(한국 = +9시간). 도구: PowerShell(대부분) / Bash(앞의 2개 — Git Bash 의 gcloud 는 --version·auth list 정도만 됨).
+# <scratchpad> = 그 세션의 임시 폴더. 거기 있던 vm-*.sh 는 이 폴더에 복사해 두었다.
+# 결과(출력)는 넣지 않았다 — 계정 메일·결제 계정 ID 가 나오기 때문. 결과 요약은 인수인계서 "gcloud CLI 사용 기록" 절.
+# 빠진 것: 일지를 쓰는 명령처럼 'gcloud' 글자만 들어간 4개(82·120·122·123번).
+### [1] 12/01/2026 05:41:20 (Bash)
+cd /c/development/pmart-project/pmart-native; powershell -NoProfile -Command "[int]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1MB); [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)"; gcloud --version 2>&1 | head -3; gcloud config list 2>&1 | head; ls; ls scripts 2>/dev/null
+
+### [2] 12/01/2026 05:41:37 (Bash)
+cd /c/development/pmart-project/pmart-native; grep -nE "cygpath|powershell|MSYS|winpty|\.exe|C:/|/c/" scripts/*.sh builder/* 2>/dev/null | head -30; sed -n 1,40p scripts/build-all.sh; ls builder; gcloud auth list 2>&1; gcloud billing accounts list 2>&1 | head -5
+
+### [3] 12/01/2026 05:41:50 (PowerShell)
+gcloud auth list 2>&1; gcloud projects list 2>&1 | Select-Object -First 10; gcloud billing accounts list 2>&1 | Select-Object -First 5
+
+### [4] 12/01/2026 05:44:37 (PowerShell)
+gcloud billing accounts list 2>&1; "---projects"; gcloud projects list 2>&1; "---billing link"; gcloud billing projects describe pmart-123 2>&1; "---instances"; gcloud compute instances list --project=pmart-123 2>&1; "---disks"; gcloud compute disks list --project=pmart-123 2>&1; "---config"; gcloud config list 2>&1
+
+### [5] 12/01/2026 13:55:31 (PowerShell)
+gcloud billing accounts list 2>&1; "---projects"; gcloud projects list 2>&1; "---billing link"; gcloud billing projects describe pmart-123 2>&1; "---compute api"; gcloud services list --enabled --project=pmart-123 --filter="config.name:compute.googleapis.com" 2>&1
+
+### [6] 12/01/2026 13:56:03 (PowerShell)
+gcloud compute regions describe asia-northeast3 --project=pmart-123 --format="table(quotas.metric,quotas.limit,quotas.usage)" --flatten=quotas 2>&1 | Select-String -Pattern "METRIC|^CPUS |N2_CPUS|E2_CPUS|PREEMPTIBLE_CPUS|SSD_TOTAL|DISKS_TOTAL|IN_USE_ADDRESSES"; "---global"; gcloud compute project-info describe --project=pmart-123 --format="table(quotas.metric,quotas.limit,quotas.usage)" --flatten=quotas 2>&1 | Select-String -Pattern "CPUS_ALL_REGIONS"; "---machine"; gcloud compute machine-types describe n2-highmem-6 --zone=asia-northeast3-a --project=pmart-123 --format="value(name,guestCpus,memoryMb)" 2>&1
+
+### [7] 12/01/2026 13:56:38 (PowerShell)
+$r = gcloud compute regions describe asia-northeast3 --project=pmart-123 --format=json | ConvertFrom-Json; $r.quotas | Where-Object { $_.metric -in 'CPUS','N2_CPUS','E2_CPUS','N2D_CPUS','C3_CPUS','PREEMPTIBLE_CPUS','DISKS_TOTAL_GB','SSD_TOTAL_GB','IN_USE_ADDRESSES' } | Format-Table metric,limit,usage; $p = gcloud compute project-info describe --project=pmart-123 --format=json | ConvertFrom-Json; $p.quotas | Where-Object { $_.metric -eq 'CPUS_ALL_REGIONS' } | Format-Table metric,limit,usage; gcloud compute machine-types list --zones=asia-northeast3-a --project=pmart-123 --filter="memoryMb>=45000 AND memoryMb<=70000 AND guestCpus<=12" --format="table(name,guestCpus,memoryMb)" 2>&1
+
+### [8] 12/01/2026 14:09:05 (PowerShell)
+gcloud compute instances create pmart-builder --project=pmart-123 --zone=asia-northeast3-a --machine-type=e2-custom-8-49152 --provisioning-model=SPOT --instance-termination-action=STOP --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=200GB --boot-disk-type=pd-balanced 2>&1
+
+### [9] 12/01/2026 14:09:53 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "nproc; free -g | head -2; df -h / | tail -1; uname -m; . /etc/os-release; echo \$PRETTY_NAME" 2>&1
+
+### [10] 12/01/2026 14:25:12 (PowerShell)
+$sp = "<scratchpad>\vm-setup.sh"; gcloud compute scp $sp pmart-builder:vm-setup.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-setup.sh && bash vm-setup.sh" 2>&1
+
+### [11] 12/01/2026 14:35:21 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "ps -eo pid,etime,args --sort=start_time | grep -E 'apt|dpkg|curl|bash vm-setup' | grep -v grep | tail -8; echo ---; command -v docker && sudo docker version --format '{{.Server.Version}}'; ls /etc/apt/sources.list.d/" 2>&1 | Select-Object -Last 15
+
+### [12] 12/01/2026 14:35:35 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sudo pkill -f vm-setup.sh; sudo pkill -f apt-get; sleep 2; printf 'Acquire::http::Timeout \"15\";\nAcquire::https::Timeout \"15\";\nAcquire::Retries \"1\";\n' | sudo tee /etc/apt/apt.conf.d/99pmart-timeout >/dev/null; timeout 20 curl -sI http://security.ubuntu.com/ubuntu/ | head -1; echo curl-exit=\$?; timeout 20 curl -sI https://download.docker.com/linux/ubuntu/ | head -1" 2>&1 | Select-Object -Last 6
+
+### [13] 12/01/2026 14:35:47 (PowerShell)
+$sp = "<scratchpad>\vm-fix.sh"; gcloud compute scp $sp pmart-builder:vm-fix.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-fix.sh && bash vm-fix.sh" 2>&1 | Select-Object -Last 8
+
+### [14] 12/01/2026 14:36:23 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sudo sed -i 's#http://security.ubuntu.com/ubuntu#http://asia-northeast3.gce.archive.ubuntu.com/ubuntu#' /etc/apt/sources.list.d/ubuntu.sources && bash vm-setup.sh 2>&1 | grep -vE 'debconf|dpkg-preconfigure|frontend|controlling tty|^$'" 2>&1 | Select-Object -Last 20
+
+### [15] 12/01/2026 14:44:51 (PowerShell)
+$f = "C:\Users\piaam\.pmart-cloud\dockerhub-token\pmart-token.txt"; if (-not (Test-Path $f)) { "파일 없음"; exit 1 }; "크기(바이트): " + (Get-Item $f).Length; gcloud compute scp $f pmart-builder:.dh-token --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "chmod 600 .dh-token; tr -d '\r\n ' < .dh-token | docker login -u piaa73 --password-stdin 2>&1 | grep -v WARNING; rm -f .dh-token; ls .dh-token 2>&1 | tail -1" 2>&1 | Select-Object -Last 4
+
+### [16] 12/01/2026 14:59:31 (PowerShell)
+$f = "C:\Users\piaam\.pmart-cloud\github-token.txt"; if (-not (Test-Path $f)) { "파일 없음: $f"; Get-ChildItem C:\Users\piaam\.pmart-cloud -Recurse | Select-Object FullName,Length; exit 1 }; "크기(바이트): " + (Get-Item $f).Length; $sp = "<scratchpad>\vm-git.sh"; gcloud compute scp $f pmart-builder:.gh-token --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute scp $sp pmart-builder:vm-git.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "chmod 600 .gh-token; sed -i 's/\r$//' vm-git.sh && bash vm-git.sh" 2>&1 | Select-Object -Last 20
+
+### [17] 12/01/2026 15:00:03 (PowerShell)
+$sp = "<scratchpad>\vm-ghcheck.sh"; gcloud compute scp $sp pmart-builder:vm-ghcheck.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-ghcheck.sh && bash vm-ghcheck.sh" 2>&1 | Select-Object -Last 7
+
+### [18] 12/01/2026 15:05:38 (PowerShell)
+$sp = "<scratchpad>"; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "mkdir -p bundles" 2>&1 | Out-Null; gcloud compute scp "$sp\bundles\pmart-native.bundle" "$sp\bundles\pmart-backend.bundle" "$sp\bundles\pmart-config.bundle" pmart-builder:bundles/ --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 3; gcloud compute scp "$sp\vm-bundle.sh" pmart-builder:vm-bundle.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-bundle.sh && bash vm-bundle.sh" 2>&1 | Select-Object -Last 14
+
+### [19] 12/01/2026 15:06:14 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "cd ~/pmart-project/pmart-native && bash scripts/sync-runtime.sh 2>&1 | tail -25; echo EXIT=\${PIPESTATUS[0]}" 2>&1 | Select-Object -Last 28
+
+### [20] 12/01/2026 15:06:23 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "cd ~/pmart-project/pmart-native && git status --short | head -20 && echo --- && bash scripts/setup-workspace.sh 2>&1 | tail -15" 2>&1 | Select-Object -Last 36
+
+### [21] 12/01/2026 15:06:42 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "cd ~/pmart-project/pmart-native && FORCE=1 PLAN=1 bash scripts/build-all.sh > /tmp/plan.txt 2>&1; grep -c '^build' /tmp/plan.txt; grep -vc '^build' /tmp/plan.txt; awk '{print \$2}' /tmp/plan.txt | tr '\n' ' '" 2>&1 | Select-Object -Last 4
+
+### [22] 12/01/2026 15:06:51 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "cut -d' ' -f2 /tmp/plan.txt | tr '\n' ' '; echo; head -2 /tmp/plan.txt" 2>&1 | Select-Object -Last 3
+
+### [23] 12/01/2026 15:12:07 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "cd ~/pmart-project/pmart-native/runtime && { [ -f images.env.heeji4445 ] || cp images.env images.env.heeji4445; } && grep '^sim-' images.env.heeji4445 > images.env; echo images.env: \$(wc -l < images.env) lines; cd .. && START=\$(date +%s) && docker build -q -t pmh/builder:25 builder 2>&1 | tail -3; echo builder-sec=\$(( \$(date +%s) - START )); docker image ls pmh/builder --format '{{.Repository}}:{{.Tag}} {{.Size}}'" 2>&1 | Select-Object -Last 6
+
+### [24] 12/01/2026 15:12:18 (PowerShell)
+$sp = "<scratchpad>\vm-step.sh"; gcloud compute scp $sp pmart-builder:vm-step.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-step.sh && bash vm-step.sh" 2>&1 | Select-Object -Last 6
+
+### [25] 12/01/2026 15:14:33 (PowerShell)
+$sp = "<scratchpad>\vm-build.sh"; gcloud compute scp $sp pmart-builder:vm-build.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-build.sh && bash vm-build.sh config-server" 2>&1 | Select-Object -Last 24
+
+### [26] 12/01/2026 15:15:07 (PowerShell)
+$sp = "<scratchpad>\vm-chmod.sh"; gcloud compute scp $sp pmart-builder:vm-chmod.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-chmod.sh && bash vm-chmod.sh && bash vm-build.sh config-server" 2>&1 | Select-Object -Last 24
+
+### [27] 12/01/2026 15:25:18 (PowerShell)
+$sp = "<scratchpad>\vm-watch.sh"; gcloud compute scp $sp pmart-builder:vm-watch.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-watch.sh && bash vm-watch.sh" 2>&1 | Select-Object -Last 18
+
+### [28] 12/01/2026 15:26:26 (PowerShell)
+$sp = "<scratchpad>\vm-step.sh"; gcloud compute scp $sp pmart-builder:vm-step.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-step.sh && bash vm-step.sh" 2>&1 | Select-Object -Last 25
+
+### [29] 12/01/2026 15:29:06 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "docker logs --tail 40 pmart-home-config-server-1 2>&1 | cut -c1-260 | grep -vE '^\s+at ' | tail -25; echo ---; docker logs pmart-home-vault-setup-1 2>&1 | tail -8" 2>&1 | Select-Object -Last 34
+
+### [30] 12/01/2026 15:29:41 (PowerShell)
+$sp = "<scratchpad>\vm-step.sh"; gcloud compute scp $sp pmart-builder:vm-step.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-step.sh && bash vm-step.sh" 2>&1 | Select-Object -Last 22
+
+### [31] 12/01/2026 15:30:46 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "bash vm-build.sh auth-service" 2>&1 | Select-Object -Last 12
+
+### [32] 12/01/2026 15:48:19 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "docker image ls --format '{{.Repository}}:{{.Tag}}  {{.Size}}  {{.CreatedSince}}' | grep pmart-native" 2>&1 | Select-Object -Last 3
+
+### [33] 12/01/2026 15:50:19 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "cd ~/pmart-project/pmart-native && bash scripts/push.sh config-server auth-service 2>&1 | tail -5" 2>&1 | Select-Object -Last 5
+
+### [34] 12/01/2026 15:51:02 (PowerShell)
+gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 2; gcloud compute instances set-machine-type pmart-builder --project=pmart-123 --zone=asia-northeast3-a --machine-type=n2-custom-16-49152 2>&1 | Select-Object -Last 3; gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 3
+
+### [35] 12/01/2026 15:52:11 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "nproc; PUSH=1 bash vm-build.sh api-gateway" 2>&1 | Select-Object -Last 14
+
+### [36] 12/01/2026 15:57:58 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh center-master-service" 2>&1 | Select-String -Pattern " OK | FAIL|pushed|exit=|거부|없음" | Select-Object -Last 4
+
+### [37] 12/01/2026 16:03:41 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh approval-service" 2>&1 | Select-String -Pattern "native .* OK| FAIL|pushed docker.io/piaa73/pmart-native-approval|exit=" | Select-Object -Last 3
+
+### [38] 12/01/2026 16:09:22 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh backoffice-bff" 2>&1 | Select-String -Pattern "native .* OK|jvm .* OK|FAIL|pushed docker.io/piaa73/pmart-native-backoffice|exit=" | Select-Object -Last 3
+
+### [39] 12/01/2026 16:13:53 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh product-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-product-service|exit=" | Select-Object -Last 3
+
+### [40] 12/01/2026 16:19:34 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh product-content-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-product-content|exit=" | Select-Object -Last 3
+
+### [41] 12/01/2026 16:25:50 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh pricing-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-pricing|exit=" | Select-Object -Last 3
+
+### [42] 12/01/2026 16:31:34 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh promotion-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-promotion|exit=" | Select-Object -Last 3
+
+### [43] 12/01/2026 16:37:16 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh storefront-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-storefront|exit=" | Select-Object -Last 3
+
+### [44] 12/01/2026 16:43:21 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh delivery-serviceability-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-delivery-serviceability|exit=" | Select-Object -Last 3
+
+### [45] 12/01/2026 16:49:20 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh mfc-inventory-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mfc-inventory|exit=" | Select-Object -Last 3
+
+### [46] 12/01/2026 16:55:19 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh mfc-inbound-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mfc-inbound|exit=" | Select-Object -Last 3
+
+### [47] 12/01/2026 17:01:14 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh cdc-inventory-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-cdc-inventory|exit=" | Select-Object -Last 3
+
+### [48] 12/01/2026 17:07:00 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh customer-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-customer-service|exit=" | Select-Object -Last 3
+
+### [49] 12/01/2026 17:13:07 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh cart-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-cart|exit=" | Select-Object -Last 3
+
+### [50] 12/01/2026 17:18:59 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh review-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-review|exit=" | Select-Object -Last 3
+
+### [51] 12/01/2026 17:30:12 (PowerShell)
+gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status,lastStopTimestamp)" 2>&1; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "bash vm-watch.sh; tail -3 /tmp/build-last.log" 2>&1 | Select-Object -Last 16
+
+### [52] 12/01/2026 17:34:02 (PowerShell)
+$t = Measure-Command { $o = gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "echo ok; uptime" 2>&1 }; $o | Select-Object -Last 2; "SSH 걸린 시간: {0:N0}초" -f $t.TotalSeconds; Get-Process plink, putty -ErrorAction SilentlyContinue | Select-Object Name, Id, StartTime | Format-Table
+
+### [53] 12/01/2026 17:35:03 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh order-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-order-service|exit=" | Select-Object -Last 3
+
+### [54] 12/01/2026 17:40:48 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh order-orchestration-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-order-orchestration|exit=" | Select-Object -Last 3
+
+### [55] 12/01/2026 17:46:31 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh payment-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-payment|exit=" | Select-Object -Last 3
+
+### [56] 12/01/2026 17:55:07 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh claim-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-claim|exit=" | Select-Object -Last 3
+
+### [57] 12/01/2026 22:55:31 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh claim-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-claim|exit=" | Select-Object -Last 3
+
+### [58] 12/01/2026 22:56:29 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh audit-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-audit|exit=" | Select-Object -Last 3
+
+### [59] 12/01/2026 23:01:48 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh notification-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-notification|exit=" | Select-Object -Last 3
+
+### [60] 12/01/2026 23:07:38 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh fulfillment-routing-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-fulfillment-routing|exit=" | Select-Object -Last 3
+
+### [61] 12/01/2026 23:12:08 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh mfc-fulfillment-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mfc-fulfillment|exit=" | Select-Object -Last 3
+
+### [62] 12/01/2026 23:18:10 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh mfc-capacity-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mfc-capacity|exit=" | Select-Object -Last 3
+
+### [63] 12/01/2026 23:19:55 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "tail -15 /tmp/build-last.log | cut -c1-200; echo ---; tail -3 ~/pmart-project/pmart-native/logs/summary.txt; ls -t ~/pmart-project/pmart-native/logs | head -3" 2>&1 | Select-Object -Last 22
+
+### [64] 12/01/2026 23:20:17 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "uptime; ps -eo etime,args | grep -E 'build-all|jvm-build|vm-build' | grep -v grep; docker ps --format '{{.Names}} {{.Status}}'; echo ---; tail -8 ~/pmart-project/pmart-native/logs/mfc-capacity-service.jvm.log | cut -c1-200" 2>&1 | Select-Object -Last 18
+
+### [65] 12/01/2026 23:20:43 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "for i in \$(seq 1 50); do pgrep -f 'vm-build.sh mfc-capacity' >/dev/null || break; sleep 10; done; grep -E 'mfc-capacity' ~/pmart-project/pmart-native/logs/summary.txt | tail -3; grep -c . ~/pmart-project/pmart-native/runtime/images.env" 2>&1 | Select-Object -Last 4
+
+### [66] 12/01/2026 23:29:19 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh delivery-capacity-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-delivery-capacity|exit=" | Select-Object -Last 3
+
+### [67] 12/01/2026 23:35:00 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh rider-auth-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-rider-auth|exit=" | Select-Object -Last 3
+
+### [68] 12/01/2026 23:40:45 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh rider-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-rider-service|exit=" | Select-Object -Last 3
+
+### [69] 12/01/2026 23:47:03 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh delivery-dispatch-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-delivery-dispatch|exit=" | Select-Object -Last 3
+
+### [70] 12/01/2026 23:48:46 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh delivery-execution-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-delivery-execution|exit=" | Select-Object -Last 3
+
+### [71] 12/01/2026 23:55:10 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh delivery-tracking-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-delivery-tracking|exit=" | Select-Object -Last 3
+
+### [72] 12/02/2026 00:01:57 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh employee-auth-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-employee-auth|exit=" | Select-Object -Last 3
+
+### [73] 12/02/2026 00:07:48 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh hr-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-hr|exit=" | Select-Object -Last 3
+
+### [74] 12/02/2026 00:13:49 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh mfc-location-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mfc-location|exit=" | Select-Object -Last 3
+
+### [75] 12/02/2026 00:23:49 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "for i in \$(seq 1 50); do pgrep -f 'vm-build.sh mfc-location' >/dev/null || break; sleep 10; done; grep -E 'mfc-location' ~/pmart-project/pmart-native/logs/summary.txt | tail -3; tail -3 /tmp/build-last.log | cut -c1-200" 2>&1 | Select-Object -Last 6
+
+### [76] 12/02/2026 00:32:18 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh mfc-quality-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mfc-quality|exit=" | Select-Object -Last 3
+
+### [77] 12/02/2026 00:38:18 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh cdc-location-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-cdc-location|exit=" | Select-Object -Last 3
+
+### [78] 12/02/2026 00:43:59 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "PUSH=1 bash vm-build.sh cdc-inbound-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-cdc-inbound|exit=" | Select-Object -Last 3
+
+### [79] 12/02/2026 00:48:42 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "pgrep -fa 'vm-build.sh' | head -2; nohup bash -c 'while pgrep -f vm-build.sh >/dev/null; do sleep 15; done; sudo shutdown -h now' >/dev/null 2>&1 & echo auto-shutdown-armed" 2>&1 | Select-Object -Last 3
+
+### [80] 12/02/2026 00:48:56 (PowerShell)
+$sp = "<scratchpad>\vm-autostop.sh"; gcloud compute scp $sp pmart-builder:vm-autostop.sh --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "sed -i 's/\r$//' vm-autostop.sh && bash vm-autostop.sh" 2>&1 | Select-Object -Last 2
+
+### [81] 12/02/2026 00:52:13 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "grep -E 'cdc-inbound' ~/pmart-project/pmart-native/logs/summary.txt | tail -2; grep -c . ~/pmart-project/pmart-native/runtime/images.env; pgrep -fa 'bash vm-build[.]sh' | cut -c1-60" 2>&1 | Select-Object -Last 4; gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status)" 2>&1
+
+### [83] 12/02/2026 01:01:11 (PowerShell)
+gcloud billing accounts list --format="table(name,displayName,open)" 2>&1; "--- pmart-123 연결"; gcloud billing projects describe pmart-123 --format="value(billingAccountName,billingEnabled)" 2>&1; "--- 프로젝트"; gcloud projects list --format="table(projectId,name,createTime)" 2>&1
+
+### [84] 12/02/2026 01:30:57 (PowerShell)
+gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --command "grep -E 'cdc-inbound' ~/pmart-project/pmart-native/logs/summary.txt | tail -2; echo images.env: \$(grep -c . ~/pmart-project/pmart-native/runtime/images.env)" 2>&1 | Select-Object -Last 3
+
+### [85] 12/02/2026 01:31:48 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "cd ~/pmart-project/pmart-native && bash scripts/push.sh cdc-inbound-service 2>&1 | tail -1" 2>&1 | Select-Object -Last 1; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh cdc-outbound-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-cdc-outbound|exit=" | Select-Object -Last 3
+
+### [86] 12/02/2026 01:36:23 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh cdc-quality-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-cdc-quality|exit=" | Select-Object -Last 3
+
+### [87] 12/02/2026 01:40:27 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh fleet-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-fleet|exit=" | Select-Object -Last 3
+
+### [88] 12/02/2026 01:44:32 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh transport-planning-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-transport-planning|exit=" | Select-Object -Last 3
+
+### [89] 12/02/2026 01:48:42 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh transport-execution-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-transport-execution|exit=" | Select-Object -Last 3
+
+### [90] 12/02/2026 01:53:24 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh case-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-case|exit=" | Select-Object -Last 3
+
+### [91] 12/02/2026 01:57:56 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh search-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-search|exit=" | Select-Object -Last 3
+
+### [92] 12/02/2026 02:02:07 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh hybrid-query-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-hybrid|exit=" | Select-Object -Last 3
+
+### [93] 12/02/2026 02:06:16 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh embedding-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-embedding|exit=" | Select-Object -Last 3
+
+### [94] 12/02/2026 02:10:20 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh chunking-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-chunking|exit=" | Select-Object -Last 3
+
+### [95] 12/02/2026 02:13:28 (PowerShell)
+gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status)" 2>&1
+
+### [96] 12/02/2026 02:19:28 (PowerShell)
+gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh integration-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-integration|exit=" | Select-Object -Last 3
+
+### [97] 12/02/2026 02:19:57 (PowerShell)
+gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status)" 2>&1; gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances set-machine-type pmart-builder --project=pmart-123 --zone=asia-northeast3-a --machine-type=e2-custom-16-32768 2>&1 | Select-Object -Last 1; gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status,machineType.basename())" 2>&1
+
+### [98] 12/02/2026 02:20:59 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "nproc; free -g | sed -n 2p; PUSH=1 bash vm-build.sh integration-service" 2>&1 | Select-String -Pattern "^\d+$|Mem:| OK |FAIL|pushed docker.io/piaa73/pmart-native-integration|exit=" | Select-Object -Last 5
+
+### [99] 12/02/2026 02:25:41 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh ai-assistant-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-ai-assistant|exit=" | Select-Object -Last 3
+
+### [100] 12/02/2026 02:31:05 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh customer-assistant-service" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-customer-assistant|exit=" | Select-Object -Last 3
+
+### [101] 12/02/2026 02:36:45 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "PUSH=1 bash vm-build.sh mail-provisioner" 2>&1 | Select-String -Pattern " OK |FAIL|pushed docker.io/piaa73/pmart-native-mail|exit=" | Select-Object -Last 3
+
+### [102] 12/02/2026 02:40:50 (PowerShell)
+gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "cd ~/pmart-project/pmart-native && echo images.env: \$(grep -c . runtime/images.env) && bash scripts/push.sh 2>&1 | awk '{print \$1}' | sort | uniq -c" 2>&1 | Select-Object -Last 5; gcloud compute scp pmart-builder:pmart-project/pmart-native/runtime/images.env "<scratchpad>\images.piaa73.env" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; (Get-Content "<scratchpad>\images.piaa73.env").Count
+
+### [103] 12/02/2026 02:41:23 (PowerShell)
+$sp = "<scratchpad>\vm-verify.sh"; gcloud compute scp $sp pmart-builder:vm-verify.sh --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "sed -i 's/\r$//' vm-verify.sh && bash vm-verify.sh" 2>&1 | Select-Object -Last 6
+
+### [104] 12/02/2026 02:46:53 (PowerShell)
+gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status,machineType.basename())" 2>&1
+
+### [105] 12/02/2026 03:04:41 (PowerShell)
+gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status,machineType.basename())" 2>&1; $gh = "C:\Program Files\GitHub CLI\gh.exe"; & $gh repo fork code-and-pick/pmart-native --clone=false 2>&1 | Select-Object -Last 3; & $gh repo view piaa1004/pmart-native --json nameWithOwner,isFork,visibility 2>&1
+
+### [106] 12/02/2026 03:10:32 (PowerShell)
+Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{n='Used(GB)';e={[int]($_.Used/1GB)}}, @{n='Free(GB)';e={[int]($_.Free/1GB)}} | Format-Table -AutoSize; gcloud compute disks list --project=pmart-123 --format="table(name,sizeGb,type.basename(),zone.basename(),status)" 2>&1
+
+### [107] 12/02/2026 03:10:45 (PowerShell)
+gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; $sp = "<scratchpad>\vm-du.sh"; gcloud compute scp $sp pmart-builder:vm-du.sh --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "sed -i 's/\r$//' vm-du.sh && bash vm-du.sh" 2>&1 | Select-Object -Last 24; gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status)" 2>&1
+
+### [108] 12/02/2026 03:12:42 (PowerShell)
+gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; $sp = "<scratchpad>\vm-du.sh"; for ($i=0; $i -lt 12; $i++) { gcloud compute scp $sp pmart-builder:vm-du.sh --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 10 }; "scp try=$i"; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "sed -i 's/\r$//' vm-du.sh && bash vm-du.sh" 2>&1 | Select-Object -Last 24; gcloud compute instances stop pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; gcloud compute instances describe pmart-builder --project=pmart-123 --zone=asia-northeast3-a --format="value(status)" 2>&1
+
+### [109] 12/02/2026 03:17:31 (PowerShell)
+gcloud compute instances start pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet 2>&1 | Select-Object -Last 1; $sp = "<scratchpad>\vm-vols.sh"; for ($i=0; $i -lt 12; $i++) { gcloud compute scp $sp pmart-builder:vm-vols.sh --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 10 }; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "sed -i 's/\r$//' vm-vols.sh && bash vm-vols.sh" 2>&1 | Select-Object -Last 12
+
+### [110] 12/02/2026 03:19:10 (PowerShell)
+$sp = "<scratchpad>\vm-pack.sh"; gcloud compute scp $sp pmart-builder:vm-pack.sh --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command "sed -i 's/\r$//' vm-pack.sh && bash vm-pack.sh" 2>&1 | Select-Object -Last 16
+
+### [111] 12/02/2026 03:21:32 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; New-Item -ItemType Directory -Force $d | Out-Null; $t = Measure-Command { gcloud compute scp pmart-builder:export/pmh-gradle.tar.zst.part00 pmart-builder:export/SHA256SUMS "$d\" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null }; Get-ChildItem $d | Select-Object Name, Length | Format-Table -AutoSize; "걸린 시간: {0:N0}초, {1:N1} MB/s" -f $t.TotalSeconds, (790743316/1MB/$t.TotalSeconds)
+
+### [112] 12/02/2026 03:21:37 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; gcloud compute scp pmart-builder:export/SHA256SUMS "$d\SHA256SUMS" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Select-Object -Last 4; Get-ChildItem $d | Select-Object Name, Length
+
+### [113] 12/02/2026 03:21:47 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; $f = "pmh-gradle.tar.zst.part00"; $t = Measure-Command { gcloud compute scp "pmart-builder:export/$f" "$d\$f" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null }; $len = (Get-Item "$d\$f").Length; "$f  $len 바이트, {0:N0}초, {1:N1} MB/s" -f $t.TotalSeconds, ($len/1MB/$t.TotalSeconds)
+
+### [114] 12/02/2026 03:24:50 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; $S = Get-Date; $jobs = foreach ($n in "00","01","02") { $f = "pmh-work.tar.zst.part$n"; Start-Job -ArgumentList $f, $d -ScriptBlock { param($f, $d) gcloud compute scp "pmart-builder:export/$f" "$d\$f" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null; "$f exit=$LASTEXITCODE" } }; $jobs | Wait-Job -Timeout 570 | Out-Null; $jobs | Receive-Job; $jobs | Select-Object Id, State | Format-Table -AutoSize; "걸린 시간: {0:N0}초" -f ((Get-Date) - $S).TotalSeconds; Get-ChildItem $d | Select-Object Name, Length | Format-Table -AutoSize
+
+### [115] 12/02/2026 03:34:51 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; $cmd = (Get-ChildItem "$d\pmh-work.tar.zst.part0*" | ForEach-Object { "tail -c +$($_.Length + 1) export/$($_.Name) > export/$($_.Name).rest" }) -join "; "; $cmd += "; ls -l export/*.rest | awk '{print `$5, `$9}'"; gcloud compute ssh pmart-builder --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no --command $cmd 2>&1 | Select-Object -Last 3
+
+### [116] 12/02/2026 03:35:08 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; $f = "pmh-work.tar.zst.part00.rest"; $t = Measure-Command { gcloud compute scp "pmart-builder:export/$f" "$d\$f" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null }; "$f $((Get-Item "$d\$f").Length) 바이트, {0:N0}초" -f $t.TotalSeconds
+
+### [117] 12/02/2026 03:38:15 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; $f = "pmh-work.tar.zst.part01.rest"; $t = Measure-Command { gcloud compute scp "pmart-builder:export/$f" "$d\$f" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null }; "$f $((Get-Item "$d\$f").Length) 바이트, {0:N0}초" -f $t.TotalSeconds
+
+### [118] 12/02/2026 03:41:26 (PowerShell)
+$d = "C:\Users\piaam\pmart-vm-backup"; $f = "pmh-work.tar.zst.part02.rest"; $t = Measure-Command { gcloud compute scp "pmart-builder:export/$f" "$d\$f" --project=pmart-123 --zone=asia-northeast3-a --quiet --strict-host-key-checking=no 2>&1 | Out-Null }; "$f $((Get-Item "$d\$f").Length) 바이트, {0:N0}초" -f $t.TotalSeconds
+
+### [119] 12/02/2026 03:45:09 (PowerShell)
+gcloud compute instances delete pmart-builder --project=pmart-123 --zone=asia-northeast3-a --delete-disks=all --quiet 2>&1 | Select-Object -Last 2; "--- 남은 VM"; gcloud compute instances list --project=pmart-123 --format="value(name,status)" 2>&1; "--- 남은 디스크"; gcloud compute disks list --project=pmart-123 --format="value(name,sizeGb)" 2>&1; "--- 남은 고정 IP·스냅샷"; gcloud compute addresses list --project=pmart-123 --format="value(name)" 2>&1; gcloud compute snapshots list --project=pmart-123 --format="value(name)" 2>&1
+
+### [121] 12/02/2026 06:23:50 (PowerShell)
+Get-Process java,dart,flutter* -ErrorAction SilentlyContinue | Select-Object Id,Name,@{n='MB';e={[int]($_.WorkingSet64/1MB)}}; "free MB: " + [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024); gcloud compute instances list --format="value(name,status,machineType.basename())" 2>&1
+
