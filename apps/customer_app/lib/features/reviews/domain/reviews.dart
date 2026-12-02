@@ -9,11 +9,16 @@ enum ReviewState {
   locked,
   deleted,
   expired,
+
+  /// 취소·반품 신청이 들어가 리뷰를 쓸 수 없는 품목(review 0.10.0 BR-119 — 사용자 "신청이 들어간 순간부터").
+  /// 신청이 환불 없이 끝나면 서버가 다시 REV_ELIGIBLE 로 준다. 앱은 이 값으로만 판단한다.
+  blockedByClaim,
   unknown,
 }
 
 ReviewState reviewStateFromWire(String? wire) => switch (wire) {
   'REV_ELIGIBLE' => ReviewState.eligible,
+  'REV_BLOCKED_CLAIM' => ReviewState.blockedByClaim,
   'SUBMIT_PENDING' => ReviewState.submitPending,
   'PUBLISHED' => ReviewState.published,
   'LOCKED' => ReviewState.locked,
@@ -291,6 +296,9 @@ abstract final class ReviewProblemCode {
   static const eligibilityExpired = 'ELIGIBILITY_EXPIRED';
   static const alreadyReviewed = 'ALREADY_REVIEWED';
   static const rewriteAfterDeleteForbidden = 'REWRITE_AFTER_DELETE_FORBIDDEN';
+
+  /// 취소·반품 신청한 품목(review 0.10.0 BR-119).
+  static const blockedByClaim = 'REVIEW_BLOCKED_BY_CLAIM';
 
   /// 내가 올린 사진이 아니거나 다른 리뷰에 쓰인 사진(24시간 지나 지워진 사진 포함).
   static const photoNotFound = 'PHOTO_NOT_FOUND';

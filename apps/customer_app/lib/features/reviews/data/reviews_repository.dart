@@ -104,6 +104,7 @@ final class ApiReviewsRepository implements ReviewsRepository {
           ReviewState.locked => api.ReviewState.LOCKED,
           ReviewState.deleted => api.ReviewState.DELETED,
           ReviewState.expired => api.ReviewState.EXPIRED,
+          ReviewState.blockedByClaim => api.ReviewState.REV_BLOCKED_CLAIM,
           ReviewState.unknown => null,
         },
         cursor: cursor,

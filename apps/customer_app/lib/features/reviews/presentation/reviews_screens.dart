@@ -1617,6 +1617,7 @@ class _ReviewWriteScreenState extends ConsumerState<ReviewWriteScreen>
     ReviewProblemCode.eligibilityExpired => l10n.reviewRejectedExpired,
     ReviewProblemCode.alreadyReviewed => l10n.reviewRejectedAlready,
     ReviewProblemCode.rewriteAfterDeleteForbidden => l10n.reviewRejectedDeleted,
+    ReviewProblemCode.blockedByClaim => l10n.reviewRejectedClaim,
     ReviewProblemCode.photoNotFound => l10n.reviewRejectedPhotoNotFound,
     _ => l10n.reviewRejected,
   };

@@ -77,6 +77,38 @@ void main() {
       expect(r.state, ReviewState.submitPending);
     });
 
+    test('취소·반품 신청한 품목(REV_BLOCKED_CLAIM, review 0.10.0 BR-119)은 쓸 수 없는 상태로 — "리뷰 쓰기"에 안 나온다', () async {
+      final api = repo(
+        (_) => const FakeReply(
+          200,
+          body: {
+            'items': [
+              {
+                'orderId': 'o-1',
+                'orderLineId': 'ol-1',
+                'state': 'REV_BLOCKED_CLAIM',
+                'eligibleUntil': '2026-11-07T02:30:00Z',
+              },
+            ],
+            'page': {'nextCursor': null},
+            'total': 1,
+            'counts': {'writable': 0, 'written': 0},
+          },
+        ),
+      );
+      final page = await api.eligibilities();
+      final e = page.items.single;
+      expect(e.state, ReviewState.blockedByClaim);
+      expect(e.writable, isFalse);
+      expect(e.written, isFalse);
+      // 상태로 거를 때도 계약 값 그대로 보낸다
+      await api.eligibilities(state: ReviewState.blockedByClaim);
+      expect(
+        adapter.requests.last.uri.queryParameters['state'],
+        'REV_BLOCKED_CLAIM',
+      );
+    });
+
     test('자격·상품 리뷰 조회는 계약 경로와 커서를 쓴다', () async {
       final api = repo(
         (i) => FakeReply(
