@@ -841,7 +841,7 @@ export function InquiryDetailPage({ kind = 'CUSTOMER' }: { readonly kind?: Reque
                           {canSeeIntakes(session?.roles ?? []) && (
                             <Link
                               className="btn btn-sm w-full justify-start border-base-300 bg-base-100 font-normal"
-                              to={`/cs-intakes/new?${new URLSearchParams({ linkCaseId: q.caseId, ...(q.customerId ? { customerRef: q.customerId } : {}), ...(q.orderId ? { subjectRef: q.orderId } : {}) }).toString()}`}
+                              to={`/cs-intakes/new?${new URLSearchParams({ linkCaseId: q.caseId, fromInquiry: q.inquiryId, ...(q.customerId ? { customerRef: q.customerId } : {}), ...(q.orderId ? { subjectRef: q.orderId } : {}) }).toString()}`}
                             >
                               {m.inquiries.recordContact}
                             </Link>

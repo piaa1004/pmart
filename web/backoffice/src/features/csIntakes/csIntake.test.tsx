@@ -126,6 +126,36 @@ describe('전화·채팅 접수', () => {
     expect(row).toHaveTextContent('추가 문의 메일');
   });
 
+  it('고객 문의에서 넘어와 문의 건에 이으면: 상담원이 못 여는 사건 칸(404)은 빼고 "문의로" 링크(사용자 2026-12-02 "번호 확인 불가")', async () => {
+    server.use(
+      http.get(`${API_BASE}/cases/:caseId`, () =>
+        HttpResponse.json({ type: 'about:blank', title: 'x', status: 404, code: 'NOT_FOUND' }, { status: 404, headers: { 'content-type': 'application/problem+json' } }),
+      ),
+    );
+    renderAt('/cs-intakes/new?linkCaseId=CASE-MOCK-1&fromInquiry=INQ-MOCK-7&customerRef=CUS-1001', as.cs);
+    await fill({ channel: '전화', method: '기타', note: '가입 이메일 확인', relation: '본인', summary: '추가 문의 전화' });
+    await userEvent.click(screen.getByRole('button', { name: '접수 남기기' }));
+    const saved = await screen.findByTestId('cs-intake-saved');
+    expect(saved).toHaveTextContent('기존 건에 연결했어요');
+    expect(within(saved).getByTestId('cs-intake-back-inquiry')).toHaveAttribute('href', '/inquiries/INQ-MOCK-7');
+    await waitFor(() => expect(within(saved).queryByTestId('cs-intake-case-link')).not.toBeInTheDocument());
+    expect(saved).not.toHaveTextContent('번호 확인 불가');
+  });
+
+  it('사건 번호를 못 읽은 이유가 장애(503)면 칸은 두고 "번호 확인 불가"(못 봄과 구분)', async () => {
+    server.use(
+      http.get(`${API_BASE}/cases/:caseId`, () =>
+        HttpResponse.json({ type: 'about:blank', title: 'x', status: 503, code: 'DEPENDENCY_UNAVAILABLE' }, { status: 503, headers: { 'content-type': 'application/problem+json' } }),
+      ),
+    );
+    renderAt('/cs-intakes/new?linkCaseId=CASE-MOCK-1&customerRef=CUS-1001', as.cs);
+    await fill({ channel: '전화', method: '기타', note: '가입 이메일 확인', relation: '본인', summary: '추가 문의 전화' });
+    await userEvent.click(screen.getByRole('button', { name: '접수 남기기' }));
+    const saved = await screen.findByTestId('cs-intake-saved');
+    await waitFor(() => expect(within(saved).getByTestId('cs-intake-case-link')).toHaveTextContent('번호 확인 불가'), { timeout: 5000 });
+    expect(within(saved).queryByTestId('cs-intake-back-inquiry')).not.toBeInTheDocument();
+  });
+
   it('라이더 운영에게는 연락 기록을 묻지 않는다(서버 403 역할)', async () => {
     const view = renderAt('/cases/CASE-MOCK-1', as.riderOps);
     await screen.findByRole('tab', { name: '메모' }); // 기록 탭(2026-11-18)이 그려질 때까지

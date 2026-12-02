@@ -11,7 +11,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import { request } from '@pmart/web-core';
+import { ProblemFailure, request } from '@pmart/web-core';
 import { QueryState, uiStateFromError, useCommand } from '@pmart/web-ui';
 import { commandParams } from '../../api/command';
 import type { components, paths } from '../../api/generated/case';
@@ -20,7 +20,7 @@ import { useSession } from '../../app/SessionContext';
 import { CommandFeedback } from '../../shared/Feedback';
 import { LeaveGuard } from '../../shared/LeaveGuard';
 import { CaseNumber } from '../../shared/CaseNumber';
-import { isCustomerNumber, useResolvedRef } from '../../shared/numberLookups';
+import { isCustomerNumber, useCaseNumber, useResolvedRef } from '../../shared/numberLookups';
 import { RefStatus } from '../../shared/RefField';
 import { messages } from '../../shared/messages';
 import { when } from '../../shared/ops';
@@ -119,6 +119,20 @@ function useOrderStatus(orderId: string | null) {
   return orderId ? (q.data ?? null) : null;
 }
 
+/**
+ * 접수 건 링크 — 이 계정이 사건 상세를 볼 수 있을 때만. 상담원은 고객 문의 건(CS_INQUIRY)의 사건 상세를 못 봐서(계약: 단건 404·403)
+ * "번호 확인 불가" + 열리지 않는 링크가 떴다(사용자 2026-12-02). 못 보는 건은 칸을 빼고, 그 밖 실패는 그대로 "번호 확인 불가".
+ */
+function CaseLinkIfVisible({ caseId }: { readonly caseId: string }) {
+  const q = useCaseNumber(caseId);
+  if (q.isError && q.error instanceof ProblemFailure && (q.error.problem.status === 404 || q.error.problem.status === 403)) return null;
+  return (
+    <Link className="link" to={`/cases/${encodeURIComponent(caseId)}`} data-testid="cs-intake-case-link">
+      {m.openCaseLabel} <CaseNumber caseId={caseId} />
+    </Link>
+  );
+}
+
 export function NewCsIntakePage() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -138,7 +152,10 @@ export function NewCsIntakePage() {
     consentDetail: '',
     linkCaseId: search.get('linkCaseId') ?? '',
   });
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  // 고객 문의 상세에서 넘어왔으면 그 문의(남긴 뒤 "문의로 돌아가기" — 상담원은 문의 건의 사건 상세를 못 연다, 2026-12-02)
+  const fromInquiry = search.get('fromInquiry');
+  const fromInquiryCase = search.get('linkCaseId');
+  const set =<K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   // 떠날 때 경고(2026-11-18): 연 값과 다르면 "작성 중" — 저장을 누르면 그 값이 새 기준(저장 뒤 폼은 잠긴다)
   const [baseline, setBaseline] = useState(() => JSON.stringify(d));
   // 연결 접수 건 — 접수 건 번호(C-1119-0042)로도, 찾은 ID 로 보낸다(2026-11-19)
@@ -371,9 +388,11 @@ export function NewCsIntakePage() {
                   <div role="status" className="space-y-1 rounded-box bg-success/10 px-3 py-2 text-success" data-testid="cs-intake-saved">
                     <p className="font-medium">{r.linked ? m.savedLinked : m.savedNew}</p>
                     <p className="flex flex-wrap gap-3">
-                      {r.caseId && (
-                        <Link className="link" to={`/cases/${encodeURIComponent(r.caseId)}`}>
-                          {m.openCaseLabel} <CaseNumber caseId={r.caseId} />
+                      {r.caseId && <CaseLinkIfVisible caseId={r.caseId} />}
+                      {/* 문의에서 넘어와 그 문의 건에 이었으면 그 문의로 돌아간다 */}
+                      {r.linked && fromInquiry && r.caseId === fromInquiryCase && (
+                        <Link className="link" to={`/inquiries/${encodeURIComponent(fromInquiry)}`} data-testid="cs-intake-back-inquiry">
+                          {m.openInquiry(fromInquiry)}
                         </Link>
                       )}
                       {r.inquiryId && (
