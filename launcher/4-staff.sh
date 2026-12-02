@@ -5,4 +5,4 @@
 # employee-auth 가 든 묶음(backoffice·mfc·cdc·ai)이 떠 있어야 한다.
 . "$(dirname "$0")/_common.sh"
 cd "$RT" || exit 1
-if [ "${1:-}" = login ]; then python -X utf8 keycloak-login-test.py staff1@pmart.com pmart-local "${2:-backoffice}"; else ./keycloak-staff.sh "$@"; fi
+if [ "${1:-}" = login ]; then python3 keycloak-login-test.py staff1@pmart.com pmart-local "${2:-backoffice}"; else ./keycloak-staff.sh "$@"; fi

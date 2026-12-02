@@ -1,34 +1,51 @@
-# 로컬 PC 실행 인프라(pmart-native-check runtime/infra.yml 을 가져와 고침). 프로젝트 pmart-home.
-# 모든 앱·인프라가 netns 의 네트워크를 함께 쓴다 → local 프로필의 localhost:<포트> 가 그대로 동작(설정 무수정).
+# GCP VM(e2 맞춤형 6 vCPU · 42GB, Ubuntu) 실행 인프라. 프로젝트 pmart-home. 2026-12-02 VM 전용으로 다시 씀(그 전: 32GB Windows PC — docs/archive).
+# 모든 앱·인프라가 netns 의 네트워크를 함께 쓴다 → local 프로필의 localhost:<포트> 가 그대로 동작(설정 무수정, Native AOT 가 굳힌 주소).
 # 서비스 이름으로 적힌 주소(예 http://mfc-inventory-service:8301)는 gen-apps.sh 가 netns 의 extra_hosts 로 127.0.0.1 에 묶는다.
-# 이미지 태그는 앱마다 images.env — config-server 는 up.sh 가 CONFIG_SERVER_TAG 로 넘긴다.
-# 2026-11-29: 인프라는 기본으로 항상 켠다 — profile 은 앱 묶음을 고른다. profiles 가 붙은 인프라(es·keycloak·zipkin·pgvector)는
-# up.sh 가 기본으로 켜고 PMART_OFF 로 끈다. 그래서 compose 를 직접 부르지 말고 up.sh 를 쓴다.
+# 이미지 태그는 앱마다 images.env — config-server 는 up.sh·gen-compose.sh 가 CONFIG_SERVER_TAG 로 넘긴다.
+# 인프라는 늘 켠다(42GB — 끄는 옵션 없음). profile 은 앱 묶음(profiles.txt)과, 덧붙여 켜는 web·sim-* 만 고른다.
+# 브라우저 입구는 HTTPS 뿐(VM 고정 공개 IP = runtime/.env 의 PMART_PUBLIC_HOST, 인증서 = runtime/tls/tls.sh 가 만든 VM 전용 사설 CA).
+# 공개 포트는 GCP 방화벽이 사용자 IP 만 받는다(ops/run-vm.sh). 나머지 포트는 127.0.0.1 에만 — PC 에서 SSH 터널로(ops/run-vm.sh tunnel).
 name: pmart-home
+x-tls: &tls "${PMART_TLS_DIR:-../../.pmart-tls}/server:/etc/pmart-tls:ro"   # cert.pem·key.pem·ca.crt (runtime/tls/tls.sh issue)
 services:
   netns:
     image: busybox:1.37
     command: ["sleep", "infinity"]
-    # 호스트에 여는 포트는 여기만(1xxxx — 개발자 로컬 스택·PC 1 pmart-lan 과 겹치지 않게)
-    # 127.0.0.1 에만 연다(2026-11-28 사용자 "아예 로컬 집환경 구현하자") — 같은 네트워크의 다른 PC 에서는 열리지 않는다
-    # (Keycloak 관리자·시험용 경로 보호). 다른 PC 에서 봐야 하면 이 줄의 127.0.0.1: 을 지운다
-    ports: ["127.0.0.1:18080:8080", "127.0.0.1:19411:9411", "127.0.0.1:18180:8180", "127.0.0.1:18190:80",
-            "127.0.0.1:18511:8511", "127.0.0.1:18501:8501", "127.0.0.1:18601:8601", "127.0.0.1:18603:8603",
-            "127.0.0.1:15180:5180", "127.0.0.1:15181:5181", "127.0.0.1:15182:5182",
-            "127.0.0.1:5173:5173", "127.0.0.1:5174:5174", "127.0.0.1:5175:5175", "127.0.0.1:5176:5176", "127.0.0.1:5177:5177"]
-    # 18080 게이트웨이, 19411 zipkin, 18180 Keycloak(끄지 않았을 때), 18190 웹메일(mail 묶음)
-    # 백오피스 웹 컨테이너(web profile, 2026-12-01): 5173 backoffice · 5174 hr · 5175 mfc · 5176 rider · 5177 cdc — 직원 로그인 복귀 주소가 이 포트로 고정(백엔드 local 설정).
-    #   pmart-clients `npm run dev:local`(같은 포트)과 동시에는 못 쓴다 — 하나만 켠다
-    # 시뮬레이터 컨테이너(sim-* profile, 2026-12-01): 15180 MFC · 15181 라이더 · 15182 CDC — npm run dev 방식(5180~5182)과 같이 써도 겹치지 않게 1xxxx
-    # 시뮬레이터 npm run dev 용(launcher/7-sim.sh, 2026-12-01): 18511 employee-auth(시험 직원 토큰 교환) · 18501 auth(MFC 시뮬 주문 넣기) · 18601 cdc-inventory · 18603 cdc-outbound(CDC 시뮬 내부 경로)
+    ports:
+      # --- 공개(HTTPS, 방화벽이 사용자 IP 만) ---
+      # 백오피스 5개(web, nginx 정적): 443 backoffice · 8444 hr · 8445 mfc · 8446 rider · 8447 cdc — LAN 과 같은 포트 배치
+      # 8443 api-gateway HTTPS(직원 로그인 Keycloak 화면도 /iam 으로 여기를 거친다) · 8090 Swagger UI(web) · 3000 Grafana · 5601 Kibana
+      - "443:443"
+      - "8443:8443"
+      - "8444:8444"
+      - "8445:8445"
+      - "8446:8446"
+      - "8447:8447"
+      - "8090:8090"
+      - "3000:3000"
+      - "5601:5601"
+      # --- 127.0.0.1 만(PC 에서 ssh -L — ops/run-vm.sh tunnel) ---
+      # 18080 게이트웨이 HTTP(폰 앱: adb reverse → PC → 터널. 폰 debug 빌드는 VM CA 를 믿지 않는다) · 18180 Keycloak 관리 화면
+      # 19411 zipkin · 18190 웹메일(mail 묶음) · 19090 Prometheus · 19095 Alertmanager · 15180~15182 시뮬레이터(MFC·라이더·CDC)
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:18180:8180"
+      - "127.0.0.1:19411:9411"
+      - "127.0.0.1:18190:80"
+      - "127.0.0.1:19090:9090"
+      - "127.0.0.1:19095:9095"
+      - "127.0.0.1:15180:5180"
+      - "127.0.0.1:15181:5181"
+      - "127.0.0.1:15182:5182"
   postgres:
     image: postgres:17-alpine
     network_mode: service:netns
-    command: ["postgres", "-p", "15432", "-c", "wal_level=logical", "-c", "max_wal_senders=60", "-c", "max_replication_slots=60", "-c", "max_connections=800"]
+    # 앱 50개가 한 서버를 쓴다 — 공유 버퍼를 키우고 병렬 쿼리가 쓰는 /dev/shm(기본 64MB)을 늘린다
+    command: ["postgres", "-p", "15432", "-c", "wal_level=logical", "-c", "max_wal_senders=60", "-c", "max_replication_slots=60", "-c", "max_connections=800",
+              "-c", "shared_buffers=${PG_SHARED_BUFFERS:-1GB}"]
+    shm_size: 1g
     environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: pmart, PGPORT: "15432" }
     volumes: [pgdata:/var/lib/postgresql/data, ./init/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro, ./init/init-db-home.sql:/docker-entrypoint-initdb.d/20-init-db-home.sql:ro]
-    # TCP 로 본다(2026-11-30) — 소켓으로 보면 첫 초기화의 임시 서버(TCP 안 엶)도 healthy 가 되어, 앱이 그 서버가 내려가는 사이에 붙어
-    # "the database system is shutting down" 으로 1~4번 재시작했다(볼륨을 지운 첫 기동)
+    # TCP 로 본다(2026-11-30) — 소켓으로 보면 첫 초기화의 임시 서버(TCP 안 엶)도 healthy 가 되어 앱이 재시작했다
     healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 15432 -U pmart"], interval: 5s, timeout: 3s, retries: 30 }
   kafka:
     image: apache/kafka:4.1.1
@@ -47,7 +64,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
-      KAFKA_HEAP_OPTS: ${KAFKA_HEAP:--Xmx768m -Xms256m}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP:--Xmx2g -Xms1g}
       CLUSTER_ID: pmart-home-cluster-00000000001
     volumes: [kafkadata:/var/lib/kafka/data]
     healthcheck: { test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"], interval: 10s, timeout: 10s, retries: 30 }
@@ -66,7 +83,7 @@ services:
       STATUS_STORAGE_REPLICATION_FACTOR: 1
       KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
       VALUE_CONVERTER: org.apache.kafka.connect.storage.StringConverter
-      HEAP_OPTS: ${CONNECT_HEAP:--Xmx768m -Xms256m}
+      HEAP_OPTS: ${CONNECT_HEAP:--Xmx1536m -Xms512m}
     healthcheck: { test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors >/dev/null"], interval: 10s, timeout: 5s, retries: 30 }
   connector-registrar:   # 백엔드 deploy/local 의 스크립트(고정 커밋) — publication 이 생긴 서비스 DB 마다 Outbox 커넥터 등록
     image: postgres:17-alpine
@@ -76,25 +93,25 @@ services:
     environment: { CONNECT_URL: "http://localhost:8083", DB_HOST: localhost, DB_PORT: "15432", DB_USER: pmart, DB_PASSWORD: pmart-local, INTERVAL: "10" }
     volumes: [./connector-registrar.sh:/registrar/connector-registrar.sh:ro, ./connectors:/connectors:ro]
     restart: unless-stopped
-  vault:   # 비밀(2026-11-29 사용자: 항상 켬, config-server 만 읽는다). init·unseal·비밀 채우기는 아래 vault-setup(한 번 도는 컨테이너, 2026-12-01). 호스트 포트 없음
-    image: hashicorp/vault:1.21.4   # Native 대상 아님(Go) — 공식 이미지. 설정·entrypoint 는 백엔드 deploy/vault(sync-runtime.sh 가 vault/ 로)
+  vault:   # 비밀(config-server 만 읽는다). init·unseal·비밀 채우기는 아래 vault-setup(한 번 도는 컨테이너). 호스트 포트 없음
+    image: hashicorp/vault:1.21.4
     network_mode: service:netns
     entrypoint: ["/bin/sh", "/vault/entrypoint-unseal.sh"]   # 다시 켤 때 키 파일로 스스로 푼다
     command: ["server"]
-    # cluster 포트 8201 → 8291: netns 를 같이 쓰는 order-service(8201)와 겹침(2026-12-01, vault-home/listener-netns.hcl)
+    # cluster 포트 8201 → 8291: netns 를 같이 쓰는 order-service(8201)와 겹침(vault-home/listener-netns.hcl)
     environment: { VAULT_ADDR: "http://127.0.0.1:8200", VAULT_API_ADDR: "http://127.0.0.1:8200", VAULT_CLUSTER_ADDR: "http://127.0.0.1:8291", SKIP_SETCAP: "true" }
     volumes:
       - ./vault/config/vault.hcl:/vault/config/vault.hcl:ro
       - ./vault-home/listener-netns.hcl:/vault/config/listener.hcl:ro
       - ./vault/entrypoint-unseal.sh:/vault/entrypoint-unseal.sh:ro
       - ./vault/policies:/vault/policies:ro
-      - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vault/unseal:ro   # unseal-keys — Git·데이터 볼륨 밖
+      - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vault/unseal:ro   # unseal-keys — Git·데이터 볼륨 밖(VM: ~/pmart/.pmart-vault)
       - vaultdata:/vault/file
       - vaultlogs:/vault/logs
     mem_limit: 512m
     restart: unless-stopped
     healthcheck: { test: ["CMD-SHELL", "vault status >/dev/null 2>&1"], interval: 3s, timeout: 3s, retries: 100 }   # 풀려야 healthy
-  # Vault 준비(2026-12-01 사용자 "compose 파일로 기동, sh 말고") — up 때마다 한 번 돌고 끝난다. config-server 가 이것이 끝나기를 기다린다
+  # Vault 준비 — up 때마다 한 번 돌고 끝난다. config-server 가 이것이 끝나기를 기다린다
   # vault-keys: 로컬 라이더 서명키를 처음 한 번 만든다(openssl 이 있는 이미지 — ai-postgres 와 같은 pgvector 이미지를 빌려 쓴다)
   vault-keys:
     image: pgvector/pgvector:pg17
@@ -126,14 +143,15 @@ services:
       - ./vault-home/vault-setup.sh:/setup/vault-setup.sh:ro
       - ./vault/policies:/vault/policies:ro
       - ${PMART_VAULT_DIR:-../../.pmart-vault}:/vdir
-      - ${SECRETS_DIR:-C:/pmart-keys}:/keys:ro   # 외부 키 파일 폴더(launcher/1-keys-fetch.sh 가 채운다). 없으면 빈 폴더 — 그 기능만 꺼진다
+      - ${SECRETS_DIR:-../../pmart-keys}:/keys:ro   # 외부 키 파일 폴더(VM: ~/pmart/pmart-keys, launcher/1-keys-fetch.sh). 없으면 빈 폴더 — 그 기능만 꺼진다
     depends_on: { vault: { condition: service_started }, vault-keys: { condition: service_completed_successfully } }
     restart: "no"
   config-server:
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:${CONFIG_SERVER_TAG:?images.env}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-config-server:${CONFIG_SERVER_TAG:?images.env}
     network_mode: service:netns
-    command: ["--spring.profiles.active=local,vault", "-Xmx192m"]   # local(=native 파일 저장소) + vault 합쳐 내려준다. 같은 속성은 Vault 가 이긴다
-    # config-home: pmart-config 에 -local 파일이 없는 서비스의 로컬 환경 추가분(2026-11-28). 같은 파일이 정본에 생기면 정본을 쓴다(먼저 읽는 쪽이 이긴다)
+    command: ["--spring.profiles.active=local,vault", "-Xmx256m"]   # local(=native 파일 저장소) + vault 합쳐 내려준다. 같은 속성은 Vault 가 이긴다
+    # config-home: pmart-config 에 -local 파일이 없는 서비스의 로컬 추가분 + VM 주소(home 프로필). 같은 파일이 정본에 생기면 정본을 쓴다(먼저 읽는 쪽이 이긴다)
+    # config-home 의 ${PMART_PUBLIC_HOST} 는 config-server 가 그대로 내려주고 앱이 자기 환경변수(gen-apps.sh)로 푼다
     environment:
       PMART_CONFIG_LOCAL_DIR: /config-repo
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: "file:/config-repo/,file:/config-home/"
@@ -153,9 +171,8 @@ services:
   zipkin:
     image: openzipkin/zipkin:3
     network_mode: service:netns
-    environment: { JAVA_OPTS: -Xmx256m }
-    profiles: [zipkin, observability, all]
-  s3:   # SeaweedFS mini 는 8888·8080 등을 써서 netns 밖에 두고 8333 만 socat 으로 잇는다(check 에서 겪음)
+    environment: { JAVA_OPTS: "${ZIPKIN_HEAP:--Xmx512m}" }
+  s3:   # SeaweedFS mini 는 8888·8080 등을 써서 netns 밖에 두고 8333 만 socat 으로 잇는다
     image: chrislusf/seaweedfs:4.48
     environment: { S3_ACCESS_KEY: pmart-local-s3, S3_SECRET_KEY: pmart-local-s3-secret }
     entrypoint:
@@ -173,40 +190,39 @@ services:
     image: alpine/socat:1.8.0.3
     network_mode: service:netns
     command: ["TCP-LISTEN:8333,fork,reuseaddr", "TCP:s3:8333"]
+  # ---- Elasticsearch 하나 — 상품 검색 색인 + 앱 로그(pmart-logs-*) + 추적 없음. LAN 은 둘로 나눴지만(ADR-0038 es-search·es-logs) VM 한 대는 하나로 ----
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.18.0
     network_mode: service:netns
     command: ["sh", "-c", "bin/elasticsearch-plugin list | grep -q analysis-nori || bin/elasticsearch-plugin install --batch analysis-nori; exec /usr/local/bin/docker-entrypoint.sh eswrapper"]
-    environment: { discovery.type: single-node, xpack.security.enabled: "false", action.auto_create_index: "+pmart-logs-*,+.*,-*", ES_JAVA_OPTS: "${ES_HEAP:--Xms512m -Xmx512m}" }
+    environment: { discovery.type: single-node, xpack.security.enabled: "false", action.auto_create_index: "+pmart-logs-*,+.*,-*", ES_JAVA_OPTS: "${ES_HEAP:--Xms2g -Xmx2g}" }
     volumes: [esdata:/usr/share/elasticsearch/data]
     healthcheck: { test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:9200/"], interval: 5s, timeout: 3s, retries: 120 }
-    profiles: [es, search, all]
-  es-init:
+  es-init:   # 상품 검색 색인·별칭 + 로그 ILM·색인 틀(PMART_ES_INIT=all). Kibana 데이터 뷰는 kibana-init 이 따로
     image: curlimages/curl:8.14.1
     network_mode: service:netns
     restart: "no"
     entrypoint: ["sh", "/init/es-init.sh"]
-    environment: { PMART_ES_INIT: search, PMART_ES_URL: "http://localhost:9200" }
+    environment: { PMART_ES_INIT: all, PMART_ES_URL: "http://localhost:9200", PMART_KIBANA_URL: "" }
     volumes: [./es-init.sh:/init/es-init.sh:ro, ./es-indices:/init/indices:ro]
     depends_on: { elasticsearch: { condition: service_healthy } }
-    profiles: [es, search, all]
   logstash:   # 상품 검색 색인 파이프라인(search-service 소유 search-index.conf, 고정 커밋). Kafka → ES, 콘텐츠 카드는 product-content(8102)
     image: docker.elastic.co/logstash/logstash:8.18.0
     network_mode: service:netns
-    command: ["logstash", "-f", "/usr/share/logstash/pipeline/search-index.conf", "--pipeline.workers", "1", "--pipeline.batch.size", "1"]
+    command: ["logstash", "-f", "/usr/share/logstash/pipeline/search-index.conf", "--pipeline.workers", "1", "--pipeline.batch.size", "1", "--api.http.port", "9600"]
     environment:
       PMART_KAFKA_BOOTSTRAP: localhost:19092
       PMART_ES_URL: http://localhost:9200
       PMART_CONTENT_BASE_URL: http://localhost:8102
       XPACK_MONITORING_ENABLED: "false"
-      LS_JAVA_OPTS: ${LOGSTASH_HEAP:--Xms256m -Xmx256m}
+      LS_JAVA_OPTS: ${LOGSTASH_HEAP:--Xms512m -Xmx512m}
     volumes: [./logstash/search-index.conf:/usr/share/logstash/pipeline/search-index.conf:ro]
     depends_on: { kafka: { condition: service_healthy }, es-init: { condition: service_completed_successfully } }
-    profiles: [indexer, search, all]   # product-content 가 뜨는 묶음에서만(up.sh) — 없으면 콘텐츠 사건이 DLT 로 빠져 색인에 상품명이 빈다
-  keycloak:   # 직원 로그인(ADR-0054) — 기본 켬(PMART_OFF=keycloak 으로 끔). 켜면 up.sh 가 employee-auth 에 Spring 프로필 keycloak 을 붙인다
-    # realm 은 sync-runtime.sh 가 LAN realm 을 로컬용으로 바꾼 것(keycloak/import, 시험 직원 staff1·staff2@pmart.com / pmart-local). DB 는 공용 postgres 의 keycloak
-    # 브라우저·토큰 iss = http://localhost:18180(KC_HOSTNAME), 서버끼리는 netns 안 localhost:8180(KC_HOSTNAME_BACKCHANNEL_DYNAMIC). 게이트웨이가 8080 이라 8180
-    # 관리 화면 http://localhost:18180/admin (admin / pmart-local). 메일 서버가 없어 비밀번호 설정 메일·hr 계정 발급은 안 된다
+    profiles: [indexer, search, all]   # product-content 가 뜨는 묶음에서만(gen-compose·up.sh) — 없으면 콘텐츠 사건이 DLT 로 빠져 색인에 상품명이 빈다
+  keycloak:   # 직원 로그인(ADR-0054·0056) — 늘 켬. LAN 과 같은 방식: 브라우저·토큰 iss = 게이트웨이 HTTPS /iam(게이트웨이가 로그인 경로만 중계, StripPrefix)
+    # realm 은 sync-runtime.sh 가 LAN realm 을 바꾼 것(keycloak/import, 시험 직원 staff1·staff2@pmart.com / pmart-local). 콜백 주소의
+    # ${PMART_PUBLIC_HOST} 는 Keycloak 이 import 때 이 컨테이너의 환경변수로 채운다 — realm 은 처음 한 번만 들어간다(IP 를 바꾸면 docs/vm-setup.md)
+    # 서버끼리(employee-auth 의 token·jwks·logout)는 netns 안 localhost:8180(KC_HOSTNAME_BACKCHANNEL_DYNAMIC). 관리 화면은 터널 http://localhost:18180/admin (admin / pmart-local)
     image: quay.io/keycloak/keycloak:26.8.1
     network_mode: service:netns
     command: ["start", "--import-realm"]
@@ -217,31 +233,141 @@ services:
       KC_DB_PASSWORD: pmart-local
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: pmart-local
-      KC_HOSTNAME: http://localhost:18180
+      KC_HOSTNAME: https://${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST(VM 고정 IP)}:8443/iam
+      KC_HOSTNAME_ADMIN: http://localhost:18180
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: "true"
       KC_HTTP_PORT: "8180"
       KC_HEALTH_ENABLED: "true"
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=70"
+      PMART_PUBLIC_HOST: ${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
       - ./keycloak/themes/pmart:/opt/keycloak/themes/pmart:ro
-    mem_limit: 1g
+    mem_limit: 2g        # 힙은 이 값의 70%
     depends_on: { postgres: { condition: service_healthy } }
     healthcheck: { test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3"], interval: 10s, timeout: 5s, retries: 30 }
     restart: on-failure
-    profiles: [keycloak, all]
   ai-postgres:   # RAG 전용 PostgreSQL + pgvector(15433) — ai_assistant_service·customer_assistant_service·embedding_service
     image: pgvector/pgvector:pg17
     network_mode: service:netns
     command: ["postgres", "-p", "15433"]
     environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: ai_assistant_service, PGPORT: "15433" }
     volumes: [aipgdata:/var/lib/postgresql/data, ./init/init-customer-db.sql:/docker-entrypoint-initdb.d/10-customer-db.sql:ro, ./init/init-ai-db-home.sql:/docker-entrypoint-initdb.d/20-ai-db-home.sql:ro]
-    profiles: [pgvector, ai, all]
-  # ---- 사내 메일(mail 묶음, 2026-11-30 사용자 "a로") — LAN deploy/lan/render.sh 의 mailserver·mail-accounts-init·roundcube 와 같게 ----
+  # ---- 감시(ADR-0030) — LAN deploy/lan(render.sh·monitoring/)을 한 대에 맞춰 옮김. 수집 대상은 Eureka 대신 netns 의 고정 목록(gen-apps.sh → monitoring/targets-apps.yml) ----
+  prometheus:   # 터널 http://localhost:19090 . 보존 7일 또는 2GB
+    image: prom/prometheus:v3.5.0
+    network_mode: service:netns
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=2GB", "--web.enable-lifecycle", "--web.listen-address=:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - ./monitoring/targets-apps.yml:/etc/prometheus/targets-apps.yml:ro
+      - promdata:/prometheus
+    mem_limit: 1g
+    restart: unless-stopped
+  alertmanager:   # 9093 은 Kafka 컨트롤러가 쓴다 → 9095, 클러스터 포트는 끈다(한 대). 받는 곳 없음(none) — 화면에서만 본다(터널 19095)
+    image: prom/alertmanager:v0.28.1
+    network_mode: service:netns
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--web.listen-address=:9095", "--cluster.listen-address="]
+    volumes: [./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro]
+    mem_limit: 128m
+    restart: unless-stopped
+  grafana:   # https://<IP>:3000 (admin / pmart-local — GRAFANA_ADMIN_PASSWORD 로 바꿈)
+    image: grafana/grafana:12.0.2
+    network_mode: service:netns
+    environment:
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_SERVER_PROTOCOL: https
+      GF_SERVER_CERT_FILE: /etc/pmart-tls/cert.pem
+      GF_SERVER_CERT_KEY: /etc/pmart-tls/key.pem
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-pmart-local}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DEFAULT_LOCALE: ko-KR
+    volumes:
+      - *tls
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    mem_limit: 512m
+    restart: unless-stopped
+  es-exporter:   # Elasticsearch 지표 → Prometheus(9114)
+    image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.10.0
+    network_mode: service:netns
+    command: ["--es.uri=http://localhost:9200", "--es.timeout=5s", "--web.listen-address=:9114"]
+    mem_limit: 64m
+    depends_on: [elasticsearch]
+    restart: unless-stopped
+  kafka-exporter:   # Kafka 지표 → Prometheus(9308). kafka.version 3.9.0(Kafka 4 는 2.1 미만 프로토콜을 지웠다 — LAN 과 같음)
+    image: danielqsj/kafka-exporter:v1.10.0
+    network_mode: service:netns
+    command: ["--kafka.server=localhost:19092", "--kafka.version=3.9.0", "--web.listen-address=:9308"]
+    mem_limit: 128m
+    depends_on: { kafka: { condition: service_healthy } }
+    restart: unless-stopped
+  # ---- 로그(ADR-0031) — 컨테이너 로그 파일(Linux VM 의 /var/lib/docker/containers) → filebeat → logstash-logs(5044) → elasticsearch pmart-logs-* → Kibana ----
+  kibana:   # https://<IP>:5601
+    image: docker.elastic.co/kibana/kibana:8.18.0
+    network_mode: service:netns
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://localhost:9200"]'
+      SERVER_PORT: "5601"
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CERTIFICATE: /etc/pmart-tls/cert.pem
+      SERVER_SSL_KEY: /etc/pmart-tls/key.pem
+      TELEMETRY_OPTIN: "false"
+    volumes: [*tls]
+    mem_limit: 1536m
+    depends_on: { elasticsearch: { condition: service_healthy } }
+    restart: unless-stopped
+  kibana-init:   # Kibana 데이터 뷰 pmart-logs-* (한 번 돌고 끝 — es-init.sh 의 kibana 부분만)
+    image: curlimages/curl:8.14.1
+    network_mode: service:netns
+    restart: "no"
+    entrypoint: ["sh", "/init/es-init.sh"]
+    environment: { PMART_ES_INIT: kibana, PMART_KIBANA_URL: "https://localhost:5601" }
+    volumes: [./es-init.sh:/init/es-init.sh:ro]
+    depends_on: [kibana]
+  logstash-logs:   # 로그 파이프라인 — filebeat 5044 → ES. API 포트 9601(검색 색인 logstash 가 9600)
+    image: docker.elastic.co/logstash/logstash:8.18.0
+    network_mode: service:netns
+    environment:
+      PMART_ES_URL: http://localhost:9200
+      LS_JAVA_OPTS: ${LOGSTASH_HEAP:--Xms512m -Xmx512m}
+    volumes:
+      - ./logging/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./logging/pipelines-logs.yml:/usr/share/logstash/config/pipelines.yml:ro
+      - ./logging/logs.conf:/usr/share/logstash/pipeline/logs.conf:ro
+      - lslogs:/usr/share/logstash/data
+    mem_limit: 1536m
+    depends_on: { es-init: { condition: service_completed_successfully } }
+    restart: unless-stopped
+  log-shipper:   # filebeat — 앱 JSON 로그만·초당 500건(logging/filebeat.yml)
+    image: docker.elastic.co/beats/filebeat:8.18.0
+    network_mode: service:netns
+    user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    environment: { PMART_PC: vm, PMART_LOGSTASH_HOST: localhost }
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./logging/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - fbdata:/usr/share/filebeat/data
+    mem_limit: 256m
+    restart: unless-stopped
+  log-janitor:   # 로그 색인 크기 상한(색인 1GB·전체 4GB, 5분마다)
+    image: curlimages/curl:8.14.1
+    network_mode: service:netns
+    entrypoint: ["sh", "-c", "cp /init/log-janitor.sh /tmp/j.sh && exec sh /tmp/j.sh"]
+    environment: { PMART_ES_URL: "http://localhost:9200" }
+    volumes: [./logging/log-janitor.sh:/init/log-janitor.sh:ro]
+    mem_limit: 32m
+    restart: unless-stopped
+  # ---- 사내 메일(mail 묶음) — LAN deploy/lan/render.sh 의 mailserver·mail-accounts-init·roundcube 와 같게 ----
   # 직원 계정 발급(hr-service → mail-provisioner 사서함 → Keycloak 사용자 → 비밀번호 설정 메일)이 끝까지 가게 한다. 도메인 pmart.com 은
-  # 이 메일 서버 안에서만 — 밖으로 보내지 않는다(LAN mail/postfix-main.cf 와 같은 transport). 호스트 포트는 웹메일 18190 만(127.0.0.1)
-  # 바뀐 점: TLS 없음(LAN 은 사설 CA — 로컬은 같은 netns 안 localhost), 기본 사서함 비밀번호 = 로컬 공개 시험값 pmart-local 의 해시
+  # 이 메일 서버 안에서만 — 밖으로 보내지 않는다. 웹메일은 터널 http://localhost:18190
   mail-accounts-init:
     image: ghcr.io/docker-mailserver/docker-mailserver:16.0.1
     network_mode: service:netns
@@ -282,10 +408,10 @@ services:
       LOG_LEVEL: info
     volumes: [mail-config:/tmp/docker-mailserver, mail-data:/var/mail, mail-state:/var/mail-state, mail-logs:/var/log/mail]
     stop_grace_period: 1m
-    mem_limit: 512m
+    mem_limit: 1g
     restart: unless-stopped
     profiles: [mail, all]
-  roundcube:   # 웹메일 http://localhost:18190 — 직원 사서함·비밀번호 설정 메일 보기
+  roundcube:
     image: roundcube/roundcubemail:1.7.6-apache
     network_mode: service:netns
     depends_on: [mailserver]
@@ -300,20 +426,20 @@ services:
     mem_limit: 256m
     restart: unless-stopped
     profiles: [mail, all]
-  # ---- 백오피스 웹 5개(2026-12-01 사용자 "웹도 컨테이너로", docs/web-containers.md) — 빌드한 정적 파일 + nginx 한 컨테이너, /api → 게이트웨이 ----
-  # profile web(묶음과 따로 — 예 COMPOSE_PROFILES=backoffice,web 또는 docker compose -f compose.web.yml up -d). 이미지 태그는 images.env 의 web(scripts/web-build.sh)
+  # ---- 백오피스 웹 5개 + Swagger UI — nginx 하나가 정적 파일만 준다(API 를 중계하지 않는다 — 2026-12-02 사용자). docs/web-containers.md ----
+  # 브라우저는 게이트웨이 https://<IP>:8443 을 직접 부르고 CORS 는 게이트웨이(config-home/api-gateway-home.yml)가 처리한다.
+  # 이미지에 굳은 API 주소의 자리 __PMART_PUBLIC_HOST__ 는 nginx 가 내줄 때 접속한 호스트로 바꾼다(sub_filter — 이미지가 VM IP 에 묶이지 않는다)
   web:
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-web:${WEB_TAG:-none}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-web:${WEB_TAG:-none}
     network_mode: service:netns
-    mem_limit: 128m
+    volumes: [*tls, "./api-docs:/usr/share/nginx/html/api-docs/specs:ro"]
+    mem_limit: 256m
     restart: unless-stopped
     profiles: [web]
-  # ---- 시뮬레이터 컨테이너(2026-12-01, docs/simulator-containers.md — A안: node 에서 vite 그대로, 시뮬레이터 코드 수정 없음) ----
-  # 필요한 것만 켠다: profile 이 시뮬레이터마다 따로(sim-mfc·sim-cdc·sim-rider) — 백엔드 묶음과 같이 고른다(예 COMPOSE_PROFILES=mfc,sim-mfc).
-  # netns 안이라 주소가 짧다(게이트웨이 localhost:8080 등). 비밀 폴더 = .pmart-vault/sim-secrets(launcher/7-sim.sh 가 만든다), MFC 라벨 = pmart-seed.
-  # 이미지 태그는 images.env 의 sim-<이름>(scripts/sim-build.sh) — up.sh 가 SIM_*_TAG 로 넘긴다
+  # ---- 시뮬레이터 컨테이너(docs/simulator-containers.md — node 에서 vite 그대로, 시뮬레이터 코드 수정 없음). 터널 15180~15182 ----
+  # 필요한 것만 켠다: profile 이 시뮬레이터마다 따로(sim-mfc·sim-cdc·sim-rider). netns 안이라 주소가 짧다(게이트웨이 localhost:8080 등)
   sim-mfc:
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-mfc:${SIM_MFC_TAG:-none}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-mfc:${SIM_MFC_TAG:-none}
     network_mode: service:netns
     environment: &simenv
       PMART_GATEWAY: http://localhost:8080
@@ -328,23 +454,23 @@ services:
       SIM_PORT: "5180"
       SIM_INNER_PORT: "5190"
     volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro", "${PMART_SEED_DIR:-../../pmart-seed}/mfc/busanjin/labels:/labels:ro"]
-    mem_limit: 768m
+    mem_limit: 1g
     restart: on-failure:5
     profiles: [sim-mfc]
   sim-rider:
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-rider:${SIM_RIDER_TAG:-none}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-rider:${SIM_RIDER_TAG:-none}
     network_mode: service:netns
     environment: { <<: *simenv, SIM_PORT: "5181", SIM_INNER_PORT: "5191" }
     volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro"]
-    mem_limit: 768m
+    mem_limit: 1g
     restart: on-failure:5
     profiles: [sim-rider]
   sim-cdc:
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-cdc:${SIM_CDC_TAG:-none}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-cdc:${SIM_CDC_TAG:-none}
     network_mode: service:netns
     environment: { <<: *simenv, SIM_PORT: "5182", SIM_INNER_PORT: "5192" }
     volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro"]
-    mem_limit: 768m
+    mem_limit: 1g
     restart: on-failure:5
     profiles: [sim-cdc]
-volumes: { pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {}, vaultdata: {}, vaultlogs: {}, mail-config: {}, mail-data: {}, mail-state: {}, mail-logs: {}, roundcube-data: {} }
+volumes: { pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {}, vaultdata: {}, vaultlogs: {}, mail-config: {}, mail-data: {}, mail-state: {}, mail-logs: {}, roundcube-data: {}, promdata: {}, grafanadata: {}, lslogs: {}, fbdata: {} }

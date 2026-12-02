@@ -21,7 +21,7 @@ seed_file() { # <데이터 폴더 안 경로> <백엔드 안 경로> <놓을 곳
 seed_file test-minimal/Seed.java deploy/lan/seed/Seed.java "$O/deploy/lan/seed/Seed.java"
 seed_file test-minimal/seed-data.json deploy/lan/seed/seed-data.json "$O/deploy/lan/seed/seed-data.json"
 [ -f "$SEED_DIR/test-minimal/Seed.java" ] && echo "데이터: $SEED_DIR" || echo "데이터: 백엔드 ${BACKEND_SHA:0:7}"
-python -X utf8 - "$(winpath "$O/deploy/lan/seed/Seed.java")" <<'EOF'
+python3 - "$O/deploy/lan/seed/Seed.java" <<'EOF'
 import io, sys
 p = sys.argv[1]; s = io.open(p, encoding="utf-8").read()
 sig = "  String staffToken(String username, List<String> roles, List<String> centers) throws Exception {\n"
@@ -43,7 +43,7 @@ s = s.replace(mark, '''  /** 로컬(pmart-native seed-local.sh): employee-auth l
 ''' + mark)
 io.open(p, "w", encoding="utf-8", newline="\n").write(s)
 EOF
-docker run --rm --network container:$NETNS -v "$(winpath "$O"):/s" -w /s \
+docker run --rm --network container:$NETNS -v "$O:/s" -w /s \
   -e PMART_SEED_DEV_TOKENS=1 -e PMART_SEED_KEYCLOAK_ADMIN_PASSWORD=unused -e PMART_SEED_DEV_PASSWORD=unused \
   --entrypoint sh eclipse-temurin:21-jdk -c "java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 deploy/lan/seed/Seed.java --gateway http://localhost:8080 --employee-auth http://localhost:8511"
 
@@ -52,6 +52,6 @@ docker run --rm --network container:$NETNS -v "$(winpath "$O"):/s" -w /s \
 if [ "${1:-}" = --initial-stock ]; then
   seed_file mfc/busanjin/seed-template-2026-11-24.json deploy/lan/seed/seed-template-2026-11-24.json "$O/seed-template.json"
   cp seed-stock.py "$O/seed-stock.py"
-  docker run --rm --network container:$NETNS -v "$(winpath "$O"):/s" -w /s -e PYTHONIOENCODING=utf-8 \
+  docker run --rm --network container:$NETNS -v "$O:/s" -w /s -e PYTHONIOENCODING=utf-8 \
     python:3.12-alpine python -I /s/seed-stock.py /s/seed-template.json /s/deploy/lan/seed/seed-data.json
 fi

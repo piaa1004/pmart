@@ -9,4 +9,4 @@ cd "$RT" && SECRETS_DIR="$KEYS" COMPOSE_PROFILES="$1" ./up.sh up -d || exit 1
 echo "앱이 뜨기를 기다린다(최대 2분)…"
 for i in $(seq 1 40); do ./check-apps.sh 2>/dev/null | grep -qv ' UP ' || break; sleep 3; done
 ./check-apps.sh
-echo "게이트웨이 http://localhost:18080 · Keycloak http://localhost:18180"
+addrs; echo "(웹 화면: ./7-web.sh up)"

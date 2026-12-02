@@ -4,10 +4,14 @@ runtime/.env
 # 생성물
 runtime/pmart-config/
 runtime/apps.yml
+runtime/monitoring/targets-apps.yml
 logs/
 out/
 # 비밀 — 저장소 밖에 두지만 실수로 들어와도 커밋되지 않게(2026-11-30 launcher/ 을 저장소에 넣으면서)
 .pmart-vault/
+.pmart-tls/
+*.key
+*.pem
 unseal-keys
 unseal-keys-url
 root-token

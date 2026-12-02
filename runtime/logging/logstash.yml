@@ -1,0 +1,9 @@
+# Logstash 설정 — logstash-logs(로그 파이프라인). 백엔드 deploy/lan/elastic/logstash/logstash.yml 사본, API 포트만 9601(검색 색인 logstash 가 9600, 같은 netns)
+api.http.host: 0.0.0.0
+xpack.monitoring.enabled: false
+queue.type: persisted
+queue.max_bytes: 256mb
+dead_letter_queue.enable: true
+dead_letter_queue.max_bytes: 64mb
+log.level: warn
+api.http.port: 9601

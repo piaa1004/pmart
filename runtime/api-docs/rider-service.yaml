@@ -1,0 +1,1614 @@
+openapi: 3.1.0
+info:
+  title: rider-service
+  version: 0.32.0
+  description: |
+    0.32.0(2026-11-27, 사용자 "니가 꺼" — 지난 시험에서 운행을 켠 채 둔 라이더가 관제에 "끊김"으로 남음): 직원이 라이더 운행을 끄는 `POST /riders/{riderId}/duty-ends`
+      (OPERATOR_ADMIN·RIDER_OPS, 사유 필수). 본인 운행 종료와 같게 OFF_DUTY·신규배차 끔 + `RiderStateChanged`(actor OPERATOR). 진행 중 배송이 있으면 409 ACTIVE_DELIVERY.
+    0.31.0(2026-11-25, 사용자 "프로필 사진도 해줘" — 고객 /me/profile-image 와 같게): 소셜 프로필 사진 사본. 새 `GET /riders/me/profile-image`(본인 토큰, 이미지 바이트),
+      `RiderProviderProfile.profileImageUrl`·`RiderProfile.profileImageUrl`(= `/api/v1/riders/me/profile-image?v=…`, 사본이 바뀌면 v 가 바뀐다, 없으면 null). 제공자 주소는 주지 않는다.
+      로그인 뒤 서버가 한 번 받아 비공개 저장소에 둔다(구글·카카오(기본 사진 제외)·네이버, 1MB·이미지 형식 확인). 가입 전에도. 탈퇴 때 지운다.
+    0.30.0(2026-11-25, 사용자 "라이더쪽에도 지금 고객앱 소셜로그인 기능 구조처럼" "이름 닉네임 먼저해줘" — 고객 0.19.0 providerNickname 과 같게): 소셜 이름·닉네임 사본
+      (rider-auth `RiderAuthenticated` → 로그인마다 최신). 새 `GET /riders/me/provider-profile`(가입 전에도 — 가입 화면 이름 미리 채우기, 없으면 빈 값),
+      `RiderProfile.providerNickname`. 라이더 실명 `name` 은 지금처럼 가입 때 라이더가 넣은 값(소셜 이름으로 바꾸지 않는다). 카카오는 실명을 주지 않아 `name` 없음.
+      탈퇴 때 지운다. 사진은 아직(다음 단계).
+    0.29.0(2026-11-25, 사용자 "라이더쪽에도 지금 고객앱 소셜로그인 기능 구조처럼" — 고객 BR-105 와 같게): 탈퇴 `POST /riders/me/withdrawals` 본문에 선택 `providerAccessToken`
+      (구글로 로그인한 라이더만 — 앱이 탈퇴 직전 받은 구글 OAuth 접근 토큰). 탈퇴가 완료되면 서버가 `https://oauth2.googleapis.com/revoke` 로 이 앱과의 구글 연결을 끊는다(비밀값 없음,
+      토큰은 저장·로그·응답 안 함, 실패해도 탈퇴는 그대로). 없으면 지금처럼 앱의 기기 끊기. 카카오·네이버는 지금처럼 rider-auth 가 끊는다.
+    라이더 프로필(전화번호 고유성·계좌·거주지·배달지역·수단), 운행 상태, 하나씩 배달하기, 배차 모드, 계정 제한(증빙 기반), 마지막 통신 시각, 탈퇴의 정본. (docs/architecture/service-map.md §7)
+    특정 배송의 배정 권리(dispatch), 수행·정산(execution), 인증 토큰(auth), 간선기사(fleet)는 소유하지 않는다.
+    후기만으로 자동 제재하지 않는다. 수단 변경은 배송 중 불가. 가입은 전화번호 중복만 확인한다(면허·주민번호는 받지 않음 — 사용자 결정 2026-11-10, RS-2).
+servers:
+  - url: https://__PMART_PUBLIC_HOST__:8443/api/v1
+security:
+  - bearerAuth: []
+tags:
+  - { name: signup, description: 가입 }
+  - { name: me, description: 라이더 본인 프로필·상태·설정 }
+  - { name: operator, description: 운영자 — 계정 제한(RS-1) }
+  - { name: internal, description: 서비스 간 조회 (dispatch) }
+  - { name: appeals, description: 라이더 소명·이의 신청 (2026-11-18) }
+  - { name: phone-verifications, description: 라이더 휴대폰 번호 확인 — OCTOMO (2026-11-19) }
+
+paths:
+  /riders/signups:
+    post:
+      tags: [signup]
+      summary: 라이더 가입 (전화번호 중복 확인, 즉시 운행 승인)
+      description: |
+        라이더 토큰(rider-auth-service, Google 로그인)으로 받는다. riderId = 토큰 주체(RD-…) — 본문에 riderId 를 받지 않는다(RS-2, ADR-0054 결정 G).
+        입력은 전화번호·배달 지역·배달 수단·약관(사용자 결정 2026-11-10: 면허·주민번호는 가입 때 받지 않는다). 전화번호는 본인인증 없이 중복만 확인한다(같은 번호 409 DUPLICATE_RIDER).
+        같은 주체가 이미 가입했으면 409 DUPLICATE_RIDER(같은 Idempotency-Key 재전송은 기존 결과). 가입 직후 OFF_DUTY·NORMAL — 즉시 운행 승인(원문 §1.2).
+        0.7.0(2026-11-17, 라이더 앱 요청 §12·§15·§16-1): 거주지 `residence.roadAddress` 는 주소 검색(serviceability 정확 일치 — 주문 배송지와 같은 변환)에서 찾아야 한다(없으면 422 INVALID_ADDRESS, 주소 검색 장애 503).
+        정산 계좌 `bankCode` = 금융결제원 은행 코드 3자리(`GET /riders/bank-codes` 목록 밖이면 400), 다른 라이더와 같은 은행·계좌면 409 DUPLICATE_ACCOUNT(사용자 "중복 불가").
+      operationId: createRiderSignup
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RiderSignupRequest' }
+      responses:
+        '201':
+          description: 가입됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409':
+          description: (0.17.0) 같은 번호의 다른 라이더 → IDENTITY_ALREADY_REGISTERED(details provider·joinedAt·emailMasked), 탈퇴 30일 안 → RIDER_REJOIN_BLOCKED(details until). 그 밖 DUPLICATE_RIDER (같은 주체) / DUPLICATE_ACCOUNT(같은 정산 계좌, 0.7.0) / DUPLICATE_LICENSE / RIDER_WITHDRAWN / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: INVALID_ADDRESS — 거주지 도로명주소를 주소 검색(serviceability 정확 일치)에서 찾을 수 없음(0.7.0) / LICENSE_REQUIRED / PHONE_NOT_VERIFIED(0.17.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /riders/license-checks:
+    post:
+      tags: [signup]
+      summary: 운전면허 번호 중복 확인 (가입 전, 2026-11-16 — 라이더 앱 요청 §7)
+      x-added-in: '2026-11-16'
+      description: |
+        가입 화면의 "중복확인". 라이더 토큰. 형식이 틀리면 400, 이미 가입한 라이더의 번호면 available=false. 번호는 저장·로그하지 않는다.
+        가입(`POST /riders/signups`)이 같은 검사를 다시 한다(409 DUPLICATE_LICENSE).
+      operationId: checkRiderLicense
+      x-pmart-user-types: [RIDER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [licenseNumber]
+              properties:
+                licenseNumber: { type: string, pattern: '^[0-9]{2}-?[0-9]{2}-?[0-9]{6}-?[0-9]{2}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: { type: boolean }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /riders/phone-checks:
+    post:
+      tags: [signup]
+      summary: 휴대폰 번호 중복 확인 (가입 전, 0.7.0 — 라이더 앱 요청 §14)
+      x-added-in: '2026-11-17'
+      description: |
+        가입 화면의 "인증하기"(본인인증 아님 — 사용자 결정 2026-11-10 "본인인증 없이 중복만"). 라이더 토큰. 형식이 틀리면 400, 이미 가입한 라이더의 번호면 available=false.
+        번호는 저장·로그하지 않는다. 가입이 같은 검사를 다시 한다(409 DUPLICATE_RIDER).
+      operationId: checkRiderPhone
+      x-pmart-user-types: [RIDER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, pattern: '^01[0-9]{8,9}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvailabilityResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /riders/account-checks:
+    post:
+      tags: [signup]
+      summary: 정산 계좌 중복 확인 (가입 전, 0.7.0 — 라이더 앱 요청 §15)
+      x-added-in: '2026-11-17'
+      description: |
+        다른 라이더가 같은 은행·계좌를 등록했는지만(실명·1원 확인 아님 — §9 나중에). 사용자 요청 2026-11-17 "중복 불가". 라이더 토큰, 본인 계좌는 available=true.
+        은행 코드가 목록 밖·형식이 틀리면 400. 번호는 저장·로그하지 않는다. 가입·프로필 변경이 같은 검사를 다시 한다(409 DUPLICATE_ACCOUNT).
+      operationId: checkRiderAccount
+      x-pmart-user-types: [RIDER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bankCode, accountNumber]
+              properties:
+                bankCode: { type: string, pattern: '^[0-9]{3}$' }
+                accountNumber: { type: string, pattern: '^[0-9]{10,14}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvailabilityResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /riders/bank-codes:
+    get:
+      tags: [signup]
+      summary: 정산 은행 목록 (금융결제원 은행 코드, 0.7.0 — 라이더 앱 요청 §16-1)
+      x-added-in: '2026-11-17'
+      description: 사용자 결정(2026-11-17) 은행 값 = 금융결제원 은행 코드 3자리. 앱은 이름을 보이고 코드를 보낸다. 라이더 토큰.
+      operationId: listBankCodes
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name]
+                      properties:
+                        code: { type: string }
+                        name: { type: string }
+
+  /riders/signups/{requestId}:
+    get:
+      tags: [signup]
+      summary: 가입 신청 결과 조회
+      operationId: getRiderSignup
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  state: { type: string, enum: [CREATED, PENDING_REVIEW, REJECTED] }
+                  riderId: { type: string }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /riders/me/phone-verifications:
+    post:
+      tags: [phone-verifications]
+      summary: (0.17.0) 휴대폰 번호 확인 시작 — 가입 전 전화번호 단계 (라이더 본인)
+      x-added-in: '2026-11-19'
+      description: |
+        2026-11-19 사용자 "전화번호로 신원인증하는 건 옥토모 쓸 거야"(라이더 앱 요청 R2). 고객 `/me/phone-verifications` 와 같은 방식(MO — 우리가 문자를 보내지 않음):
+        서버가 숫자 6자리(text)와 대표번호(sendTo)를 주면 라이더가 그 번호로 그 숫자를 문자로 보내고, "보냈어요"를 누를 때만 확인을 부른다(조회마다 월 한도).
+        번호는 010 11자리. 그 번호로 가입한 다른 라이더가 있으면 409 IDENTITY_ALREADY_REGISTERED(R3 — 계정 하나 = 제공자 하나, 사용자 "하나만"),
+        탈퇴 뒤 `pmart.rider.rejoin-block`(30일 — 사용자 결정) 안이면 409 RIDER_REJOIN_BLOCKED(R4). 하루 시작 횟수·10분 유효는 설정. 번호 원문은 저장하지 않는다(해시) — 확인 때 다시 보낸다.
+        설정이 없으면 422 CONFIG_REQUIRED.
+      operationId: startRiderPhoneVerification
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, pattern: '^010[0-9]{8}$' }
+      responses:
+        '200':
+          description: 시작됨(같은 Idempotency-Key 면 같은 결과)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verificationId, sendTo, text, expiresAt, phoneMasked, maxAttempts]
+                properties:
+                  verificationId: { type: string }
+                  sendTo: { type: string, description: 라이더가 문자를 보낼 대표번호(예 1666-3538) }
+                  text: { type: string, description: 보낼 문자 본문 — 숫자 6자리(그대로 보내야 맞음) }
+                  expiresAt: { type: string, format: date-time }
+                  phoneMasked: { type: string }
+                  maxAttempts: { type: integer }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409':
+          description: |
+            IDENTITY_ALREADY_REGISTERED — 그 번호로 가입한 다른 라이더 계정이 있음. details: field provider(GOOGLE·KAKAO·NAVER)·joinedAt(가입 시각)·emailMasked(예 a***@k***) —
+            앱은 "카카오로 가입한 계정이 있어요(가입일·가린 이메일) — 그 계정으로 로그인해 주세요". RIDER_REJOIN_BLOCKED — 탈퇴한 번호, details field until(다시 가입할 수 있는 때).
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+        '429':
+          description: TOO_MANY_VERIFICATIONS — 하루 시작 횟수 초과
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /riders/me/phone-verifications/{verificationId}:
+    get:
+      tags: [phone-verifications]
+      summary: (0.17.0) 번호 확인 상태
+      x-added-in: '2026-11-19'
+      operationId: getRiderPhoneVerification
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: verificationId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderPhoneVerification' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /riders/me/phone-verifications/{verificationId}/confirmations:
+    post:
+      tags: [phone-verifications]
+      summary: (0.17.0) "보냈어요" — OCTOMO 에 문자가 왔는지 확인
+      x-added-in: '2026-11-19'
+      description: 라이더가 버튼을 누를 때만(자동 반복 금지). 시작 때와 같은 번호를 다시 보낸다(서버는 원문을 두지 않음 — 다르면 FAILED PHONE_CHANGED). OCTOMO 장애는 503(시도로 세지 않음). 끝난 확인은 그대로 돌려준다.
+      operationId: confirmRiderPhoneVerification
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: verificationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, pattern: '^010[0-9]{8}$' }
+      responses:
+        '200':
+          description: 확인 결과(state VERIFIED·PENDING(아직 안 옴)·FAILED·EXPIRED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderPhoneVerification' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /riders/me:
+    get:
+      tags: [me]
+      summary: 내 프로필·운행 상태·설정·계정 제한 조회
+      operationId: getMyRider
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+    patch:
+      tags: [me]
+      summary: 프로필 변경 (계좌·거주지·배달지역·수단)
+      description: |
+        수단(vehicleType) 변경은 진행 중 배송이 있으면 409 INVALID_STATE. 오토바이·자동차·킥보드로 바꾸면서 등록된 면허가 없으면 licenseNumber 필수(422 LICENSE_REQUIRED — 2026-11-16 사용자 결정).
+        0.7.0(2026-11-17): 거주지 주소 확인(422 INVALID_ADDRESS)·은행 코드(400)·같은 계좌 409 DUPLICATE_ACCOUNT — 가입과 같다.
+        0.23.0(2026-11-23, 라이더 앱 배달 지역 바꾸기 — 사용자 "운행을 쉴 때만, 한 곳만, 바로 반영"): deliveryAreas 를 바꾸면 운행 중(ON_DUTY)이거나 진행 중 배송이 있으면 409 INVALID_STATE, 운영 중인 MFC 가 아니면(없는 센터·다른 종류·ACTIVE 아님 — center-master) 422 MFC_NOT_AVAILABLE, center-master·execution 을 못 부르면 503. 바꾸면 쉬는 동안 남은 운행 센터(state.mfcId)가 새 지역 밖일 때 새 지역 첫 센터로 맞춘다. 같은 센터 목록을 다시 보내면 확인 없이 그대로.
+        0.27.0(2026-11-25, 라이더 앱 요청 — 사용자 "배달 가능 지역 내부에 있을 때만 해당 지역으로 권역 변경하게 해줘"): 위 검사에 더해 **새로 넣는 센터마다** 라이더 마지막 위치(delivery-tracking 이 받은 위치, 받은 지 `pmart.rider.area-change.location-max-age` 기본 5분 안)가 그 센터의 발효 배달 권역(serviceability — 권역이 겹치면 겹친 권역 모두 안으로 본다) 안이어야 한다. 위치가 없거나 오래됐으면 409 `LOCATION_UNKNOWN`, 권역 밖이면 422 `OUTSIDE_DELIVERY_AREA`(details `{field: "currentMfcId", reason: <지금 위치가 속한 담당 MFC>}` — 어느 권역에도 없으면 details 없음). 검사 순서: MFC_NOT_AVAILABLE → 진행 중 배송 → 운행 중(INVALID_STATE) → 위치. tracking·serviceability 를 못 부르면 503. 원래 있던 센터는 다시 검사하지 않는다(같은 목록 재전송도 그대로).
+      operationId: updateMyRider
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RiderProfileUpdate' }
+      responses:
+        '200':
+          description: 변경 반영
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '409':
+          description: INVALID_STATE (배송 중 수단 변경) / VERSION_CONFLICT / DUPLICATE_ACCOUNT(0.7.0) / DUPLICATE_LICENSE / LOCATION_UNKNOWN — 최근 위치 없음·오래됨(0.27.0) / IDENTITY_ALREADY_REGISTERED·RIDER_REJOIN_BLOCKED — 번호 확인 붙이기(0.28.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: INVALID_ADDRESS — 거주지 도로명주소를 주소 검색(serviceability 정확 일치)에서 찾을 수 없음(0.7.0) / MFC_NOT_AVAILABLE(0.23.0) / LICENSE_REQUIRED / OUTSIDE_DELIVERY_AREA — 지금 위치가 새 센터 배달 권역 밖(0.27.0) / PHONE_NOT_VERIFIED — 번호 확인 붙이기(0.28.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /riders/me/provider-profile:
+    get:
+      tags: [me]
+      summary: 소셜 로그인 이름·닉네임 (0.30.0, 가입 전에도)
+      description: |
+        2026-11-25 — 마지막 소셜 로그인 때 제공자가 준 이름(실명 — 구글 이름·네이버 이름, 카카오는 없음)·닉네임(카카오 닉네임·네이버 별명, 없으면 이름). 가입 전에도
+        라이더 토큰으로 부른다(가입 화면 이름 칸 미리 채우기 — 라이더가 고쳐서 가입하면 그 값이 `name`). 사본이 아직 없으면 모든 칸이 빈 200.
+      operationId: getMyProviderProfile
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProviderProfile' }
+
+  /riders/me/profile-image:
+    get:
+      tags: [me]
+      summary: 본인 소셜 프로필 사진 (0.31.0 — 서버 사본)
+      description: |
+        제공자 사진 주소를 그대로 주지 않는다. 소셜 로그인 뒤 서버가 한 번 받아 비공개 저장소에 둔 사본. 본인 토큰이 있어야 읽는다(`Authorization` 헤더 — `<img src>` 만으로는 안 됨).
+        주소는 `profileImageUrl` 을 쓴다. 가입 전에도 된다. 사본이 없으면 404.
+      operationId: getMyRiderProfileImage
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: 이미지 바이트
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/gif:
+              schema: { type: string, format: binary }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /riders/me/location-area:
+    get:
+      tags: [me]
+      summary: 지금 위치가 속한 배달 권역 (배달 지역 바꾸기 안내용)
+      description: |
+        0.27.0(2026-11-25, 라이더 앱 요청 A-2): 배달 지역 바꾸기 화면이 고를 수 없는 센터를 미리 흐리게 하는 안내용. 정본 검사는 `PATCH /riders/me` 다(이 응답과 그 사이 위치가 바뀔 수 있다).
+        마지막 위치 = delivery-tracking 이 받은 위치. 받은 지 `pmart.rider.area-change.location-max-age`(기본 5분) 안이면 FRESH — 그 좌표가 들어가는 발효 권역의 센터(`mfcIds`, 겹치면 여럿)와 판정 규칙으로 고른 담당 센터(`mfcId`). STALE·UNKNOWN 이면 mfcId null·mfcIds 빈 목록(바꾸기는 409 LOCATION_UNKNOWN). 좌표는 돌려주지 않는다.
+        tracking·serviceability 를 못 부르면 503 — "권역 밖"으로 보이지 말 것.
+      x-added-in: '2026-11-25'
+      operationId: getMyLocationArea
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderLocationArea' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /riders/me/state:
+    put:
+      tags: [me]
+      summary: 운행 상태 변경 (운행 종료 / 운행 중·신규배차 허용 / 운행 중·신규배차 중지)
+      description: |
+        계정 제한 DISPATCH_RESTRICTED·SUSPENDED·TERMINATED이면 newDispatchEnabled=true로 전환 불가(403).
+        진행 중 배송이 있으면 OFF_DUTY 전환 불가(409). 변경은 RiderStateChanged로 전파되어 dispatch 적격 판정에 반영된다.
+      operationId: setMyOperatingState
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OperatingStateRequest' }
+      responses:
+        '200':
+          description: 반영된 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatingState' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+    get:
+      tags: [me]
+      summary: 내 운행 상태 조회
+      operationId: getMyOperatingState
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatingState' }
+
+  /riders/me/settings:
+    put:
+      tags: [me]
+      summary: 배차 설정 (하나씩 배달하기, 배차 모드 일반/AI추천)
+      operationId: setMyDispatchSettings
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DispatchSettings' }
+      responses:
+        '200':
+          description: 반영된 설정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DispatchSettings' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: 'AI_DISPATCH_NOT_AVAILABLE — 2026-11-13 부터 내지 않는다(AI 추천 배차 사용 가능, ADR-0058)'
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+    get:
+      tags: [me]
+      summary: 배차 설정 조회
+      operationId: getMyDispatchSettings
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DispatchSettings' }
+
+  /riders/me/withdrawals:
+    post:
+      tags: [me]
+      summary: 탈퇴 신청 (진행 중 배송·미정산 수행료 없을 때만)
+      description: |
+        0.6.0(2026-11-17 구현 — 라이더 앱 요청 §17, 원문 §8.3). 사용자 결정: **막는 것**(`WithdrawalBlocker`) = 진행 중 배송(ACTIVE_DELIVERY)·확정 전 수행료(UNCONFIRMED_EARNING — 완료 5시간 안,
+        확정된 금액은 탈퇴 뒤에도 지급일에 그대로)·산정 불가 조정 대기(EARNING_ADJUSTMENT_PENDING)·열린 도움요청(OPEN_HELP_REQUEST)·제한 검토 중(RESTRICTION_REVIEW). 이미 걸린 계정 제한(정지 등)은 막지 않는다.
+        막는 것이 있으면 **409 INVALID_STATE**(problem `details[].field = blockers`, `reason` = 코드) + 결과 조회에 REJECTED·blockers. 같은 Idempotency-Key 로 다시 내면 다시 검사한다.
+        없으면 **바로 완료**(202, status APPLIED, nextAction LOGOUT): 이름·전화·계좌·거주지·면허를 지우고(사용자 "즉시 가림·재가입 허용") 운행을 끈다 → 사건 `RiderWithdrawn` →
+        rider-auth 가 모든 세션을 끊고 Google 연결을 끊는다(이미 나간 access token 도 게이트웨이에서 401, 같은 Google 계정의 다음 로그인은 새 라이더 — 다시 가입).
+        배송·수행료·제한 이력은 riderId 로 남는다. 탈퇴 뒤 `GET /riders/me` 등은 404. execution 을 못 부르면 503(기록 없음 — 다시 누르면 된다).
+      operationId: createMyWithdrawal
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 300 }
+                providerAccessToken: { type: string, maxLength: 4096, x-added-in: '2026-11-25', description: '(0.29.0) 구글로 로그인한 라이더만 — 탈퇴 직전 받은 구글 OAuth 접근 토큰. 완료되면 서버가 구글 연결을 끊는다(revoke). 저장·로그·응답 안 함' }
+      responses:
+        '202': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '409':
+          description: INVALID_STATE (진행 중 배송 / 미정산 / 제한 조사 중)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /riders/me/withdrawals/{requestId}:
+    get:
+      tags: [me]
+      summary: 탈퇴 신청 결과 조회
+      operationId: getMyWithdrawal
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  state: { type: string, enum: [PENDING, COMPLETED, REJECTED], description: '0.6.0 — 지금은 PENDING 없이 바로 COMPLETED 또는 REJECTED' }
+                  blockers: { type: array, items: { $ref: '#/components/schemas/WithdrawalBlocker' } }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /riders:
+    get:
+      tags: [operator]
+      summary: 직원용 라이더 찾기 (0.4.0 — 라이더 ID·전화번호 완전 일치, BOD-3)
+      x-added-in: '2026-11-15'
+      description: |
+        백오피스 라이더 운영·고객센터가 riderId 를 찾는 입구. **이름 검색은 없다**(사용자 2026-11-15 "아이디로 찾는 게 낫지 않아? 이름은 동명이인이 있을 수도") — 라이더 ID 또는 전화번호 **완전 일치**(숫자만 비교, 하이픈 무시)로 찾고, 제한·운행 상태·운행 MFC·수단으로 거른다.
+        권한: OPERATOR_ADMIN·RIDER_OPS·CS_AGENT(그 밖·라이더·고객 403).
+        목록의 이름·전화번호는 가린다(이름 첫·끝 글자, 전화 앞 3·끝 4자리 — ADR-0062 와 같은 방식). 계좌·거주지는 내보내지 않는다. 검색 조건(전화번호)은 로그에 남기지 않는다(ADR-0062 결정 14와 같음).
+        restriction 은 지금 유효한 제한으로 거른다(기한 지난 제한은 NORMAL).
+        정렬 JOINED_DESC(최근 가입, 기본)·STATE_CHANGED_DESC(최근 운행 상태 변경). page 는 0부터.
+      operationId: searchRidersForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 }, description: 라이더 ID 완전 일치 }
+        - { name: phone, in: query, schema: { type: string, maxLength: 20 }, description: '전화번호 완전 일치(숫자 10~11자리, 하이픈 무시)' }
+        - { name: riderNumber, in: query, schema: { type: string, maxLength: 8 }, x-added-in: '2026-11-18', description: '(0.12.0) 화면용 라이더 번호 완전 일치. (0.21.0, ADR-0085) R4785·r4785·4785 를 같은 번호로 본다' }
+        - { name: riderIds, in: query, schema: { type: string, maxLength: 3400 }, x-added-in: '2026-11-18', description: '(0.12.0) 라이더 ID 여럿(쉼표, 50개까지) — 배송 목록 등에서 라이더 번호·가린 이름을 한 번에 붙일 때' }
+        - { name: restriction, in: query, schema: { $ref: '#/components/schemas/AccountRestriction' } }
+        - { name: operatingStatus, in: query, schema: { $ref: '#/components/schemas/OperatingStatus' } }
+        - { name: operatingMfcId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 }, x-added-in: '2026-11-23', description: '(0.22.0, RS-7 — 라이더 백오피스 센터 고르기) 배달 지역(deliveryAreas[].mfcId)에 이 센터가 있는 라이더만. operatingMfcId 와 함께면 AND. 권한은 그대로(보기 거르기)' }
+        - { name: vehicleType, in: query, schema: { $ref: '#/components/schemas/VehicleType' } }
+        - { name: withdrawn, in: query, schema: { type: boolean, default: false }, x-added-in: '2026-11-21', description: '(0.20.0) true 면 탈퇴한 라이더만(탈퇴 최근 순, sort 무시) — 라이더 백오피스 "탈퇴함" 필터. 기본은 탈퇴 안 한 라이더만' }
+        - { name: sort, in: query, schema: { type: string, enum: [JOINED_DESC, STATE_CHANGED_DESC], default: JOINED_DESC } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, maximum: 1000, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffRiderSearchResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /riders/display-names:
+    get:
+      tags: [operator]
+      summary: (0.18.0) 라이더 화면 표기 묶음 조회 — 라이더 번호·가린 이름만 (RS-MFC)
+      x-added-in: '2026-11-20'
+      description: |
+        ADR-0070 화면 표기 `김*수 · 482913` 를 여러 화면(MFC 백오피스 포장 인계·운영판, MFC 현장 앱 인계 화면, 직원 웹 목록)이 붙일 때 쓴다.
+        권한: OPERATOR_ADMIN·RIDER_OPS·CS_AGENT·**MFC_SUPERVISOR·MFC_WORKER**(2026-11-20 RS-MFC — 센터 직원은 이 조회만, 라이더 찾기·상세는 그대로 403). 라이더·고객 403.
+        응답은 라이더 ID·라이더 번호·가린 이름(첫·끝 글자)만 — 전화·계좌·거주지·상태·제한은 없다. 없는 ID 는 빠진다(순서는 보장하지 않음). 탈퇴한 라이더는 이름이 지워져 nameMasked null.
+      operationId: getRiderDisplayNames
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderIds, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 3400 }, description: '라이더 ID 여럿(쉼표, 50개까지)' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDisplayNames' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /riders/{riderId}:
+    get:
+      tags: [operator]
+      summary: 직원용 라이더 상세 (0.4.0 — 이름·전화 가림, 원문은 pii-reveals, BOD-3·6)
+      x-added-in: '2026-11-15'
+      description: |
+        권한: OPERATOR_ADMIN·RIDER_OPS·CS_AGENT(그 밖·라이더·고객 403). 없는 라이더 404 RIDER_NOT_FOUND.
+        이름·전화번호는 가린 값만 — 원문은 `POST /riders/{riderId}/pii-reveals`(사유 + audit-service 기록 뒤, ADR-0062 적용 범위). 계좌·거주지는 내보내지 않는다(정산 화면이 생길 때 따로).
+        `version` 은 지금 라이더 행 버전 — 계정 제한 `POST /riders/{riderId}/restrictions` 의 X-Expected-Version 에 쓴다(BOD-6). 상세 조회 자체는 기록하지 않는다.
+      operationId: getRiderForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - { name: includeWithdrawn, in: query, schema: { type: boolean, default: false }, x-added-in: '2026-11-21', description: '(0.20.0) true 면 탈퇴한 라이더도 돌려준다(withdrawnAt 있음 — 이름·전화는 탈퇴 때 지워져 nameMasked null·phoneMasked 빈 문자열). 라이더 백오피스 탈퇴 라이더 기록 보기. 계정 제한·원문 열람은 탈퇴 라이더에 계속 404' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffRiderDetail' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /riders/{riderId}/pii-reveals:
+    post:
+      tags: [operator]
+      summary: 직원용 라이더 이름·전화번호 원문 열람 — 사유 필수, 열람 기록 남김 (0.4.0, ADR-0062)
+      x-added-in: '2026-11-15'
+      description: |
+        ADR-0062(직원의 개인정보 원문 열람은 사유 + audit-service 동기 기록 뒤에만)를 라이더 상세에 적용한다. 권한은 상세와 같다(OPERATOR_ADMIN·RIDER_OPS·CS_AGENT).
+        처리: 권한 → 라이더 확인(없으면 404, 기록하지 않음) → audit-service `POST /internal/pii-access-logs` 에 **동기로** 기록(subjectType RIDER, subjectRef = riderId, caseRef RIDER:<riderId>, 항목·사유·역할)
+        → 기록이 된 뒤에만 고른 항목 원문을 돌려준다. **audit-service 에 닿지 않거나 결과를 모르면 503(DEPENDENCY_UNAVAILABLE·UNKNOWN_RESULT), 원문 없음**.
+        멱등: 같은 직원·같은 라이더·같은 Idempotency-Key 면 같은 열람 기록으로 이어진다(같은 키에 다른 사유·항목이면 409 — audit 판정). 원문 응답은 저장하지 않는다(매번 원장에서 읽음). 사유·원문은 로그에 남기지 않는다.
+      operationId: revealRiderPiiForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RiderPiiRevealRequest' }
+      responses:
+        '200':
+          description: 기록됨 — 요청한 항목만 원문, 나머지는 null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderPiiReveal' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503':
+          description: 열람 기록을 남기지 못함(audit-service 미응답·결과 불명) — 원문을 주지 않는다
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /riders/{riderId}/duty-ends:
+    post:
+      tags: [operator]
+      summary: 직원이 라이더 운행 끄기 (0.32.0)
+      x-added-in: '2026-11-27'
+      description: |
+        운행을 켠 채 앱을 떠난 라이더(관제에 "끊김")를 직원이 끈다. OPERATOR_ADMIN·RIDER_OPS. 사유(reason) 필수 — 로그에 남기지 않는다.
+        운행 중(ON_DUTY)이 아니면 409 INVALID_STATE. 진행 중 배송(dispatch ASSIGNED·PICKED_UP)이 있으면 409 ACTIVE_DELIVERY, dispatch 를 못 읽으면 503(끄지 않음).
+        끄면 본인 운행 종료와 같다 — OFF_DUTY·신규배차 끔·접속 시간 기록 + `RiderStateChanged`(actor OPERATOR). 라이더가 앱에서 다시 켤 수 있다.
+      operationId: endRiderDutyForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RiderDutyEndRequest' }
+      responses:
+        '200':
+          description: 끈 뒤 운행 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatingState' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /riders/{riderId}/restrictions:
+    post:
+      tags: [operator]
+      summary: 계정 제한 걸기·바꾸기·풀기 (RS-1, 2026-11-14)
+      description: |
+        백오피스 운영자가 증빙·소명을 확인한 뒤 건다(원문 §9.6, BO-20). 승인 화면(BO-20) 전에는 이 운영자 API 로 바로 건다(사용자 2026-11-14) — OPERATOR_ADMIN·RIDER_OPS(0.4.0, 라이더 운영 역할 — BOD-1).
+        X-Expected-Version 은 라이더 행 버전 — 상세(`GET /riders/{riderId}`) 또는 이력 조회의 `version`(0.4.0, BOD-6)으로 얻는다.
+        `NORMAL` 은 제한 풀기. 바꿀 때마다 `RiderRestricted`(delivery.rider.v1, 풀기는 restriction=NORMAL) — delivery-dispatch 가 그 라이더의 **픽업 전 배정을 풀고 다시 배차**하고 남은 제안을 거둔다. **픽업한 배송은 끝까지 전달**한다(사용자 2026-11-14 — 모든 제한 단계 같음).
+        제한이 걸리면 신규배차는 꺼진다(`RiderStateChanged`). 일시 중지·계약 종료라도 운행 상태는 그대로 둔다(픽업한 배송 전달 중 위치를 계속 보내도록) — 운행 시작·신규배차 켜기만 막는다.
+        `until` 이 지나면 제한이 없는 것으로 본다(적격 조회·운행 시작 판정). 그때 따로 사건은 내지 않는다.
+      operationId: changeRiderRestriction
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RiderRestrictionChange' }
+      responses:
+        '200':
+          description: 반영된 제한
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderRestrictionRecord' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+    get:
+      tags: [operator]
+      summary: 계정 제한 이력 (최근 순)
+      description: OPERATOR_ADMIN·RIDER_OPS(0.4.0). `version` 은 지금 라이더 행 버전(0.4.0, BOD-6 — 이력 줄의 version 은 그때 값이라 프로필·운행 변경으로 낡을 수 있다).
+      operationId: listRiderRestrictions
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current: { $ref: '#/components/schemas/AccountRestriction' }
+                  version: { type: integer, description: '지금 라이더 행 버전 — 제한 바꾸기의 X-Expected-Version(0.4.0, BOD-6)' }
+                  items: { type: array, items: { $ref: '#/components/schemas/RiderRestrictionRecord' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /riders/restriction-reviews:
+    get:
+      tags: [operator]
+      summary: 제한 검토 대상 목록 (컴플레인 누적 — RS-3, 최근 순 200)
+      description: |
+        OPERATOR_ADMIN·RIDER_OPS(0.4.0).
+        case `RiderComplaintRecorded`(신고·오배송·파손)를 종류마다 세어 **7일 안 서로 다른 배송 3건 이상**이면 시스템이 연다(사용자 2026-11-14). 자동 제재는 없다 — 운영자가 확인 뒤 계정 제한(`POST /riders/{riderId}/restrictions`)을 걸고 검토를 닫는다.
+        라이더·종류마다 열린 검토는 하나 — 열려 있는 동안 온 같은 종류 컴플레인은 거기에 묶인다. 닫힌 검토에 묶인 컴플레인은 다시 세지 않는다.
+      operationId: listRiderRestrictionReviews
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [OPEN, RESTRICTED, DISMISSED], default: OPEN } }
+        - { name: riderId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RestrictionReview' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /riders/restriction-reviews/{reviewId}/decisions:
+    post:
+      tags: [operator]
+      summary: 제한 검토 닫기 (RESTRICTED — 먼저 계정 제한을 건 뒤 / DISMISSED)
+      operationId: decideRiderRestrictionReview
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestrictionReviewDecision' }
+      responses:
+        '200':
+          description: 닫힌 검토
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestrictionReview' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /rider-staff-actions:
+    get:
+      tags: [staff-actions]
+      summary: "(0.14.0, 2026-11-18) 직원 조치 이력 — 계정 제한·제한 검토 결정 (관리자)"
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 사용자 "이미 기록된 조치를 모아 보기" — 라이더 백오피스가 서비스마다 부르고 시각순으로 합친다. OPERATOR_ADMIN 만(그 밖 403).
+        이 서비스에 이미 남은 기록만: 계정 제한 걸기·풀기(rider_restriction_history), 제한 검토 결정(rider_restriction_review). 기간 기본 최근 7일(from·to, 최대 31일), 최근 것 먼저, cursor = 건너뛸 수.
+      operationId: listRiderStaffActions
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: operatorId, in: query, schema: { type: string, maxLength: 64 }, description: 조치한 직원 }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: deliveryId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, actorId, action]
+                      properties:
+                        at: { type: string, format: date-time }
+                        actorId: { type: string, description: 조치한 직원(운영자 ID) }
+                        action: { type: string, description: 조치 종류 코드 }
+                        riderId: { type: [string, 'null'] }
+                        deliveryId: { type: [string, 'null'] }
+                        detail: { type: [string, 'null'], description: '결과·값(예 NORMAL→SUSPENDED). 사유는 직원이 쓴 글 그대로(개인정보 금지 규칙)' }
+                        reason: { type: [string, 'null'] }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /riders/me/appeals:
+    post:
+      tags: [appeals]
+      summary: (0.15.0) 소명·이의 신청 — 계정 제한 또는 배송 수행료 (라이더 본인)
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 사용자 "앱에서 신청 → 백오피스 결정"(원문 §9.6 "사유·기간·통지·소명 결과 기록"). 대상마다 한 번:
+        - RESTRICTION: 지금 걸린 계정 제한(정상이면 409). targetRef 는 비움 — 서버가 지금 제한 기록을 잡는다.
+        - EARNING: 배송 수행료(산정 불가·조정·추가 배달료 반려 등) — targetRef = deliveryId. 내 배송인지는 결정하는 직원이 확인한다.
+        같은 대상에 이미 신청이 있으면 409 APPEAL_EXISTS. 같은 Idempotency-Key 는 같은 신청. 본문 1~1000자(개인정보를 적지 않게 안내).
+      operationId: submitRiderAppeal
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetType, body]
+              properties:
+                targetType: { type: string, enum: [RESTRICTION, EARNING] }
+                targetRef: { type: string, maxLength: 64, description: EARNING 이면 deliveryId }
+                body: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200':
+          description: 신청됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderAppeal' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+    get:
+      tags: [appeals]
+      summary: (0.15.0) 내 소명·이의 신청과 결과
+      x-added-in: '2026-11-18'
+      operationId: listMyRiderAppeals
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: 최근 순 100건
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RiderAppeal' } }
+
+  /rider-appeals:
+    get:
+      tags: [appeals]
+      summary: (0.15.0) 소명·이의 신청 목록 (라이더 운영·관리자)
+      x-added-in: '2026-11-18'
+      description: RIDER_OPS·OPERATOR_ADMIN(그 밖 403). state 기본 OPEN, 오래된 것 먼저.
+      operationId: listRiderAppeals
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [OPEN, UPHELD, ACCEPTED], default: OPEN } }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: targetType, in: query, schema: { type: string, enum: [RESTRICTION, EARNING] } }
+      responses:
+        '200':
+          description: 최대 200건
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RiderAppeal' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-appeals/{appealId}/decisions:
+    post:
+      tags: [appeals]
+      summary: (0.15.0) 소명·이의 결정 — 유지 또는 인정 (라이더 운영·관리자)
+      x-added-in: '2026-11-18'
+      description: |
+        OPEN 만(아니면 409). note 필수(라이더가 보는 결과 설명, 1~300자, 개인정보 금지).
+        - RESTRICTION + ACCEPTED → 그 계정 제한을 바로 풀어 정상(NORMAL)으로(제한 이력·RiderRestricted, 사유 "소명 인정"). 이미 풀렸으면 결정만.
+        - EARNING + ACCEPTED → 결정만 기록. 금액은 execution 수행료 조정(`/rider-earnings/{id}/adjustments`)에서 따로 — 응답 adjustmentRequired true.
+        결정마다 RiderAppealDecided(delivery.rider.v1 — note 없음) → 라이더 알림함. 조치 이력(rider-staff-actions)에 APPEAL_DECIDED.
+      operationId: decideRiderAppeal
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: appealId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, note]
+              properties:
+                decision: { type: string, enum: [UPHELD, ACCEPTED] }
+                note: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        '200':
+          description: 결정됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderAppeal' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/rider-appeals/{appealId}:
+    get:
+      tags: [appeals]
+      summary: (0.16.0) 소명·이의 한 건 — execution 보상금 확인용 (내부)
+      x-added-in: '2026-11-19'
+      operationId: getRiderAppealInternal
+      parameters:
+        - { name: appealId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderAppeal' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/riders/eligible:
+    get:
+      tags: [internal]
+      summary: "[dispatch→rider] 적격 라이더 조회 (운행중·신규배차 ON·권역·수단·제한 없음·용량)"
+      description: |
+        조회 사본(asOf). 배정 권리는 dispatch가 제안·수락으로 확정한다. 응답은 개인정보 없이 riderId·수단·용량·마지막 위치 갱신 시각만 포함한다.
+        위치는 delivery-tracking이 정본이므로 여기서는 반경으로 거르지 않는다(radiusKm 는 받기만 한다). 조건: 운행 중·신규배차 ON·계정 제한 NORMAL·배달지역에 mfcId. 반경(직선, 사용자 2026-11-13)은 dispatch 가 tracking 위치로, 도로 거리·시간은 tracking 거리 행렬(카카오모빌리티)로 계산한다.
+        capacity·alcoholEligible·consecutiveRejections 는 아직 원천이 없어 비운다(수단별 적재 기준 미정, 연속 거절은 dispatch 가 센다).
+      operationId: listEligibleRiders
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { type: string } }
+        - { name: radiusKm, in: query, required: true, schema: { type: number, minimum: 0.5, maximum: 10 } }
+        - { name: vehicleType, in: query, schema: { $ref: '#/components/schemas/VehicleType' } }
+        - { name: requiresColdChain, in: query, schema: { type: boolean } }
+        - { name: requiresAlcoholEligible, in: query, schema: { type: boolean } }
+        - { name: excludeRiderIds, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/EligibleRider' } }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /riders/withdrawals:
+    get:
+      tags: [operator]
+      summary: (0.19.0) 라이더 탈퇴 신청 목록 — 탈퇴 완료·거절(막은 것) (RIDER_OPS·OPERATOR_ADMIN·CS_AGENT)
+      x-added-in: '2026-11-20'
+      description: |
+        2026-11-20 사용자 "라이더 쪽에만 넣어"(라이더 백오피스). 라이더가 앱에서 낸 탈퇴 신청을 최근 신청 순으로 — 완료(COMPLETED, 개인정보는 이미 지워져 이름·전화 없음)와
+        거절(REJECTED, `blockers` — 진행 중 배송·확정 전 수행료 등 막은 것. 같은 신청을 다시 내면 다시 검사해 바뀐다). 라이더 번호로 좁힐 수 있다. 개인정보 없음. 그 밖 직원 403.
+      operationId: listRiderWithdrawalsForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [COMPLETED, REJECTED] } }
+        - { name: riderNumber, in: query, schema: { type: string, maxLength: 20 }, description: '라이더 번호 완전 일치(0.21.0 — R4785·4785 같음)' }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 }, x-added-in: '2026-11-23', description: '(0.22.0, RS-7) 라이더 배달 지역에 이 센터가 있는 신청만(탈퇴해도 배달 지역은 남아 탈퇴 시점 값)' }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, maximum: 1000, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, hasNext]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/StaffRiderWithdrawal' } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  hasNext: { type: boolean }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /riders/stats:
+    get:
+      tags: [operator]
+      summary: (0.9.0) 라이더 백오피스 대시보드 — 라이더 수 (RIDER_OPS·OPERATOR_ADMIN·CS_AGENT)
+      x-added-in: '2026-11-17'
+      description: |
+        2026-11-17 사용자 "대시보드에 필요한 것만 더해". 지금 스냅샷 — 전체(탈퇴 제외)·운행 중·운행 중 신규배차 켬·계정 제한 단계별(기한 지난 제한은 NORMAL)·오늘(Asia/Seoul) 가입.
+        mfcId 를 주면 배달지역에 그 센터가 있는 라이더만. 개인정보 없음. 그 밖 직원 403.
+      operationId: getRiderStatsForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, onDuty, onDutyAcceptingNew, byRestriction, joinedToday, asOf]
+                properties:
+                  total: { type: integer }
+                  onDuty: { type: integer }
+                  onDutyAcceptingNew: { type: integer }
+                  byRestriction:
+                    type: object
+                    required: [NORMAL, DISPATCH_RESTRICTED, SUSPENDED, TERMINATED]
+                    properties:
+                      NORMAL: { type: integer }
+                      DISPATCH_RESTRICTED: { type: integer }
+                      SUSPENDED: { type: integer }
+                      TERMINATED: { type: integer }
+                  joinedToday: { type: integer }
+                  asOf: { type: string, format: date-time }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /internal/riders/on-duty:
+    get:
+      tags: [internal]
+      summary: "[tracking→rider] 센터의 운행 중 라이더 (라이더 관제 — 0.8.0)"
+      x-added-in: '2026-11-17'
+      description: |
+        2026-11-17 라이더 백오피스 관제(사용자 "추천대로" — 운행 중인 라이더의 현재 위치만). 운행 중(ON_DUTY)·탈퇴 안 함·배달지역에 mfcId 인 라이더 전부 —
+        신규배차 끔·계정 제한도 포함(관제는 다 보여야). 이름은 가린 값만(전화·주소 없음). delivery-tracking 직원 위치 목록이 이것으로 라이더를 고른다.
+      operationId: listOnDutyRidersInternal
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: OK — 200명까지(riderId 순)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OnDutyRider' } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/riders/recipients:
+    get:
+      tags: [internal]
+      summary: "[notification→rider] (0.13.0) 공지 받는 라이더 ID — 전체 또는 그 센터 배달지역"
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 라이더 공지(사용자 "대상 고르기 + 알림함·푸시"). 탈퇴하지 않은 라이더 ID 를 riderId 순으로, mfcId 를 주면 배달지역에 그 센터가 있는 라이더만.
+        after(마지막으로 받은 riderId) 뒤부터 size(최대 1000)개 — 개인정보 없음.
+      operationId: listRiderRecipientsInternal
+      parameters:
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: after, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1000 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [riderIds]
+                properties:
+                  riderIds: { type: array, items: { type: string } }
+
+  /internal/riders/{riderId}/duty-segments:
+    get:
+      tags: [internal]
+      summary: "[execution→rider] (0.11.0) 운행 구간 — 직원 접속·대기 시간 계산"
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 라이더 백오피스 관제(사용자 "접속 시간 따로 더함", 대기 = 운행 중 + 신규배차 켬 + 배송 0건). (운행 여부, 신규배차) 가 바뀔 때마다 끊긴
+        운행(ON_DUTY) 구간 — `available` = 신규배차 켬. [from, to) 와 겹치는 구간을 시작순으로(자르지 않음 — 호출자가 자른다), `endedAt` null = 지금 열려 있음.
+        이 기능 전(V9) 기록은 없다(그때 운행 중이던 라이더는 마지막 상태 변경 시각부터 한 구간). 없는 라이더 404.
+      operationId: listRiderDutySegmentsInternal
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [riderId, items]
+                properties:
+                  riderId: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [startedAt, available]
+                      properties:
+                        startedAt: { type: string, format: date-time }
+                        endedAt: { type: [string, 'null'], format: date-time }
+                        available: { type: boolean, description: 신규배차 켬 }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/riders/{riderId}:
+    get:
+      tags: [internal]
+      summary: "[dispatch/execution→rider] 라이더 상태·제한 조회 (개인정보 제외)"
+      operationId: getRiderInternal
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EligibleRider' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+components:
+  schemas:
+    RiderPhoneVerification:
+      type: object
+      x-added-in: '2026-11-19'
+      required: [verificationId, state, remainingAttempts, expiresAt]
+      properties:
+        verificationId: { type: string }
+        state: { type: string, enum: [PENDING, VERIFIED, FAILED, EXPIRED] }
+        failureReason: { type: [string, 'null'], enum: [TOO_MANY_ATTEMPTS, PHONE_CHANGED, null] }
+        remainingAttempts: { type: integer }
+        expiresAt: { type: string, format: date-time }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+    RiderAppeal:
+      type: object
+      x-added-in: '2026-11-18'
+      required: [appealId, riderId, targetType, targetRef, body, state, submittedAt]
+      properties:
+        appealId: { type: string }
+        riderId: { type: string }
+        targetType: { type: string, enum: [RESTRICTION, EARNING] }
+        targetRef: { type: string, description: 'RESTRICTION — 제한 기록 ID, EARNING — deliveryId' }
+        restriction: { type: [string, 'null'], description: RESTRICTION 일 때 신청 당시 제한 }
+        body: { type: string }
+        state: { type: string, enum: [OPEN, UPHELD, ACCEPTED] }
+        submittedAt: { type: string, format: date-time }
+        decidedBy: { type: [string, 'null'], description: 운영자 ID(직원 화면만 — 라이더 응답에는 null) }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionNote: { type: [string, 'null'] }
+        adjustmentRequired: { type: boolean, description: 'EARNING 인정 — 수행료 조정을 따로 해야 함' }
+    VehicleType:
+      type: string
+      enum: [MOTORCYCLE, BICYCLE, E_BIKE, KICKBOARD, CAR, WALK]
+      description: 'E_BIKE 전기자전거·KICKBOARD 전동킥보드(2026-11-16 라이더 앱 요청 §6 — 수행료는 자전거와 같다, 업무 원문 §7.1 "위와 동일")'
+    OperatingStatus:
+      type: string
+      description: OFF_DUTY 운행 종료. ON_DUTY 운행 중 (newDispatchEnabled로 신규배차 허용/중지 구분)
+      enum: [OFF_DUTY, ON_DUTY]
+    AccountRestriction:
+      type: string
+      description: NORMAL 정상. DISPATCH_RESTRICTED 신규배차 제한. SUSPENDED 일시 중지. TERMINATED 계약 종료. 증빙 기반(BO-20 승인)
+      enum: [NORMAL, DISPATCH_RESTRICTED, SUSPENDED, TERMINATED]
+    RiderRestrictionChange:
+      type: object
+      x-added-in: '2026-11-14'
+      required: [restriction, reason]
+      properties:
+        restriction: { $ref: '#/components/schemas/AccountRestriction' }
+        reason: { type: string, minLength: 1, maxLength: 300, description: '사유(확인한 사건·소명 요약). 개인정보를 적지 않는다' }
+        until: { type: string, format: date-time, description: '제한 끝(없으면 무기한). NORMAL 이면 비운다' }
+        evidenceRefs: { type: array, maxItems: 20, items: { type: string, maxLength: 200 }, description: '증빙 참조(사건·사진 ID 등)' }
+        approvalRef: { type: string, maxLength: 100, description: 'BO-20 승인 번호(승인 화면 뒤 — 지금은 선택)' }
+    RiderRestrictionRecord:
+      type: object
+      x-added-in: '2026-11-14'
+      properties:
+        riderId: { type: string }
+        restriction: { $ref: '#/components/schemas/AccountRestriction' }
+        previous: { $ref: '#/components/schemas/AccountRestriction' }
+        reason: { type: string }
+        until: { type: string, format: date-time }
+        evidenceRefs: { type: array, items: { type: string } }
+        approvalRef: { type: string }
+        changedBy: { type: string, description: 운영자 ID }
+        changedAt: { type: string, format: date-time }
+        version: { type: integer, description: 바꾼 뒤 라이더 버전 }
+    RestrictionReview:
+      type: object
+      x-added-in: '2026-11-14'
+      properties:
+        reviewId: { type: string }
+        riderId: { type: string }
+        complaintType: { type: string, enum: [REPORT, MISDELIVERY, DAMAGE], description: 'REPORT 신고, MISDELIVERY 오배송, DAMAGE 파손' }
+        state: { type: string, enum: [OPEN, RESTRICTED, DISMISSED] }
+        complaints:
+          type: array
+          items:
+            type: object
+            properties:
+              complaintId: { type: string }
+              deliveryId: { type: string }
+              recordedAt: { type: string, format: date-time }
+        openedAt: { type: string, format: date-time }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+        note: { type: string }
+    RestrictionReviewDecision:
+      type: object
+      x-added-in: '2026-11-14'
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [RESTRICTED, DISMISSED] }
+        note: { type: string, maxLength: 300, description: '확인 결과 메모(개인정보를 적지 않는다)' }
+    RiderSignupRequest:
+      type: object
+      description: 'RS-2·ADR-0054 결정 G — 주민번호는 받지 않는다. 운전면허 번호는 2026-11-16 사용자 결정으로 다시 받는다(라이더 앱 요청 §7 — 진위 확인 없이 중복만)'
+      required: [phone, vehicleType, deliveryAreas, consents]
+      properties:
+        phoneVerificationId:
+          type: string
+          x-added-in: '2026-11-19'
+          description: '(0.17.0) 확인된(VERIFIED) 번호 확인 ID — 같은 번호·같은 라이더 주체·확인 뒤 1시간 안. `pmart.rider.phone-verification.required` 가 true 면 필수(아니면 422 PHONE_NOT_VERIFIED), false(기본 — 앱이 확인 화면을 내보낼 때까지)면 선택. 주면 phoneVerified true'
+        licenseNumber:
+          type: string
+          pattern: '^[0-9]{2}-?[0-9]{2}-?[0-9]{6}-?[0-9]{2}$'
+          description: |
+            운전면허 번호 12자리(하이픈 선택, 2026-11-16 사용자 결정). **오토바이·자동차·킥보드(MOTORCYCLE·CAR·KICKBOARD)는 필수**(없으면 422 LICENSE_REQUIRED), 그 밖 수단은 선택.
+            진위 확인 없이 중복만 확인(같은 번호 409 DUPLICATE_LICENSE). 원문은 저장하지 않는다 — 중복 확인용 키 해시와 가린 값(licenseNumberMasked)만.
+          x-added-in: '2026-11-16'
+        phone: { type: string, pattern: '^01[0-9]{8,9}$', description: '휴대전화 번호(숫자만). 중복만 확인 — 본인인증 없음', x-added-in: '2026-11-13' }
+        name: { type: string, maxLength: 50 }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        bankAccount:
+          type: object
+          description: 정산 계좌(선택 — 가입 뒤 프로필 변경으로도 넣는다)
+          required: [bankCode, accountNumber, holderName]
+          properties:
+            bankCode: { type: string, pattern: '^[0-9]{3}$', description: '금융결제원 은행 코드 3자리(0.7.0 — GET /riders/bank-codes)' }
+            accountNumber: { type: string, pattern: '^[0-9]{10,14}$', description: 숫자 10~14자리(0.7.0) }
+            holderName: { type: string }
+        residence:
+          type: object
+          properties:
+            roadAddress: { type: string }
+            detail: { type: string }
+        deliveryAreas:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+              zoneId: { type: string }
+        consents:
+          type: array
+          items:
+            type: object
+            properties:
+              consentType: { type: string }
+              version: { type: string }
+    RiderProfileUpdate:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: '^010[0-9]{8}$'
+          x-added-in: '2026-11-25'
+          description: '(0.28.0) 확인된 휴대폰 번호 — phoneVerificationId 와 **같이** 보낸다(하나만 오면 400). 이미 가입한 라이더가 번호 확인을 붙이거나 번호를 바꾸는 길(사용자 2026-11-25 "이미 가입했는데 전화번호 인증 안 한 계정은 인증하라고 팝업"). 가입과 같은 검사 — 확인 ID 가 VERIFIED·같은 주체·같은 번호·확인 뒤 1시간 안이 아니면 422 PHONE_NOT_VERIFIED, 그 번호로 가입한 다른 라이더 409 IDENTITY_ALREADY_REGISTERED, 탈퇴 번호 재가입 막힘 기간이면 409 RIDER_REJOIN_BLOCKED. 통과하면 phone 갱신·phoneVerified true(운행 중이어도 됨)'
+        phoneVerificationId:
+          type: string
+          x-added-in: '2026-11-25'
+          description: '(0.28.0) 확인된 번호 확인 ID(POST /riders/me/phone-verifications → …/confirmations VERIFIED) — phone 과 같이'
+        licenseNumber:
+          type: string
+          pattern: '^[0-9]{2}-?[0-9]{2}-?[0-9]{6}-?[0-9]{2}$'
+          description: '운전면허 번호(2026-11-16 사용자 결정): 수단을 오토바이·자동차·킥보드로 바꿀 때 등록된 면허가 없으면 필수(422 LICENSE_REQUIRED). 다른 라이더와 같으면 409 DUPLICATE_LICENSE. 원문 저장 안 함'
+          x-added-in: '2026-11-16'
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        bankAccount:
+          type: object
+          properties:
+            bankCode: { type: string, pattern: '^[0-9]{3}$', description: '금융결제원 은행 코드 3자리(0.7.0)' }
+            accountNumber: { type: string, pattern: '^[0-9]{10,14}$' }
+            holderName: { type: string }
+        residence:
+          type: object
+          properties:
+            roadAddress: { type: string }
+            detail: { type: string }
+        deliveryAreas:
+          type: array
+          items:
+            type: object
+            properties:
+              mfcId: { type: string }
+              zoneId: { type: string }
+    RiderLocationArea:
+      type: object
+      x-added-in: '2026-11-25'
+      required: [locationState, mfcIds]
+      properties:
+        locationState:
+          type: string
+          enum: [FRESH, STALE, UNKNOWN]
+          description: FRESH 최근 위치 있음 / STALE 마지막 위치가 기준보다 오래됨 / UNKNOWN 받은 위치 없음
+        locatedAt: { type: [string, 'null'], format: date-time, description: 마지막 위치를 받은 시각(UNKNOWN 이면 null) }
+        mfcId: { type: [string, 'null'], description: 지금 위치의 담당 센터(판정 규칙 — 권역 밖·풀리지 않는 겹침·FRESH 아님이면 null) }
+        mfcIds:
+          type: array
+          items: { type: string }
+          description: 지금 위치가 들어가는 권역의 센터 모두 — 이 센터로만 배달 지역을 바꿀 수 있다(FRESH 아니면 빈 목록)
+    RiderProviderProfile:
+      type: object
+      description: '(0.30.0) 소셜 로그인 이름·닉네임 사본. 개인정보'
+      properties:
+        provider: { type: string, enum: [GOOGLE, KAKAO, NAVER] }
+        name: { type: string, description: 제공자 실명(카카오는 없음) }
+        providerNickname: { type: string, description: 제공자 닉네임, 없으면 이름 }
+        authenticatedAt: { type: string, format: date-time, description: 마지막 소셜 로그인 시각 }
+        profileImageUrl: { type: [string, 'null'], x-added-in: '2026-11-25', description: '(0.31.0) 사진 사본 경로 /api/v1/riders/me/profile-image?v=… (본인 토큰). 사본이 없으면 null' }
+    RiderProfile:
+      type: object
+      properties:
+        riderId: { type: string }
+        profileImageUrl: { type: [string, 'null'], x-added-in: '2026-11-25', description: '(0.31.0) 소셜 프로필 사진 사본 경로(본인 토큰). 없으면 null' }
+        providerNickname: { type: string, x-added-in: '2026-11-25', description: '(0.30.0) 소셜 로그인 닉네임(카카오 닉네임·네이버 별명, 없으면 제공자 이름). 실명 name(가입 입력)과 따로' }
+        riderNumber: { type: [string, 'null'], pattern: '^R[1-9][0-9]{3,4}$', x-added-in: '2026-11-18', description: '(0.12.0) 화면용 라이더 번호(ADR-0085 R + 4자리 예 R4785, 거의 다 차면 5자리 — 2026-11-22 기존 6자리를 바꿈. ADR-0070 — 가입 때 서버가 정함, 바뀌지 않음). 화면은 가린 이름과 함께 "김*수 · 482913"' }
+        version: { type: integer }
+        name: { type: string }
+        phoneMasked: { type: string }
+        phoneVerified: { type: boolean, x-added-in: '2026-11-25', description: '(0.28.0) 휴대폰 번호 확인(OCTOMO)을 마쳤는가 — 확인이 생기기 전(2026-11-19) 가입했거나 확인 없이 가입한 라이더는 false. 앱은 false 면 확인 팝업(사용자 2026-11-25), 붙이는 길은 PATCH /riders/me phone + phoneVerificationId' }
+        licenseNumberMasked: { type: string }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        bankAccountMasked: { type: string }
+        residence:
+          type: object
+          properties:
+            roadAddress: { type: string }
+            detail: { type: string }
+        deliveryAreas:
+          type: array
+          items:
+            type: object
+            properties:
+              mfcId: { type: string }
+              zoneId: { type: string }
+        operating: { $ref: '#/components/schemas/OperatingState' }
+        settings: { $ref: '#/components/schemas/DispatchSettings' }
+        restriction:
+          type: object
+          properties:
+            state: { $ref: '#/components/schemas/AccountRestriction' }
+            reason: { type: string }
+            evidenceRef: { type: string }
+            approvalRef: { type: string }
+            until: { type: string, format: date-time }
+        lastHeartbeatAt: { type: string, format: date-time, description: 마지막 통신 시각 }
+        joinedAt: { type: string, format: date-time }
+    OperatingStateRequest:
+      type: object
+      required: [status, newDispatchEnabled]
+      properties:
+        status: { $ref: '#/components/schemas/OperatingStatus' }
+        newDispatchEnabled: { type: boolean, description: ON_DUTY일 때만 의미. OFF_DUTY면 false 강제 }
+        mfcId: { type: string, description: 운행 시작 시 기준 MFC }
+    OperatingState:
+      type: object
+      properties:
+        status: { $ref: '#/components/schemas/OperatingStatus' }
+        newDispatchEnabled: { type: boolean }
+        mfcId: { type: string }
+        activeDeliveryCount: { type: [integer, 'null'], description: '진행 중 배송 수. (0.25.0, 2026-11-23) dispatch 의 배정됐고 끝나지 않은 배송(ASSIGNED·PICKED_UP, 사본 아님) — 본인 GET /riders/me/state 와 직원 상세 GET /riders/{riderId} 에만 채운다(다른 응답은 null). dispatch 를 못 읽으면 null — 0 으로 보지 말 것' }
+        changedAt: { type: string, format: date-time }
+        version: { type: integer }
+    RiderDutyEndRequest:
+      type: object
+      x-added-in: '2026-11-27'
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200, description: '끄는 사유(예 "지난 시험 라이더 정리") — 로그에 남기지 않는다' }
+    DispatchSettings:
+      type: object
+      properties:
+        oneAtATime: { type: boolean, description: 하나씩 배달하기 }
+        dispatchMode: { type: string, enum: [NORMAL, AI_RECOMMENDED], description: '일반(배달리스트에서 골라 수락) / AI 추천(서버가 제안). 첫 가입 기본 AI_RECOMMENDED(원문 §2.2). AI 추천 계산은 ADR-0058(Python AI 서버 전에는 OR-Tools)' }
+        version: { type: integer }
+    StaffRiderSummary:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        riderId: { type: string }
+        riderNumber: { type: [string, 'null'], pattern: '^R[1-9][0-9]{3,4}$', x-added-in: '2026-11-18', description: '(0.12.0) 화면용 라이더 번호(ADR-0085 R + 4자리 예 R4785, 거의 다 차면 5자리 — 2026-11-22 기존 6자리를 바꿈. ADR-0070 — 가입 때 서버가 정함, 바뀌지 않음). 화면은 가린 이름과 함께 "김*수 · 482913"' }
+        version: { type: integer }
+        nameMasked: { type: [string, 'null'], description: '이름 첫·끝 글자(예 김*수)' }
+        phoneMasked: { type: string, description: '예 010****5678' }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        operatingStatus: { $ref: '#/components/schemas/OperatingStatus' }
+        newDispatchEnabled: { type: boolean }
+        operatingMfcId: { type: [string, 'null'] }
+        restriction: { $ref: '#/components/schemas/AccountRestriction' }
+        restrictionUntil: { type: [string, 'null'], format: date-time }
+        stateChangedAt: { type: string, format: date-time }
+        joinedAt: { type: string, format: date-time }
+        signupStatus: { $ref: '#/components/schemas/SignupStatus' }
+        withdrawnAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-21', description: '(0.20.0) 탈퇴 시각 — withdrawn=true·includeWithdrawn 일 때만 값이 있다' }
+        activeDeliveryCount: { type: [integer, 'null'], x-added-in: '2026-11-23', description: '(0.24.0 — 라이더 백오피스 목록 "진행 중 n") 맡고 있는 배송 수 = dispatch 의 배정됐고 아직 끝나지 않은 배송(ASSIGNED·PICKED_UP, 사본 아님 — 목록을 읽는 순간 값). dispatch 를 못 읽으면 null(0 으로 보지 말 것). 직원 목록 GET /riders(riderIds 묶음 포함)에만' }
+    SignupStatus:
+      type: string
+      x-added-in: '2026-11-17'
+      enum: [PENDING, APPROVED, REJECTED]
+      description: '(0.9.0) 가입 승인 상태 — 사용자 2026-11-17 "승인 화면은 만들고, 일단은 바로 승인되게, 정책은 나중에": 지금은 가입하면 늘 APPROVED(자동 승인, 원문 §1.2 "즉시 운행 승인"). PENDING·REJECTED 는 정책이 정해지면'
+    RiderDisplayNames:
+      type: object
+      x-added-in: '2026-11-20'
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [riderId]
+            properties:
+              riderId: { type: string }
+              riderNumber: { type: [string, 'null'], pattern: '^R[1-9][0-9]{3,4}$', description: '화면용 라이더 번호 R + 4자리(ADR-0085, 예 R4785)' }
+              nameMasked: { type: [string, 'null'], description: '가린 이름(첫·끝 글자, 예 김*수). 탈퇴로 이름이 지워졌으면 null' }
+              withdrawn: { type: boolean, x-added-in: '2026-11-21', description: '(0.20.0) 탈퇴한 라이더(번호만, 이름 null) — 지난 배송·수행료 화면에서 "탈퇴함" 표기' }
+    StaffRiderSearchResult:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/StaffRiderSummary' } }
+        page: { type: integer }
+        size: { type: integer }
+        hasNext: { type: boolean }
+    StaffRiderDetail:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        riderNumber: { type: [string, 'null'], pattern: '^R[1-9][0-9]{3,4}$', x-added-in: '2026-11-18', description: '(0.12.0) 화면용 라이더 번호(ADR-0085 R + 4자리 예 R4785, 거의 다 차면 5자리 — 2026-11-22 기존 6자리를 바꿈. ADR-0070 — 가입 때 서버가 정함, 바뀌지 않음). 화면은 가린 이름과 함께 "김*수 · 482913"' }
+        signupStatus: { $ref: '#/components/schemas/SignupStatus' }
+        withdrawnAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-21', description: '(0.20.0) 탈퇴 시각 — withdrawn=true·includeWithdrawn 일 때만 값이 있다' }
+        signupDecidedBy: { type: [string, 'null'], description: '(0.9.0) 승인한 주체 — 지금은 AUTO(자동 승인)' }
+        bankAccountRegistered: { type: boolean, description: '(0.10.0 — 라이더 백오피스 요청 #2) 정산계좌 등록 여부만(계좌번호·예금주는 주지 않는다)', x-added-in: '2026-11-18' }
+        bankName: { type: [string, 'null'], description: '(0.10.0) 등록된 계좌의 은행 이름(금융결제원 코드 → 이름). 없으면 null', x-added-in: '2026-11-18' }
+        consents:
+          type: array
+          x-added-in: '2026-11-18'
+          description: '(0.10.0 — 요청 #3) 약관·개인정보 동의 — 항목마다 **마지막 동의**(버전·시각). 과거 동의 이력은 저장하지 않는다(사용자 2026-11-18 추천대로 — 최신만)'
+          items:
+            type: object
+            required: [consentType, version, agreedAt]
+            properties:
+              consentType: { type: string }
+              version: { type: string }
+              agreedAt: { type: string, format: date-time }
+        riderId: { type: string }
+        version: { type: integer, description: '지금 라이더 행 버전 — 계정 제한 X-Expected-Version(BOD-6)' }
+        nameMasked: { type: [string, 'null'] }
+        phoneMasked: { type: string }
+        phoneVerified: { type: boolean, x-added-in: '2026-11-25', description: '(0.28.0) 휴대폰 번호 확인(OCTOMO)을 마쳤는가 — 확인이 생기기 전(2026-11-19) 가입했거나 확인 없이 가입한 라이더는 false. 앱은 false 면 확인 팝업(사용자 2026-11-25), 붙이는 길은 PATCH /riders/me phone + phoneVerificationId' }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        deliveryAreas:
+          type: array
+          items:
+            type: object
+            properties:
+              mfcId: { type: string }
+              zoneId: { type: string }
+              zoneName: { type: [string, 'null'], x-added-in: '2026-11-24', description: '(0.26.0, PC 2 통합 백오피스) 구역 이름 — delivery-serviceability 지금 발효 권역의 이름. 권역에 없거나 못 읽으면 null' }
+        operating: { $ref: '#/components/schemas/OperatingState' }
+        settings: { $ref: '#/components/schemas/DispatchSettings' }
+        restriction:
+          type: object
+          properties:
+            state: { $ref: '#/components/schemas/AccountRestriction' }
+            reason: { type: [string, 'null'] }
+            until: { type: [string, 'null'], format: date-time }
+        lastHeartbeatAt: { type: [string, 'null'], format: date-time }
+        joinedAt: { type: string, format: date-time }
+    RiderPiiField:
+      type: string
+      x-added-in: '2026-11-15'
+      enum: [NAME, PHONE]
+    RiderPiiRevealRequest:
+      type: object
+      x-added-in: '2026-11-15'
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 2, maxLength: 200, description: '열람 사유(예 "라이더 컴플레인 확인 — 연락"). 앞뒤 공백 제외 2자 이상. audit 에 남고 로그에는 남기지 않는다' }
+        fields:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/RiderPiiField' }
+          description: 볼 항목. 없으면 둘 다
+    RiderPiiReveal:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        riderId: { type: string }
+        piiAccessLogId: { type: string, description: audit-service 열람 기록 ID }
+        recordedAt: { type: string, format: date-time }
+        fields: { type: array, items: { $ref: '#/components/schemas/RiderPiiField' } }
+        name: { type: [string, 'null'], description: NAME 을 골랐을 때만 }
+        phone: { type: [string, 'null'], description: PHONE 을 골랐을 때만 }
+    OnDutyRider:
+      type: object
+      x-added-in: '2026-11-17'
+      required: [riderId, vehicleType, operating, restriction]
+      properties:
+        riderId: { type: string }
+        riderNumber: { type: [string, 'null'], pattern: '^R[1-9][0-9]{3,4}$', x-added-in: '2026-11-18', description: '(0.12.0) 화면용 라이더 번호(ADR-0085 R + 4자리 예 R4785, 거의 다 차면 5자리 — 2026-11-22 기존 6자리를 바꿈. ADR-0070 — 가입 때 서버가 정함, 바뀌지 않음). 화면은 가린 이름과 함께 "김*수 · 482913"' }
+        nameMasked: { type: [string, 'null'], description: 첫·끝 글자만 }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        operating: { $ref: '#/components/schemas/OperatingState' }
+        restriction: { $ref: '#/components/schemas/AccountRestriction' }
+        lastHeartbeatAt: { type: [string, 'null'], format: date-time }
+        onDutySince: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-18', description: '(0.11.0) 지금 운행(ON_DUTY) 구간 시작 — 신규배차 켜고 끄기로는 바뀌지 않는다(관제 "운행 시작 HH:MM")' }
+        availableSince: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-18', description: '(0.11.0) 운행 중 + 신규배차 켬이 된 시각(꺼져 있으면 null) — tracking 이 대기 시작(= 이것과 마지막 배송 끝 중 늦은 때) 계산에 쓴다' }
+    EligibleRider:
+      type: object
+      properties:
+        riderId: { type: string }
+        vehicleType: { $ref: '#/components/schemas/VehicleType' }
+        operating: { $ref: '#/components/schemas/OperatingState' }
+        restriction: { $ref: '#/components/schemas/AccountRestriction' }
+        oneAtATime: { type: boolean }
+        dispatchMode: { type: string }
+        capacity:
+          type: object
+          description: 수단별 적재 용량 (추가·분할 배차 판단 입력)
+          properties:
+            maxWeightG: { type: integer }
+            maxVolumeL: { type: integer }
+            coldChain: { type: boolean }
+        alcoholEligible: { type: boolean }
+        consecutiveRejections: { type: integer, description: 연속 거절 횟수 (5회 안내 기준) }
+        lastHeartbeatAt: { type: string, format: date-time }
+    StaffRiderWithdrawal:
+      type: object
+      x-added-in: '2026-11-20'
+      description: (0.19.0) 직원이 보는 탈퇴 신청 한 건 — 개인정보 없음
+      required: [riderId, state, blockers, requestedAt]
+      properties:
+        riderId: { type: string }
+        riderNumber: { type: [string, 'null'], description: 화면 표기 라이더 번호(ADR-0070) }
+        state: { type: string, enum: [PENDING, COMPLETED, REJECTED] }
+        blockers: { type: array, items: { $ref: '#/components/schemas/WithdrawalBlocker' } }
+        reason: { type: [string, 'null'], maxLength: 300, description: 라이더가 적은 탈퇴 사유 }
+        requestedAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+    WithdrawalBlocker:
+      type: string
+      x-added-in: '2026-11-17'
+      description: 탈퇴를 막는 것(0.6.0) — 진행 중 배송 / 확정 전 수행료 / 산정 불가 조정 대기 / 열린 도움요청 / 제한 검토 중
+      enum: [ACTIVE_DELIVERY, UNCONFIRMED_EARNING, EARNING_ADJUSTMENT_PENDING, OPEN_HELP_REQUEST, RESTRICTION_REVIEW]
+    AvailabilityResult:
+      type: object
+      x-added-in: '2026-11-17'
+      required: [available]
+      properties:
+        available: { type: boolean }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'

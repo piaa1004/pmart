@@ -1,33 +1,43 @@
-"""Keycloak 토글 확인 — 브라우저 대신 직원 로그인 전체를 돈다(표준 라이브러리만).
-게이트웨이 로그인 시작 → Keycloak 로그인 화면 → 아이디·비밀번호 → employee-auth 콜백 → 티켓 → PMart 직원 토큰.
-사용: python keycloak-login-test.py [사용자] [비밀번호] [앱]     기본 staff1@pmart.com pmart-local backoffice
-먼저 COMPOSE_PROFILES=<직원 profile>,keycloak ./up.sh up -d 와 ./keycloak-staff.sh 를 한다.
+"""Keycloak 직원 로그인 확인 — 브라우저 대신 전체 흐름을 돈다(표준 라이브러리만). GCP VM(2026-12-02): 게이트웨이 HTTPS https://<VM IP>:8443.
+게이트웨이 로그인 시작 → Keycloak 로그인 화면(게이트웨이 /iam) → 아이디·비밀번호 → employee-auth 콜백 → 티켓 → PMart 직원 토큰.
+사용: python3 keycloak-login-test.py [사용자] [비밀번호] [앱]     기본 staff1@pmart.com pmart-local backoffice
+환경: PMART_PUBLIC_HOST(VM 고정 IP — 없으면 runtime/.env), PMART_CA(VM 루트 CA 인증서 — 기본 <pmart-native 부모>/.pmart-tls/ca/pmart-vm-root-ca.crt)
+VM 에서도, CA 를 받은 PC 에서도 돈다(방화벽이 그 IP 를 받아야 한다 — ops/run-vm.sh 는 VM 자기 IP 도 넣는다).
+먼저 직원 묶음(backoffice·mfc·cdc 중 하나)을 띄우고 ./keycloak-staff.sh 를 한다.
 """
-import base64, hashlib, html, http.cookiejar, json, re, secrets, sys, urllib.parse, urllib.request
+import base64, hashlib, html, http.cookiejar, json, os, re, secrets, ssl, sys, urllib.parse, urllib.request
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+def env_file(k):
+    try:
+        for line in open(os.path.join(HERE, ".env"), encoding="utf-8"):
+            if line.startswith(k + "="):
+                return line.split("=", 1)[1].split("#")[0].strip()
+    except OSError:
+        pass
+    return ""
+HOST = os.environ.get("PMART_PUBLIC_HOST") or env_file("PMART_PUBLIC_HOST")
+assert HOST, "PMART_PUBLIC_HOST 가 없다(runtime/.env)"
+CA = os.environ.get("PMART_CA") or os.path.join(HERE, "..", "..", ".pmart-tls", "ca", "pmart-vm-root-ca.crt")
 USER = sys.argv[1] if len(sys.argv) > 1 else "staff1@pmart.com"
 PW = sys.argv[2] if len(sys.argv) > 2 else "pmart-local"
 APP = sys.argv[3] if len(sys.argv) > 3 else "backoffice"
-GW = "http://localhost:18080/api/v1"
-RETURN = {"backoffice": "http://localhost:5173/auth/callback", "hr-backoffice": "http://localhost:5174/auth/callback",
-          "mfc-backoffice": "http://localhost:5175/auth/callback", "rider-backoffice": "http://localhost:5176/auth/callback",
-          "cdc-backoffice": "http://localhost:5177/auth/callback"}[APP]
+GW = f"https://{HOST}:8443/api/v1"
+PORT = {"backoffice": "", "hr-backoffice": ":8444", "mfc-backoffice": ":8445", "rider-backoffice": ":8446", "cdc-backoffice": ":8447"}[APP]
+RETURN = f"https://{HOST}{PORT}/auth/callback"
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k): return None
 jar = http.cookiejar.CookieJar()
-op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), NoRedirect)
+op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), NoRedirect,
+                                 urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=CA)))
 
 def go(url, data=None, headers=None):
     req = urllib.request.Request(url, data=data, headers=headers or {})
     try:
-        r = op.open(req, timeout=15); out = r.status, r.headers, r.read().decode("utf-8", "replace")
+        r = op.open(req, timeout=15); return r.status, r.headers, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        out = e.code, e.headers, e.read().decode("utf-8", "replace")
-    # Keycloak 쿠키는 Secure 다. 브라우저는 localhost 를 안전한 곳으로 보고 http 로도 보내지만 파이썬은 안 보낸다 → 브라우저처럼 보낸다
-    for c in jar:
-        c.secure = False
-    return out
+        return e.code, e.headers, e.read().decode("utf-8", "replace")
 
 verifier = secrets.token_urlsafe(48)
 challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
@@ -35,7 +45,7 @@ q = urllib.parse.urlencode({"app": APP, "deviceId": "home-test", "codeChallenge"
                             "codeChallengeMethod": "S256", "returnUri": RETURN})
 s, h, b = go(f"{GW}/employee-auth/logins?{q}")
 print("1 로그인 시작", s, (h.get("Location") or b)[:120])
-assert s == 302 and h["Location"].startswith("http://localhost:18180/"), "Keycloak 으로 가지 않았다(토글이 꺼졌거나 설정 문제)"
+assert s == 302 and h["Location"].startswith(f"https://{HOST}:8443/iam/"), "Keycloak(게이트웨이 /iam)으로 가지 않았다 — employee-auth 설정·Keycloak KC_HOSTNAME 확인"
 s, h, b = go(h["Location"])
 m = re.search(r'action="([^"]+)"', b)
 print("2 Keycloak 로그인 화면", s, "form" if m else "form 없음")

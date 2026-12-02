@@ -21,29 +21,29 @@ PC 1 이 비밀 파일 12개를 **암호화한 묶음 하나**(`pmart-native-sec
 | `pmart-123-firebase-adminsdk-*.json` | 푸시(FCM) | 읽음 |
 | `rag-db-embedding-password`, `rag-docs-github-token`, `rag-docs-webhook-secret`, `rag-docs-smee-url` | RAG | **안 읽음**(새 RAG 4개는 로컬에 아직 없음) |
 
-**들어 있지 않은 것**: LAN 전용 비밀(DB 비밀번호·서명키·인증서 등), `appconfig-bundle`, Vault 키·토큰, 앱 파일(`customer.env`·`google-services.json`·`rider.env`·`debug.keystore` — `docs/pc6-setup.md` §5-1 대로 따로 옮긴다).
+**들어 있지 않은 것**: LAN 전용 비밀(DB 비밀번호·서명키·인증서 등), `appconfig-bundle`, Vault 키·토큰, 앱 파일(`customer.env`·`google-services.json`·`rider.env`·`debug.keystore` — `docs/archive/pc6-setup.md` §5-1 대로 따로 옮긴다).
 
 ## 3. 받기
 필요한 것: Git Bash(`bash`·`openssl`·`curl`·`tar`·`sha256sum`)와 스크립트 파일 하나.
-- 스크립트 위치: pmart-backend 를 pull 했으면 `deploy/vault/native-secrets.sh`. PC 6 에는 `C:\pmart-keys\native-secrets.sh` 사본도 있다(2026-11-29 커밋본과 같음).
+- 스크립트 위치: pmart-backend 를 pull 했으면 `deploy/vault/native-secrets.sh`. PC 6 에는 `D:\pmart-keys\native-secrets.sh` 사본도 있다(2026-11-29 커밋본과 같음).
 - **따로 연 Git Bash 창에서 사용자가 직접 실행한다.** 링크·암호를 터미널에서 숨김 입력받으므로 Claude 세션의 `!` 로는 실행하지 않는다.
 
 ```bash
-bash /c/pmart-keys/native-secrets.sh fetch C:/pmart-keys
+bash ~/pmart/pmart-backend/deploy/vault/native-secrets.sh fetch ~/pmart/pmart-keys   # VM(2026-12-02~). 보통은 launcher/1-keys-fetch.sh 가 부른다
 ```
 1. `구글 드라이브 파일 링크` — `.enc` **파일**의 링크(공유 "링크가 있는 모든 사용자 — 뷰어"). 폴더 링크는 안 된다.
 2. `묶음 암호` — 묶음을 만들 때 정한 암호(링크와 다른 곳에 보관).
 
 성공하면 `받음: 새로 N개 · 이미 같음 M개 → <폴더>`.
 - 이미 있는데 **내용이 다른** 파일은 덮어쓰지 않고 이름만 알려 준다(지우고 다시 받으면 바뀐다).
-- 받은 뒤 `runtime/.env` 에 `SECRETS_DIR=<받은 폴더>`(PC 6 은 `C:/pmart-keys` 로 설정돼 있음, 2026-11-29 확인).
+- 받은 뒤: VM 기본 키 폴더는 `~/pmart/pmart-keys`(`runtime/.env` 의 `SECRETS_DIR` 기본값 `../../pmart-keys`) — 다른 곳이면 `SECRETS_DIR=<받은 폴더>`. (PC 6 기록: `D:/pmart-keys`)
 
 ## 4. PC 6 에서 받기 시험만 할 때
-`C:\pmart-keys` 에는 이미 같은 파일이 있으므로 **빈 폴더**로 받고, 확인 뒤 **반드시 지운다**(평문).
+`D:\pmart-keys` 에는 이미 같은 파일이 있으므로 **빈 폴더**로 받고, 확인 뒤 **반드시 지운다**(평문).
 ```bash
-bash /c/pmart-keys/native-secrets.sh fetch /c/fetch-test
-cd /c/fetch-test && for f in *; do cmp -s "$f" "/c/pmart-keys/$f" && echo "같음 $f" || echo "다름 $f"; done   # 값은 출력되지 않는다
-cd /c && rm -rf /c/fetch-test
+bash /d/pmart-keys/native-secrets.sh fetch /d/fetch-test
+cd /d/fetch-test && for f in *; do cmp -s "$f" "/d/pmart-keys/$f" && echo "같음 $f" || echo "다름 $f"; done   # 값은 출력되지 않는다
+cd /d && rm -rf /d/fetch-test
 ```
 
 ## 5. 값이 바뀌면

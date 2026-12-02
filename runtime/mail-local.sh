@@ -4,7 +4,6 @@
 # 값은 LAN 과 같고 주소만 같은 netns 의 메일 서버(localhost:25, mail 묶음). 관리자 계정은 로컬 공개 시험값(infra.yml).
 # 사용: ./mail-local.sh        (mail 묶음과 keycloak 이 떠 있어야 한다. 다시 돌려도 같다)
 set -eu
-export MSYS_NO_PATHCONV=1
 K=pmart-home-keycloak-1
 docker exec $K /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8180 --realm master --user admin --password pmart-local >/dev/null
 docker exec $K /opt/keycloak/bin/kcadm.sh update realms/pmart-staff \

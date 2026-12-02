@@ -7,7 +7,7 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"; need_versions
 B=${BACKEND_DIR:?".env 에 BACKEND_DIR"}
 docker volume create $VOL_WORK >/dev/null; docker volume create $VOL_GRADLE >/dev/null
-docker run --rm --entrypoint sh -v "$(winpath "$B"):/src:ro" -v "$WW/patches:/patches:ro" -v $VOL_WORK:/work alpine/git -c "
+docker run --rm --entrypoint sh -v "$B:/src:ro" -v "$W/patches:/patches:ro" -v $VOL_WORK:/work alpine/git -c "
 set -e; git config --global --add safe.directory '*'
 cd /work; rm -rf pmart-backend pmart-backend-orig
 for d in pmart-backend pmart-backend-orig; do

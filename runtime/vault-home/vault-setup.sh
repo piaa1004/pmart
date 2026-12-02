@@ -1,6 +1,6 @@
 #!/bin/sh
 # 로컬 Vault 준비 — compose 의 한 번 도는 컨테이너(infra.yml vault-setup)가 `up` 때마다 돈다. 2026-12-01 사용자 "compose 파일로 기동시키게, sh 말고"
-# (전에는 호스트에서 runtime/vault-local.sh 가 docker compose exec 로 했다 — 같은 일을 컨테이너 안에서. 결정은 2026-11-29 Eum 방식, docs/pc6-setup.md §4-1)
+# (전에는 호스트에서 runtime/vault-local.sh 가 docker compose exec 로 했다 — 같은 일을 컨테이너 안에서. 결정은 2026-11-29 Eum 방식, docs/archive/pc6-setup.md §4-1)
 #   처음 한 번 init(키·토큰은 /vdir = <pmart-project>/.pmart-vault) → 풀기 → config/ 마운트·정책·AppRole → secret-id 재사용 → 비밀 다시 채우기
 # 비밀 원본: /keys(SECRETS_DIR — 키 파일) → 환경변수(compose 가 셸·runtime/.env 에서 넘김). 넣는 곳 config/<앱>,home, 필드 이름 = 설정의 ${PMART_…}
 # PMART_VAULT_NO_SECRETS=1: 원본을 읽지 않는다(빌드 — AOT·공개 이미지에 비밀이 닿지 않게). 값은 화면에 내지 않는다(필드 이름만).
@@ -55,7 +55,8 @@ if ! login_ok; then
   echo "[vault] config-server secret-id 새로 발급"
 fi
 chmod 644 "$RID" "$SID"   # config-server 컨테이너가 읽는다(.pmart-vault/config-server 는 config-server 에만 붙인다)
-chmod 755 "$V/config-server"   # 폴더도(umask 077 이면 700) — Linux 에서는 사용자 1000 인 config-server 가 못 들어간다(Windows Docker Desktop 은 권한을 안 본다, 2026-12-02 GCP VM 실측)
+# 폴더도 연다 — 위 umask 077 로 700(root)이면 config-server(사용자 1000)가 AccessDeniedException(2026-12-02 빌드 VM, Linux 에서만 드러남)
+chmod 755 "$V/config-server"
 
 # ---- 비밀 다시 채우기 ----
 value() { # <필드 이름> <키 파일 glob 들|-> [기본값]

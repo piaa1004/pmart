@@ -42,7 +42,7 @@
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://localhost:18080/api/v1/employee-auth/logins/callback"
+        "https://${PMART_PUBLIC_HOST}:8443/api/v1/employee-auth/logins/callback"
       ],
       "webOrigins": [],
       "frontchannelLogout": false,
@@ -51,7 +51,7 @@
         "backchannel.logout.url": "http://localhost:8511/api/v1/internal/keycloak-logouts",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
-        "post.logout.redirect.uris": "http://localhost:5173/login##http://localhost:5174/login##http://localhost:5175/login##http://localhost:5176/login##http://localhost:5177/login"
+        "post.logout.redirect.uris": "https://${PMART_PUBLIC_HOST}/login##https://${PMART_PUBLIC_HOST}:8444/login##https://${PMART_PUBLIC_HOST}:8445/login##https://${PMART_PUBLIC_HOST}:8446/login##https://${PMART_PUBLIC_HOST}:8447/login"
       },
       "fullScopeAllowed": false,
       "protocolMappers": [

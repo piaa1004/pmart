@@ -68,7 +68,7 @@ fi
 if has cdc; then
   echo "== CDC 칠곡(위치·피킹면·통로 피킹 방식·취급·안전량·시작 재고)"
   mkdir -p "$N/out/seed-cdc"
-  docker run --rm --network container:pmart-home-netns-1 -v "$(cygpath -w "$RT" 2>/dev/null || echo "$RT"):/r:ro" -v "$(cygpath -w "$N/out/seed-cdc" 2>/dev/null || echo "$N/out/seed-cdc"):/o" \
+  docker run --rm --network container:pmart-home-netns-1 -v "$RT:/r:ro" -v "$N/out/seed-cdc:/o" \
     -e PYTHONIOENCODING=utf-8 python:3.12-alpine python -I /r/seed-cdc-approvals.py /o/approvals.env
   . "$N/out/seed-cdc/approvals.env"
   PMART_CDC_LOCATION=http://localhost:8602/api/v1 $L cdc_locations.py --apply --approval-ref "$CENTER"

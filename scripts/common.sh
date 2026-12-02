@@ -1,13 +1,10 @@
-# 공통 — 저장소 경로는 이 파일 위치(scripts/..)에서 계산한다. Git Bash(Windows)·Linux 둘 다.
+# 공통 — 저장소 경로는 이 파일 위치(scripts/..)에서 계산한다. 빌드는 별도 빌드 VM(Linux, ops/build-vm.sh — 2026-12-02)에서만 돈다.
 W="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WW=$(cygpath -w "$W" 2>/dev/null || echo "$W")
-winpath() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
-export MSYS_NO_PATHCONV=1
 
 # 빌드 PC 설정(.env, Git 제외) → 고정 버전(runtime/versions.env, 커밋)
 [ -f "$W/.env" ] && { set -a; . "$W/.env"; set +a; }
 [ -f "$W/runtime/versions.env" ] && { set -a; . "$W/runtime/versions.env"; set +a; }
-IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/heeji4445}
+IMAGE_REGISTRY=${IMAGE_REGISTRY:-docker.io/piaa73}   # 사용자 본인 Docker Hub 계정(2026-12-02)
 
 PROJECT=pmart-home                 # compose 프로젝트 이름(runtime/*.yml 의 name 과 같게)
 NETNS=$PROJECT-netns-1             # 빌드 때 AOT 가 붙는 네트워크

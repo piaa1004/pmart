@@ -2,7 +2,7 @@
 # 빌드 PC 전용: 백엔드·pmart-config 커밋을 고정하고, 실행에 필요한 파일을 그 커밋에서 runtime/ 으로 가져온다.
 # 원본 저장소는 읽기만 한다(git rev-parse·show·ls-tree·archive). 커밋하지 않은 원본 변경은 들어가지 않는다.
 # 사용: scripts/sync-runtime.sh          (.env 의 BACKEND_DIR·BACKEND_REF·CONFIG_DIR·CONFIG_REF, 기본 HEAD)
-# 결과: runtime/versions.env(다음 빌드가 쓸 백엔드·config 커밋, 커밋한다 — 이미지 태그는 앱마다 runtime/images.env), runtime/init·connectors·es-indices·logstash·vault(커밋), runtime/pmart-config(Git 제외)
+# 결과: runtime/versions.env(다음 빌드가 쓸 백엔드·config 커밋, 커밋한다 — 이미지 태그는 앱마다 runtime/images.env), runtime/init·connectors·es-indices·logstash·vault·keycloak·api-docs(커밋), runtime/pmart-config(Git 제외)
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 B=${BACKEND_DIR:?".env 에 BACKEND_DIR(백엔드 clone 경로)를 적는다"}
@@ -24,9 +24,9 @@ for p in $(git -C "$B" ls-tree --name-only "$BSHA" services/search-service/src/m
   show "$p" > "$R/es-indices/$(basename "$p")"
 done
 
-# 1-1) 직원 로그인 Keycloak(토글 profile keycloak, 2026-11-28): LAN realm → 로컬 realm(scripts/home-realm.py), 로그인 화면 테마는 그대로
+# 1-1) 직원 로그인 Keycloak: LAN realm → VM realm(scripts/home-realm.py — 콜백·로그아웃 주소 = ${PMART_PUBLIC_HOST} 자리), 로그인 화면 테마는 그대로
 rm -rf "$R/keycloak"; mkdir -p "$R/keycloak/import"
-show deploy/lan/keycloak/pmart-staff-realm.json | tr -d '\r' | python -X utf8 "$(winpath "$W/scripts/home-realm.py")" > "$R/keycloak/import/pmart-staff-realm.json"
+show deploy/lan/keycloak/pmart-staff-realm.json | tr -d '\r' | python3 "$W/scripts/home-realm.py" > "$R/keycloak/import/pmart-staff-realm.json"
 for p in $(git -C "$B" ls-tree -r --name-only "$BSHA" deploy/lan/keycloak/themes/); do
   f="$R/keycloak/${p#deploy/lan/keycloak/}"; mkdir -p "$(dirname "$f")"; show "$p" > "$f"
 done
@@ -36,6 +36,18 @@ rm -rf "$R/vault"; mkdir -p "$R/vault/config" "$R/vault/policies"
 for p in entrypoint-unseal.sh config/vault.hcl config/listener-local.hcl policies/config-server-read.hcl; do
   show "deploy/vault/$p" > "$R/vault/$p"
 done
+
+
+# 1-3) API 문서(Swagger UI, web 컨테이너 https://<IP>:8090 — LAN render.sh 의 api-docs 와 같은 방식): 계약 명세 + servers 를 게이트웨이 절대 주소로.
+#      IP 자리 __PMART_PUBLIC_HOST__ 는 nginx 가 내줄 때 접속 호스트로 바꾼다(webs/pmart/host.conf)
+rm -rf "$R/api-docs"; mkdir -p "$R/api-docs"; urls=""
+for p in $(git -C "$B" ls-tree --name-only "$BSHA" contracts/openapi/ | grep '\.yaml$'); do
+  b="$(basename "$p")"
+  show "$p" | sed -E "s#^(  - url: )(/[^ ]*)#\1https://__PMART_PUBLIC_HOST__:8443\2#" > "$R/api-docs/$b"
+  case "$b" in _*|redocly.yaml) continue ;; esac
+  urls+="${urls:+,}{\"url\":\"/specs/$b\",\"name\":\"${b%.yaml}\"}"
+done
+printf '{"urls":[%s],"urls.primaryName":"api-gateway","deepLinking":true,"persistAuthorization":true,"displayRequestDuration":true}\n' "$urls" > "$R/api-docs/swagger-config.json"
 
 # 2) ADR-0053: OR-Tools 의존 서비스 = JVM (판정은 의존성)
 JVM=""

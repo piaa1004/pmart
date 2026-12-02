@@ -1,3 +1,5 @@
+> **2026-12-02: 실행 대상이 GCP VM(42GB) 하나로 바뀌었다 — §3-2, [`vm-setup.md`](vm-setup.md).** 아래 §0·§3-0 의 수치·PC 이야기는 32GB Windows PC 시절 기록이다.
+
 # Native 이미지 빌드와 기능별 Docker Compose 묶음
 
 - 상태(2026-11-28 06시): 이미지 48개(Native 46 + JVM 2) 빌드, **profile 9개(all 제외)를 모두 콜드 스타트로 띄워 앱 전부 UP·재시작 0** 확인. 고친 앱 4개는 다시 빌드했다. 헬스(UP)까지만 봤고 업무 흐름(주문 등)은 아직 시험하지 않았다.
@@ -103,9 +105,9 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 | 이미지 형태 | 2026-11-27 사용자 결정. **기본: musl 완전 정적 + `FROM scratch`**(check 방식). **정적 링크가 안 되는 앱만 glibc 동적 + `gcr.io/distroless/cc-debian12:nonroot`**(`native-args/<app>.dynamic` 또는 `LINK=dynamic`, libz 는 debian12 에서 넣음) — 기획 §4 의 Distroless cc 는 이 예외용. 실행 이미지는 결과 실행 파일로 고른다(라벨 `pmart.native.base`) | check 에서 36개 검증(musl + scratch). 동적이면 빌드 직후 공유 라이브러리와 glibc 판(≤ 2.36)을 검사한다(`native-build.sh`). 빌더의 glibc 가 2.39 라 동적 예외가 생기면 debian13 기반으로 바꿔야 한다(§0). Distroless 쪽은 **아직 빌드·실행하지 않았다.** 베이스 이미지(약 37MB, 압축 전)는 모든 이미지가 같이 쓴다 |
 | 네트워크 | **`netns` 공유 네트워크**(모든 앱·인프라 `network_mode: service:netns`) | `local` 프로필의 `localhost:<포트>` 가 그대로 동작 → 설정 파일 무수정, AOT 도 같은 `local` 로 빌드해 이미지와 설정이 저절로 맞는다. 기획 §9 의 Docker DNS + `home` 프로필 안은 쓰지 않는다 |
 | 설정 | pmart-config 를 고정 커밋으로 받아 config-server(native 파일 저장소)에 마운트. `home` 프로필 파일은 만들지 않는다 | 위와 같음. 외부 키는 실행 때 환경변수로만 |
-| 빌드 위치 | **당분간 PC 1 혼자**(사용자). 다른 PC 는 절차가 굳은 뒤 붙인다(§5) | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
+| 빌드 위치 | **별도 빌드 VM**(2026-12-02 사용자 — e2-highmem-8, 쓸 때만 만들고 지운다, `ops/build-vm.sh`). 그 전: PC 1 → PC 6 | 빌드 하나 최대 11.6GB → 한 PC 에서 동시에 2개 불가 |
 | 빌드 소스 | Docker 볼륨 안 **복사본**(`git remote` 삭제) + `patches/` | 원본 무수정, LAN `build/jib-image.digest` 를 건드리지 않음 |
-| 올리기 | **각자 PC 에서 각자 본인 Docker Hub 계정**(`IMAGE_REGISTRY=docker.io/<본인 계정>`, 2026-12-01 사용자 — 지금 PC 6 은 `heeji4445`), 저장소 **`pmart-native-<service>`**, 태그는 **앱마다 `runtime/images.env`**(2026-11-28 — `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`, 처음 48개는 `<백엔드 sha7>-c<config sha7>`), `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
+| 올리기 | **사용자 본인 Docker Hub 계정 `docker.io/piaa73`**(2026-12-02 — 빌드 VM 에서 push, `IMAGE_REGISTRY` 기본값), 저장소 **`pmart-native-<service>`**, 태그는 **앱마다 `runtime/images.env`**(2026-11-28 — `<백엔드 sha7>-c<config sha7>-n<빌드 입력 해시>`, 처음 48개는 `<백엔드 sha7>-c<config sha7>`), `latest` 없음 | 기존 `pmart-<service>`(LAN JVM, 55개 저장소) 와 분리. `pmart-native-*` 저장소 없음 확인. 설정 커밋을 태그에 넣는 이유는 AOT 가 빌드 때 설정을 굳히기 때문 |
 | OR-Tools 2개 | mfc-capacity·delivery-dispatch 는 JVM. **같은 고정 커밋으로 Jib 이미지를 만들어 `pmart-native-<service>:<같은 태그>` 로** 둔다(라벨 `pmart.runtime=jvm`). Jib 이 붙인 LAN 이름 `pmart-<service>` 는 지운다 | ADR-0053. LAN 이미지는 다른 커밋일 수 있어 설정 짝이 어긋난다. check 는 11-10 ADR 전이라 Native 로 빌드했다 — 되돌린다 |
 | 컨테이너 | 빌드할 때 사용자가 컨테이너를 내린다(사용자 2026-11-27). Claude 는 묻지 않고 내리지 않는다 | 빌드 메모리 확보 |
 
@@ -118,7 +120,7 @@ profile 실행에서 고친 것(4개 앱 다시 빌드, 모두 정적 → scratc
 6. 백엔드 `init-db.sql`·`pmart-config` 사본·ES 색인 정의를 현재 것으로 다시 복사.
 7. **이미지 형태**: 기본은 check 와 같은 musl + scratch, 정적 링크가 안 되는 앱만 glibc + Distroless cc(2026-11-27). Distroless 로 돌리는 앱은 메모리를 따로 잰다.
 
-## 3-0. 2026-11-29 구조 — 인프라는 항상, profile 은 앱만
+## 3-0. 2026-11-29 구조 — 인프라는 항상, profile 은 앱만 (PC 시절 기록 — 2026-12-02 부터는 §3-2: 끄는 옵션 PMART_OFF 없음)
 사용자 결정. §3 표의 "인프라" 열과 §0 의 메모리 값은 그 전 구조 것이다.
 
 | 구분 | 대상 |
@@ -149,8 +151,7 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 
 **공통 — 어느 묶음이든 늘 뜬다**
 - 항상(profile 없음): netns, vault, **vault-keys·vault-setup**(한 번 돌고 끝 — Vault 준비, 2026-12-01), config-server, postgres, kafka, connect, connector-registrar, redis, s3, s3-forward, **auth-service**
-- 기본으로 켬(`PMART_OFF=` 로 끌 수 있음): elasticsearch + es-init, keycloak, zipkin, ai-postgres(pgvector). logstash(색인)는 setup·shop·checkout·delivery·search 에서만
-- 끌 수 없는 것: shop·checkout·delivery·search·ai 는 ES 를 늘 켠다(상품 검색·주문 목록이 hybrid-query → ES), ai 는 pgvector 를 늘 켠다
+- 늘 켬(VM, 2026-12-02): elasticsearch + es-init, keycloak, zipkin, ai-postgres(pgvector), 감시·로그(§3-2). logstash(색인)는 setup·shop·checkout·delivery·search 에서만
 
 | 묶음 | 확인할 흐름 | 켜기 | 앱(서비스 이름의 `-service` 생략) | 서비스 수 | 같이 켤 시뮬레이터 |
 |---|---|---|---|---|---|
@@ -168,8 +169,8 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 | `all` | 전체 | `2-up.sh all` · `compose.all.yml` | 52개 앱(eureka 제외, config-server 는 인프라) | 73 | — |
 
 - 여러 묶음은 쉼표로(`launcher/2-up.sh checkout,backoffice`) — compose 파일은 묶음 하나씩이라 여러 묶음은 `up.sh`(2-up) 로. 겹치는 서비스는 한 번만 뜬다.
-- 백오피스 웹: `launcher/7-web.sh up`(컨테이너 — 5173~5177, profile `web`) 또는 pmart-clients `npm run dev:local` — `docs/web-containers.md`. 화면별 같이 켤 묶음은 그 문서 §4.
-- 시뮬레이터: `launcher/7-sim.sh up mfc|cdc|rider`(컨테이너, 15180~15182) 또는 `7-sim.sh mfc`(npm run dev, 5180~5182) — `docs/simulator-containers.md`. compose profile 은 `sim-mfc`·`sim-cdc`·`sim-rider`(묶음과 따로 고른다).
+- 백오피스 웹: `launcher/7-web.sh up`(컨테이너 — https://<IP>·:8444~:8447, profile `web`) — `docs/web-containers.md`. 화면별 같이 켤 묶음은 그 문서 §4.
+- 시뮬레이터: `launcher/7-sim.sh up mfc|cdc|rider`(컨테이너, VM 127.0.0.1:15180~15182 — PC 는 터널) — `docs/simulator-containers.md`. compose profile 은 `sim-mfc`·`sim-cdc`·`sim-rider`(묶음과 따로 고른다).
 - 같이 넣을 시험 데이터: `launcher/6-seed-all.sh`(LAN 과 같은 전체 — `setup,backoffice,mfc,mail,cdc` 로 띄운 뒤) 또는 `5-seed.sh`(작게). 고객 흐름(checkout·delivery)은 고객앱 로그인으로 고객이 하나 있어야 한다.
 - 메모리: 아래 §0·§3-0 의 값은 이 갱신 전(RAG·hybrid-query 없을 때) 실측이다. 새 구성 실측은 아직 없다.
 - `compose.<묶음>.yml` 커밋본은 이미지 push 전까지 옛 판(RAG 없음)이다 — push 뒤 `runtime/gen-compose.sh` 로 다시 만든다(서비스 수가 위 표와 같아진다).
@@ -177,12 +178,35 @@ check 처럼 **서비스마다 속한 profile 을 모두 적는다**(`profiles.t
 - check 의 `claim` profile 은 `checkout` 에 합쳤다 — order-orchestration 이 claim 을 동기로 부른다(시스템 자동 전체 취소).
 - 확인할 것: mfc-capacity 가 동기로 부르는 mfc-inbound·mfc-location 은 checkout·delivery 에 없다(작업자 "다음 작업 받기"·피킹 순서 용). 주문 흐름에서 필요하면 넣는다.
 - 묶음은 동기 호출 기준이다(CLAUDE.md 표). 이벤트 구독자는 빠져도 토픽에 남았다가 나중에 따라잡는다. 다만 이벤트로만 이어진 흐름(예: 배송은 mfc-fulfillment 의 `ShipmentReady`·`PackageHandedOver` 필요)은 시나리오마다 `events.md` 로 확인한다.
-- 직원 토큰: Keycloak 은 2026-11-29 부터 기본으로 켠다(브라우저 직원 로그인 — `PMART_OFF=keycloak` 으로 끔). 스크립트용은 employee-auth 의 `dev-tokens`·`dev-token-exchange`.
+- 직원 토큰: Keycloak 은 늘 켠다(브라우저 직원 로그인 — 게이트웨이 HTTPS /iam). 스크립트용은 employee-auth 의 `dev-tokens`·`dev-token-exchange`.
 - 기록: 2026-11-28 옛 표(RAG 없음)로 profile 9개를 띄워 앱이 모두 UP(§0). 2026-11-30~12-01 PC 6 에서 setup·backoffice·mfc·mail·cdc·delivery·ai 를 띄워 시험 데이터·시험을 돌렸다(일지). **위 새 표(hybrid-query·RAG 포함)로는 아직 띄워 보지 않았다.**
+
+## 3-2. GCP VM(e2 맞춤형 6 vCPU · 42GB, Ubuntu) — 2026-12-02 부터 유일한 실행 대상
+
+2026-12-02 사용자 결정으로 pmart-native 는 **VM 전용**이 됐다(32GB Windows PC 용 장치 — `PMART_OFF`·`PMART_TARGET`·`infra.vm.yml`·`compose.vm.*`·127.0.0.1 전용 포트·Windows 경로 — 는 없앴다). 위 §0·§3-0 의 PC 실측은 기록으로 남긴다. 운용은 [`vm-setup.md`](vm-setup.md).
+
+| 항목 | 값 |
+|---|---|
+| 인프라 | **늘 켠다**(끄는 옵션 없음): DB·Kafka·connect·Vault·config-server·redis·s3·elasticsearch·keycloak·ai-postgres·zipkin + 감시(prometheus·alertmanager·grafana·es-exporter·kafka-exporter) + 로그(kibana·logstash-logs·filebeat·log-janitor). logstash(검색 색인)만 setup·shop·checkout·delivery·search·all |
+| 이미지 계정 `IMAGE_REGISTRY` | `docker.io/piaa73`(사용자 본인 계정) |
+| 힙 | Native `APP_XMX` 512m · JVM `JVM_XMX` 1g(product-content 1g) · kafka 2g · connect 1.5g · ES 2g · logstash 512m ×2 · zipkin 512m · postgres `shared_buffers` 1GB(`shm_size` 1g) |
+| `mem_limit` | keycloak 2g · kibana 1.5g · logstash-logs 1.5g · prometheus 1g · mailserver 1g · grafana 512m · vault 512m · web 256m · sim 1g |
+| 포트 | 공개(방화벽 — 사용자 IP 만): 443·8443~8447·8090·3000·5601. 127.0.0.1 만: 18080·18180·19090·19095·19411·18190·15180~15182 |
+| employee-auth | 늘 `local,home,keycloak` |
+| 키·Vault·인증서 폴더 | `~/pmart/pmart-keys` · `~/pmart/.pmart-vault` · `~/pmart/.pmart-tls`(pmart-native 의 부모 아래 — 기본값) |
+| ES | 하나(상품 검색 + 로그 `pmart-logs-*`). LAN 은 둘(ADR-0038) — VM 한 대라 합쳤다 |
+
+**메모리 예상(추정 — VM 실측 전)**: `all` + 감시·로그 ≈ 21~23GiB(앱 6~7 + 기존 인프라 9~10 + 감시·로그 약 5). 실측은 VM 에서 `runtime/measure-profiles.sh` 로 잰다.
+
+**여러 묶음을 함께**: `docker compose -f compose.all.yml up -d --remove-orphans`, 또는 `COMPOSE_PROFILES=delivery,backoffice ./up.sh up -d`, 또는 자주 쓰는 조합을 파일로 `BUNDLES="ops=delivery,backoffice,mfc" ./gen-compose.sh` → `compose.ops.yml`.
+
+**[주의] 이미지 태그**: 지금 `images.env`(백엔드 `4b03ac0` 등 혼합 57개)는 `piaa73` 에 없다(2026-12-02 Hub API 57/57 404). 게이트웨이(HTTPS 조건)·웹(nginx 정적·자리 바꾸기)·employee-auth 는 이번 바뀜 때문에도 **다시 빌드해야 한다** — 빌드 VM(`ops/build-vm.sh`)으로 전부 빌드·push 한 뒤 띄운다.
+
+**아직 안 한 것**: 빌드 VM 빌드·push, 실행 VM 기동·실측(VM 생성은 사용자 승인 뒤).
 
 ## 3-1. 기능별 조합 — PC1 백엔드 전달(LAN 기준, 2026-11-29)과 지금 로컬 profile 비교
 
-> PC1 백엔드가 사용자 요청으로 전함: "서비스 기동 순서와 **기능별로 띄울 조합**을 pmart-native 저장소 문서에 남겨 주세요. 기능마다 다른 조합으로 열게 됩니다." 근거(그쪽): pmart-config `*.yml` 의 서비스 간 호출 주소(`lb://`·`http://`) — 코드 기본값으로만 부르는 의존(예 backoffice-bff)은 빠질 수 있어 기동 후 health·로그로 확인 필요. 정본 참고: pmart-backend `docs/architecture/service-map.md`, `deploy/lan/lan-power.sh`, `docs/vault/vault-server.md`. 기동 순서는 `docs/pc6-setup.md` §4-1.
+> PC1 백엔드가 사용자 요청으로 전함: "서비스 기동 순서와 **기능별로 띄울 조합**을 pmart-native 저장소 문서에 남겨 주세요. 기능마다 다른 조합으로 열게 됩니다." 근거(그쪽): pmart-config `*.yml` 의 서비스 간 호출 주소(`lb://`·`http://`) — 코드 기본값으로만 부르는 의존(예 backoffice-bff)은 빠질 수 있어 기동 후 health·로그로 확인 필요. 정본 참고: pmart-backend `docs/architecture/service-map.md`, `deploy/lan/lan-power.sh`, `docs/vault/vault-server.md`. 기동 순서는 `docs/archive/pc6-setup.md` §4-1.
 > **아직 `runtime/profiles.txt` 에 반영하지 않았다** — 아래 "차이" 를 보고 사용자가 정한다(묶음 기준 동기 호출 = 같은 profile, §3).
 
 **공통 기반(LAN)**: postgres·kafka·redis·Vault·config-server·eureka·api-gateway. 로컬은 netns·postgres·kafka·connect·config-server·auth(+ profile 마다 api-gateway·redis) — **eureka 없음**(Native 미지원, netns 의 localhost 로 대신), **Vault 아직 없음**(`docs/vault.md`), mail-provisioner 없음.

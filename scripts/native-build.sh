@@ -21,13 +21,13 @@ NET=""; [ "$APP" != config-server ] && NET="--network container:$NETNS"
 S=$(date +%s)
 docker run --rm --name pmh-build-$APP $NET --memory=$MEM --memory-swap=$MEM \
   -e NATIVE_EXTRA_ARGS="$EXTRA" -e AOT_PROFILE="${AOT_PROFILE:-$(cat "$W/scripts/native-args/$APP.aot-profile" 2>/dev/null || echo local,home)}" -e AOT_EXTRA_ARGS="${AOT_EXTRA_ARGS:-$(cat "$W/scripts/native-args/$APP.aot-args" 2>/dev/null || true)}" -e NATIVE_XMX="${XMX_OVERRIDE:-$(cat "$W/scripts/native-args/$APP.xmx" 2>/dev/null || echo 10g)}" \
-  -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gradle -v "$WW/native-config:/native-config:ro" -w /work/pmart-backend $BUILDER \
+  -v $VOL_WORK:/work -v $VOL_GRADLE:/root/.gradle -v "$W/native-config:/native-config:ro" -w /work/pmart-backend $BUILDER \
   -c "${PRE}bash ./gradlew --no-daemon --console=plain --no-configuration-cache --no-parallel -Dorg.gradle.jvmargs='-Xmx2g -XX:MaxMetaspaceSize=768m' $(gpath $APP):nativeCompile" > "$LOG" 2>&1
 RC=$?; T=$(( $(date +%s)-S ))
 if [ $RC -ne 0 ]; then echo "$(date '+%F %T') native $APP FAIL rc=$RC ${T}s (logs/$(basename "$LOG"))" | tee -a "$W/logs/summary.txt"; exit $RC; fi
 OUT="$W/out/$APP"; rm -rf "$OUT"; mkdir -p "$OUT"
 # 꺼내면서 실행 이미지를 고른다: 정적(NEEDED 없음) → scratch. 동적 → distroless cc-debian12(+libz)에 있는 라이브러리만 쓰는지, glibc 판이 2.36 이하인지 본다
-docker run --rm -v $VOL_WORK:/work -v "$(winpath "$OUT"):/out" $BUILDER -c '
+docker run --rm -v $VOL_WORK:/work -v "$OUT:/out" $BUILDER -c '
   set -e; B=/work/pmart-backend/'"$DIR"'/build/native/nativeCompile/'"$APP"'
   libs=$(objdump -p "$B" | awk "/NEEDED/{print \$2}")
   mkdir -p /out/lib
@@ -50,7 +50,7 @@ BASE=$(cat "$OUT/.base"); rm -f "$OUT/.base"
 docker build -q -t "$IMG" --build-arg APP=$APP \
   --label org.opencontainers.image.title=$APP --label org.opencontainers.image.revision=$BACKEND_SHA \
   --label pmart.config.revision=$CONFIG_SHA --label pmart.runtime=native --label pmart.native.base=$BASE --label pmart.native.inputs=${TAG##*-n} \
-  -f "$(winpath "$W/runtime/Dockerfile.$BASE")" "$(winpath "$OUT")" >/dev/null || exit 4
+  -f "$W/runtime/Dockerfile.$BASE" "$OUT" >/dev/null || exit 4
 SZ=$(stat -c %s "$OUT/$APP"); rm -rf "$OUT"
 RSS=$(grep -oE 'Peak RSS: [0-9.]+GB' "$LOG" | tail -1)
 set_tag $APP $TAG

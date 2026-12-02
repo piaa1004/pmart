@@ -1,0 +1,10 @@
+# Alertmanager (ADR-0030) — VM 한 대. 받는 곳 없음(none): 알림은 Alertmanager(터널 http://localhost:19095)·Grafana(Alerting)에서 본다.
+# Slack 등으로 보내려면 receivers 에 넣는다 — 웹훅 주소는 비밀이라 Git 에 넣지 않는다(파일로 마운트).
+route:
+  receiver: none
+  group_by: [alertname, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+receivers:
+  - name: none

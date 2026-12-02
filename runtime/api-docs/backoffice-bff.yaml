@@ -1,0 +1,1406 @@
+openapi: 3.1.0
+info:
+  title: backoffice-bff
+  version: 0.29.0
+  description: |
+    **0.29.0(2026-11-26 — BF-5 2차, customer 0.22.0 CU-5·auth 0.12.0 CU-6·order 0.24.0 O-13·0.25.0 O-12)**: 새 `GET /views/customers`(고객 목록 — 이름 2글자 앞부분·가입일·상태, 또는 마지막 구매일 기간)와 `GET /views/customer-metrics`(구매 지표 — 재구매율·한 번만 산 비율·평균 구매 횟수, 분자·분모). 목록 줄과 고객 상세에 `purchase`(구매 횟수·누적·3개월 금액·첫·마지막 구매)·`lastActiveAt`(max(로그인, 토큰 갱신, 마지막 주문))·`segment`(DORMANT·AT_RISK·TOP·NEW·REGULAR — 사용자 결정 2026-11-23·26).
+    **0.28.0(2026-11-23 — customer 0.16.0 CU-7)**: 고객 찾기 줄(CustomerSummaryView)과 고객 상세 머리 `customer` 에 `restriction`(NONE·RESTRICTED·SUSPENDED)·`restrictedUntil` — customer 값 그대로. 걸기·풀기·이력은 화면이 customer 를 직접.
+    **0.27.0(2026-11-23 — BF-5 "문의 담당 상담원", 사용자 "2번으로 해")**: 고객 상세 문의 칸 줄에 `lastAnsweredBy`(case 0.36.0 — 마지막으로 답한 직원 운영자 ID, case 배포 전·답 없으면 null)와 `lastAnsweredByLabel`(hr "이름 · 사번" — 상담원 접수 칸과 같은 한 번 조회, 실패면 이름만 null).
+    **0.26.0(2026-11-23 — BF-5, case 0.34.0 R-13 배포 뒤)**: 고객 상세 `views/customer/{id}` 에 `customerNotes`(case `GET /customer-notes?customerId=&size=10` — 상담 메모 글·쓴 직원 "이름 · 사번"·고친 시각, 줄마다 `mine` = 부른 직원이 쓴 것 → 화면이 고치기·지우기 단추). **CS_AGENT·OPERATOR_ADMIN 만**(case 가 그 둘만) — 그 밖 직원은 부르지 않고 null. 쓰기·고치기·지우기는 화면이 case `/customer-notes` 를 직접.
+    **0.25.0(2026-11-23 — BF-5 1차, 사용자 "고객관리" 목록 "1. 시작해"; BF-4 2차)**: 고객 상세 `views/customer/{id}` 에 칸 셋 — `deliveries`(주문 칸 주문마다 execution `GET /deliveries?orderId=` — 배송 상태·담당 MFC·배차·완료·실패), `claimCounts`(claim `GET /claims/counts?customerId=&by=type` — 반복 클레임), `piiAccessLogs`(audit `GET /pii-access-logs?subjectType=CUSTOMER&subjectRef=` — 이 고객 정보를 누가·언제·왜 열람했는지, **OPERATOR_ADMIN 만** — 그 밖은 부르지 않고 null). 클레임 칸 줄에 `reason`(사유 코드 — 글 없음)·환불 `refundRequestedAmount`·`refundedAmount`·`refundCompletedAt`. `views/rider-complaints` 에 선택 `centerId`(case 0.33.0 R-12 — 센터 없는 기록은 빠짐)와 줄 `centerId`.
+    **0.24.0(2026-11-23 — BF-4, 사용자 "주문에 붙은 것만", 통합 백오피스 센터 고르기)**: 선택 `centerId` — `GET /views/claims`(→ claim 0.13.0 CL-8 `mfcId` = 원주문 이행 센터), `GET /views/pending-work`(이행 확인 필요·MFC 중지 실패·인계 거절은 원천 `mfcId` 로 거름, 멈춘 사가는 센터가 없어 못 거름), `GET /views/work-counts`(PENDING_WORK 위와 같음, DELIVERIES 는 execution `mfcId`; CASES·OBLIGATIONS·SHIFT_HANDOVERS·INQUIRIES·APPROVALS 는 범위 밖 — 모든 센터 그대로). 못 거른 원천은 응답 `centerUnfilteredSources`. 라이더 컴플레인은 case R-12 뒤.
+    관리자 화면별 조회 조합·명령 전달 계층. 상태 없음, 정본 아님. (docs/architecture/service-map.md §8)
+    조회는 원천별 asOf·postedAt·신선도·확인 등급(직접확인/사본/불명)을 그대로 노출하며 기준시각이 다른 수량은 합산하지 않는다.
+    명령은 대상 서비스로 그대로 전달한다(멱등키·expected version 부착). 응답 ACK(ACCEPTED)는 성공이 아니며 결과는 짝 조회로 확인한다.
+    금지 — 주문 상태 직접 변경, 잔고 덮어쓰기, 강제 성공, 검증 생략.
+    **0.23.0(2026-11-20 — claim 0.10.0 CL-7·CL-4, mfc-fulfillment 0.32.0 F-13)**: 고객 상세에 `claims` 칸(claim `GET /claims?customerId=`), `GET /views/claims` 에 `customerId`·`orderNumber` 거르기와 줄마다 `claimSeq`(같은 주문·같은 종류 안 순번 — 화면 표기 "<주문번호> <종류> <claimSeq>" 는 화면이 종류 이름과 조합), 새 `GET /views/metrics/shortage-by-sku`(상품(SKU)별 결품 — 웹 BR-73 SK-2, BF-3).
+    **0.22.0(2026-11-20 — BF-2, customer 0.11.0 CU-3·CU-4)**: 백오피스 "고객" 메뉴 — `GET /views/customer-search`(고객번호·전화·주문번호 완전 일치 → 가린 고객 목록), `GET /views/customer/{customerId}`(가린 머리 + 최근 주문·문의·상담원 접수 칸). 클레임 칸은 claim CL-7 뒤.
+    **0.21.0(2026-11-19 — PC 5 DD-4·DE-7)**: 지표 `ON_TIME_DELIVERY`(정시 배송률 — dispatch `GET /metrics/on-time-deliveries`, 점·합계에 `pending`), 지금 일 건수 DELIVERIES 를 execution `GET /deliveries/counts` 한 번으로(정확, 원천 404 면 예전 쪽 넘김). 포장 인계 현황 `packages[].handoverCode`(DL-2 — 포장 라벨 6자리, 원천 값 그대로). 결품률 사유에 SPOILED(변질, 원천에 칸이 있을 때만 — BF-MFC-S).
+    **0.20.0(2026-11-19 — PC 3 F-10)**: 지표 `SHORTAGE_RATE`(결품률) — mfc-fulfillment `GET /metrics/picking-lines`, 줄 단위·사유별(`segment.mfcId`·`segment.reason`). 501 은 ON_TIME_DELIVERY·TRANSPORT_ON_TIME·UNPLANNED_RATE·PAYMENT_UNKNOWN.
+    **0.19.0(2026-11-19 — ADR-0070 덧붙임, case 0.25.0)**: 사건함 `items[].caseNumber`·실시간 배송 `openCases[].caseNumber`(C-MMDD-일련), 통합 조회 사건·문의 summary 에 caseNumber·inquiryNumber, 처리 대기 `items[].orderNumber`(사가 = "주문번호 + 흐름" — order 를 주문마다 한 번, 실패면 null + unavailableSources). 라이더 컴플레인 목록의 배송 번호는 execution 0.31.0 묶음 조회(`deliveryIds`) 한 번으로.
+    **0.18.0(2026-11-19 — ADR-0070 이어서, 웹 요청 backend-display-numbers-in-responses)**: 클레임 목록 `/views/claims`(주문번호)·라이더 컴플레인 목록 `/views/rider-complaints`(배송 번호·주문번호·라이더·기록한 직원) — 웹이 줄마다 번호를 묻지 않게 bff 한 번으로. case·claim 에 다른 서비스 값을 사본으로 두지 않는다.
+    **0.17.0(2026-11-19 — ADR-0070 직원 표시, hr 0.8.0 HR-4)**: 처리자·요청자 칸에 `OperatorLabel`(이름 · 사번) — 승인함 `requestedByLabel`, 처리 대기 `lastRetry.operator`, 사건함 `assignee`. hr-service `GET /hr/employee-labels`(직원 토큰, 화면 응답 하나에 50개씩 한 번) — 덤이라 실패면 이름·사번만 null + unavailableSources hr-service(403·404 는 장애 아님), 운영자 ID 는 그대로(상세 "시스템 번호" 칸).
+    **0.16.0(2026-11-18 — approval 0.4.0 AP-3)**: 승인함 `decidableByMe` 거르기·항목 `viewerCanDecide`·`viewerDecideBlockedReason`(approval 판정 그대로), 지금 일 건수 APPROVALS 에 key DECIDABLE_BY_ME 줄.
+    **화면 번호(0.14.0, 2026-11-18 — ADR-0070)**: 목록·표에는 화면 번호를 보인다 — 주문 `orderNumber`(8자리), 배송 `deliveryNumber`(ADR-0085 — "D + 주문번호", 같은 주문의 두 번째 배송부터 -순번, 예 D74939255·D74939255-2 — 옆에 type·purpose 로 종류 표시),
+    라이더 `rider`(RiderDisplay — 가린 이름 + 라이더 번호, ADR-0085 예 R4785). 시스템 ID(orderId·deliveryId·riderId)는 그대로 실어 링크·상세의 "시스템 번호" 칸에 쓴다. 화면 번호는 원천 값 그대로(없으면 null —
+    옛 기록·번호 전 주문, 화면은 시스템 ID 끝 8자리를 회색으로). 라이더 번호는 rider-service `GET /riders?riderIds=`(직원 토큰, 화면 응답 하나에 50개씩 한 번) — 덤이라 실패면
+    번호·이름만 null 이고 unavailableSources 에 rider-service(화면은 그대로). **0.15.0**: 403(이 직원은 라이더를 못 봄 — 예: 센터 관리자)은 장애가 아니라 번호·이름만 null, unavailableSources 에 넣지 않는다.
+servers:
+  - url: https://__PMART_PUBLIC_HOST__:8443/api/v1/backoffice
+security:
+  - bearerAuth: []
+tags:
+  - { name: views, description: 화면별 읽기 모델(원천별 asOf 포함) }
+  - { name: commands, description: 대상 서비스 명령 전달(프록시) }
+
+paths:
+  /views/unified-lookup:
+    get:
+      tags: [views]
+      summary: 통합 조회 (주문·배송·TRF·운행·사건을 식별자/고객으로 한 번에)
+      operationId: getUnifiedLookupView
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-16'
+      description: |
+        0.3.0(2026-11-16 사용자 "통합 조회로 진행해" — 업무 원문 BO-11·§5.1): 역할 OPERATOR_ADMIN·CS_AGENT·RIDER_OPS(그 밖 403). 각 원천은 **호출한 직원의 토큰**으로 다시 판정한다.
+        찾는 값(q, 완전 일치): ORDER 주문 ID, DELIVERY 배송 ID, CASE 사건 ID, CUSTOMER 고객 ID. ANY(기본)는 접두어로 가린다(ORD-·DLV-·CASE-·CU-, 그 밖 422 UNSUPPORTED_LOOKUP).
+        TRANSFER·TRIP 은 원천이 아직 없어 422 UNSUPPORTED_LOOKUP. 전화번호 검색은 하지 않는다(개인정보 — 주문 조회 화면).
+        주문 하나로 잇는다(DELIVERY·CASE 는 그 주문을 찾아서): matches 에 원천마다 따로 — ORDER(order 직원용 상세의 요약), DELIVERY(delivery-execution 배송 목록),
+        DISPATCH(delivery-dispatch 배송별 배차), CLAIM(claim 목록), CASE(case 사건 — 주문·배송 번호로, 열린 것 + 닫힌 것 최근 20건, 보이는 종류만), INQUIRY(case 고객 문의 — 주문 번호로, CS_AGENT·OPERATOR_ADMIN 만 볼 수 있어 그 밖은 원천 `case-service/inquiries` 가 unavailableSources 에, 제목·내용 없음). 서로 다른 상태를 하나로 합치지 않는다.
+        CUSTOMER 는 그 고객의 주문 목록만(ORDER 요약 여럿, 최근 50건).
+        원천이 실패하면 그 원천 이름을 unavailableSources 에, 그 항목은 없음(0건·정상으로 바꾸지 않는다). 403(그 원천을 볼 권한 없음)도 unavailableSources 로 —
+        화면은 "권한 없음/조회 실패"로 보여 준다. 찾는 주문이 없으면 matches 비어 있음(404 아님).
+        **원천 이름(sources[].system·unavailableSources·matches[].source.system)**: order-service(ORDER), delivery-execution-service(DELIVERY),
+        delivery-dispatch-service(DISPATCH), claim-service(CLAIM), case-service(CASE), case-service/inquiries(INQUIRY). 이번 조회에서 부른 원천만 sources 에 나온다.
+        닫힌 사건은 닫힌 시각 최근 순(case 0.5.0).
+        summary 에는 개인정보 원문을 싣지 않는다(이름·연락처·주소 없음 — 원문은 주문 화면의 열람 요청으로). **MFC 현장(0.9.0, 2026-11-17 — PC 3 F-3 mfc-fulfillment 0.10.0)**: 주문으로 `GET /work-orders?orderId=`(직원 토큰) — 작업 지시마다 kind FULFILLMENT(결정·출고별 작업·결품 보고·포장·인계, 원천 모양 그대로), 중지 요청마다 MFC_STOP. 원천 이름 mfc-fulfillment-service(실패·403 은 unavailableSources, 404 는 현장 기록 없음).
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 128 }, description: '주문 ID·배송 ID·사건 ID·고객 ID(완전 일치)' }
+        - { name: kind, in: query, schema: { type: string, enum: [ORDER, DELIVERY, TRANSFER, TRIP, CUSTOMER, CASE, ANY] }, description: '비우면 ANY(접두어로 가림)' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      matches:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            kind: { type: string, description: 'ORDER·DELIVERY·DISPATCH·CLAIM·CASE·INQUIRY·FULFILLMENT·MFC_STOP(0.9.0)' }
+                            id: { type: string }
+                            summary: { type: object, additionalProperties: true, description: '원천 응답 중 개인정보가 아닌 필드만(원천 이름 그대로)' }
+                            source: { $ref: '#/components/schemas/SourceStamp' }
+                      resolved:
+                        type: object
+                        description: 찾는 값을 어떻게 해석했는지(0.3.0)
+                        properties:
+                          kind: { type: string, description: 'ORDER·DELIVERY·CASE·CUSTOMER' }
+                          orderId: { type: [string, 'null'], description: '이은 주문(CUSTOMER 는 null)' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '422':
+          description: UNSUPPORTED_LOOKUP(TRANSFER·TRIP, ANY 에서 접두어를 모름)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /views/approval-inbox:
+    get:
+      tags: [views]
+      summary: 승인함 (BO-10; approval-service 읽기 + 원정본 반영 상태)
+      description: |
+        approval-service GET /approvals 를 운영자 본인 토큰으로 읽어 화면용으로 묶는다(2026-11-03, BR-40). 정렬은 제출 최신순.
+        dossierId = approvalId(approval-service 승인 ID) — 승인 상세·결정은 approval-service /approvals/{approvalId}.
+        approval-service 가 응답하지 않으면 200 + 빈 items + unavailableSources=[approval-service](추정하지 않음). 운영자가 아니면 403.
+        centerId 는 아직 approval-service 가 거르지 않는다(넘기기만 함).
+      operationId: getApprovalInboxView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: approvalType, in: query, schema: { type: string } }
+        - { name: reviewState, in: query, schema: { type: string } }
+        - { name: centerId, in: query, schema: { type: string } }
+        - { name: decidableByMe, in: query, x-added-in: '2026-11-18', schema: { type: boolean }, description: '(0.16.0, AP-3) true 면 지금 토큰의 사람이 지금 결정할 수 있는 승인만 — approval-service `decidableByMe` 로 넘긴다(판정은 approval). 생략·false 면 거르지 않음' }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            viewerCanDecide: { type: [boolean, 'null'], x-added-in: '2026-11-18', description: '(0.16.0, AP-3) 지금 토큰의 사람이 지금 이 승인을 결정(승인·반려)할 수 있는지 — approval-service 판정 그대로(결정 API 와 같은 검사). 원천에 값이 없으면 null' }
+                            viewerDecideBlockedReason: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(0.16.0, AP-3) viewerCanDecide=false 인 이유 — approval 값 그대로(닫힌 목록 아님, 새 값이 생길 수 있음). 지금 값: NOT_PENDING 심사 중 아님 · SELF_APPROVAL 발의자 본인 · CONFIG_REQUIRED 이 종류의 승인 역할 설정 없음 · NO_ROLE 승인 역할 없음 · GRANT_TO_SELF 자기에게 온 직원 권한 요청. true 면 null' }
+                            dossierId: { type: string, description: '= approvalId' }
+                            approvalId: { type: string }
+                            changeRequestId: { type: string }
+                            approvalType: { type: string }
+                            targetService: { type: string }
+                            summary: { type: string }
+                            caseId: { type: [string, 'null'] }
+                            expiresAt: { type: [string, 'null'], format: date-time }
+                            requestState: { type: string }
+                            reviewState: { type: string }
+                            executionState: { type: string }
+                            deliveryState: { type: string }
+                            targetRef: { type: string }
+                            expectedVersion: { type: integer }
+                            requestedBy: { type: string }
+                            requestedByLabel: { $ref: '#/components/schemas/OperatorLabel' }
+                            submittedAt: { type: string, format: date-time }
+                            source: { $ref: '#/components/schemas/SourceStamp' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+
+  /views/pending-work:
+    get:
+      tags: [views]
+      summary: 처리 대기 — 사람 손이 필요한 멈춘 일 (BO-12, OPERATOR_ADMIN, 0.2.0)
+      x-added-in: '2026-11-16'
+      description: |
+        2026-11-16 사용자 BO-12 결정(추천대로): 운영 관리자만. 두 원천을 모아 오래된 것부터 보여 준다.
+        - order-orchestration-service 멈춘 사가(`/internal/stuck-sagas`) — kind STUCK_SAGA, allowedActions 는 그 사가에 의미 있는 조치만
+          (REQUERY_RESULT = 결제 원결과 다시 확인 → 명령 `saga-requery`, MARK_RESOLVED = 밖에서 해결함 표시(사유 필수) → `saga-resolve`).
+        - order-service 이행 확인 필요(`/fulfillment-issues`, OPEN, 모든 센터 — 운영자 토큰으로) — kind FULFILLMENT_ISSUE, 확인은 order-service `POST /fulfillment-issues/{id}/acknowledgements` 를 직접.
+        - 0.4.0(2026-11-16 사용자 "A안"): mfc-fulfillment-service 실패로 멈춘 중지 요청 — kind MFC_STOP_FAILED(refId = stopRequestId),
+          재고가 거절한 인계(D-8) — kind MFC_HANDOVER_REJECTED(refId = handoverId). 둘 다 allowedActions [RETRY] → 명령 `stop-retry`·`handover-retry`.
+          **0.8.0(2026-11-17 — PC 3 F-4, mfc-fulfillment 0.9.0)**: 목록 `GET /stop-requests?failed=true`·`/package-handovers?status=REJECTED` 를 운영자 토큰으로 읽는다(설정 `pmart.bff.mfc-pending-lists` 기본 켬 — false 면 부르지도 sources 에 넣지도 않음). 항목에 `lastRetry`(최근 운영자 재시도 — operatorId·reason·retriedAt).
+          재시도 명령은 MFC 에 본문 `{operatorId: 토큰 주체, reason}` 을 넘겨 MFC 재시도 기록으로 남긴다(사유 필수·500자 — BO-12).
+          **0.9.1**: MFC 목록을 커서로 끝까지(최대 5쪽 × 200건) 읽는다 — 넘으면 `truncated: true`. 한 쪽이라도 실패하면 MFC 항목 전체를 빼고 unavailableSources(반만 보이지 않게).
+        원천 하나가 응답하지 않으면 그 항목 없이 200 + unavailableSources(추정하지 않음).
+      operationId: getPendingWorkView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: centerId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 32 }, description: '(0.24.0 BF-4) 센터 — 이행 확인 필요(order mfcId)·MFC 중지 실패·인계 거절(mfc-fulfillment mfcId)만 거른다. 멈춘 사가는 센터가 없어 모든 센터 그대로 + centerUnfilteredSources' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/PendingWorkItem' }
+                      centerUnfilteredSources: { type: array, items: { type: string }, x-added-in: '2026-11-23', description: '(0.24.0 BF-4) centerId 를 줬을 때 센터로 거르지 못한 원천 — 그 원천 줄·항목은 모든 센터 값이다(화면은 "모든 센터"로 표시). centerId 를 안 주면 빈 배열' }
+                      truncated: { type: boolean, x-added-in: '2026-11-17', description: '(0.9.1) MFC 목록이 1,000건(200 × 5쪽)을 넘어 뒤를 읽지 않았으면 true — 센터로 나눠 보거나 오래된 것부터 처리' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/claims:
+    get:
+      tags: [views]
+      summary: 클레임 목록 + 주문번호 (0.18.0, 거르기·순번 0.23.0)
+      x-added-in: '2026-11-19'
+      description: |
+        2026-11-19 웹 요청(backend-display-numbers-in-responses, 사용자 "진행하고"): claim-service `GET /claims` 에 주문번호(order `GET /orders/lookups/{id}` 의 orderNumber)를 붙인다.
+          - 원천 목록은 **호출한 직원의 토큰**으로 그대로(보이는 범위·권한은 원천 판정). 주 원천 401 → 401, 403 → 403, 400 → 400, 그 밖 4xx 그대로, 장애는 200 + 빈 items + unavailableSources.
+          - 화면 번호는 원천 정본 값 그대로(ADR-0070). 같은 ID 는 한 번만 읽는다. 번호 원천이 실패하면 그 칸만 null + unavailableSources(0·빈칸으로 바꾸지 않음 — 화면은 "번호 확인 불가"), 404 는 없음(null — "번호 없음"). 한 번 장애인 원천은 남은 ID 에서 부르지 않는다.
+          - size 는 최대 50(번호 조회가 줄 수만큼 늘어서).
+        0.23.0(2026-11-20 — claim 0.10.0 CL-7·CL-4):
+          - `customerId` → claim `?customerId=` 그대로(직원만 — 클레임 계정 = 주문 고객).
+          - `orderNumber`(화면 주문번호 8자리) → order `GET /orders/lookups?orderNumber=` 의 orderId 로 claim `?orderId=`(주문번호는 전체에서 겹치지 않음). 주문이 없으면 claim 을 부르지 않고 빈 items. `orderId` 와 같이 주면 400. order 401·403·400 그대로, order 장애는 200 + 빈 items + unavailableSources.
+          - 줄마다 `claimSeq`(claim 값 그대로 — 같은 주문·같은 종류 안 순번).
+      operationId: getClaimsView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: orderId, in: query, schema: { type: string } }
+        - { name: orderNumber, in: query, x-added-in: '2026-11-20', schema: { type: string, maxLength: 12 }, description: '(0.23.0) 화면 주문번호 8자리(공백·하이픈 무시 — order 판정). orderId 와 같이 주면 400' }
+        - { name: customerId, in: query, x-added-in: '2026-11-20', schema: { type: string, maxLength: 64 }, description: '(0.23.0, claim CL-7) 그 고객의 클레임' }
+        - { name: centerId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 32 }, description: '(0.24.0 BF-4, claim 0.13.0 CL-8) 원주문 이행 센터 — claim mfcId 로 그대로' }
+        - { name: type, in: query, schema: { type: string }, description: claim ClaimType 그대로 }
+        - { name: state, in: query, schema: { type: string }, description: claim ClaimState 그대로 }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/ClaimListItem' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/customer-search:
+    get:
+      tags: [views]
+      summary: 고객 찾기 — 고객번호·전화·주문번호 완전 일치 (0.22.0, BF-2)
+      x-added-in: '2026-11-20'
+      description: |
+        백오피스 "고객" 메뉴(BF-2, 사용자 2026-11-19 "응 그대로 진행해"). `customerNumber`·`phone`·`orderNumber` 중 **하나만**(없거나 둘 이상 400).
+          - customerNumber·phone → customer-service `GET /customers?customerNumber=|phone=`(CU-4, customer 0.11.0) 그대로.
+          - orderNumber → order `GET /orders/lookups?orderNumber=` 의 customerId(들) → customer `GET /customers?customerIds=`.
+        **호출한 직원의 토큰**으로(권한은 원천 판정 — CS_AGENT·OPERATOR_ADMIN). 이름 검색·전체 목록 없음. 응답은 가린 값만. 찾는 값은 로그에 남기지 않는다.
+        customer·order 401 → 401, 403 → 403, 400 → 400. 원천 장애는 200 + 빈 items + unavailableSources(없음과 구별). 원문은 화면이 customer `POST /customers/{id}/pii-reveals` 를 직접.
+      operationId: getCustomerSearchView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: customerNumber, in: query, schema: { type: string, pattern: '^[1-9][0-9]{5}$' } }
+        - { name: phone, in: query, schema: { type: string, maxLength: 20 } }
+        - { name: orderNumber, in: query, schema: { type: string, maxLength: 12 }, description: '화면 주문번호 8자리(공백·하이픈 무시 — order 판정)' }
+      responses:
+        '200':
+          description: OK — 찾은 고객(없으면 빈 items)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/CustomerSummaryView' } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/customer/{customerId}:
+    get:
+      tags: [views]
+      summary: 고객 상세 — 가린 머리 + 최근 주문·문의·상담원 접수 (0.22.0, BF-2)
+      x-added-in: '2026-11-20'
+      description: |
+        머리 = customer `GET /customers/{id}`(가린 값만 — 없으면 404, 401·403 그대로, 장애 503). 칸마다 최근 10건(원천 순서 그대로, 다음이 있으면 `hasMore`):
+          - `orders` = order `GET /orders/lookups?customerId=&size=10`(주문번호·상태·확정 시각·금액 — 연락처 없음)
+          - `inquiries` = case `GET /inquiries?customerId=&size=10`(case 0.29.0 — 문의 번호·종류·상태, 제목·내용 없음)
+          - `csIntakes` = case `GET /cs-intakes?customerRef=&size=10`(경로·종류·받은 직원 "이름 · 사번" — 요약 글 없음)
+        **호출한 직원의 토큰**으로. 칸 원천이 실패하거나 403 이면 그 칸만 null + unavailableSources(0건으로 바꾸지 않음). 직원 이름(hr) 실패는 이름만 null.
+          - `claims`(0.23.0) = claim `GET /claims?customerId=&size=10`(claim 0.10.0 CL-7 — 순번 `claimSeq`·종류·상태·환불 상태, 사유 글 없음) + 주문번호(같은 화면 주문 칸에 있으면 그 값, 없으면 order `/orders/lookups/{id}` — 한 번 장애면 남은 주문 안 부름, 404 는 null)
+          - `deliveries`(0.25.0) = 주문 칸의 주문마다 execution `GET /deliveries?orderId=&size=5`(한 번 장애면 남은 주문은 부르지 않고 칸 null) — 배송 번호·상태·종류·담당 MFC·배정·픽업·완료 시각·완료 방식. 주문 칸이 null 이면 null.
+          - `claimCounts`(0.25.0) = claim `GET /claims/counts?customerId=&by=type`(종류별 수 — 반복 클레임 확인).
+          - `piiAccessLogs`(0.25.0) = audit `GET /pii-access-logs?subjectType=CUSTOMER&subjectRef=&size=10`(열람한 직원 "이름 · 사번"·시각·항목·목적 — 원문 없음). **OPERATOR_ADMIN 만**(audit 가 관리자만) — 그 밖 직원은 부르지 않고 null(unavailableSources 에 넣지 않음). 상태 변경 같은 작업 기록은 audit `/audit-entries` 가 아직 501 이라 없음.
+        원문 열람은 화면이 customer `POST /customers/{id}/pii-reveals` 를 직접(사유·감사 기록).
+      operationId: getCustomerView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: customerId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - $ref: '#/components/schemas/CustomerDetailView'
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503':
+          description: customer-service 장애 — 머리를 못 읽음
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /views/customers:
+    get:
+      tags: [views]
+      summary: 고객 목록 — 이름·가입일·상태 또는 마지막 구매일, 줄마다 구매 요약·최근 활동일·분류 (0.29.0, BF-5 2차)
+      x-added-in: '2026-11-26'
+      description: |
+        **호출한 직원의 토큰**으로(권한은 원천 판정 — CS_AGENT·OPERATOR_ADMIN). 응답은 가린 값만. 찾는 값·고객 ID 는 로그에 남기지 않는다.
+          - 기본: customer `GET /customers` 목록 모드(CU-5, customer 0.22.0) — 가입 최근 순, 거르기 `name`(이름 **2글자 이상 앞부분**, 별명 안 찾음)·`joinedFrom`·`joinedTo`(한국 날짜 포함)·`status`.
+            **이름으로 찾으면 customer 가 audit 검색 기록을 남긴 뒤에만 결과를 준다** — 기록 실패(customer 503)는 200 + 빈 items + unavailableSources `customer-service`(화면 "잠시 뒤 다시").
+          - `lastOrderFrom`·`lastOrderTo`(마지막 산 주문 확정 한국 날짜, 포함): order `GET /orders/metrics/customer-ids`(O-12) → customer `?customerIds=`. 마지막 구매 최근 순. **한 번도 안 산 고객은 나오지 않는다.** 이름·가입일·상태와 같이 주면 400.
+          - 쪽: `size` 1~50(기본 50), 다음 쪽은 같은 거르기 + `page.nextCursor`(목록 원천 커서 그대로).
+        줄마다 `purchase` = order `GET /orders/metrics/customer-summaries`(취소·만료 빼고, 환불 안 뺌, 배달팁·봉투 뺌), `lastActiveAt` = max(auth `/internal/customers/activities` 로그인·토큰 갱신, purchase.lastOrderAt) — 두 원천 중 하나라도 못 읽으면 null, `segment` = 아래 분류(purchase 를 못 읽으면 null).
+        **분류(사용자 결정 2026-11-23·2026-11-26, 한국 날짜)**: DORMANT 휴면 = 마지막 구매가 1년보다 전(산 적 없으면 가입이 1년보다 전) → AT_RISK 위험 = 6개월보다 전(산 적 없으면 가입 기준) → TOP 우수 = 3개월 안 구매 100만 원 이상(purchase.amount3m) → NEW 신규 = 가입 1달 이내 → REGULAR 일반. 겹치면 이 순서.
+        원천: 목록 원천 401·403·400 그대로, 장애는 200 + 빈 items + unavailableSources. 덤 원천(`order-service/metrics`·`auth-service`) 실패는 그 값만 null + unavailableSources, 404(배포 전)는 값만 null.
+      operationId: getCustomerListView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: name, in: query, schema: { type: string, minLength: 2, maxLength: 50 } }
+        - { name: joinedFrom, in: query, schema: { type: string, format: date } }
+        - { name: joinedTo, in: query, schema: { type: string, format: date } }
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, WITHDRAW_PENDING, WITHDRAW_COMPLETED] } }
+        - { name: lastOrderFrom, in: query, schema: { type: string, format: date } }
+        - { name: lastOrderTo, in: query, schema: { type: string, format: date } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 500 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    required: [items, page]
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/CustomerListRow' } }
+                      page:
+                        type: object
+                        properties:
+                          nextCursor: { type: [string, 'null'] }
+                          size: { type: integer }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/customer-metrics:
+    get:
+      tags: [views]
+      summary: 고객 구매 지표 — 재구매율·한 번만 산 비율·평균 구매 횟수 (0.29.0, O-13)
+      x-added-in: '2026-11-26'
+      description: |
+        order `GET /orders/metrics/customers`(O-13, order 0.24.0)를 **호출한 직원의 토큰**으로. **첫 구매 기준**(사용자 결정 2026-11-26): 첫 산 주문의 확정 한국 날짜가 from~to 안인 고객만, 그 고객의 주문은 첫 구매부터 to 까지.
+        `centerId` → 원천 `mfcId`(그 센터 주문만으로 셈). 권한·기간 상한(366일)은 원천 판정 — OPERATOR_ADMIN 모든 센터, MFC_SUPERVISOR 는 centerId 필수·자기 센터만.
+        비율은 분자·분모와 함께(BO-28): `repeatRate` = 재구매 고객 ÷ 고객, `oneTimeRate`(이탈률) = 한 번만 산 고객 ÷ 고객, `averageOrderCount` = 주문 ÷ 고객. 분모 0 이면 ratio null.
+        원천 4xx 그대로(400 은 조건 오류), 장애는 503(0 으로 보이지 않게).
+      operationId: getCustomerMetricsView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: centerId, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - $ref: '#/components/schemas/CustomerMetricsView'
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '503':
+          description: order-service 장애
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /views/rider-complaints:
+    get:
+      tags: [views]
+      summary: 라이더 컴플레인 목록 + 배송 번호·주문번호·라이더·기록한 직원 (0.18.0)
+      x-added-in: '2026-11-19'
+      description: |
+        2026-11-19 웹 요청(backend-display-numbers-in-responses): case-service `GET /rider-complaints` 에 배송 번호·주문번호(execution `GET /deliveries/{id}` 하나로 deliveryNumber·orderSummary.orderNumber),
+        라이더(RiderDisplay — rider `GET /riders?riderIds=` 한 번), 기록한 직원(OperatorLabel — hr `GET /hr/employee-labels` 한 번)을 붙인다. 메모(note)는 싣지 않는다.
+        라이더 가린 이름은 case 가 들고 있지 않다(rider 가 정본 — 탈퇴 때 지워짐).
+          - 원천 목록은 **호출한 직원의 토큰**으로 그대로(보이는 범위·권한은 원천 판정). 주 원천 401 → 401, 403 → 403, 400 → 400, 그 밖 4xx 그대로, 장애는 200 + 빈 items + unavailableSources.
+          - 화면 번호는 원천 정본 값 그대로(ADR-0070). 같은 ID 는 한 번만 읽는다. 번호 원천이 실패하면 그 칸만 null + unavailableSources(0·빈칸으로 바꾸지 않음 — 화면은 "번호 확인 불가"), 404 는 없음(null — "번호 없음"). 한 번 장애인 원천은 남은 ID 에서 부르지 않는다.
+          - size 는 최대 50(번호 조회가 줄 수만큼 늘어서).
+      operationId: getRiderComplaintsView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, schema: { type: string } }
+        - { name: deliveryId, in: query, schema: { type: string } }
+        - { name: complaintType, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: centerId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 64 }, description: '(0.25.0 BF-4 2차, case 0.33.0 R-12) 배송 센터 — 센터 없는 기록(0.33.0 전)은 센터를 주면 빠진다' }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/RiderComplaintListItem' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/case-inbox:
+    get:
+      tags: [views]
+      summary: 사건함 (case-service 읽기 + 연결 배송·주문의 지금 상태, 0.5.0)
+      x-added-in: '2026-11-16'
+      description: |
+        0.5.0(2026-11-16 사용자 "1번부터 진행해"): case-service `GET /cases` 를 **호출한 직원의 토큰**으로 읽고(보이는 범위·정렬은 case 가 정한다 —
+        state 비우면 열린 사건, 우선순위·기한 순, CLOSED 는 닫힌 시각 최근 순), 사건마다 연결된 배송(subjectType DELIVERY 또는 refs deliveryId)·
+        주문(subjectType ORDER 또는 refs orderId)의 **지금 상태**를(0.5.1 — 오배송 사건의 회수 배송 refs recoveryDeliveryId, 0.5.2 — 재발송 배송 reshipmentDeliveryId 도 배송으로) 원천에서 읽어 `linked` 에 붙인다(delivery-execution `GET /deliveries/{id}`,
+        order `GET /orders/lookups/{id}` — 같은 ID 는 한 번만). 상태를 합치거나 해석하지 않는다.
+        - **0.6.0(2026-11-17 — PC 5 DE-2 반영)**: 라이더 도움요청 사건(kind RIDER_HELP, refs deliveryId·requestId)은 execution `GET /deliveries/{deliveryId}/help-requests/{requestId}` 를 읽어
+          `linked` 에 kind HELP_REQUEST(state = 도움요청 상태, lastRiderMessageAt·lastSupportMessageAt)를 더한다. "새 메시지"(라이더가 지원센터 뒤에 썼는지·직원별 읽음)는 화면이 두 시각으로 판단한다(bff 는 해석하지 않음).
+        - 역할: 직원이면 누구나 부를 수 있고 case 의 판정(403·보이는 범위)을 그대로 따른다. case 가 응답하지 않으면 200 + 빈 items + unavailableSources.
+        - **0.9.3**: case 401(토큰 만료)은 401 UNAUTHENTICATED(다시 로그인), 400 만 조건 오류, 그 밖 4xx 는 상태 그대로. 연결 원천(배송·주문·도움요청)이 장애(연결 실패·결과 모름)면 이 요청의 남은 건에서는 부르지 않고 그 칸 UNKNOWN(4xx 는 건마다 따로).
+        - 연결 원천 실패·403(예: 그 직원이 주문을 못 보는 역할)은 그 칸만 state null·confidence UNKNOWN 이고 unavailableSources 에 원천 이름. 404 는 state null·freshness CURRENT(없음).
+        - size 는 최대 50(연결 조회가 사건 수만큼 늘어서). 개인정보 없음 — 사건 summary 는 case 가 원문 없이 만든 한 줄.
+      operationId: getCaseInboxView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string }, x-added-in: '2026-11-16' }
+        - { name: assignee, in: query, schema: { type: string }, description: case assigneeId }
+        - { name: assigneeGroup, in: query, schema: { type: string }, x-added-in: '2026-11-16' }
+        - { name: unassigned, in: query, schema: { type: boolean }, x-added-in: '2026-11-16' }
+        - { name: overdue, in: query, schema: { type: boolean }, x-added-in: '2026-11-16' }
+        - { name: centerId, in: query, schema: { type: string } }
+        - { name: priority, in: query, schema: { type: string } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            caseId: { type: string }
+                            kind: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            state: { type: string }
+                            priority: { type: string }
+                            summary: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            subjectType: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            subjectRef: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            centerId: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            assigneeId: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            caseNumber: { type: [string, 'null'], x-added-in: '2026-11-19', description: '(0.19.0) 화면 접수 번호 C-MMDD-일련(case 0.25.0) — 목록·표에는 이것, caseId 는 상세의 시스템 번호 칸' }
+                            assignee: { $ref: '#/components/schemas/OperatorLabel' }
+                            assigneeGroup: { type: [string, 'null'], x-added-in: '2026-11-16' }
+                            slaDueAt: { type: [string, 'null'], format: date-time }
+                            overdue: { type: [boolean, 'null'], x-added-in: '2026-11-16' }
+                            openedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-16' }
+                            openObligations: { type: integer }
+                            myLastSeenAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-17', description: '(0.10.0) 부른 직원이 이 건을 마지막으로 본 시각(case POST /cases/{id}/views) — 새 메시지 점 = HELP_REQUEST lastRiderMessageAt > myLastSeenAt' }
+                            linkedRefs: { type: array, items: { type: object, properties: { kind: { type: string }, id: { type: string } } }, description: 'case refs 그대로(kind = refType)' }
+                            riders:
+                              type: array
+                              x-added-in: '2026-11-18'
+                              description: '(0.14.0, ADR-0070) 사건이 가리키는 라이더(subjectType RIDER·refs riderId) — 가린 이름·라이더 번호'
+                              items: { $ref: '#/components/schemas/RiderDisplay' }
+                            linked:
+                              type: array
+                              x-added-in: '2026-11-16'
+                              description: 연결 배송·주문의 지금 상태 — 원천마다 따로
+                              items:
+                                type: object
+                                properties:
+                                  kind: { type: string, enum: [DELIVERY, ORDER, HELP_REQUEST] }
+                                  id: { type: string }
+                                  state: { type: [string, 'null'], description: '배송 state / 주문 status — 원천 값 그대로' }
+                                  version: { type: [integer, 'null'] }
+                                  displayNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(0.14.0, ADR-0070) 화면 번호 — DELIVERY 는 배송 번호(ADR-0085 예 D74939255·D74939255-2, execution deliveryNumber), ORDER 는 주문번호 8자리, HELP_REQUEST 는 null' }
+                                  orderNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(0.14.0) DELIVERY 는 그 배송의 주문번호(execution orderSummary.orderNumber), ORDER 는 displayNumber 와 같음' }
+                                  lastRiderMessageAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-17', description: '(0.6.0) HELP_REQUEST 만 — 도움요청 대화의 라이더 마지막 메시지 시각(execution DE-2)' }
+                                  lastSupportMessageAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-17', description: '(0.6.0) HELP_REQUEST 만 — 지원센터 마지막 메시지 시각' }
+                                  source: { $ref: '#/components/schemas/SourceStamp' }
+                            source: { $ref: '#/components/schemas/SourceStamp' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/replenishment-status:
+    get:
+      tags: [views]
+      summary: 보충 현황 (TRF별 승인/확보/편성/출발/수령 — 원천별 기준시각 분리, 합산 금지)
+      operationId: getReplenishmentStatusView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, schema: { type: string } }
+        - { name: cdcId, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: trfId, in: query, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            trfId: { type: string }
+                            version: { type: integer }
+                            approved: { $ref: '#/components/schemas/StampedQty' }
+                            allocated: { $ref: '#/components/schemas/StampedQty' }
+                            transport: { $ref: '#/components/schemas/StampedState' }
+                            departed: { $ref: '#/components/schemas/StampedQty' }
+                            received: { $ref: '#/components/schemas/StampedQty' }
+                            unsettled: { $ref: '#/components/schemas/StampedQty' }
+                            replenishmentState: { $ref: '#/components/schemas/StampedState' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+
+  /views/trip-control:
+    get:
+      tags: [views]
+      summary: 운행 관제 (planning 배정 + execution 운행/ETA/사건 + cold-chain 이탈)
+      operationId: getTripControlView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: cdcId, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            tripId: { type: string }
+                            assignment: { $ref: '#/components/schemas/StampedState' }
+                            trip: { $ref: '#/components/schemas/StampedState' }
+                            departure: { $ref: '#/components/schemas/StampedState' }
+                            vehicleId: { type: string }
+                            driverId: { type: string }
+                            stops: { type: array, items: { type: object, additionalProperties: true } }
+                            eta: { $ref: '#/components/schemas/StampedState' }
+                            openIncidents: { type: integer }
+                            openExcursions: { type: integer }
+                      unplanned: { type: array, items: { type: object, additionalProperties: true } }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+
+  /views/live-delivery:
+    get:
+      tags: [views]
+      summary: 실시간 배송 현황 (MFC별 고객 배송·배차·라이더 — delivery-* 읽기)
+      operationId: getLiveDeliveryView
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-16'
+      description: |
+        0.3.0(2026-11-16 사용자 "백오피스용부터 추천대로" — 배송 업무 원문 §10.1 "실시간 배송 현황", §1 고객센터·운영 관리자의 배송 관제 화면):
+        역할 OPERATOR_ADMIN·CS_AGENT·RIDER_OPS(그 밖 403) — 원천은 호출한 직원 토큰으로 다시 판정(이 셋은 모든 센터).
+        MFC_SUPERVISOR(센터 관리자, 0.3.1 — 2026-11-16 사용자 "추천대로", 배송 원문 §1 점포 관리자·§3.6)는 **자기 센터(토큰 centers)로 고정** — mfcId 를 비우면 하나뿐인 자기 센터(여럿이면 400), 다른 센터 403. 열린 사건은 case 가 그 직원에게 보이는 것(자기 센터 배차 실패)만.
+        mfcId 를 비우면 모든 센터. state(delivery-execution ExecutionState 하나)를 비우면 **끝나지 않은 배송**(UNASSIGNED·ASSIGNED·ARRIVED_AT_STORE·
+        PICKED_UP·ARRIVED_AT_CUSTOMER·FAILURE_REPORTED·SUSPENDED·RETURN_IN_PROGRESS·RETURN_PICKED_UP)을 상태마다 읽어 생긴 순(오래된 것 먼저)으로 합쳐 size 건까지
+        (size 최대 50) — 이때 cursor 는 없고, 더 있으면 truncated=true(상태나 센터로 좁혀 다시 본다). state 를 주면 그 상태만, page.nextCursor 로 다음 쪽.
+        항목마다 원천을 따로: delivery(delivery-execution 수행 상태)·dispatch(delivery-dispatch 배차 상태 — 배송마다 한 번 읽음)·openCases(case 열린 사건 —
+        그 직원이 볼 수 있는 종류, 배송 번호로 이음). promisedAt = 배차의 arrivalWindow 끝(Asia/Seoul) — 없으면 null. **latestEta(0.7.0, 2026-11-17 — TR-3)** = delivery-tracking `GET /deliveries/{id}/eta`(직원 토큰) 의 dropEta.etaAt, dropEta.status 가 AVAILABLE 일 때만(그 밖 null — etaStatus 에 원천 값 LOCATING·ETA_PENDING·FINAL 그대로, delayedBySeconds 도 원천 값). tracking 배포 전 배송은 404 → null(없음), tracking 실패·403 은 etaSource UNKNOWN + unavailableSources.
+        원천 이름: delivery-execution-service·delivery-dispatch-service·case-service·delivery-tracking-service(0.7.0). 원천 실패·403 은 unavailableSources — 배차 칸은 state null·source.confidence UNKNOWN, openCases 는 null(0건·정상으로 바꾸지 않음).
+        개인정보(고객 이름·연락처·주소) 없음.
+        **0.9.2**: 열린 사건은 커서로 최대 5쪽(넘으면 casesTruncated, 안 붙은 배송 openCases null). 배차·도착 예정은 이 요청에서 한 번 실패하면 남은 배송은 부르지 않고 UNKNOWN(멈춘 원천 × 배송 수만큼 기다리지 않게). 배차 404(배차 기록 없음)는 원천의 답이라 DIRECT.
+      parameters:
+        - { name: mfcId, in: query, required: false, schema: { type: string }, description: '센터 — 비우면 모든 센터(0.3.0)' }
+        - { name: state, in: query, schema: { type: string }, description: 'ExecutionState 하나 — 비우면 끝나지 않은 배송 전부(0.3.0)' }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            deliveryId: { type: string }
+                            deliveryNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(0.14.0, ADR-0070) 화면 배송 번호(ADR-0085 예 D74939255, 두 번째 배송부터 D74939255-2) — execution 값 그대로' }
+                            orderId: { type: string }
+                            orderNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(0.14.0) 화면 주문번호 8자리 — execution 값 그대로(배정 전 null 일 수 있음)' }
+                            mfcId: { type: [string, 'null'] }
+                            type: { type: [string, 'null'], description: 'FORWARD·RETURN·RESHIPMENT(0.3.0)' }
+                            delivery: { $ref: '#/components/schemas/StampedState' }
+                            dispatch: { $ref: '#/components/schemas/StampedState' }
+                            riderId: { type: [string, 'null'] }
+                            rider: { $ref: '#/components/schemas/RiderDisplay', x-added-in: '2026-11-18', description: '(0.14.0) 배정 라이더 화면 표시 — riderId 없으면 null' }
+                            createdAt: { type: [string, 'null'], format: date-time }
+                            assignedAt: { type: [string, 'null'], format: date-time }
+                            pickedUpAt: { type: [string, 'null'], format: date-time }
+                            arrivalWindow:
+                              type: [object, 'null']
+                              description: delivery-dispatch arrivalWindow 그대로(date·start·end, Asia/Seoul)
+                              additionalProperties: true
+                            promisedAt: { type: [string, 'null'], format: date-time }
+                            latestEta: { type: [string, 'null'], format: date-time }
+                            etaStatus: { type: [string, 'null'], x-added-in: '2026-11-17', description: '(0.7.0) tracking dropEta.status 그대로 — AVAILABLE·LOCATING·ETA_PENDING·FINAL' }
+                            delayedBySeconds: { type: [integer, 'null'], x-added-in: '2026-11-17', description: '(0.7.0) tracking 약속 대비 지연(양수 = 늦음)' }
+                            etaSource: { $ref: '#/components/schemas/SourceStamp' }
+                            openCases:
+                              description: 열린 사건(case — 보이는 종류만). case 원천 실패면 null(0.3.0)
+                              type: [array, 'null']
+                              items:
+                                type: object
+                                properties:
+                                  caseId: { type: string }
+                                  caseNumber: { type: [string, 'null'], x-added-in: '2026-11-19', description: '(0.19.0) 화면 접수 번호 C-MMDD-일련(case 0.25.0)' }
+                                  kind: { type: string }
+                                  priority: { type: [string, 'null'] }
+                                  overdue: { type: [boolean, 'null'] }
+                      truncated: { type: boolean, description: 'state 를 비웠을 때 size 를 넘는 배송이 더 있음(0.3.0)' }
+                      casesTruncated: { type: boolean, x-added-in: '2026-11-17', description: '(0.9.2) 열린 사건을 1,000건(200 × 5쪽)까지만 읽음 — true 면 사건이 안 붙은 배송의 openCases 는 [] 가 아니라 null(모름)' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+
+  /views/packing-handover:
+    get:
+      tags: [views]
+      summary: 포장 인계 현황 (센터 출고마다 단계·피킹/포장 작업·포장별 인계·배송 — mfc-fulfillment·delivery-execution 읽기)
+      operationId: getPackingHandoverView
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-17'
+      description: |
+        0.11.0(2026-11-17 사용자 "포장 인계 현황 진행하자" — 배송 업무 원문 §10.1 "포장 인계 현황", §3.1 출고대기·인계 구역 화면(출고요청·피킹중·패킹중·출고대기를 주문번호로,
+        MFC 관리자가 모니터에 띄움), §3.4 포장마다 인계 시각·라이더, §3.7 일부 인계면 가져간 포장과 남은 포장). 원천 mfc-fulfillment `GET /shipments`(0.15.0, PC 3 F-9).
+        역할 OPERATOR_ADMIN·CS_AGENT·RIDER_OPS(모든 센터 — mfcId 필수, 비우면 400) 또는 MFC_SUPERVISOR(사용자 2026-11-17 "그래 넣고" — **자기 센터로 고정**: 비우면 하나뿐인
+        자기 센터(여럿이면 400), 다른 센터 403). 작업자(MFC_WORKER)만 가진 직원은 403(작업자는 PDA). 원천은 호출한 직원 토큰으로 다시 판정.
+        state(ShipmentState, 반복 가능)를 비우면 끝나지 않은 출고(PREPARING·READY·PARTIALLY_HANDED_OVER). 만든 순(오래된 것부터), cursor·page.nextCursor 는 원천 커서 그대로. size 최대 50.
+        **stage(단계 — 사용자 2026-11-17 "BFF로 단계표시")**: 원천 값에서 아래 규칙으로만 정한다. 규칙에 없는 조합은 null(추정하지 않음 — 원천 값 shipment·pick·pack 을 보면 된다).
+          HANDED_OVER(인계 완료) = 출고 HANDED_OVER · PARTIALLY_HANDED_OVER(일부 인계) = 출고 PARTIALLY_HANDED_OVER · READY_FOR_HANDOVER(출고대기) = 출고 READY ·
+          출고 PREPARING 이면: PACKING(패킹중) = PACK IN_PROGRESS 또는 BLOCKED, 아니면 PICKING(피킹중) = PICK IN_PROGRESS 또는 BLOCKED, 아니면 PACKING(패킹중) = PICK COMPLETED 이고
+          PACK 이 없거나 WAITING·READY·ASSIGNED(0.11.1 — 피킹 끝·패킹 시작 전, 사용자 2026-11-17 "(가)" 원문 네 단계 안에서 묶음, 실제 시작 여부는 pack.state), 아니면 REQUESTED(출고요청) = PICK 이
+          없거나 WAITING·READY·ASSIGNED 이고 PACK 도 그렇다. 그 밖(취소·부분 종료, 작업 FAILED·CANCELLED, PACK COMPLETED 인데 출고 PREPARING 등)은 null.
+        배송: 출고마다 delivery-execution `GET /deliveries?orderId=&mfcId=`(직원 토큰) — 원천 출고 종류가 RESHIPMENT 면 type RESHIPMENT, 그 밖 FORWARD 중 가장 최근 것.
+        riderId 는 그 배송의 배정 라이더(인계 전), packages[].riderId 는 인계 받은 라이더(원천 값). 배송이 없으면 delivery null(DIRECT — 원천의 답).
+        원천 실패·403 은 unavailableSources: MFC 가 실패하면 items 빈 목록, 배송이 이 요청에서 한 번 실패하면 남은 출고는 부르지 않고 delivery 칸 UNKNOWN.
+        handedOverQty = 원천 packageCounts.handedOver(포장 수, 상품 수량 아님), remainingPackages = total − handedOver(같은 원천·같은 기준시각이라 뺄셈 가능).
+        개인정보(고객 이름·연락처·주소)·QR 없음. 0.11.0 이전 이 경로는 501 이었고, 그때 계약의 packing·handoverFence 칸은 shipment·packages[].fenceState 로 바뀌었다.
+      parameters:
+        - { name: mfcId, in: query, required: false, schema: { type: string, maxLength: 64 }, description: '센터 — 본사 역할은 필수, 센터 관리자는 비우면 자기 센터(0.11.0)' }
+        - name: state
+          in: query
+          description: 'ShipmentState(PREPARING·READY·PARTIALLY_HANDED_OVER·HANDED_OVER·CANCELLED·CLOSED_PARTIAL) — 반복 가능, 비우면 끝나지 않은 출고(0.11.0)'
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 6, items: { type: string, maxLength: 32 } }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 30 }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            shipmentId: { type: string }
+                            orderId: { type: string }
+                            orderNumber: { type: [string, 'null'], description: 화면용 주문번호(8자리, F-5) — 번호 전 주문은 null }
+                            fulfillmentId: { type: [string, 'null'] }
+                            mfcId: { type: [string, 'null'] }
+                            workOrderKind: { type: [string, 'null'], description: 'ORIGINAL·RESHIPMENT(오배송 재발송) — 원천 값' }
+                            stage:
+                              type: [string, 'null']
+                              enum: [REQUESTED, PICKING, PACKING, READY_FOR_HANDOVER, PARTIALLY_HANDED_OVER, HANDED_OVER, null]
+                              description: '단계(위 규칙) — 화면 이름 출고요청·피킹중·패킹중·출고대기·일부 인계·인계 완료. null = 규칙에 없는 조합'
+                            shipment: { $ref: '#/components/schemas/StampedState' }
+                            createdAt: { type: [string, 'null'], format: date-time }
+                            readyAt: { type: [string, 'null'], format: date-time, description: 출하 대기(READY)가 된 시각 }
+                            dispatchRequestedAt: { type: [string, 'null'], format: date-time, description: 점원 배차 요청 시각 }
+                            pick: { $ref: '#/components/schemas/PackingTask' }
+                            pack: { $ref: '#/components/schemas/PackingTask' }
+                            packageCount: { type: [integer, 'null'], description: 살아 있는 포장 수(원천 packageCounts.total) }
+                            sealedPackages: { type: [integer, 'null'], description: 밀봉(인계 대기) 포장 수 }
+                            handedOverQty: { $ref: '#/components/schemas/StampedQty' }
+                            remainingPackages: { type: [integer, 'null'], description: '아직 인계 안 된 포장 수 = total − handedOver(§3.7)' }
+                            packages:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  packageId: { type: string }
+                                  handoverCode: { type: [string, 'null'], x-added-in: '2026-11-19', description: '(0.21.0, DL-2 — ADR-0070) 포장 라벨 숫자 — mfc-fulfillment 0.23.0(2026-11-20) 부터 새 포장은 4자리(센터 안 겹치지 않음), 그 전 포장은 6자리. 목록 표기 "3051 인계". 자릿수를 가정하지 않는다. mfc-fulfillment `GET /shipments` 포장 값 그대로, 원천이 아직 안 주면 null(화면은 "포장 n")' }
+                                  state: { type: [string, 'null'], description: 'PackageState 원천 값(OPEN·SEALED·HANDED_OVER)' }
+                                  fenceState: { type: [string, 'null'], description: '인계 허가 상태 원천 값(NONE·HANDOVER_IN_PROGRESS·COMMITTED·EXPIRED)' }
+                                  handoverAuthorizedAt: { type: [string, 'null'], format: date-time }
+                                  handedOverAt: { type: [string, 'null'], format: date-time }
+                                  riderId: { type: [string, 'null'], description: 인계 받은 라이더 }
+                                  rider: { $ref: '#/components/schemas/RiderDisplay', x-added-in: '2026-11-18', description: '(0.14.0) 인계 받은 라이더 화면 표시' }
+                            deliveryId: { type: [string, 'null'] }
+                            deliveryNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(0.14.0, ADR-0070) 화면 배송 번호 — execution 값 그대로' }
+                            delivery: { $ref: '#/components/schemas/StampedState' }
+                            riderId: { type: [string, 'null'], description: 배송의 배정 라이더(delivery-execution) }
+                            rider: { $ref: '#/components/schemas/RiderDisplay', x-added-in: '2026-11-18', description: '(0.14.0) 배정 라이더 화면 표시' }
+                      page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/work-counts:
+    get:
+      tags: [views]
+      summary: 지금 일 건수 (본사 관리자 대시보드 — 0.15.0)
+      x-added-in: '2026-11-18'
+      description: |
+        0.15.0(2026-11-18 사용자 "진행해" — 백오피스 웹 대시보드 요청 D4 "전체 건수"): 화면이 목록 첫 쪽만 세지 않게 bff 가 원천에서 센 **지금 시각 스냅샷**. OPERATOR_ADMIN 만(그 밖 403).
+        `counts[]` 한 줄 = { group, key, segment, value, complete, source }. 0건 묶음은 원천처럼 줄이 없을 수 있다(사건·후속 처리·문의는 case 가 0건 줄을 내지 않음).
+        - group **CASES**(case `GET /cases/metrics` — 정확): key OPEN·UNASSIGNED·OVERDUE, segment = 사건 종류. **OBLIGATIONS**: key OPEN·OVERDUE, segment = 담당 팀. **SHIFT_HANDOVERS**: key PENDING(수락 전 교대 인계서). **INQUIRIES**: key AWAITING_ANSWER, segment = CUSTOMER·RIDER(상담원 접수 제외).
+        - group **PENDING_WORK**(`/views/pending-work` 와 같은 모음): key COUNT, segment = kind. 그 화면의 MFC 목록이 쪽 상한에 걸리면(truncated) complete=false.
+        - group **APPROVALS**(approval-service `GET /approvals` 를 직원 토큰으로 쪽 넘김): key REVIEW_PENDING·EVIDENCE_REQUIRED, segment = 승인 종류. 상태마다 200건 × 10쪽까지 — 넘으면 complete=false. REVIEW_PENDING·EVIDENCE_REQUIRED 줄은 **심사 대기 전부**(누가 심사하든). **key DECIDABLE_BY_ME**(0.16.0, AP-3) = 지금 보는 사람이 지금 결정할 수 있는 것만(approval `decidableByMe=true` — 판정은 approval), segment = 승인 종류, 같은 200건 × 10쪽 상한.
+        - group **DELIVERIES**(0.21.0 — delivery-execution `GET /deliveries/counts` 한 번, 정확 — PC 5 DE-7): key ACTIVE, segment = 끝나지 않은 배송 상태(실시간 배송 현황과 같은 9개), capped 면 complete=false. 원천이 아직 없으면(404) 예전처럼 `GET /deliveries?state=` 50건 × 10쪽까지 쪽 넘김(넘으면 complete=false). 0건 상태는 줄이 없다. **늦은 배송 수는 없다**(지표 ON_TIME_DELIVERY 에서).
+        `complete=false` 면 value 는 "적어도 이만큼" — 화면은 "N건 이상"으로. 원천이 실패하면 그 묶음 줄 없이 unavailableSources(0건으로 바꾸지 않음), 화면은 200.
+      operationId: getWorkCountsView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: centerId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 32 }, description: '(0.24.0 BF-4) 센터 — PENDING_WORK(처리 대기와 같은 규칙)·DELIVERIES(execution mfcId)만 거른다. CASES·OBLIGATIONS·SHIFT_HANDOVERS·INQUIRIES(case 지표 스냅샷)·APPROVALS 는 범위 밖(사용자 결정 "주문에 붙은 것만") — 모든 센터 그대로 + centerUnfilteredSources' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    required: [counts]
+                    properties:
+                      centerUnfilteredSources: { type: array, items: { type: string }, x-added-in: '2026-11-23', description: '(0.24.0 BF-4) centerId 를 줬을 때 센터로 거르지 못한 원천 — 그 원천 줄·항목은 모든 센터 값이다(화면은 "모든 센터"로 표시). centerId 를 안 주면 빈 배열' }
+                      counts:
+                        type: array
+                        items: { $ref: '#/components/schemas/WorkCount' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /views/metrics:
+    get:
+      tags: [views]
+      summary: 지표 (분모 보존; 비율은 분자/분모를 함께 반환)
+      description: |
+        0.13.0(2026-11-18 사용자 "일단 그렇게 하고" — 추천안): 업무 원문 BO-28(분모를 줄여 비율을 올리지 않는다, 분모 0 은 N/A, 승인된 정의만).
+        **지금 되는 것은 CASE_SLA·SHORTAGE_RATE(0.20.0)·ON_TIME_DELIVERY(0.21.0)**. 그 밖 지표는 **501 NOT_IMPLEMENTED**:
+        TRANSPORT_ON_TIME·UNPLANNED_RATE(원천 서비스 없음),
+        PAYMENT_UNKNOWN(만들지 않음 — 처리 대기·사건함 PAYMENT_UNKNOWN 으로 본다).
+        CASE_SLA(원천 case `GET /cases/metrics/sla`): 기간 안에 **닫힌** 사건함 건을 닫은 한국 시각(Asia/Seoul)으로 묶는다. 닫은 시각 = 마지막으로 닫은 시각, 기한 = 그때 기한(다시 처리하기 때 새로 정해짐).
+        numerator = 기한 안에 닫힌 건, denominator = 기한이 있던 닫힌 건, `unjudged` = 기한이 없던 닫힌 건(판정 불가 — 숨기지 않고 따로), ratio = 분모 0 이면 null.
+        `points` 는 묶음·종류(`segment.kind`)·닫을 때 팀(`segment.assigneeGroup`)별, `totals` 는 묶음별 합. 0건 묶음은 줄이 없다.
+        `currentOverdue` = 지금 열린 채 기한이 지난 건(종류별, case `GET /cases/metrics` 스냅샷 — 기간과 무관). 그 원천만 실패하면 null + unavailableSources.
+        기간: from·to 한국 날짜(포함), DAY 93일·HOUR 7일까지(넘으면 400). centerId 는 사건의 센터.
+        **SHORTAGE_RATE(0.20.0, 2026-11-19 — PC 3 F-10 mfc-fulfillment 0.19.0 `GET /metrics/picking-lines`)**: 사용자 결정(2026-11-18) 줄 단위·사유별. numerator = 결품이 보고된 줄(shortLines), denominator = 그날 피킹을 시작한 주문 줄(pickedLines, 원래 주문 작업만 — 재발송 제외), 날짜 = 피킹 시작 한국 날짜.
+        `points` 는 날짜·센터(`segment.mfcId`)마다 전체(`segment.reason` null) 한 점 + 사유(SHORT·DAMAGED·BLOCKED)별 점 — 같은 분모, 한 줄에 사유가 둘이면 둘 다 세서 사유별 합이 전체보다 클 수 있다. `totals` 는 전체 점만 더한다. unjudged 는 0(판정 불가 개념 없음), currentOverdue 는 null.
+        **ON_TIME_DELIVERY(0.21.0, 2026-11-19 — PC 5 DD-4 dispatch 0.13.0 `GET /metrics/on-time-deliveries`)**: 사용자 결정 DD-4(dispatch 가 배송 단위로, 약속 시간대가 지난 미전달은 늦음). numerator = onTime(전달 ≤ 약속 끝), denominator = due(= onTime + late — 늦음에 전달 전·실패 포함), `unjudged` = 고객 수령 확인·자동 완료(전달 시각이 실제가 아님 — 분모에서 뺌), `pending` = 아직 약속 전(분모에서 뺌). 날짜 = 약속 끝 한국 날짜, `points` 는 날짜·센터(`segment.mfcId`), `totals` 는 날짜 합. DAY 만, 원천 31일 상한·4xx 그대로, 장애 503. OPERATOR_ADMIN 은 모든 센터, 그 밖은 centerId(→ mfcId) 필수(원천 판정).
+        SHORTAGE_RATE 는 DAY 만(HOUR 는 400), 기간은 원천 상한 92일(넘으면 원천 400 그대로). centerId → 원천 mfcId(본사 관리자는 모든 센터, 그 밖은 원천 판정). 원천 장애는 503(0건으로 보이지 않게).
+      operationId: getMetricsView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: metric, in: query, required: true, schema: { type: string, enum: [ON_TIME_DELIVERY, SHORTAGE_RATE, TRANSPORT_ON_TIME, UNPLANNED_RATE, PAYMENT_UNKNOWN, CASE_SLA] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: centerId, in: query, schema: { type: string } }
+        - { name: granularity, in: query, schema: { type: string, enum: [DAY, HOUR], default: DAY } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    properties:
+                      metric: { type: string }
+                      points:
+                        type: array
+                        items:
+                          type: object
+                          required: [bucket, numerator, denominator]
+                          properties:
+                            bucket: { type: string }
+                            numerator: { type: integer }
+                            denominator: { type: integer, description: 0이면 비율 미정의(null) }
+                            ratio: { type: [number, 'null'] }
+                            source: { $ref: '#/components/schemas/SourceStamp' }
+                            segment:
+                              type: [object, 'null']
+                              x-added-in: '2026-11-18'
+                              description: 나눈 기준(CASE_SLA — kind·assigneeGroup 0.13.0, SHORTAGE_RATE — mfcId·reason 0.20.0)
+                              properties:
+                                kind: { type: string }
+                                assigneeGroup: { type: [string, 'null'] }
+                                mfcId: { type: [string, 'null'], x-added-in: '2026-11-19', description: (SHORTAGE_RATE) 센터 }
+                                reason: { type: [string, 'null'], x-added-in: '2026-11-19', description: '(SHORTAGE_RATE) 결품 사유 SHORT·DAMAGED·BLOCKED·SPOILED(변질 — BF-MFC-S, mfc-fulfillment 0.22.0 뒤 원천에 칸이 있을 때만) — null 이면 그 센터·날짜 전체. 사유별 점의 합은 전체보다 클 수 있다(한 줄에 사유 둘)' }
+                            unjudged: { type: [integer, 'null'], x-added-in: '2026-11-18', description: 판정 불가(CASE_SLA — 기한이 없던 닫힌 건, 분모에 안 들어감) — 0.13.0 }
+                            pending: { type: [integer, 'null'], x-added-in: '2026-11-19', description: '(0.21.0, ON_TIME_DELIVERY) 아직 약속 전이라 판정하지 않은 배송 — 분모에 안 들어감. 다른 지표는 null' }
+                      totals:
+                        type: array
+                        x-added-in: '2026-11-18'
+                        description: 묶음별 합(0.13.0)
+                        items:
+                          type: object
+                          required: [bucket, numerator, denominator]
+                          properties:
+                            bucket: { type: string }
+                            numerator: { type: integer }
+                            denominator: { type: integer }
+                            ratio: { type: [number, 'null'] }
+                            unjudged: { type: [integer, 'null'] }
+                            pending: { type: [integer, 'null'], x-added-in: '2026-11-19' }
+                      timeZone: { type: string, x-added-in: '2026-11-18', description: 묶음 기준 시간대(Asia/Seoul) — 0.13.0 }
+                      currentOverdue:
+                        type: [array, 'null']
+                        x-added-in: '2026-11-18'
+                        description: CASE_SLA — 지금 열린 채 기한이 지난 건(종류별 스냅샷, 0.13.0). 원천 실패면 null
+                        items:
+                          type: object
+                          required: [kind, open, overdue]
+                          properties:
+                            kind: { type: string }
+                            open: { type: integer }
+                            overdue: { type: integer }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '501':
+          description: NOT_IMPLEMENTED — 정의·원천이 아직 없는 지표(0.13.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /views/metrics/shortage-by-sku:
+    get:
+      tags: [views]
+      summary: 상품(SKU)별 결품 — 결품 많은 상품 상위 N (0.23.0, BF-3)
+      x-added-in: '2026-11-20'
+      description: |
+        웹 BR-73 SK-2(대시보드 "결품 많은 상품 상위 N"). 원천 mfc-fulfillment 0.32.0 `GET /metrics/picking-lines/by-sku`(F-13)를 **호출한 직원의 토큰**으로 그대로 — 세는 법은 결품률(SHORTAGE_RATE)과 같다(피킹 시작 한국 날짜, 원래 주문 작업만, 결품 = 보고된 줄, 한 줄에 사유가 둘이면 사유별로 각각).
+          - 결품 줄 0 인 SKU 는 없다. 비율은 싣지 않는다 — 화면이 `shortLines`/`pickedLines`(BO-28, 분모 보존).
+          - `sort=shortRate` 면 피킹 줄이 `minPickedLines`(원천 기본 20) 이상인 SKU 만 — 원천이 적용한 값을 응답에 그대로(shortLines 정렬이면 null).
+          - `productName` 은 원천의 상품명 사본(없으면 null — bff 는 채우지 않는다, 화면은 SKU 로).
+        centerId → 원천 mfcId(본사 관리자는 비우면 모든 센터, 그 밖은 원천 판정). 기간 최대 92일(원천 판정). 원천 401·403·400 그대로, 장애는 503(0건으로 보이지 않게).
+      operationId: getShortageBySkuView
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: 포함 }
+        - { name: centerId, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [shortLines, shortRate], default: shortLines } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { name: minPickedLines, in: query, description: 'sort=shortRate 일 때만 — 이 수 이상 피킹된 SKU 만(원천 기본 20)', schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        '200':
+          description: OK (정렬 순, 최대 limit 줄)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ComposedView'
+                  - type: object
+                    required: [items]
+                    properties:
+                      sort: { type: [string, 'null'] }
+                      minPickedLines: { type: [integer, 'null'] }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [sku, pickedLines, shortLines]
+                          properties:
+                            sku: { type: string }
+                            productName: { type: [string, 'null'] }
+                            pickedLines: { type: integer, description: 분모 — 피킹을 시작한 주문 줄 }
+                            shortLines: { type: integer, description: 분자 — 결품이 보고된 줄 }
+                            shortLinesByReason:
+                              type: object
+                              description: 사유별 결품 줄(SHORT·DAMAGED·SPOILED·BLOCKED — 합이 shortLines 보다 클 수 있다)
+                              additionalProperties: { type: integer }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /commands/{targetService}/{command}:
+    post:
+      tags: [commands]
+      summary: 명령 전달 프록시 (Idempotency-Key 부착; 대상 CommandResponse 그대로 반환, ACK≠성공)
+      description: |
+        0.2.0(2026-11-16 BO-12) 지금 열린 명령은 둘 — OPERATOR_ADMIN 만, targetRef = sagaId, reason 은 saga-resolve 만 필수(saga-requery 는 선택 — 없으면 기본 문구로 기록):
+        `order-orchestration-service/saga-requery`(REQUERY_RESULT — 결제 원결과 다시 확인), `order-orchestration-service/saga-resolve`(MARK_RESOLVED — 밖에서 해결함 표시).
+        0.4.0: `mfc-fulfillment-service/stop-retry`(targetRef = stopRequestId — 실패로 멈춘 집품 뒤 중지 다시 시도),
+        `mfc-fulfillment-service/handover-retry`(targetRef = handoverId — 재고가 거절한 인계 다시 보내기, 실물 확인·재고 정정 뒤). 둘 다 OPERATOR_ADMIN, reason 필수.
+        응답은 CommandResponse 로 옮긴다 — 중지: RESOLVED → APPLIED, PENDING+lastError → REJECTED(nextAction FIX_AND_RETRY), PENDING → ACCEPTED(QUERY_RESULT),
+        UNKNOWN → UNKNOWN_RESULT. 인계: status·nextAction 그대로. resultId = targetRef. reason(필수·500자)은 운영자 ID(토큰 주체)와 함께 MFC 재시도 기록으로 남는다(0.8.0). **0.9.2**: MFC 응답 시간 초과·5xx 는 오류가 아니라 202 status UNKNOWN_RESULT·nextAction QUERY_RESULT(같은 Idempotency-Key 로 다시 보내거나 처리 대기 목록으로 확인).
+        payload 는 지금 쓰지 않는다(빈 객체). 그 밖의 대상·명령은 422 UNSUPPORTED_ACTION.
+        본문은 대상 서비스 계약 그대로 전달한다. BFF는 행위 시점 권한 검증(auth)을 먼저 호출하고, 통과하면 멱등키·X-Source-System=backoffice-bff·
+        X-Expected-Version을 붙여 대상에 전달한다. 응답 status는 대상의 값을 변형하지 않는다. UNKNOWN_RESULT는 GET /commands/{targetService}/{command}/{requestId}로 해소.
+        허용 명령은 대상 서비스 계약에 등록된 것만. 주문 상태 직접 변경·잔고 덮어쓰기·강제 성공 명령은 UNSUPPORTED_ACTION.
+      operationId: proxyCommand
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: targetService, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]+$' }, description: 예 approval-service }
+        - { name: command, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]+$' }, description: 대상 계약의 명령 경로 식별자 }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetRef, payload]
+              properties:
+                targetRef: { type: string, description: 대상 aggregate 식별자(경로 치환용) }
+                reason: { type: string, maxLength: 500, description: 감사 기록 사유 }
+                payload: { type: object, additionalProperties: true, description: 대상 서비스 계약 본문 그대로 }
+      responses:
+        '202':
+          description: 대상 CommandResponse 그대로 (ACCEPTED는 성공 아님)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: UNSUPPORTED_ACTION / APPROVAL_REQUIRED / CONFIG_REQUIRED (대상 응답 그대로)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /commands/{targetService}/{command}/{requestId}:
+    get:
+      tags: [commands]
+      summary: 전달한 명령의 원결과 조회 (대상 서비스 짝 조회로 위임)
+      description: |
+        0.12.0(2026-11-17 — 사용자 "할 수 있는건 다 진행하자"): 명령 전달(POST)이 UNKNOWN_RESULT·ACCEPTED 를 돌려줬을 때 원천을 다시 읽어 결과를 확인한다. OPERATOR_ADMIN 만(명령과 같음).
+        requestId = 명령 응답의 requestId(보낸 Idempotency-Key), **targetRef 필수**(명령 때 보낸 것 — 원천 조회 경로에 쓴다). 원천 값은 바꾸지 않고 status 로만 옮긴다.
+        - `order-orchestration-service/saga-requery`·`saga-resolve`: 원천 `GET /internal/sagas/{targetRef}/manual-actions/{requestId}` — state SUCCEEDED → APPLIED, FAILED → REJECTED, ACCEPTED·EXECUTING → ACCEPTED(nextAction QUERY_RESULT), UNKNOWN → UNKNOWN_RESULT. 원천 404 = 명령이 닿지 않음 → 404(같은 Idempotency-Key 로 다시 보내면 된다). detail = action·state·resultSummary·requestedAt·finishedAt.
+        - `mfc-fulfillment-service/stop-retry`: 원천 `GET /internal/stop-requests/{targetRef}`(중지 요청의 지금 판정 — 재시도 한 번 단위가 아니라 중지 요청 단위) — 명령 응답과 같은 규칙(RESOLVED → APPLIED, PENDING + lastError → REJECTED·FIX_AND_RETRY, PENDING → ACCEPTED·QUERY_RESULT, 그 밖 UNKNOWN_RESULT). detail = state·lastError.
+        - `mfc-fulfillment-service/handover-retry`: 원천에 인계 단건 조회가 없어 **422 UNSUPPORTED_ACTION** — 같은 Idempotency-Key 로 다시 보내면 원천이 저장된 결과를 돌려준다(또는 처리 대기 목록).
+        그 밖 대상·명령 422 UNSUPPORTED_ACTION. 원천 미전달·503 → 503, 원천 시간 초과·5xx → 200 status UNKNOWN_RESULT·nextAction QUERY_RESULT(source confidence UNKNOWN).
+      operationId: getProxiedCommandResult
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: targetService, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]+$' } }
+        - { name: command, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]+$' } }
+        - { name: requestId, in: path, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: targetRef, in: query, required: true, schema: { type: string, maxLength: 64 }, description: '명령 때 보낸 targetRef(사가 ID·중지 요청 ID) — 0.12.0', x-added-in: '2026-11-17' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  status: { $ref: '_common.yaml#/components/schemas/CommandStatus' }
+                  resultId: { type: [string, 'null'] }
+                  nextAction: { type: [string, 'null'], description: 'QUERY_RESULT(아직 진행 중 — 다시 조회)·FIX_AND_RETRY(원인을 고치고 다시 명령) — 0.12.0', x-added-in: '2026-11-17' }
+                  source: { $ref: '#/components/schemas/SourceStamp' }
+                  detail: { type: object, additionalProperties: true }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '422':
+          description: UNSUPPORTED_ACTION(조회할 수 없는 대상·명령 — handover-retry 포함)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+components:
+  schemas:
+    ClaimListItem:
+      type: object
+      x-added-in: '2026-11-19'
+      description: (0.18.0) claim ClaimSummary(0.6.0) 그대로 + 주문번호
+      properties:
+        claimId: { type: [string, 'null'] }
+        claimSeq: { type: [integer, 'null'], x-added-in: '2026-11-20', description: '(0.23.0, claim 0.10.0 CL-4) 같은 주문·같은 종류 안에서 몇 번째(1부터) — 화면 "<주문번호> <종류> <claimSeq>"(예 74939255 반품 1)' }
+        orderId: { type: [string, 'null'], description: 시스템 ID — 링크·상세용 }
+        orderNumber: { type: [string, 'null'], description: 화면용 주문번호 8자리(order 값 그대로 — 없거나 못 읽으면 null) }
+        type: { type: [string, 'null'] }
+        state: { type: [string, 'null'] }
+        openedAt: { type: [string, 'null'], format: date-time }
+        reason: { type: [string, 'null'], description: claim ClaimReason 그대로(claim 0.6.0) }
+        channel: { type: [string, 'null'], description: CUSTOMER_APP·CS·OPERATOR·SYSTEM(claim 0.6.0) }
+        closedAt: { type: [string, 'null'], format: date-time }
+        refund:
+          type: [object, 'null']
+          description: claim 0.6.0 ClaimRefundSummary 그대로 — 상품 환불 요약(IN_PROGRESS 는 완료로 표시하지 않는다)
+          properties:
+            state: { type: string, description: NONE·IN_PROGRESS·COMPLETED·FAILED }
+            requestedAmount: { $ref: '_common.yaml#/components/schemas/Money' }
+            refundedAmount: { $ref: '_common.yaml#/components/schemas/Money' }
+            completedAt: { type: [string, 'null'], format: date-time }
+    RiderComplaintListItem:
+      type: object
+      x-added-in: '2026-11-19'
+      description: (0.18.0) case RiderComplaintSummary 그대로(source → recordedVia) + 화면 번호. 메모 없음
+      properties:
+        complaintId: { type: [string, 'null'] }
+        caseId: { type: [string, 'null'] }
+        inquiryId: { type: [string, 'null'] }
+        complaintType: { type: [string, 'null'] }
+        recordedVia: { type: [string, 'null'], description: case 의 source(접수 경로 — 지금 CS_AGENT). bff 원천 표시 source 와 겹치지 않게 이름만 바꿈 }
+        recordedAt: { type: [string, 'null'], format: date-time }
+        riderId: { type: [string, 'null'] }
+        rider: { $ref: '#/components/schemas/RiderDisplay' }
+        deliveryId: { type: [string, 'null'] }
+        deliveryNumber: { type: [string, 'null'], description: "화면 배송 번호(ADR-0085 예 D74939255, 두 번째 배송부터 D74939255-2 — execution 값 그대로)" }
+        orderId: { type: [string, 'null'] }
+        orderNumber: { type: [string, 'null'], description: 화면용 주문번호(배송 상세의 orderSummary.orderNumber) }
+        recordedBy: { type: [string, 'null'], description: 기록한 직원 운영자 ID }
+        centerId: { type: [string, 'null'], x-added-in: '2026-11-23', description: '(0.25.0, case 0.33.0) 배송 센터 — 0.33.0 전 기록은 null' }
+        recordedByLabel: { $ref: '#/components/schemas/OperatorLabel' }
+    OperatorLabel:
+      type: [object, 'null']
+      x-added-in: '2026-11-19'
+      description: '(0.17.0, ADR-0070·HR-4) 직원 화면 표시 — "홍길동 · P2026-00001". 이름·사번은 hr-service 값 그대로(가리지 않음 — 직원끼리 쓰는 화면). 못 읽었거나 모르는 ID 면 name·employeeNo null(화면은 "확인 불가"), 운영자 ID 가 없으면 칸 전체 null'
+      properties:
+        operatorId: { type: string, description: 시스템 ID — 상세의 "시스템 번호" 칸용 }
+        name: { type: [string, 'null'] }
+        employeeNo: { type: [string, 'null'], description: '사번(P2026-00012)' }
+    RiderDisplay:
+      type: [object, 'null']
+      x-added-in: '2026-11-18'
+      description: '(0.14.0, ADR-0070) 라이더 화면 표시 — "김*수 · 482913". 번호·이름은 rider-service 값 그대로, 못 읽었거나 없는 라이더(탈퇴 등)면 null'
+      properties:
+        riderId: { type: string, description: 시스템 ID — 링크·상세용 }
+        riderNumber: { type: [string, 'null'], description: "라이더 번호(ADR-0085 예 R4785 — rider 값 그대로, 자릿수를 가정하지 않는다)" }
+        nameMasked: { type: [string, 'null'], description: '가린 이름(첫·끝 글자)' }
+    SourceStamp:
+      type: object
+      description: 원천 서비스·기준시각·신선도·확인 등급. 화면은 이 값을 숨기지 않는다.
+      required: [system, asOf, confidence]
+      properties:
+        system: { type: string }
+        asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        postedAt: { type: [string, 'null'], format: date-time, description: 정본 전기 시각(있을 때) }
+        confidence:
+          type: string
+          description: DIRECT=정본 직접 확인. COPY=사본/이벤트 투영. UNKNOWN=조회 실패 또는 불명.
+          enum: [DIRECT, COPY, UNKNOWN]
+    StampedQty:
+      type: object
+      description: 수량 + 출처. 기준시각이 다른 StampedQty끼리 합산하지 않는다.
+      properties:
+        qty: { type: [integer, 'null'] }
+        source: { $ref: '#/components/schemas/SourceStamp' }
+    StampedState:
+      type: object
+      properties:
+        state: { type: [string, 'null'] }
+        version: { type: [integer, 'null'] }
+        at: { type: [string, 'null'], format: date-time }
+        source: { $ref: '#/components/schemas/SourceStamp' }
+    PackingTask:
+      type: [object, 'null']
+      x-added-in: '2026-11-17'
+      description: '(0.11.0) MFC 작업(PICK·PACK) 지금 상태 — 원천 값 그대로, 작업이 없으면 null'
+      properties:
+        state: { type: [string, 'null'], description: TaskState 원천 값 }
+        blockReason: { type: [string, 'null'] }
+        startedAt: { type: [string, 'null'], format: date-time }
+    PendingWorkItem:
+      type: object
+      x-added-in: '2026-11-16'
+      required: [kind, refId, since, allowedActions, source]
+      properties:
+        kind: { type: string, enum: [STUCK_SAGA, FULFILLMENT_ISSUE, MFC_STOP_FAILED, MFC_HANDOVER_REJECTED] }
+        refId: { type: string, description: 'STUCK_SAGA = sagaId(명령 targetRef), FULFILLMENT_ISSUE = issueId, MFC_STOP_FAILED = stopRequestId, MFC_HANDOVER_REJECTED = handoverId(둘 다 명령 targetRef)' }
+        orderId: { type: [string, 'null'], description: '(0.9.2) MFC 거절 인계는 주문 ID 가 없을 수 있다(원천 값 그대로)' }
+        orderNumber: { type: [string, 'null'], x-added-in: '2026-11-19', description: '(0.19.0, ADR-0070) 화면용 주문번호 8자리 — 사가는 "주문번호 + 흐름(sagaType)"으로 보인다. 없거나 못 읽으면 null' }
+        mfcId: { type: [string, 'null'] }
+        sagaType: { type: [string, 'null'], description: 'S1_CHECKOUT·S2_FULFILLMENT·S3_CANCELLATION·SHORTAGE·RESHIPMENT(오배송 재발송 — orchestration 이 2026-11-16 더함, BFF 는 그대로 전달)' }
+        state: { type: string, description: '사가 상태(ESCALATED 등), 확인 필요 상태(OPEN), MFC 중지 PENDING·인계 REJECTED' }
+        step: { type: [string, 'null'] }
+        reasonCode: { type: [string, 'null'] }
+        reasonMessage: { type: [string, 'null'] }
+        since: { type: string, format: date-time, description: 멈춘(보류된) 시각 }
+        lastRetry:
+          type: [object, 'null']
+          x-added-in: '2026-11-17'
+          description: '(0.8.0) MFC 항목만 — 최근 운영자 재시도(mfc-fulfillment 0.9.0 manual_retry). 없으면 null'
+          properties:
+            operatorId: { type: [string, 'null'] }
+            operator: { $ref: '#/components/schemas/OperatorLabel' }
+            reason: { type: [string, 'null'] }
+            retriedAt: { type: string, format: date-time }
+        allowedActions:
+          type: array
+          description: 'REQUERY_RESULT·MARK_RESOLVED(사가 — 명령 saga-requery·saga-resolve), ACKNOWLEDGE(확인 필요 — order-service 직접), RETRY(MFC — stop-retry·handover-retry)'
+          items: { type: string }
+        source: { $ref: '#/components/schemas/SourceStamp' }
+    WorkCount:
+      type: object
+      x-added-in: '2026-11-18'
+      description: 지금 일 건수 한 줄(0.15.0 — /views/work-counts)
+      required: [group, key, value, complete, source]
+      properties:
+        group: { type: string, enum: [CASES, OBLIGATIONS, SHIFT_HANDOVERS, INQUIRIES, PENDING_WORK, APPROVALS, DELIVERIES] }
+        key: { type: string, description: '묶음 안 셈 이름(OPEN·UNASSIGNED·OVERDUE·PENDING·AWAITING_ANSWER·COUNT·REVIEW_PENDING·EVIDENCE_REQUIRED·ACTIVE)' }
+        segment: { type: [string, 'null'], description: 나눈 기준(사건 종류·담당 팀·문의 남긴 쪽·처리 대기 kind·승인 종류·배송 상태) — 없으면 null }
+        value: { type: integer, format: int64 }
+        complete: { type: boolean, description: false 면 쪽 상한에 걸려 value 는 "적어도 이만큼" }
+        source: { type: string, description: 센 원천 서비스 }
+    CustomerSummaryView:
+      type: object
+      x-added-in: '2026-11-20'
+      description: (0.22.0, BF-2) customer StaffCustomerSummary 그대로 — 화면 "김*수 · 482913"
+      required: [customerId]
+      properties:
+        customerId: { type: string }
+        customerNumber: { type: [string, 'null'] }
+        nameMasked: { type: [string, 'null'] }
+        phoneMasked: { type: [string, 'null'] }
+        status: { type: [string, 'null'], description: customer AccountStatus 그대로 }
+        restriction: { type: [string, 'null'], x-added-in: '2026-11-23', description: '(0.28.0, customer 0.16.0 CU-7) NONE·RESTRICTED(이용제한 — 문의·리뷰 막기)·SUSPENDED(정지 — 주문·로그인까지) 그대로. customer 배포 전이면 null' }
+        restrictedUntil: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-23', description: '(0.28.0) 제한 기한(늘 7일 — 영구 없음). 걸고 풀기·이력은 화면이 customer /customers/{id}/restrictions·/restriction-releases 를 직접' }
+    CustomerDetailView:
+      type: object
+      x-added-in: '2026-11-20'
+      description: (0.22.0, BF-2) 고객 상세 — 머리는 customer 값 그대로(가린 값), 칸은 원천 실패면 null
+      required: [customer]
+      properties:
+        customer:
+          type: object
+          required: [customerId]
+          properties:
+            customerId: { type: string }
+            customerNumber: { type: [string, 'null'] }
+            nameMasked: { type: [string, 'null'] }
+            phoneMasked: { type: [string, 'null'] }
+            emailMasked: { type: [string, 'null'] }
+            status: { type: [string, 'null'] }
+            socialProvider: { type: [string, 'null'] }
+            phoneVerified: { type: [boolean, 'null'] }
+            joinedAt: { type: [string, 'null'], format: date-time }
+            restriction: { type: [string, 'null'], x-added-in: '2026-11-23', description: '(0.28.0, customer 0.16.0 CU-7) NONE·RESTRICTED(이용제한 — 문의·리뷰 막기)·SUSPENDED(정지 — 주문·로그인까지) 그대로. customer 배포 전이면 null' }
+            restrictedUntil: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-23', description: '(0.28.0) 제한 기한(늘 7일 — 영구 없음). 걸고 풀기·이력은 화면이 customer /customers/{id}/restrictions·/restriction-releases 를 직접' }
+        orders:
+          type: [object, 'null']
+          properties:
+            hasMore: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  orderId: { type: string }
+                  orderNumber: { type: [string, 'null'] }
+                  status: { type: [string, 'null'] }
+                  confirmedAt: { type: [string, 'null'], format: date-time }
+                  mfcId: { type: [string, 'null'] }
+                  deliveryMode: { type: [string, 'null'] }
+                  totalAmount: { type: [integer, 'null'], format: int64 }
+                  itemCount: { type: [integer, 'null'] }
+                  openFulfillmentIssues: { type: [integer, 'null'] }
+        inquiries:
+          type: [object, 'null']
+          properties:
+            hasMore: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  inquiryId: { type: string }
+                  inquiryNumber: { type: [string, 'null'] }
+                  category: { type: [string, 'null'] }
+                  status: { type: [string, 'null'] }
+                  orderId: { type: [string, 'null'] }
+                  origin: { type: [string, 'null'] }
+                  channel: { type: [string, 'null'] }
+                  createdAt: { type: [string, 'null'], format: date-time }
+                  answeredAt: { type: [string, 'null'], format: date-time }
+                  lastAnsweredBy: { type: [string, 'null'], x-added-in: '2026-11-23', description: '(0.27.0, case 0.36.0) 마지막으로 답한 직원 운영자 ID — 답 없으면 null' }
+                  lastAnsweredByLabel: { $ref: '#/components/schemas/OperatorLabel' }
+        csIntakes:
+          type: [object, 'null']
+          properties:
+            hasMore: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  intakeId: { type: string }
+                  caseId: { type: [string, 'null'] }
+                  inquiryId: { type: [string, 'null'] }
+                  channel: { type: [string, 'null'] }
+                  category: { type: [string, 'null'] }
+                  subjectRef: { type: [string, 'null'] }
+                  callerRelation: { type: [string, 'null'] }
+                  linked: { type: [boolean, 'null'] }
+                  receivedAt: { type: [string, 'null'], format: date-time }
+                  receivedBy: { type: [string, 'null'] }
+                  receivedByLabel: { $ref: '#/components/schemas/OperatorLabel' }
+        claims:
+          type: [object, 'null']
+          x-added-in: '2026-11-20'
+          description: (0.23.0, claim CL-7) 최근 클레임 10건 — 원천 실패·403 이면 null
+          properties:
+            hasMore: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  claimId: { type: string }
+                  claimSeq: { type: [integer, 'null'] }
+                  orderId: { type: [string, 'null'] }
+                  orderNumber: { type: [string, 'null'], description: 화면 주문번호(order 값 그대로 — 없거나 못 읽으면 null) }
+                  type: { type: [string, 'null'] }
+                  state: { type: [string, 'null'] }
+                  channel: { type: [string, 'null'] }
+                  openedAt: { type: [string, 'null'], format: date-time }
+                  closedAt: { type: [string, 'null'], format: date-time }
+                  refundState: { type: [string, 'null'], description: claim refund.state 그대로(NONE·IN_PROGRESS·COMPLETED·FAILED) }
+                  reason: { type: [string, 'null'], x-added-in: '2026-11-23', description: '(0.25.0) claim reason 코드 그대로(ClaimReason — 글 없음)' }
+                  refundRequestedAmount: { type: [integer, 'null'], format: int64, x-added-in: '2026-11-23', description: '(0.25.0) claim refund.requestedAmount' }
+                  refundedAmount: { type: [integer, 'null'], format: int64, x-added-in: '2026-11-23', description: '(0.25.0) claim refund.refundedAmount' }
+                  refundCompletedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-23' }
+        deliveries:
+          type: [object, 'null']
+          x-added-in: '2026-11-23'
+          description: (0.25.0 BF-5) 주문 칸 주문들의 배송 — 원천 실패·403 이면 null
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  deliveryId: { type: [string, 'null'] }
+                  deliveryNumber: { type: [string, 'null'] }
+                  orderId: { type: [string, 'null'] }
+                  orderNumber: { type: [string, 'null'] }
+                  type: { type: [string, 'null'] }
+                  purpose: { type: [string, 'null'] }
+                  mfcId: { type: [string, 'null'] }
+                  state: { type: [string, 'null'] }
+                  riderId: { type: [string, 'null'] }
+                  completionMethod: { type: [string, 'null'] }
+                  createdAt: { type: [string, 'null'], format: date-time }
+                  firstAssignedAt: { type: [string, 'null'], format: date-time }
+                  pickedUpAt: { type: [string, 'null'], format: date-time }
+                  completedAt: { type: [string, 'null'], format: date-time }
+                  promisedAt: { type: [string, 'null'], format: date-time }
+        claimCounts:
+          type: [object, 'null']
+          x-added-in: '2026-11-23'
+          description: (0.25.0 BF-5) 클레임 종류별 수(claim StatusCounts 그대로 — 0 까지 모든 종류) — 원천 실패·403 이면 null
+          properties:
+            counts:
+              type: array
+              items:
+                type: object
+                properties:
+                  key: { type: string }
+                  count: { type: integer, format: int64 }
+        customerNotes:
+          type: [object, 'null']
+          x-added-in: '2026-11-23'
+          description: (0.26.0 BF-5, case 0.34.0 R-13) 고객 상담 메모 최근 10건(지운 것 없음) — CS_AGENT·OPERATOR_ADMIN 만(그 밖 null), 원천 실패면 null + unavailableSources
+          properties:
+            hasMore: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  noteId: { type: string }
+                  text: { type: [string, 'null'], description: 메모 글(내부 기록 — 직원 화면만) }
+                  authorId: { type: [string, 'null'] }
+                  authorLabel: { $ref: '#/components/schemas/OperatorLabel' }
+                  createdAt: { type: [string, 'null'], format: date-time }
+                  editedAt: { type: [string, 'null'], format: date-time }
+                  mine: { type: boolean, description: 부른 직원이 쓴 메모 — 고치기·지우기는 쓴 사람만(case 판정) }
+        purchase: { $ref: '#/components/schemas/CustomerPurchase' }
+        lastActiveAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-26', description: '(0.29.0) max(마지막 로그인, 마지막 토큰 갱신, 마지막 주문) — 원천 하나라도 못 읽으면 null' }
+        segment: { $ref: '#/components/schemas/CustomerSegment' }
+        piiAccessLogs:
+          type: [object, 'null']
+          x-added-in: '2026-11-23'
+          description: (0.25.0 BF-5) 이 고객 정보 열람 기록 최근 10건 — OPERATOR_ADMIN 만(그 밖 null), 원천 실패면 null + unavailableSources
+          properties:
+            hasMore: { type: boolean }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  occurredAt: { type: [string, 'null'], format: date-time }
+                  actorId: { type: [string, 'null'], description: 열람한 직원 운영자 ID }
+                  actorLabel: { $ref: '#/components/schemas/OperatorLabel' }
+                  accessType: { type: [string, 'null'] }
+                  fields: { type: array, items: { type: string } }
+                  purpose: { type: [string, 'null'] }
+                  screen: { type: [string, 'null'] }
+    CustomerPurchase:
+      type: [object, 'null']
+      x-added-in: '2026-11-26'
+      description: (0.29.0, order 0.25.0 O-12 customer-summaries 그대로) 산 것 = 취소·만료 빼고, 환불 안 뺌, 배달팁·봉투 뺌. 산 것 없으면 0·null. 원천을 못 읽으면 이 칸 null
+      properties:
+        orderCount: { type: integer, format: int64 }
+        totalAmount: { type: integer, format: int64 }
+        amount3m: { type: integer, format: int64, description: amountSince 이후 산 금액(우수 판정) }
+        amountSince: { type: [string, 'null'], format: date, description: 오늘(한국) 3개월 전 날짜 }
+        firstOrderAt: { type: [string, 'null'], format: date-time }
+        lastOrderAt: { type: [string, 'null'], format: date-time }
+    CustomerSegment:
+      type: [string, 'null']
+      x-added-in: '2026-11-26'
+      description: (0.29.0) DORMANT 휴면·AT_RISK 위험·TOP 우수·NEW 신규·REGULAR 일반 — 규칙은 /views/customers 설명. 구매 요약을 못 읽었거나 판정할 값(가입일)이 없으면 null
+    CustomerListRow:
+      x-added-in: '2026-11-26'
+      allOf:
+        - $ref: '#/components/schemas/CustomerSummaryView'
+        - type: object
+          properties:
+            joinedAt: { type: [string, 'null'], format: date-time }
+            purchase: { $ref: '#/components/schemas/CustomerPurchase' }
+            lastActiveAt: { type: [string, 'null'], format: date-time, description: 'max(마지막 로그인, 마지막 토큰 갱신, 마지막 주문) — 원천 하나라도 못 읽으면 null, 셋 다 없으면 null' }
+            segment: { $ref: '#/components/schemas/CustomerSegment' }
+    CountRatio:
+      type: object
+      x-added-in: '2026-11-26'
+      required: [numerator, denominator]
+      properties:
+        numerator: { type: integer, format: int64 }
+        denominator: { type: integer, format: int64 }
+        ratio: { type: [number, 'null'], description: 분모 0 이면 null }
+    CustomerMetricsView:
+      type: object
+      x-added-in: '2026-11-26'
+      description: (0.29.0, order 0.24.0 O-13 그대로 + 비율)
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        centerId: { type: [string, 'null'] }
+        customerCount: { type: integer, format: int64, description: 기간 안 첫 구매 고객 }
+        repeatCustomerCount: { type: integer, format: int64 }
+        oneTimeCustomerCount: { type: integer, format: int64 }
+        orderCount: { type: integer, format: int64 }
+        purchaseAmount: { type: integer, format: int64 }
+        repeatRate: { $ref: '#/components/schemas/CountRatio' }
+        oneTimeRate: { $ref: '#/components/schemas/CountRatio' }
+        averageOrderCount: { $ref: '#/components/schemas/CountRatio' }
+    ComposedView:
+      type: object
+      description: 모든 화면 응답의 공통 머리. 원천별 asOf 목록과 조회 실패 원천을 분리해 보여준다.
+      required: [sources]
+      properties:
+        sources: { type: array, items: { $ref: '#/components/schemas/SourceStamp' } }
+        unavailableSources: { type: array, items: { type: string } }
+        composedAt: { type: string, format: date-time }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'

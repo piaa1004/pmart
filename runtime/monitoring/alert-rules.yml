@@ -1,0 +1,75 @@
+# Prometheus 알림 규칙 (ADR-0030) — 백엔드 deploy/lan/monitoring/alert-rules.yml 에서 VM 한 대에 맞는 것만 옮김(2026-12-02).
+# 뺀 것: Eureka 등록부(AppMissingFromDiscovery — VM 은 고정 목록), LAN watch.sh 가 만드는 pmart_kafka_*·pmart_search_index_*·pmart_logstash_* 지표,
+#        Windows 디스크(host-disk), Kafka 3노드 규칙(VM 은 1노드). 화면에서만 본다(Alertmanager 받는 곳 없음). 라벨 job = 서비스 이름.
+groups:
+  - name: pmart-apps
+    rules:
+      - alert: AppDown
+        # 수집 목록에는 profiles.txt 의 앱이 다 있다(그 묶음에 없는 앱은 늘 DOWN) — 최근 1시간 안에 떠 있었던 것만 잡는다(묶음을 바꾸면 1시간 뒤 풀린다)
+        expr: up{job!="prometheus"} == 0 and max_over_time(up{job!="prometheus"}[1h]) == 1
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} 응답 없음 ({{ $labels.instance }})"
+          description: "2분 넘게 /actuator/prometheus 를 읽지 못했다. docker logs pmart-home-<앱>-1 로 확인."
+
+      - alert: Http5xxRateHigh
+        expr: |
+          sum by (job) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+            / clamp_min(sum by (job) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])), 0.001) > 0.05
+          and sum by (job) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }} 5xx 비율 {{ $value | humanizePercentage }}"
+
+  - name: pmart-messaging
+    rules:
+      - alert: DeadLetterOpen
+        # 재시도를 다 쓰고 처리하지 못한 메시지가 남아 있다(서비스 DB dead_letter, 상태 OPEN)
+        expr: max by (job, topic) (pmart_messaging_dead_letters_open) > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} 미처리 메시지 {{ $value }}건 ({{ $labels.topic }})"
+          description: "GET /api/v1/internal/dead-letters?status=OPEN 으로 원인 확인 → 고친 뒤 재처리(POST …/replays) 또는 사유와 함께 폐기."
+
+      - alert: ConsumerLagHigh
+        expr: max by (job, client_id, topic) (kafka_consumer_fetch_manager_records_lag_max) > 500
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }} 소비 지연 {{ $value }}건 ({{ $labels.topic }})"
+
+  - name: pmart-host
+    rules:
+      # Elasticsearch — 검색 ES·로그 ES 가 따로다(ADR-0038). 수집 대상 레이블 es = search|logs, pc = 그 PC.
+      # 검색 색인 신선도는 search-service GET /api/v1/internal/index-status
+      # exporter v1.10.0 에는 elasticsearch_cluster_health_up 이 없다. ES 가 멈추면 cluster_health_status 가 사라지고
+      # scrape_success 가 0 이 된다(clusterinfo_up 은 1 로 남는다 — 2026-11-03 재현). exporter 자체가 멈추면 AppDown 이 잡는다.
+      # absent() 는 두 ES 중 하나만 멈춘 것을 못 잡으므로, 수집 대상(up)은 있는데 건강한 상태 값이 없는 es 를 찾는다
+      - alert: ElasticsearchUnreachable
+        expr: |
+          (count by (es, pc) (up{job="elasticsearch"} == 1)
+            unless count by (es, pc) (elasticsearch_cluster_health_status{color=~"green|yellow"} == 1))
+          or max by (es, pc) (elasticsearch_scrape_success == 0)
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Elasticsearch({{ $labels.es }}) 응답 없음 ({{ $labels.pc }})"
+          description: "search 면 상품 검색 색인 반영·검색이, logs 면 로그 수집이 멈춘다. docker logs pmart-home-elasticsearch-1."
+      - alert: ElasticsearchClusterRed
+        expr: elasticsearch_cluster_health_status{color="red"} == 1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Elasticsearch({{ $labels.es }}) 클러스터 RED"
+          description: "주 샤드가 없는 색인이 있다(search 면 검색 결과 누락, logs 면 로그 누락). 단일 노드라 YELLOW 는 정상(복제본 없음)."
+      - alert: ElasticsearchHeapHigh
+        expr: |
+          elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"} > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Elasticsearch({{ $labels.es }}) 힙 {{ $value | humanizePercentage }}"
+          description: "logs 면 로그 색인이 커졌는지(log-janitor 상한), search 면 색인 크기·검색 부하를 확인."

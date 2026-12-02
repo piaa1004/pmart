@@ -1,0 +1,4 @@
+# logstash-logs 파이프라인 목록 — Filebeat(5044) → Elasticsearch pmart-logs-YYYY.MM.DD (백엔드 deploy/lan/elastic/logstash/pipelines-logs.yml 사본)
+- pipeline.id: logs
+  path.config: /usr/share/logstash/pipeline/logs.conf
+  pipeline.workers: 1

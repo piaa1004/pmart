@@ -1,4 +1,6 @@
-# 시뮬레이터 컨테이너 (2026-12-01 작성, 2026-12-02 이미지 빌드·push·기동 시험 — §7)
+# 시뮬레이터 컨테이너 (2026-12-01 작성, 2026-12-02 이미지 빌드·push·기동 시험 — §7, 같은 날 GCP VM 으로 옮김)
+
+> **2026-12-02 부터 VM 전용**: 시뮬레이터는 실행 VM 에서 컨테이너로만 띄운다(`npm run dev` 방식·5180~5182 는 PC 시절 기록). 포트는 VM 의 `127.0.0.1:15180·15181·15182` — 개발자 PC 에서는 `ops/run-vm.sh tunnel` 을 켠 뒤 `http://localhost:15180` 등으로 연다. 메모리 상한 1g.
 
 시뮬레이터 3개(pmart-mfc·cdc·rider-simulation)를 지금의 `npm run dev`(`launcher/7-sim.sh`) 말고 **컨테이너로도** 띄울 수 있게 한다.
 - 결정: 사용자 2026-12-01 — "A안으로", "빌드가 끝난 후 작성", "시뮬레이션도 필요한 것만 띄우는 방식".
@@ -20,13 +22,13 @@
 
 ## 2. 필요한 것만 띄운다
 
-시뮬레이터는 **하나씩 따로** 켜고, 백엔드 묶음도 그 시험에 필요한 것만 켠다(세 묶음을 한꺼번에 켜면 Docker 16GB 를 넘을 가능성이 크다 — delivery + ai 만 약 13GB 실측).
+시뮬레이터는 **하나씩 따로** 켠다. VM(42GB)은 여러 묶음을 함께 켜도 된다(PC 시절에는 Docker 16GB 제한이 있었다).
 
 | 시뮬레이터 | 화면 | 같이 켤 백엔드 묶음 |
 |---|---|---|
-| MFC | `http://localhost:15180`(컨테이너) · 5180(npm run dev) | `mfc` (+ 주문 넣기는 `checkout`) |
-| CDC | `http://localhost:15182`(컨테이너) · 5182(npm run dev) | `cdc` |
-| 라이더 | `http://localhost:15181`(컨테이너) · 5181(npm run dev) | `delivery` (+ 관제는 `backoffice`) |
+| MFC | `http://localhost:15180`(PC — 터널, VM 127.0.0.1:15180) | `mfc` (+ 주문 넣기는 `checkout`) |
+| CDC | `http://localhost:15182`(PC — 터널, VM 127.0.0.1:15182) | `cdc` |
+| 라이더 | `http://localhost:15181`(PC — 터널, VM 127.0.0.1:15181) | `delivery` (+ 관제는 `backoffice`) |
 
 시뮬레이터 하나 약 200~400MB(추정).
 
@@ -60,19 +62,19 @@
 |---|---|
 | `simulators/Dockerfile` · `entrypoint.sh` | 셋이 같은 파일 하나. `node:22-slim` + socat, `npm ci`, vite 는 컨테이너 안 127.0.0.1:519x, socat 이 0.0.0.0:518x → 519x |
 | `scripts/sim-build.sh [mfc cdc rider]` | 시뮬레이터 저장소 HEAD 를 `git archive` 로 풀어 빌드(저장소는 읽기만, 커밋 안 한 변경은 안 들어감). 이미지 `pmart-native-sim-<이름>:<시뮬레이터 커밋 7자리>`, 태그는 `runtime/images.env` 의 `sim-<이름>`. `scripts/push.sh` 가 같이 올린다(요청할 때만) |
-| `runtime/infra.yml` | 서비스 `sim-mfc`·`sim-rider`·`sim-cdc`(profile 도 같은 이름, 하나씩), netns 포트 `127.0.0.1:15180·15181·15182`, 메모리 상한 768MB |
+| `runtime/infra.yml` | 서비스 `sim-mfc`·`sim-rider`·`sim-cdc`(profile 도 같은 이름, 하나씩), netns 포트 `127.0.0.1:15180·15181·15182`, 메모리 상한 1g(VM) |
 | `runtime/up.sh` | `SIM_MFC_TAG`·`SIM_CDC_TAG`·`SIM_RIDER_TAG` 를 images.env 에서 |
-| `launcher/7-sim.sh` | `up <이름>`·`down <이름>`(컨테이너), `status` 에 컨테이너도. `npm run dev` 방식은 그대로 |
+| `launcher/7-sim.sh` | `up <이름>`·`down <이름>`(컨테이너), `status`(VM — 컨테이너만, 2026-12-02 `npm run dev` 방식 제거) |
 
 - **달라진 점 ① 포트**: 컨테이너는 **15180·15181·15182**(1xxxx). 계획의 5180~5182 는 `npm run dev` 방식과 같은 호스트 포트라 둘을 같이 쓸 수 없어서 바꿨다.
-- **달라진 점 ② socat**: 라이더 시뮬레이터(`server/lanPolicy.ts`)와 MFC(`server/thisPc.ts`)는 **루프백(127.0.0.1)에서 온 요청만** 관제·토큰 발급을 허락한다. 컨테이너로 들어온 브라우저 요청은 Docker 게이트웨이 주소로 보여 막히므로, 컨테이너 안에서 socat 으로 한 번 받아 vite 가 127.0.0.1 로 보게 했다. 밖에서는 netns 의 127.0.0.1 포트로만 열려 이 PC 에서만 들어온다 — `npm run dev` 와 같은 범위.
-- 묶음별 compose 파일(`compose.<묶음>.yml`)에는 시뮬레이터가 없다 — 덧붙여 켜는 파일 `compose.sim-<이름>.yml`(2026-12-02, `runtime/README.md` §2-1), `./7-sim.sh up <이름>` 또는 `COMPOSE_PROFILES=<묶음>,sim-<이름> ./up.sh up -d`.
+- **달라진 점 ② socat**: 라이더 시뮬레이터(`server/lanPolicy.ts`)와 MFC(`server/thisPc.ts`)는 **루프백(127.0.0.1)에서 온 요청만** 관제·토큰 발급을 허락한다. 컨테이너로 들어온 브라우저 요청은 Docker 게이트웨이 주소로 보여 막히므로, 컨테이너 안에서 socat 으로 한 번 받아 vite 가 127.0.0.1 로 보게 했다. 밖에서는 netns 의 127.0.0.1 포트로만 열려 VM 안(또는 SSH 터널)에서만 들어온다.
+- 묶음별 compose 파일(`compose.<묶음>.yml`)에는 시뮬레이터가 없다 — 덧붙여 켜는 파일 `compose.sim-<이름>.yml`(2026-12-02, `runtime/README.md` §2), `./7-sim.sh up <이름>` 또는 `COMPOSE_PROFILES=<묶음>,sim-<이름> ./up.sh up -d`.
 
 사용:
 ```bash
-cd launcher
-./2-up.sh mfc            # 백엔드 묶음(필요한 것만)
-./7-sim.sh up mfc        # → http://localhost:15180
+cd ~/pmart/pmart-native/launcher   # VM
+./2-compose.sh mfc       # 백엔드 묶음
+./7-sim.sh up mfc        # → PC 에서 ops/run-vm.sh tunnel 후 http://localhost:15180
 ./7-sim.sh status
 ./7-sim.sh down mfc
 ```

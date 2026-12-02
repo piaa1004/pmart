@@ -1,4 +1,4 @@
-# 생성 파일(gen-compose.sh) — 묶음 'cdc'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)
+# 생성 파일(gen-compose.sh) — VM 묶음 'cdc'. 고치려면 profiles.txt·infra.yml 을 고치고 ./gen-apps.sh && ./gen-compose.sh(이미지 push 뒤)
 # 사용(runtime 폴더에서): docker compose -f compose.cdc.yml up -d --remove-orphans   — Vault 준비(vault-keys·vault-setup)도 이 파일 안에서 먼저 돈다. 끄기: docker compose -f compose.cdc.yml down
 name: pmart-home
 networks:
@@ -39,31 +39,31 @@ services:
         source: ./init/init-ai-db-home.sql
         target: /docker-entrypoint-initdb.d/20-ai-db-home.sql
         type: bind
-  api-gateway:
+  alertmanager:
     command:
-      - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --web.listen-address=:9095
+      - --cluster.listen-address=
     depends_on:
-      config-server:
-        condition: service_started
-        required: true
-      kafka:
-        condition: service_healthy
-        required: true
       netns:
         condition: service_started
         required: true
         restart: true
-      postgres:
-        condition: service_healthy
-        required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-api-gateway:4b03ac0-c7fb2c63-n81a8c06
+    image: prom/alertmanager:v0.28.1
+    mem_limit: 128m
     network_mode: service:netns
-    restart: on-failure:5
-  auth-service:
+    restart: unless-stopped
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./monitoring/alertmanager.yml
+        target: /etc/alertmanager/alertmanager.yml
+        type: bind
+  api-gateway:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -79,15 +79,45 @@ services:
         condition: service_healthy
         required: true
     environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-api-gateway:4b03ac0-c7fb2c63-n2948789
+    network_mode: service:netns
+    restart: on-failure:5
+    volumes:
+      - read_only: true
+        source: ${PMART_TLS_DIR:-../../.pmart-tls}/server
+        target: /etc/pmart-tls
+        type: bind
+        bind: {}
+  auth-service:
+    command:
+      - --spring.profiles.active=local,home
+      - -Xmx${APP_XMX:-512m}
+    depends_on:
+      config-server:
+        condition: service_started
+        required: true
+      kafka:
+        condition: service_healthy
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
       - PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}
       - PMART_DEV_CUSTOMER_ACCOUNTS=${PMART_DEV_CUSTOMER_ACCOUNTS:-}
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-auth-service:4b03ac0-c7fb2c63-n588adda
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-auth-service:4b03ac0-c7fb2c63-n588adda
     network_mode: service:netns
     restart: on-failure:5
   cdc-inbound-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -102,13 +132,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-cdc-inbound-service:4b03ac0-c7fb2c63-n1b16a2d
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-cdc-inbound-service:4b03ac0-c7fb2c63-n1b16a2d
     network_mode: service:netns
     restart: on-failure:5
   cdc-inventory-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -123,13 +155,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-cdc-inventory-service:4b03ac0-c7fb2c63-n2233ac8
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-cdc-inventory-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   cdc-location-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -144,13 +178,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-cdc-location-service:4b03ac0-c7fb2c63-nfed45d8
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-cdc-location-service:4b03ac0-c7fb2c63-nfed45d8
     network_mode: service:netns
     restart: on-failure:5
   cdc-outbound-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -165,13 +201,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-cdc-outbound-service:4b03ac0-c7fb2c63-n2233ac8
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-cdc-outbound-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   cdc-quality-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -186,13 +224,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-cdc-quality-service:4b03ac0-c7fb2c63-n4a76887
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-cdc-quality-service:4b03ac0-c7fb2c63-n4a76887
     network_mode: service:netns
     restart: on-failure:5
   center-master-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -207,13 +247,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-center-master-service:4b03ac0-c7fb2c63-n2233ac8
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-center-master-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
   config-server:
     command:
       - --spring.profiles.active=local,vault
-      - -Xmx192m
+      - -Xmx256m
     depends_on:
       netns:
         condition: service_started
@@ -234,7 +276,7 @@ services:
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/,file:/config-home/
       SPRING_CLOUD_CONFIG_SERVER_VAULT_SCHEME: http
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/config-server/
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-config-server:4b03ac0-c7fb2c63-n6f0789e
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-config-server:4b03ac0-c7fb2c63-n6f0789e
     network_mode: service:netns
     restart: on-failure
     volumes:
@@ -272,7 +314,7 @@ services:
       CONFIG_STORAGE_REPLICATION_FACTOR: 1
       CONFIG_STORAGE_TOPIC: _connect.configs
       GROUP_ID: pmart-connect
-      HEAP_OPTS: ${CONNECT_HEAP:--Xmx768m -Xms256m}
+      HEAP_OPTS: ${CONNECT_HEAP:--Xmx1536m -Xms512m}
       KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
       OFFSET_STORAGE_REPLICATION_FACTOR: 1
       OFFSET_STORAGE_TOPIC: _connect.offsets
@@ -335,7 +377,7 @@ services:
         required: true
         restart: true
     environment:
-      ES_JAVA_OPTS: ${ES_HEAP:--Xms512m -Xmx512m}
+      ES_JAVA_OPTS: ${ES_HEAP:--Xms2g -Xmx2g}
       action.auto_create_index: +pmart-logs-*,+.*,-*
       discovery.type: single-node
       xpack.security.enabled: "false"
@@ -355,8 +397,8 @@ services:
         volume: {}
   employee-auth-service:
     command:
-      - --spring.profiles.active=${PMART_EMPLOYEE_AUTH_PROFILES:-local,home,keycloak}
-      - -Xmx${APP_XMX:-256m}
+      - --spring.profiles.active=local,home,keycloak
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -371,9 +413,28 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-employee-auth-service:4b03ac0-c7fb2c63-nd2e3234
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-employee-auth-service:4b03ac0-c7fb2c63-neb02729
     network_mode: service:netns
     restart: on-failure:5
+  es-exporter:
+    command:
+      - --es.uri=http://localhost:9200
+      - --es.timeout=5s
+      - --web.listen-address=:9114
+    depends_on:
+      elasticsearch:
+        condition: service_started
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.10.0
+    mem_limit: 64m
+    network_mode: service:netns
+    restart: unless-stopped
   es-init:
     depends_on:
       elasticsearch:
@@ -387,8 +448,9 @@ services:
       - sh
       - /init/es-init.sh
     environment:
-      PMART_ES_INIT: search
+      PMART_ES_INIT: all
       PMART_ES_URL: http://localhost:9200
+      PMART_KIBANA_URL: ""
     image: curlimages/curl:8.14.1
     network_mode: service:netns
     restart: 'no'
@@ -408,7 +470,7 @@ services:
   fleet-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -423,13 +485,57 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-fleet-service:4b03ac0-c7fb2c63-n0e8dea2
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-fleet-service:4b03ac0-c7fb2c63-n0e8dea2
     network_mode: service:netns
     restart: on-failure:5
+  grafana:
+    depends_on:
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DEFAULT_LOCALE: ko-KR
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-pmart-local}
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SERVER_CERT_FILE: /etc/pmart-tls/cert.pem
+      GF_SERVER_CERT_KEY: /etc/pmart-tls/key.pem
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_SERVER_PROTOCOL: https
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    image: grafana/grafana:12.0.2
+    mem_limit: 512m
+    network_mode: service:netns
+    restart: unless-stopped
+    volumes:
+      - read_only: true
+        source: ${PMART_TLS_DIR:-../../.pmart-tls}/server
+        target: /etc/pmart-tls
+        type: bind
+        bind: {}
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./monitoring/grafana/provisioning
+        target: /etc/grafana/provisioning
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./monitoring/grafana/dashboards
+        target: /var/lib/grafana/dashboards
+        type: bind
+      - source: grafanadata
+        target: /var/lib/grafana
+        type: volume
+        volume: {}
   hr-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -444,7 +550,9 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-hr-service:4b03ac0-c7fb2c63-n3bfdfc3
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hr-service:4b03ac0-c7fb2c63-n3bfdfc3
     network_mode: service:netns
     restart: on-failure:5
   kafka:
@@ -459,7 +567,7 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
-      KAFKA_HEAP_OPTS: ${KAFKA_HEAP:--Xmx768m -Xms256m}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP:--Xmx2g -Xms1g}
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:19092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092
@@ -484,6 +592,23 @@ services:
         target: /var/lib/kafka/data
         type: volume
         volume: {}
+  kafka-exporter:
+    command:
+      - --kafka.server=localhost:19092
+      - --kafka.version=3.9.0
+      - --web.listen-address=:9308
+    depends_on:
+      kafka:
+        condition: service_healthy
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    image: danielqsj/kafka-exporter:v1.10.0
+    mem_limit: 128m
+    network_mode: service:netns
+    restart: unless-stopped
   keycloak:
     command:
       - start
@@ -505,10 +630,14 @@ services:
       KC_DB_URL: jdbc:postgresql://localhost:15432/keycloak
       KC_DB_USERNAME: pmart
       KC_HEALTH_ENABLED: "true"
-      KC_HOSTNAME: http://localhost:18180
+      KC_HOSTNAME: https://${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST(VM
+        고정 IP)}:8443/iam
+      KC_HOSTNAME_ADMIN: http://localhost:18180
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_HTTP_PORT: "8180"
+      KC_PROXY_HEADERS: xforwarded
+      PMART_PUBLIC_HOST: ${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
     healthcheck:
       interval: 10s
       retries: 30
@@ -518,7 +647,7 @@ services:
           >&3 && grep -q UP <&3"
       timeout: 5s
     image: quay.io/keycloak/keycloak:26.8.1
-    mem_limit: 1g
+    mem_limit: 2g
     network_mode: service:netns
     restart: on-failure
     volumes:
@@ -534,6 +663,154 @@ services:
         source: ./keycloak/themes/pmart
         target: /opt/keycloak/themes/pmart
         type: bind
+  kibana:
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://localhost:9200"]'
+      SERVER_PORT: "5601"
+      SERVER_SSL_CERTIFICATE: /etc/pmart-tls/cert.pem
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEY: /etc/pmart-tls/key.pem
+      TELEMETRY_OPTIN: "false"
+    image: docker.elastic.co/kibana/kibana:8.18.0
+    mem_limit: 1536m
+    network_mode: service:netns
+    restart: unless-stopped
+    volumes:
+      - read_only: true
+        source: ${PMART_TLS_DIR:-../../.pmart-tls}/server
+        target: /etc/pmart-tls
+        type: bind
+        bind: {}
+  kibana-init:
+    depends_on:
+      kibana:
+        condition: service_started
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    entrypoint:
+      - sh
+      - /init/es-init.sh
+    environment:
+      PMART_ES_INIT: kibana
+      PMART_KIBANA_URL: https://localhost:5601
+    image: curlimages/curl:8.14.1
+    network_mode: service:netns
+    restart: 'no'
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./es-init.sh
+        target: /init/es-init.sh
+        type: bind
+  log-janitor:
+    depends_on:
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    entrypoint:
+      - sh
+      - -c
+      - cp /init/log-janitor.sh /tmp/j.sh && exec sh /tmp/j.sh
+    environment:
+      PMART_ES_URL: http://localhost:9200
+    image: curlimages/curl:8.14.1
+    mem_limit: 32m
+    network_mode: service:netns
+    restart: unless-stopped
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./logging/log-janitor.sh
+        target: /init/log-janitor.sh
+        type: bind
+  log-shipper:
+    command:
+      - filebeat
+      - -e
+      - --strict.perms=false
+    depends_on:
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    environment:
+      PMART_LOGSTASH_HOST: localhost
+      PMART_PC: vm
+    image: docker.elastic.co/beats/filebeat:8.18.0
+    mem_limit: 256m
+    network_mode: service:netns
+    restart: unless-stopped
+    user: root
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: /var/lib/docker/containers
+        target: /var/lib/docker/containers
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./logging/filebeat.yml
+        target: /usr/share/filebeat/filebeat.yml
+        type: bind
+      - source: fbdata
+        target: /usr/share/filebeat/data
+        type: volume
+        volume: {}
+  logstash-logs:
+    depends_on:
+      es-init:
+        condition: service_completed_successfully
+        required: true
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    environment:
+      LS_JAVA_OPTS: ${LOGSTASH_HEAP:--Xms512m -Xmx512m}
+      PMART_ES_URL: http://localhost:9200
+    image: docker.elastic.co/logstash/logstash:8.18.0
+    mem_limit: 1536m
+    network_mode: service:netns
+    restart: unless-stopped
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./logging/logstash.yml
+        target: /usr/share/logstash/config/logstash.yml
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./logging/pipelines-logs.yml
+        target: /usr/share/logstash/config/pipelines.yml
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./logging/logs.conf
+        target: /usr/share/logstash/pipeline/logs.conf
+        type: bind
+      - source: lslogs
+        target: /usr/share/logstash/data
+        type: volume
+        volume: {}
   netns:
     command:
       - sleep
@@ -596,6 +873,42 @@ services:
     networks:
       default: null
     ports:
+      - mode: ingress
+        protocol: tcp
+        published: "443"
+        target: 443
+      - mode: ingress
+        protocol: tcp
+        published: "8443"
+        target: 8443
+      - mode: ingress
+        protocol: tcp
+        published: "8444"
+        target: 8444
+      - mode: ingress
+        protocol: tcp
+        published: "8445"
+        target: 8445
+      - mode: ingress
+        protocol: tcp
+        published: "8446"
+        target: 8446
+      - mode: ingress
+        protocol: tcp
+        published: "8447"
+        target: 8447
+      - mode: ingress
+        protocol: tcp
+        published: "8090"
+        target: 8090
+      - mode: ingress
+        protocol: tcp
+        published: "3000"
+        target: 3000
+      - mode: ingress
+        protocol: tcp
+        published: "5601"
+        target: 5601
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
@@ -604,13 +917,13 @@ services:
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
-        published: "19411"
-        target: 9411
+        published: "18180"
+        target: 8180
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
-        published: "18180"
-        target: 8180
+        published: "19411"
+        target: 9411
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
@@ -619,23 +932,13 @@ services:
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
-        published: "18511"
-        target: 8511
+        published: "19090"
+        target: 9090
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
-        published: "18501"
-        target: 8501
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "18601"
-        target: 8601
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "18603"
-        target: 8603
+        published: "19095"
+        target: 9095
       - host_ip: 127.0.0.1
         mode: ingress
         protocol: tcp
@@ -651,31 +954,6 @@ services:
         protocol: tcp
         published: "15182"
         target: 5182
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "5173"
-        target: 5173
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "5174"
-        target: 5174
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "5175"
-        target: 5175
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "5176"
-        target: 5176
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "5177"
-        target: 5177
   postgres:
     command:
       - postgres
@@ -689,6 +967,8 @@ services:
       - max_replication_slots=60
       - -c
       - max_connections=800
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
     depends_on:
       netns:
         condition: service_started
@@ -708,6 +988,7 @@ services:
       timeout: 3s
     image: postgres:17-alpine
     network_mode: service:netns
+    shm_size: 1g
     volumes:
       - source: pgdata
         target: /var/lib/postgresql/data
@@ -725,6 +1006,45 @@ services:
         source: ./init/init-db-home.sql
         target: /docker-entrypoint-initdb.d/20-init-db-home.sql
         type: bind
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+      - --web.enable-lifecycle
+      - --web.listen-address=:9090
+    depends_on:
+      netns:
+        condition: service_started
+        required: true
+        restart: true
+    image: prom/prometheus:v3.5.0
+    mem_limit: 1g
+    network_mode: service:netns
+    restart: unless-stopped
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./monitoring/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./monitoring/alert-rules.yml
+        target: /etc/prometheus/alert-rules.yml
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./monitoring/targets-apps.yml
+        target: /etc/prometheus/targets-apps.yml
+        type: bind
+      - source: promdata
+        target: /prometheus
+        type: volume
+        volume: {}
   redis:
     depends_on:
       netns:
@@ -766,7 +1086,7 @@ services:
   transport-execution-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -781,13 +1101,15 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-transport-execution-service:4b03ac0-c7fb2c63-n2f9a72c
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-transport-execution-service:4b03ac0-c7fb2c63-n2f9a72c
     network_mode: service:netns
     restart: on-failure:5
   transport-planning-service:
     command:
       - --spring.profiles.active=local,home
-      - -Xmx${APP_XMX:-256m}
+      - -Xmx${APP_XMX:-512m}
     depends_on:
       config-server:
         condition: service_started
@@ -802,7 +1124,9 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-transport-planning-service:4b03ac0-c7fb2c63-n4d6e27b
+    environment:
+      - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-transport-planning-service:4b03ac0-c7fb2c63-n4d6e27b
     network_mode: service:netns
     restart: on-failure:5
   vault:
@@ -939,7 +1263,7 @@ services:
         type: bind
         bind: {}
       - read_only: true
-        source: ${SECRETS_DIR:-C:/pmart-keys}
+        source: ${SECRETS_DIR:-../../pmart-keys}
         target: /keys
         type: bind
         bind: {}
@@ -950,7 +1274,7 @@ services:
         required: true
         restart: true
     environment:
-      JAVA_OPTS: -Xmx256m
+      JAVA_OPTS: ${ZIPKIN_HEAP:--Xmx512m}
     image: openzipkin/zipkin:3
     network_mode: service:netns
 volumes:
@@ -958,8 +1282,14 @@ volumes:
     name: pmart-home_aipgdata
   esdata:
     name: pmart-home_esdata
+  fbdata:
+    name: pmart-home_fbdata
+  grafanadata:
+    name: pmart-home_grafanadata
   kafkadata:
     name: pmart-home_kafkadata
+  lslogs:
+    name: pmart-home_lslogs
   mail-config:
     name: pmart-home_mail-config
   mail-data:
@@ -970,6 +1300,8 @@ volumes:
     name: pmart-home_mail-state
   pgdata:
     name: pmart-home_pgdata
+  promdata:
+    name: pmart-home_promdata
   roundcube-data:
     name: pmart-home_roundcube-data
   s3data:
@@ -978,3 +1310,4 @@ volumes:
     name: pmart-home_vaultdata
   vaultlogs:
     name: pmart-home_vaultlogs
+x-tls: ${PMART_TLS_DIR:-../../.pmart-tls}/server:/etc/pmart-tls:ro

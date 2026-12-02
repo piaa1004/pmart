@@ -8,5 +8,5 @@ cd "$(dirname "$0")"
 SEED_DIR="${PMART_SEED_DIR:-$(cd "$W/.." && pwd)/pmart-seed}"
 [ -f "$SEED_DIR/centers/serviceability-version-5.json" ] || { echo "센터 데이터가 없다: $SEED_DIR/centers"; exit 1; }
 O="$W/out/seed-products"; mkdir -p "$O"
-docker run --rm --network container:$NETNS -v "$(winpath "$SEED_DIR/centers"):/c:ro" -v "$(winpath "$W/runtime"):/r:ro" -v "$(winpath "$O"):/o:ro" \
+docker run --rm --network container:$NETNS -v "$SEED_DIR/centers:/c:ro" -v "$W/runtime:/r:ro" -v "$O:/o:ro" \
   -e PYTHONIOENCODING=utf-8 python:3.12-alpine python -I /r/seed-centers.py /c /o/skus.json

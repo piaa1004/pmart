@@ -1,16 +1,27 @@
-# employee-auth-service — 로컬 환경 home 프로필(2026-11-28). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 로컬로 가져왔다.
-# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(up.sh).
+# employee-auth-service — home 프로필(2026-11-28, VM 주소 2026-12-02). LAN 설정(-lan.yml)의 기능·운영 규칙을 VM 으로 가져왔다.
+# 앱은 local,home,keycloak 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 값은 runtime/.env 또는 SECRETS_DIR(Vault).
 # [다시 빌드해야 켜진다] 아래 표시한 값은 Native 빌드(AOT) 때 Bean 을 만들지 정하는 조건이다 — 이 파일을 둔 뒤 그 앱을 다시 빌드한다(AOT_PROFILE=local,home).
+# 복귀 주소 = 백오피스 5개(nginx 정적, VM 고정 IP — 443 backoffice · 8444 hr · 8445 mfc · 8446 rider · 8447 cdc). refresh 쿠키는 Secure 라 HTTPS 여야 실린다
 pmart:
   employee-auth:
     direct-role-edit: true
     refresh-cookie:
       csrf-key: ${PMART_EMPLOYEE_AUTH_CSRF_KEY:pmart-local-home-employee-auth-csrf-key-32b}   # refresh 쿠키 앱이 있으면 32바이트 이상 필수 — 로컬 고정값
     apps:
-      backoffice: { refresh-cookie: true }
-      hr-backoffice: { refresh-cookie: true }
-      mfc-backoffice: { refresh-cookie: true }
-      rider-backoffice: { refresh-cookie: true }
-      cdc-backoffice: { refresh-cookie: true }
+      backoffice:
+        refresh-cookie: true
+        return-uris: ['https://${PMART_PUBLIC_HOST}/auth/callback']
+      hr-backoffice:
+        refresh-cookie: true
+        return-uris: ['https://${PMART_PUBLIC_HOST}:8444/auth/callback']
+      mfc-backoffice:
+        refresh-cookie: true
+        return-uris: ['https://${PMART_PUBLIC_HOST}:8445/auth/callback']
+      rider-backoffice:
+        refresh-cookie: true
+        return-uris: ['https://${PMART_PUBLIC_HOST}:8446/auth/callback']
+      cdc-backoffice:
+        refresh-cookie: true
+        return-uris: ['https://${PMART_PUBLIC_HOST}:8447/auth/callback']
     dev-token-exchange:
-      enabled: true   # [다시 빌드] pmart-dev-cli(Keycloak 직접 로그인) 토큰 → 직원 토큰. keycloak profile 과 함께 쓴다
+      enabled: true   # [다시 빌드] pmart-dev-cli(Keycloak 직접 로그인) 토큰 → 직원 토큰

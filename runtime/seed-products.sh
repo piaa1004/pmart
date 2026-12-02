@@ -9,5 +9,5 @@ cd "$(dirname "$0")"
 SEED_DIR="${PMART_SEED_DIR:-$(cd "$W/.." && pwd)/pmart-seed}"
 ls "$SEED_DIR"/products/*.zip >/dev/null 2>&1 || { echo "상품 zip 이 없다: $SEED_DIR/products"; exit 1; }
 O="$W/out/seed-products"; mkdir -p "$O"   # 발급 SKU 목록(skus.json) — 뒤 단계만 다시 돌릴 때(STEPS=contents,prices,handling)
-docker run --rm --network container:$NETNS -v "$(winpath "$SEED_DIR/products"):/p:ro" -v "$(winpath "$W/runtime"):/r:ro" -v "$(winpath "$O"):/o" \
+docker run --rm --network container:$NETNS -v "$SEED_DIR/products:/p:ro" -v "$W/runtime:/r:ro" -v "$O:/o" \
   -e PYTHONIOENCODING=utf-8 -e STEPS="${STEPS:-}" python:3.12-alpine python -I /r/seed-products.py /p "${1:-MFC-BJG-01}" /o

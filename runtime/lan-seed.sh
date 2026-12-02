@@ -24,7 +24,7 @@ if [ ! -f "$S/.ready" ] || [ "$SEED_DIR" -nt "$S/.ready" ] || [ lan-seed.sh -nt 
   for c in busan-namgu mokpo sejong changwon chuncheon; do cp -r "$SEED_DIR/mfc/centers/$c" "$S/docs/simulator/mfc/layout-$c"; done
   cp -r "$SEED_DIR/mfc/layout-tools" "$S/docs/simulator/mfc/layout-tools"
   cp -r "$SEED_DIR/cdc/chilgok/." "$S/docs/simulator/cdc/"
-  python -X utf8 - "$(winpath "$SEED_DIR")" "$(winpath "$W/out/seed-products/idmap.json")" "$(winpath "$S/deploy/lan/seed/seed-template-2026-11-24.json")" <<'EOF'
+  python3 - "$SEED_DIR" "$W/out/seed-products/idmap.json" "$S/deploy/lan/seed/seed-template-2026-11-24.json" <<'EOF'
 import json, sys
 seed, idmap_p, out = sys.argv[1:4]
 lan = json.load(open(seed + "/products/lan-sku-map.json", encoding="utf-8"))
@@ -58,6 +58,6 @@ RK="${PMART_VAULT_DIR:-$(cd "$W/.." && pwd)/.pmart-vault}/rider-auth"
 run=(timeout "${PMART_RUN_LIMIT:-480}" python -I "$d/$1" "${@:2}")
 [ -n "${PMART_PIP:-}" ] && run=(sh -c 'pip install -q --root-user-action=ignore --disable-pip-version-check $PMART_PIP && exec "$@"' sh "${run[@]}")
 envs=(); for v in $(env | grep -oE '^PMART_[A-Z_]+' | grep -vE '^PMART_(SEED_DIR|RUN_LIMIT|GATEWAY|INVENTORY)$' || true); do envs+=(-e "$v"); done
-docker run --rm --init --network container:$NETNS -v "$(winpath "$S"):/w" -w /w -e PYTHONIOENCODING=utf-8 -e PYTHONUNBUFFERED=1 \
+docker run --rm --init --network container:$NETNS -v "$S:/w" -w /w -e PYTHONIOENCODING=utf-8 -e PYTHONUNBUFFERED=1 \
   -e PMART_GATEWAY=http://localhost:8080/api/v1 -e PMART_INVENTORY=http://localhost:8301/api/v1 -e PMART_RIDER_ISSUER=http://localhost:8510 "${envs[@]}" \
   python:3.12-alpine "${run[@]}" || { rc=$?; { [ $rc = 124 ] || [ $rc = 143 ]; } && echo "[lan-seed] ${PMART_RUN_LIMIT:-480}초 — 여기서 멈춤. 같은 명령을 다시 돌리면 이어서 한다"; exit $rc; }
