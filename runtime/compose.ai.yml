@@ -25,6 +25,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-ai-assistant-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
@@ -103,6 +104,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-api-gateway:4b03ac0-c7fb2c63-n2948789
     network_mode: service:netns
     restart: on-failure:5
@@ -132,6 +134,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
       - PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS=${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}
       - PMART_DEV_CUSTOMER_ACCOUNTS=${PMART_DEV_CUSTOMER_ACCOUNTS:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-auth-service:4b03ac0-c7fb2c63-n588adda
@@ -157,6 +160,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-chunking-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
@@ -181,13 +185,19 @@ services:
       PMART_VAULT_HOST: localhost
       PMART_VAULT_PORT: "8200"
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_ORDER: "2"
-      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/,file:/config-home/
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-ollama/,file:/config-repo/,file:/config-home/
       SPRING_CLOUD_CONFIG_SERVER_VAULT_SCHEME: http
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/config-server/
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-config-server:862a102-c147f141-n6f0789e
     network_mode: service:netns
     restart: on-failure
     volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./config-ollama/${PMART_OLLAMA:-off}
+        target: /config-ollama
+        type: bind
       - bind:
           create_host_path: true
         read_only: true
@@ -293,6 +303,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-customer-assistant-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
@@ -346,6 +357,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-embedding-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
@@ -369,6 +381,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-employee-auth-service:4b03ac0-c7fb2c63-neb02729
     network_mode: service:netns
     restart: on-failure:5
@@ -483,6 +496,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:862a102-c147f141-nff80946
     network_mode: service:netns
     restart: on-failure:5
@@ -506,6 +520,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
+      - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-integration-service:4b03ac0-c7fb2c63-n2233ac8
     network_mode: service:netns
     restart: on-failure:5
@@ -1145,6 +1160,7 @@ services:
       PMART_KAKAO_REST_API_KEY: ${PMART_KAKAO_REST_API_KEY:-}
       PMART_KAKAO_RIDER_ADMIN_KEY: ${PMART_KAKAO_RIDER_ADMIN_KEY:-}
       PMART_OCTOMO_API_KEY: ${PMART_OCTOMO_API_KEY:-}
+      PMART_RIDER_GOOGLE_CLIENTIDS: ${PMART_RIDER_GOOGLE_CLIENTIDS:-}
       PMART_RIDER_LICENSE_HASH_KEY: ${PMART_RIDER_LICENSE_HASH_KEY:-}
       PMART_SEARCH_SEARCHER_HASH_KEY: ${PMART_SEARCH_SEARCHER_HASH_KEY:-}
       PMART_TOSS_CLIENT_KEY: ${PMART_TOSS_CLIENT_KEY:-}
@@ -1206,6 +1222,8 @@ volumes:
     name: pmart-home_mail-logs
   mail-state:
     name: pmart-home_mail-state
+  ollama:
+    name: pmart-home_ollama
   pgdata:
     name: pmart-home_pgdata
   promdata:

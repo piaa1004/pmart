@@ -1,0 +1,7 @@
+# Colab Ollama 를 쓸 때만 config-server 가 읽는다(runtime/.env PMART_OLLAMA=on — colab/README.md). 2026-12-03 VM 에서 RAG 문서 파이프라인을 처음 켬.
+# integration-service 는 Ollama 를 부르지 않지만, 청킹 → 임베딩이 Ollama 없이는 뜻 없는 벡터(fake)라 같은 스위치로 묶는다.
+# 웹훅 서명 비밀·GitHub 토큰은 Vault(vault-setup — 키 폴더 rag-docs-webhook-secret·rag-docs-github-token).
+pmart:
+  integration:
+    docs:
+      chunking-url: http://localhost:8515/api/v1/internal/documents # 같은 netns 의 chunking-service(LAN 은 http://chunking-service:8515)

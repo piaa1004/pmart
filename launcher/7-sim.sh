@@ -30,7 +30,13 @@ case "${1:-}" in
     grep -q "^sim-$s=" images.env || { echo "시뮬레이터 이미지 태그가 없다(images.env 의 sim-$s) — 빌드 VM 에서 scripts/sim-build.sh $s"; exit 1; }
     make_secrets $s
     [ "$(curl -s -o /dev/null -m 3 -w '%{http_code}' http://localhost:18080/ 2>/dev/null)" != 000 ] || echo "[경고] 게이트웨이가 응답하지 않는다 — 먼저 ./2-up.sh <묶음>(mfc: mfc · cdc: cdc · rider: delivery)"
+    if [ "$s" = rider ]; then   # 카카오 REST 키(값은 화면에 내지 않는다): 시뮬레이션 카카오 앱 키 kakao-sim-rest-key 가 있으면 그것, 없으면 백엔드 모빌리티 키
+      for kf in kakao-sim-rest-key kakao-mobility-rest-api-key; do [ -s "$KEYS/$kf" ] && { export KAKAO_MOBILITY_REST_KEY="$(tr -d '\r\n ' < "$KEYS/$kf")"; echo "카카오 키: 키 폴더 $kf"; break; }; done
+      # 지도(카카오 JavaScript 키, 공개값 — 시뮬레이션 카카오 앱의 JavaScript SDK 도메인에 http://localhost:15181 등록 필요). 없으면 대체 지도
+      [ -s "$KEYS/kakao-sim-js-key" ] && { export VITE_KAKAO_JS_KEY="$(tr -d '\r\n ' < "$KEYS/kakao-sim-js-key")"; echo "카카오 지도 키: 키 폴더 kakao-sim-js-key"; }
+      [ -n "${KAKAO_MOBILITY_REST_KEY:-}" ] || echo "[경고] 카카오 REST 키 파일이 없다(키 폴더 kakao-sim-rest-key) — 길은 직선, 다시 배송 주소 검색은 거절"
+    fi
     SECRETS_DIR="$KEYS" COMPOSE_PROFILES=sim-$s ./up.sh up -d sim-$s || exit 1
-    echo "$s 시뮬레이터(컨테이너) VM 127.0.0.1:1$(port_of $s) — PC 에서 ops/run-vm.sh tunnel 뒤 http://localhost:1$(port_of $s)   끄기: ./7-sim.sh down $s";;
+    echo "$s 시뮬레이터(컨테이너) https://$(sed -n -E 's/^PMART_PUBLIC_HOST=([^[:space:]#]*).*/\1/p' .env | tail -1):1$(port_of $s) (방화벽 = 내 IP 만)   끄기: ./7-sim.sh down $s";;
   *) sed -n '2,7p' "$0"; exit 1;;
 esac

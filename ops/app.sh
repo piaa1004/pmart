@@ -47,8 +47,16 @@ case "${1:-}" in
     command -v flutter >/dev/null 2>&1 || { echo "flutter 가 없다 — app-connect.md §1"; exit 1; }
     app="$1"; mode="${2:-run}"; dir="$CLIENTS/apps/${app}_app"
     [ -f "$dir/pubspec.yaml" ] || { echo "앱이 없다: $dir (pmart-clients clone 먼저)"; exit 1; }
-    do_reverse
-    args=(--dart-define=PMART_ENV=local --dart-define=PMART_API_BASE_URL=http://localhost:18080/api/v1)
+    # 서버 주소(2026-12-03 사용자 "로컬 안 씀"): <pmart-project>/.pmart-vault/vm-host(예 pmart-seo.duckdns.org)가 있으면 도메인 게이트웨이 HTTPS
+    #   (Let's Encrypt 공인 인증서 — 폰이 그대로 믿는다. 방화벽이 사용자 IP 만이라 폰은 PC 와 같은 와이파이). 없으면 예전처럼 터널 localhost:18080
+    vmhost="$(tr -d '\r\n ' < "$PROJ/.pmart-vault/vm-host" 2>/dev/null || true)"
+    if [ -n "$vmhost" ]; then api="https://$vmhost:8443/api/v1"; echo "서버: $api (도메인 — 터널 필요 없음)"; else do_reverse; api=http://localhost:18080/api/v1; fi
+    args=(--dart-define=PMART_ENV=local --dart-define=PMART_API_BASE_URL=$api)
+    # Google 로그인 웹 클라이언트 ID(공개값 — 각자 GCP 프로젝트, 2026-12-03 앱별 고객·라이더). <pmart-project>/.pmart-vault/app-ids.json
+    #   {"PMART_GOOGLE_SERVER_CLIENT_ID": "…", "PMART_RIDER_GOOGLE_SERVER_CLIENT_ID": "…"} — 없으면 앱 코드의 기본값(예전 공용 프로젝트, 지워짐)
+    ids="$PROJ/.pmart-vault/app-ids.json"; [ -f "$ids" ] && { args+=(--dart-define-from-file="$(cygpath -w "$ids" 2>/dev/null || echo "$ids")"); echo "Google ID 파일: .pmart-vault/app-ids.json"; }
+    # 카카오 네이티브 앱 키·네이버 Client ID·네이버 redirect(공개값, 2026-12-03 VM 도메인): <pmart-project>/.pmart-vault/app-<앱>.json — 앱마다 값이 달라 파일을 나눈다
+    ids="$PROJ/.pmart-vault/app-$app.json"; [ -f "$ids" ] && { args+=(--dart-define-from-file="$(cygpath -w "$ids" 2>/dev/null || echo "$ids")"); echo "카카오·네이버 ID 파일: .pmart-vault/app-$app.json"; }
     # 소셜 로그인·지도 키 등(각자 파일, Git 밖 — 값은 보지 않는다): 앱 폴더 .secrets/<앱>.env, 없으면 pmart-clients/.secrets/<앱>.env
     for f in "$dir/.secrets/$app.env" "$CLIENTS/.secrets/$app.env"; do [ -f "$f" ] && { args+=(--dart-define-from-file="$(cygpath -w "$f" 2>/dev/null || echo "$f")"); echo "키 파일: ${f#$PROJ/}"; break; }; done
     serial="${PMART_ADB_SERIAL:-$("$ADB" devices | tr -d '\r' | awk 'NR>1 && $2=="device" {print $1; exit}')}"
@@ -60,12 +68,15 @@ case "${1:-}" in
       ( cd "$CLIENTS" && dart tools/gen_api.dart && dart tools/gen_api.dart --check --app="$app" ) || { echo "생성 실패 — pmart-clients docs/operations/update-old-pc.md"; exit 1; }
     }
     cd "$dir"
+    # 빌드 종류(2026-12-03): 기본 debug. PMART_APP_BUILD=release 로 바꿀 수 있지만 지금 노트북에서는 release 빌드의
+    #   lintVitalAnalyzeRelease 가 lint 자체 오류로 실패한다(사용자 결정 전 — 건너뛰는 설정은 넣지 않았다). 서버 연결(PMART_ENV=local)은 둘이 같다.
+    bt="${PMART_APP_BUILD:-debug}"; echo "빌드: $bt"
     if [ "$mode" = install ]; then
-      flutter build apk --debug "${args[@]}" || exit 1
-      adbx install -r build/app/outputs/flutter-apk/app-debug.apk && echo "$app 설치 끝 — 폰에서 앱을 연다"
+      flutter build apk --"$bt" "${args[@]}" || exit 1
+      adbx install -r "build/app/outputs/flutter-apk/app-$bt.apk" && echo "$app 설치 끝 — 폰에서 앱을 연다"
     else
       echo "$app 빌드·설치·실행(처음은 몇 분) — 끝나면 이 창에 로그가 나온다. Ctrl+C 로 빠져도 앱은 폰에 남는다"
-      exec flutter run -d "$serial" "${args[@]}"
+      exec flutter run -d "$serial" --"$bt" "${args[@]}"
     fi;;
   *) sed -n '2,10p' "$0"; exit 1;;
 esac

@@ -14,8 +14,9 @@ g() { "$G" --project="$PROJECT_ID" "$@"; }
 # Spot VM(2026-12-02 노트북 seo — 무료 크레딧 전 비용 줄이기): 기본 켬, 회수되면 STOP(디스크·데이터 남음). 끄려면 PMART_SPOT=0
 spot_flags() { [ "${PMART_SPOT:-1}" = 0 ] || echo "--provisioning-model=SPOT --instance-termination-action=STOP"; }
 ip_of() { g compute instances describe "$1" --zone="$ZONE" --format='value(networkInterfaces[0].accessConfigs[0].natIP)' 2>/dev/null | tr -d '\r'; }
-sshv() { local ip="$1"; shift; ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 "$SSH_USER@$ip" "$@"; }
-scpv() { scp -i "$KEY" -o StrictHostKeyChecking=accept-new "$@"; }
+# PMART_SSH_ALIAS(ops/run-vm.sh 가 VM 이름으로 준다): 호스트 키를 IP 대신 이 이름으로 기억 — 임시 IP 가 바뀌어도 막히지 않게(2026-12-03)
+sshv() { local ip="$1"; shift; ssh -i "$KEY" -o StrictHostKeyChecking=accept-new ${PMART_SSH_ALIAS:+-o HostKeyAlias=$PMART_SSH_ALIAS} -o ServerAliveInterval=30 "$SSH_USER@$ip" "$@"; }
+scpv() { scp -i "$KEY" -o StrictHostKeyChecking=accept-new ${PMART_SSH_ALIAS:+-o HostKeyAlias=$PMART_SSH_ALIAS} "$@"; }
 # VM 에 Docker·python3(sync-runtime·seed)·git 을 넣는 시작 스크립트(12-01 빌드 VM 과 같음)
 startup_file() { local f; f="$(mktemp)"; cat > "$f" <<'S'
 #!/bin/bash

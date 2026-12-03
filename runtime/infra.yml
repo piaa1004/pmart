@@ -24,6 +24,10 @@ services:
       - "8090:8090"
       - "3000:3000"
       - "5601:5601"
+      # 시뮬레이터(HTTPS — socat TLS 가 Let's Encrypt 인증서로 받아 vite 로, runtime/sim/entrypoint-tls.sh. 2026-12-03 사용자 "로컬 안 씀" → 도메인 https://<PMART_PUBLIC_HOST>:15180~15182, 방화벽 = 사용자 IP 만)
+      - "15180:5180"
+      - "15181:5181"
+      - "15182:5182"
       # --- 127.0.0.1 만(PC 에서 ssh -L — ops/run-vm.sh tunnel) ---
       # 18080 게이트웨이 HTTP(폰 앱: adb reverse → PC → 터널. 폰 debug 빌드는 VM CA 를 믿지 않는다) · 18180 Keycloak 관리 화면
       # 19411 zipkin · 18190 웹메일(mail 묶음) · 19090 Prometheus · 19095 Alertmanager · 15180~15182 시뮬레이터(MFC·라이더·CDC)
@@ -33,9 +37,6 @@ services:
       - "127.0.0.1:18190:80"
       - "127.0.0.1:19090:9090"
       - "127.0.0.1:19095:9095"
-      - "127.0.0.1:15180:5180"
-      - "127.0.0.1:15181:5181"
-      - "127.0.0.1:15182:5182"
   postgres:
     image: postgres:17-alpine
     network_mode: service:netns
@@ -136,6 +137,8 @@ services:
       PMART_KAKAO_RIDER_ADMIN_KEY: "${PMART_KAKAO_RIDER_ADMIN_KEY:-}"
       PMART_OCTOMO_API_KEY: "${PMART_OCTOMO_API_KEY:-}"
       PMART_FCM_SERVICE_ACCOUNT_JSON: "${PMART_FCM_SERVICE_ACCOUNT_JSON:-}"
+      PMART_RIDER_GOOGLE_CLIENTIDS: "${PMART_RIDER_GOOGLE_CLIENTIDS:-}"   # 라이더 Google 로그인 client id(공개값)
+      PMART_PUBLIC_HOST: "${PMART_PUBLIC_HOST:-}"   # 네이버 callback-url(vault-setup.sh)
       PMART_RIDER_LICENSE_HASH_KEY: "${PMART_RIDER_LICENSE_HASH_KEY:-}"
       PMART_SEARCH_SEARCHER_HASH_KEY: "${PMART_SEARCH_SEARCHER_HASH_KEY:-}"
       PMART_EMPLOYEE_AUTH_CSRF_KEY: "${PMART_EMPLOYEE_AUTH_CSRF_KEY:-}"
@@ -154,7 +157,7 @@ services:
     # config-home 의 ${PMART_PUBLIC_HOST} 는 config-server 가 그대로 내려주고 앱이 자기 환경변수(gen-apps.sh)로 푼다
     environment:
       PMART_CONFIG_LOCAL_DIR: /config-repo
-      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: "file:/config-repo/,file:/config-home/"
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: "file:/config-ollama/,file:/config-repo/,file:/config-home/"   # config-ollama 가 먼저(이긴다) — Colab Ollama 를 쓸 때만 내용이 있다(.env PMART_OLLAMA=on)
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_ORDER: "2"
       # Vault 백엔드(ADR-0101) — 같은 netns 안이라 TLS 없음. AppRole role-id·secret-id 는 configtree 파일
       PMART_VAULT_HOST: localhost
@@ -162,7 +165,7 @@ services:
       SPRING_CLOUD_CONFIG_SERVER_VAULT_SCHEME: http
       PMART_VAULT_CA_PEM: ""
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/config-server/"
-    volumes: ["./pmart-config:/config-repo:ro", "./config-home:/config-home:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}/config-server:/run/secrets/config-server:ro"]
+    volumes: ["./config-ollama/${PMART_OLLAMA:-off}:/config-ollama:ro", "./pmart-config:/config-repo:ro", "./config-home:/config-home:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}/config-server:/run/secrets/config-server:ro"]
     depends_on: { vault: { condition: service_healthy }, vault-setup: { condition: service_completed_successfully } }
     restart: on-failure
   redis:   # 게이트웨이 rate limit, delivery-tracking
@@ -249,6 +252,18 @@ services:
     depends_on: { postgres: { condition: service_healthy } }
     healthcheck: { test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3"], interval: 10s, timeout: 5s, retries: 30 }
     restart: on-failure
+  ollama:   # VM 안 Ollama(CPU) — 2026-12-03 사용자 "B로": 코랩 무료 GPU 한도가 찬 동안 문서 임베딩을 VM 에서. 평소엔 안 뜬다(profile ollama).
+    # 공개 포트 없음 — 같은 netns 의 앱만 http://localhost:11434(runtime/.env PMART_OLLAMA=embed, PMART_OLLAMA_URL=http://localhost:11434 — colab/README.md).
+    # 모델은 볼륨에 한 번 받는다: docker exec pmart-home-ollama-1 ollama pull qwen3-embedding:0.6b. 코랩으로 돌아가면 .env 주소를 바꾸고 이 서비스는 stop
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    profiles: ["ollama"]
+    network_mode: service:netns
+    environment: { OLLAMA_HOST: "127.0.0.1:11434", OLLAMA_KEEP_ALIVE: "24h", OLLAMA_NUM_PARALLEL: "2" }
+    volumes: ["ollama:/root/.ollama"]
+    mem_limit: 8g
+    cpus: 4   # 6 vCPU 중 앱 몫을 남긴다
+    depends_on: { netns: { condition: service_started } }
+    restart: unless-stopped
   ai-postgres:   # RAG 전용 PostgreSQL + pgvector(15433) — ai_assistant_service·customer_assistant_service·embedding_service
     image: pgvector/pgvector:pg17
     network_mode: service:netns
@@ -450,18 +465,23 @@ services:
       PMART_CDC_INVENTORY: http://localhost:8601
       PMART_CDC_OUTBOUND: http://localhost:8603
       PMART_SECRETS_DIR: /secrets
+      # 도메인으로 열 때(2026-12-03) Vite 6 개발 서버의 Host 검사("Blocked request. This host is not allowed") — 시뮬레이터 코드는 고치지 않고 Vite 환경변수로 허용
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: "${PMART_PUBLIC_HOST:-}"
       PMART_LABELS_DIR: /labels
       SIM_PORT: "5180"
       SIM_INNER_PORT: "5190"
-    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro", "${PMART_SEED_DIR:-../../pmart-seed}/mfc/busanjin/labels:/labels:ro"]
+    entrypoint: ["/bin/sh", "/pmart-sim/entrypoint-tls.sh"]   # HTTPS(socat TLS, Let's Encrypt) — runtime/sim/entrypoint-tls.sh
+    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro", "${PMART_SEED_DIR:-../../pmart-seed}/mfc/busanjin/labels:/labels:ro", "./sim/entrypoint-tls.sh:/pmart-sim/entrypoint-tls.sh:ro", *tls]
     mem_limit: 1g
     restart: on-failure:5
     profiles: [sim-mfc]
   sim-rider:
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-rider:${SIM_RIDER_TAG:-none}
     network_mode: service:netns
-    environment: { <<: *simenv, SIM_PORT: "5181", SIM_INNER_PORT: "5191" }
-    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro"]
+    # 카카오 REST 키(도로 경로·주소 검색 — 시뮬레이터 vite.config 가 process.env 로 읽는다). 값은 launcher/7-sim.sh 가 키 폴더에서 읽어 넘긴다(2026-12-03)
+    environment: { <<: *simenv, SIM_PORT: "5181", SIM_INNER_PORT: "5191", KAKAO_MOBILITY_REST_KEY: "${KAKAO_MOBILITY_REST_KEY:-}", KAKAO_LOCAL_REST_KEY: "${KAKAO_LOCAL_REST_KEY:-}", VITE_KAKAO_JS_KEY: "${VITE_KAKAO_JS_KEY:-}" }
+    entrypoint: ["/bin/sh", "/pmart-sim/entrypoint-tls.sh"]   # HTTPS(socat TLS, Let's Encrypt) — runtime/sim/entrypoint-tls.sh
+    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro", "./sim/entrypoint-tls.sh:/pmart-sim/entrypoint-tls.sh:ro", *tls]
     mem_limit: 1g
     restart: on-failure:5
     profiles: [sim-rider]
@@ -469,8 +489,9 @@ services:
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-cdc:${SIM_CDC_TAG:-none}
     network_mode: service:netns
     environment: { <<: *simenv, SIM_PORT: "5182", SIM_INNER_PORT: "5192" }
-    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro"]
+    entrypoint: ["/bin/sh", "/pmart-sim/entrypoint-tls.sh"]   # HTTPS(socat TLS, Let's Encrypt) — runtime/sim/entrypoint-tls.sh
+    volumes: ["${PMART_VAULT_DIR:-../../.pmart-vault}/sim-secrets:/secrets:ro", "./sim/entrypoint-tls.sh:/pmart-sim/entrypoint-tls.sh:ro", *tls]
     mem_limit: 1g
     restart: on-failure:5
     profiles: [sim-cdc]
-volumes: { pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {}, vaultdata: {}, vaultlogs: {}, mail-config: {}, mail-data: {}, mail-state: {}, mail-logs: {}, roundcube-data: {}, promdata: {}, grafanadata: {}, lslogs: {}, fbdata: {} }
+volumes: { ollama: {}, pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {}, vaultdata: {}, vaultlogs: {}, mail-config: {}, mail-data: {}, mail-state: {}, mail-logs: {}, roundcube-data: {}, promdata: {}, grafanadata: {}, lslogs: {}, fbdata: {} }

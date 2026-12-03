@@ -14,6 +14,8 @@ envval() { [ -f .env ] && sed -n -E "s/^$1=([^[:space:]#]*).*/\1/p" .env | tail 
 tagof() { awk -F= -v k="$1" '$1==k{print $2}' images.env; }
 export CONFIG_SERVER_TAG="$(tagof config-server)" WEB_TAG="$(tagof web)" SIM_MFC_TAG="$(tagof sim-mfc)" SIM_CDC_TAG="$(tagof sim-cdc)" SIM_RIDER_TAG="$(tagof sim-rider)"
 # 구글 로그인 client id 는 공개값 — 설정 저장소 lan 파일에서 읽는다(없으면 비워 둔다: 구글 로그인만 안 됨)
+# 2026-12-03 앱별 GCP 프로젝트 — runtime/.env 의 값이 먼저(셸 변수 → .env → lan 파일 순)
+[ -n "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] || export PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS="$(envval PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS)"
 if [ -z "${PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS:-}" ] && [ -f pmart-config/auth-service-lan.yml ]; then
   export PMART_AUTH_CUSTOMER_GOOGLE_CLIENTIDS="$(grep -oE "client-ids: *'[^']+'" pmart-config/auth-service-lan.yml | sed -E "s/client-ids: *'([^']+)'/\1/" || true)"
 fi

@@ -8,6 +8,12 @@
 # 사용: runtime/tls/tls.sh issue      CA 가 없으면 만들고 서버 인증서를 (다시) 발급한다. IP 는 runtime/.env 의 PMART_PUBLIC_HOST
 #       runtime/tls/tls.sh show       만료일·SAN 보기
 # 발급 뒤 인증서를 쓰는 컨테이너를 다시 띄운다(web·api-gateway·grafana·kibana).
+#
+# [공인 인증서 — 2026-12-03 사용자 2번: 임시 IP + DuckDNS + Let's Encrypt] PMART_PUBLIC_HOST 가 도메인(<이름>.duckdns.org)일 때:
+#       runtime/tls/tls.sh public     Let's Encrypt(무료 공인 CA — 브라우저·폰이 이미 믿는다, 기기에 CA 설치 불필요)로 발급해 server/ 에 넣는다
+#                                     도메인 확인 = DNS-01(DuckDNS TXT, 토큰 = 키 폴더 duckdns-token) → 방화벽을 열지 않는다. acme.sh 컨테이너로(VM 에 설치 안 함)
+#       runtime/tls/tls.sh renew      만료 30일 안이면 갱신(ddns.sh install 의 systemd 타이머가 하루 한 번) — 바뀌면 쓰는 컨테이너를 다시 시작
+#   acme.sh 상태·계정(갱신용 DuckDNS 토큰 포함)은 $D/acme(700). 사설 CA 파일(ca/)은 그대로 둔다(돌아갈 때 issue)
 set -eu
 cd "$(dirname "$0")/.."
 D="${PMART_TLS_DIR:-$(cd ../.. && pwd)/.pmart-tls}"
@@ -37,8 +43,41 @@ issue() {
   echo "서버 인증서: $S/cert.pem  SAN=$sans  만료=$(openssl x509 -in "$S/cert.pem" -noout -enddate | cut -d= -f2)"
   echo "PC 에 CA 넣기: ops/trust-ca.ps1 (ops/run-vm.sh ca 가 CA 인증서를 PC 로 받아 온다)"
 }
+ACME_IMG="${PMART_ACME_IMAGE:-neilpang/acme.sh:latest}"
+acme() { mkdir -p "$D/acme"; chmod 700 "$D/acme"
+  docker run --rm -v "$D/acme:/acme.sh" -v "$S:/out" -e DuckDNS_Token "$ACME_IMG" "$@"; }
+users() { for c in web api-gateway grafana kibana sim-mfc sim-rider sim-cdc; do docker ps -q --filter "name=^pmart-home-$c-1$"; done; }
+install_cert() { local fq="$1"
+  acme --install-cert -d "$fq" --ecc --fullchain-file /out/cert.pem --key-file /out/key.pem --ca-file /out/ca.crt >/dev/null
+  # 컨테이너 사용자(nginx·grafana 472·kibana 1000·앱 nonroot)가 읽게 — issue 와 같은 규칙
+  docker run --rm -v "$S:/out" busybox:1.37 chmod 644 /out/cert.pem /out/key.pem /out/ca.crt; }
+public() {
+  local fq; fq="$(host)"; case "$fq" in *.duckdns.org) ;; *) echo "PMART_PUBLIC_HOST 가 DuckDNS 도메인이 아니다: $fq" >&2; exit 1;; esac
+  local K="${PMART_KEYS_DIR:-$(cd ../.. && pwd)/pmart-keys}"; [ -s "$K/duckdns-token" ] || { echo "토큰 파일 없음: $K/duckdns-token" >&2; exit 1; }
+  mkdir -p "$S"; [ -f "$S/cert.pem" ] && ! [ -f "$S/private-ca-backup/cert.pem" ] && { mkdir -p "$S/private-ca-backup"; cp -p "$S"/cert.pem "$S"/key.pem "$S"/ca.crt "$S/private-ca-backup/" 2>/dev/null || true; }
+  # 토큰은 환경변수로만(명령 인자·화면에 내지 않는다). acme.sh 가 갱신용으로 $D/acme/account.conf 에 저장한다
+  # acme.sh 는 이미 유효한 인증서면 2 로 끝난다(다시 받지 않음) — 그때는 설치만
+  local rc=0
+  DuckDNS_Token="$(tr -d '\r\n ' < "$K/duckdns-token")" acme --issue --server letsencrypt --dns dns_duckdns -d "$fq" --keylength ec-256 --dnssleep 90 || rc=$?
+  case $rc in 0) ;; 2) echo "(이미 유효한 인증서 — 다시 받지 않음)";; *) echo "발급 실패(acme.sh $rc)" >&2; exit $rc;; esac
+  install_cert "$fq"
+  echo "공인 인증서: $S/cert.pem  $(openssl x509 -in "$S/cert.pem" -noout -issuer -enddate | tr '\n' ' ')"
+  [ -n "$(users)" ] && docker restart $(users) >/dev/null && echo "다시 시작: web·api-gateway·grafana·kibana(떠 있던 것)"; true
+}
+renew() {
+  local fq; fq="$(host)"; case "$fq" in *.duckdns.org) ;; *) echo "도메인이 아니다($fq) — 갱신할 공인 인증서 없음"; exit 0;; esac
+  [ -d "$D/acme" ] || { echo "아직 public 으로 발급하지 않았다"; exit 0; }
+  local before; before="$(sha256sum "$S/cert.pem" 2>/dev/null | cut -c1-16)"
+  acme --cron >/dev/null || true
+  install_cert "$fq"
+  if [ "$(sha256sum "$S/cert.pem" | cut -c1-16)" != "$before" ]; then
+    echo "갱신됨 — $(openssl x509 -in "$S/cert.pem" -noout -enddate)"; [ -n "$(users)" ] && docker restart $(users) >/dev/null; true
+  else echo "갱신 필요 없음 — $(openssl x509 -in "$S/cert.pem" -noout -enddate)"; fi
+}
 case "${1:-}" in
   issue) issue;;
+  public) public;;
+  renew) renew;;
   show) openssl x509 -in "$S/cert.pem" -noout -subject -enddate -ext subjectAltName;;
-  *) echo "사용: $0 issue|show" >&2; exit 2;;
+  *) echo "사용: $0 issue|show|public|renew" >&2; exit 2;;
 esac

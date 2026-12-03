@@ -31,6 +31,8 @@ LAN 에 있던 것(앱 53개, DB·Kafka·Vault·Keycloak·ES, 감시·로그·AP
 - Spot 이 무료 체험에서 막혀 있으면 `PMART_SPOT=0` 으로 만든다.
 - 리팩토링 이전 방식(SSH 터널·HTTP, 다시 빌드 없음)은 fork **main** 의 `runtime/compose.vm.<묶음>.yml` + `docs/gcp-vm-run.md` 에 그대로 있다.
 
+> **팀원이 자기 PC·VM 에 적용하려면 [`docs/team-guide/`](team-guide/README.md)** — 키 묶음·Vault(02), 임시 IP + DuckDNS + Let's Encrypt(01), 구글·Firebase·카카오·네이버 요청(03).
+
 ## 1. 브라우저 주소 (https://<고정 IP>)
 
 | 포트 | 무엇 | 비고 |
@@ -40,22 +42,40 @@ LAN 에 있던 것(앱 53개, DB·Kafka·Vault·Keycloak·ES, 감시·로그·AP
 | 8090 | Swagger UI | 명세의 servers = 게이트웨이 8443 |
 | 3000 | Grafana | admin / `pmart-local`(`GRAFANA_ADMIN_PASSWORD`) |
 | 5601 | Kibana | 앱 로그 `pmart-logs-*` |
+| 15180 · 15181 · 15182 | 시뮬레이터 MFC · 라이더 · CDC(**HTTPS** — socat TLS + Let's Encrypt → vite, `runtime/sim/entrypoint-tls.sh`, `launcher/7-sim.sh up …`) | 2026-12-03 사용자 "로컬 안 씀" → 도메인으로. 라이더 시뮬레이터 카카오 지도 = 시뮬레이션 카카오 앱 JavaScript SDK 도메인에 `https://<도메인>:15181` |
 
 공개하지 않는 포트(VM 127.0.0.1 만) — PC 에서 `ops/run-vm.sh tunnel` 을 켜 두면 PC localhost 로 닿는다:
 
 | PC localhost | 무엇 |
 |---|---|
-| 18080 | 게이트웨이 HTTP(폰 앱 — `ops/app.sh`, 시험 스크립트) |
+| 18080 | 게이트웨이 HTTP(시험 스크립트. 폰 앱은 2026-12-03 부터 도메인 `https://<도메인>:8443` — `.pmart-vault/vm-host`) |
 | 18180 | Keycloak 관리 화면 `/admin`(admin / pmart-local) |
 | 19090 · 19095 | Prometheus · Alertmanager |
 | 19411 | Zipkin |
 | 18190 | 웹메일(Roundcube, mail 묶음) |
-| 15180 · 15181 · 15182 | 시뮬레이터 MFC · 라이더 · CDC(`launcher/7-sim.sh up …`) |
 
 ### 주소가 하나로 정해지는 곳
 - `runtime/.env` 의 **`PMART_PUBLIC_HOST=<고정 IP>`** 하나. compose(Keycloak `KC_HOSTNAME`), 앱 환경변수(config-home 의 `${PMART_PUBLIC_HOST}` — 게이트웨이 CORS, employee-auth 의 issuer·콜백·복귀 주소), 서버 인증서 SAN(`runtime/tls/tls.sh`)이 모두 이 값을 쓴다.
 - 웹 이미지·Swagger 명세에는 IP 가 굳지 않는다: 빌드 때 자리 `__PMART_PUBLIC_HOST__` 를 넣고, nginx 가 내줄 때 접속 호스트로 바꾼다(`webs/pmart/host.conf`). IP 가 바뀌어도 웹 이미지를 다시 빌드하지 않는다.
 - Keycloak realm 은 **처음 import 때만** 들어간다(콜백 주소의 `${PMART_PUBLIC_HOST}` 는 그때 채워진다). IP 를 바꾸면 Keycloak DB 를 지우고 다시 띄운다: `docker compose … rm -sf keycloak` → `docker exec pmart-home-postgres-1 psql -U pmart -p 15432 -c 'DROP DATABASE keycloak' -c 'CREATE DATABASE keycloak'` → 다시 `up`. 고정 IP 를 쓰므로 보통은 없는 일이다.
+
+### 임시 IP + DuckDNS 도메인 + Let's Encrypt (2026-12-03 — 고정 IP 를 쓰지 않는다)
+사용자 결정(2026-12-03): 고정 IP 는 VM 을 꺼 둔 동안에도 요금이 나가 쓰지 않는다 → **공개 IP 는 임시(켤 때마다 바뀜)**, 주소는 **DuckDNS 무료 도메인**으로 고정한다.
+- DNS: VM 이 켜질 때 + 5분마다 DuckDNS 에 지금 IP 를 알린다(`runtime/tls/ddns.sh`, systemd 타이머). TTL 60초 — 켠 뒤 1~2분이면 반영(앱이 뜨는 시간과 겹친다). 안 열리면 PC 에서 `ipconfig /flushdns`.
+- HTTPS: **Let's Encrypt**(무료 공인 CA — 브라우저·폰이 이미 믿는다) 인증서를 DNS 확인(DuckDNS TXT)으로 받는다 → 방화벽을 열지 않고, PC·폰에 CA 를 넣을 필요가 없다. 90일 — 하루 한 번 자동 갱신(`tls/tls.sh renew`).
+- 네이버 Callback URL·카카오 웹 사이트 도메인은 **도메인으로 한 번만** 등록. 카카오 "허용 IP" 는 비워 둔다(IP 가 바뀜).
+- 서버끼리(Keycloak token·jwks 등)는 netns 안 localhost 라 IP 가 바뀌어도 상관없다.
+
+처음 한 번(사용자: duckdns.org 로그인 → 서브도메인 만들기 → 토큰을 키 폴더 `duckdns-token` 파일로):
+```bash
+# VM — runtime/.env: PMART_PUBLIC_HOST=<이름>.duckdns.org, PMART_DUCKDNS_DOMAIN=<이름>
+runtime/tls/ddns.sh update && runtime/tls/ddns.sh wait   # 도메인 → 지금 IP
+runtime/tls/ddns.sh install                              # 부팅·5분마다 DNS 갱신 + 하루 한 번 인증서 갱신(systemd)
+runtime/tls/tls.sh public                                # Let's Encrypt 발급 → ~/pmart/.pmart-tls/server(사설 CA 인증서는 private-ca-backup/ 에)
+launcher/2-up.sh <묶음>                                   # Keycloak KC_HOSTNAME·CORS·콜백이 도메인으로
+runtime/keycloak/set-host.sh                             # 이미 들어간 realm 의 redirect·로그아웃 주소를 도메인으로(realm 은 다시 import 하지 않는다)
+# PC — 도메인으로 잘 되면 예약해 둔 고정 IP 반납(되돌릴 수 없음): ops/run-vm.sh release-static
+```
 
 ## 2. 처음 한 번 — VM 만들기 (개발자 PC, Git Bash)
 
@@ -95,7 +115,7 @@ powershell -NoProfile -File ops/trust-ca.ps1          # 현재 사용자 "신뢰
 
 | 할 일 | 어디서 | 명령 |
 |---|---|---|
-| VM 켜기·끄기 | PC | `ops/run-vm.sh start` · `stop`(끄면 VM 요금 없음 — 디스크·고정 IP 요금은 나간다) |
+| VM 켜기·끄기 | PC | `ops/run-vm.sh start`(새 임시 IP — 방화벽 갱신·DuckDNS 반영까지 기다림) · `stop`(끄면 VM·IP 요금 없음 — 디스크 요금만) |
 | 묶음 바꾸기 | VM | `launcher/2-compose.sh <묶음>`(다른 묶음 앱은 내려감) 또는 `launcher/2-up.sh shop,mfc` |
 | 상태 | VM | `launcher/3-status.sh` |
 | 내 IP 가 바뀜 | PC | `ops/run-vm.sh myip` |

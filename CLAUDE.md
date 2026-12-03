@@ -3,6 +3,8 @@
 바로픽(PMart) 백엔드를 **GCP VM 한 대(e2 맞춤형 6 vCPU · 42GB, Ubuntu 24.04)** 에서 기능별 compose 파일로 띄우는 개발 환경을 만드는 저장소.
 2026-12-02 사용자 결정으로 **VM 전용**이 됐다(그 전 대상이던 32GB Windows PC 는 메모리가 모자라 그만둠 — 지난 내용은 `docs/archive/`). 기존 5대 LAN 환경(`deploy/lan`)은 그대로 둔다 — 이 저장소는 LAN 구조가 아니다.
 
+> **다른 팀원 PC 에서 이 저장소를 bundle 로 받았다면** — 아래 개인 값(GCP `pmart-123`·SSH `SEO`·Docker Hub `piaa73`·IP·도메인)은 원래 주인 것이다. 먼저 **`docs/team-guide/README.md`**("DM 으로 받은 팀원 PC 라면")와 `00-시작하기.md` 를 읽고 그 사람의 값·계정으로 진행한다. 이미지는 각자 빌드, 시험 데이터는 시킬 때만.
+
 > **새 세션은 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: **`2026-12-02-vm-refactor.md`** — 세션 전체·결정·바뀐 파일·남은 일). 운용은 **`docs/vm-setup.md`**, 작업 내역 `docs/vm-refactor-2026-12-02.md`, 실행기 `launcher/README.md`. 그다음 `docs/worklog/` 최신 일지. 그 앞 인수인계서(`2026-12-01-pc6.md` 등)는 PC 시절 기록.
 
 ## 실행 대상

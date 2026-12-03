@@ -12,8 +12,9 @@ case "$VAULT_DIR/" in "$N"/*) echo "Vault 열쇠 폴더가 저장소 안이다($
 # 커밋하지 않는다) ③ 키 폴더의 사본
 secrets_script() {
   local b="$PROJ/pmart-backend/deploy/vault/native-secrets.sh" here="$HERE"
-  if [ -f "$b" ] && grep -q '^save()' "$b"; then echo "$b"
-  elif [ -f "$here/native-secrets.sh" ]; then echo "$here/native-secrets.sh"
+  # 포크 사본(launcher/native-secrets.sh — 앱별 Firebase 키 이름, 2026-12-03)이 먼저
+  if [ -f "$here/native-secrets.sh" ]; then echo "$here/native-secrets.sh"
+  elif [ -f "$b" ] && grep -q '^save()' "$b"; then echo "$b"
   elif [ -f "$KEYS/native-secrets.sh" ]; then echo "$KEYS/native-secrets.sh"
   else echo "native-secrets.sh 를 찾지 못했다(백엔드 clone·$here·$KEYS)" >&2; return 1; fi
 }

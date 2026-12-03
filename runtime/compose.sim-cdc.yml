@@ -197,6 +197,8 @@ volumes:
     name: pmart-home_mail-logs
   mail-state:
     name: pmart-home_mail-state
+  ollama:
+    name: pmart-home_ollama
   pgdata:
     name: pmart-home_pgdata
   promdata:

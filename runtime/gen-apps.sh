@@ -21,7 +21,7 @@ for a in $APPS config-server; do echo "      - \"$a:127.0.0.1\""; done
 grep -vE '^\s*(#|$)' profiles.txt | while read app profs; do
   [ -n "$(tag $app)" ] || continue
   jvm=""; case " ${JVM_APPS:-} " in *" $app "*) jvm=1;; esac
-  env=("PMART_PUBLIC_HOST=\${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}")
+  env=("PMART_PUBLIC_HOST=\${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}" "PMART_OLLAMA_URL=\${PMART_OLLAMA_URL:-}")   # Ollama 주소 — config-ollama/on 이 읽는다(비면 안 씀)
   [ -n "$jvm" ] && env+=("SPRING_PROFILES_ACTIVE=local,home" "JAVA_TOOL_OPTIONS=-Xmx\${JVM_XMX:-1g}")
   # 비밀 키는 여기 두지 않는다 — Vault → config-server(vault-setup). 환경변수로 주면 Vault 값보다 우선한다. 여기는 비밀이 아닌 값만
   case $app in

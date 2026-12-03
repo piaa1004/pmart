@@ -83,11 +83,26 @@ seed() { # <앱> 그리고 세 개씩: <필드> <키 파일 glob|-> <기본값|"
 seed payment-service                 PMART_TOSS_SECRET_KEY toss-secret-key ""  PMART_TOSS_CLIENT_KEY toss-client-key ""
 seed delivery-serviceability-service PMART_KAKAO_REST_API_KEY kakao-rest-api-key ""
 seed delivery-tracking-service       PMART_KAKAO_MOBILITY_REST_API_KEY kakao-mobility-rest-api-key ""
-seed auth-service                    PMART_KAKAO_ADMIN_KEY kakao-admin-key.txt ""
-seed rider-auth-service              PMART_KAKAO_RIDER_ADMIN_KEY kakao-rider-admin-key.txt ""
+# 카카오·네이버 소셜 로그인(2026-12-03 — 공용 앱 유지, 주소만 VM 도메인). client-ids 는 공개값(ID 토큰 aud — 설정 저장소 -lan.yml 과 같은 앱),
+# Client Secret 은 키 폴더 naver-{customer,rider}-client-secret(비밀), callback-url = https://<PMART_PUBLIC_HOST>:8443/…(네이버 콘솔 Callback URL 과 같아야 한다)
+CB="${PMART_PUBLIC_HOST:+https://$PMART_PUBLIC_HOST:8443/api/v1/auth/oauth-callbacks/naver}"
+seed auth-service                    PMART_KAKAO_ADMIN_KEY kakao-admin-key.txt "" \
+                                     pmart.auth.customer.kakao.client-ids - "${PMART_KAKAO_CUSTOMER_CLIENTIDS:-4cb5da1f6f2a798ee135c072a8ebffe2}" \
+                                     pmart.auth.customer.naver.client-ids - "${PMART_NAVER_CUSTOMER_CLIENTIDS:-GKQjIobmiGjOTQDdCcIV}" \
+                                     pmart.auth.customer.naver.client-secret 'naver-customer-client-secret naver-customer-client-secret.txt' "" \
+                                     pmart.auth.customer.naver.callback-url - "${CB:+$CB/customer}"
+seed rider-auth-service              PMART_KAKAO_RIDER_ADMIN_KEY kakao-rider-admin-key.txt "" \
+                                     pmart.rider-auth.kakao.client-ids - "${PMART_KAKAO_RIDER_CLIENTIDS:-588337f9dd5f17ecd2c8ebf6177793ee}" \
+                                     pmart.rider-auth.naver.client-ids - "${PMART_NAVER_RIDER_CLIENTIDS:-Q5oG3DT3P0u5127ohMGB}" \
+                                     pmart.rider-auth.naver.client-secret 'naver-rider-client-secret naver-rider-client-secret.txt' "" \
+                                     pmart.rider-auth.naver.callback-url - "${CB:+$CB/rider}"
 seed customer-service                PMART_OCTOMO_API_KEY octomo-api-key.txt ""
 seed rider-service                   PMART_OCTOMO_API_KEY octomo-api-key.txt ""  PMART_RIDER_LICENSE_HASH_KEY rider-license-hash-key pmart-local-home-rider-license-hash-key
-seed notification-service            PMART_FCM_SERVICE_ACCOUNT_JSON 'fcm-service-account.json pmart-123-firebase-adminsdk-*.json' ""
+# 알림 키(2026-12-03 앱별 Firebase 프로젝트로 나눔 — 코드는 처음부터 라이더·고객 키를 따로 받는다). 라이더 = 예전 이름(PMART_FCM_…, config-home 자리표시),
+# 고객 = 속성 이름 그대로(Vault 가 config-home 을 이긴다 — 빌드 입력을 바꾸지 않게). 고객 파일이 없으면 예전처럼 라이더 키를 같이 쓴다
+seed notification-service            PMART_FCM_SERVICE_ACCOUNT_JSON 'fcm-rider-service-account.json fcm-service-account.json pmart-123-firebase-adminsdk-*.json' ""                                      pmart.notification.fcm.customer-service-account-json fcm-customer-service-account.json ""
+# RAG 문서 파이프라인(pmart-all-docs → integration → chunking → embedding, 2026-12-03 VM 에서 처음 켬). 속성 이름 그대로(빌드 입력 안 바뀜). 키 파일은 묶음에 원래 있던 것
+seed integration-service            pmart.integration.docs.webhook-secret rag-docs-webhook-secret ""  pmart.integration.docs.github-token rag-docs-github-token ""
 seed search-service                  PMART_SEARCH_SEARCHER_HASH_KEY search-searcher-hash-key pmart-local-home-searcher-hash-key
 seed employee-auth-service           PMART_EMPLOYEE_AUTH_CSRF_KEY employee-auth-csrf-key pmart-local-home-employee-auth-csrf-key-32b
 # 라이더 토큰 서명키(로컬 전용 — 앞 컨테이너 vault-keys 가 처음 한 번 .pmart-vault/rider-auth 에 만든다). 속성 이름 그대로 넣는다(빌드 입력을 바꾸지 않게)
@@ -97,6 +112,12 @@ if [ -z "${PMART_VAULT_NO_SECRETS:-}" ] && [ -s "$RK/rider-auth-signing-key.pem"
   vault kv patch "$rp" "$kid" >/dev/null 2>&1 || vault kv put "$rp" "$kid" >/dev/null
   vault kv patch "$rp" "pmart.rider-auth.signing.keys[0].private-key=-" < "$RK/rider-auth-signing-key.pem" >/dev/null
   filled="$filled rider-auth-signing-key"; kid=
+fi
+# 라이더 Google 로그인 client id(공개값 — runtime/.env PMART_RIDER_GOOGLE_CLIENTIDS, 2026-12-03 앱별 GCP 프로젝트). 비우면 설정 저장소의 예전 값
+if [ -z "${PMART_VAULT_NO_SECRETS:-}" ] && [ -n "${PMART_RIDER_GOOGLE_CLIENTIDS:-}" ]; then
+  gp="config/rider-auth-service,home"; gv="pmart.rider-auth.google.client-ids=$PMART_RIDER_GOOGLE_CLIENTIDS"
+  vault kv patch "$gp" "$gv" >/dev/null 2>&1 || vault kv put "$gp" "$gv" >/dev/null
+  filled="$filled rider-google-client-ids"; gv=
 fi
 unset VAULT_TOKEN
 echo "[vault] unsealed, 채운 필드:${filled:- 없음}"

@@ -41,14 +41,15 @@ fi
 
 if has mfc-stock; then
   echo "== MFC 재고(정식 입고: 예정 → 수령 → 품질검사 → 적치)"
-  PMART_TARGET_MFC=MFC-BJG-01 PMART_TARGET_SUP=claude-mfc-sup $L local_clone.py stock --apply
+  # stock 은 적치 실패가 하나라도 있으면 0 이 아닌 값으로 끝난다 → set -e 로 멈추지 않게(다음 줄 stock-retry 가 그 몫 — 2026-12-03 VM 에서 부산진 실패 21 로 멈춤)
+  PMART_TARGET_MFC=MFC-BJG-01 PMART_TARGET_SUP=claude-mfc-sup $L local_clone.py stock --apply || echo "  적치 실패 있음 — 아래 stock-retry 가 다시 넣는다"
   PMART_TARGET_MFC=MFC-BJG-01 PMART_TARGET_SUP=claude-mfc-sup $L local_clone.py stock-retry --apply || true
-  PMART_TARGET_MFC=MFC-MOKPO-01 PMART_TARGET_SUP=claude-mfc-sup-mk $L mfc_clone_center.py stock --apply
+  PMART_TARGET_MFC=MFC-MOKPO-01 PMART_TARGET_SUP=claude-mfc-sup-mk $L mfc_clone_center.py stock --apply || echo "  적치 실패 있음 — 아래 stock-retry 가 다시 넣는다"
   PMART_TARGET_MFC=MFC-MOKPO-01 PMART_TARGET_SUP=claude-mfc-sup-mk $L mfc_clone_center.py stock-retry --apply || true
   for x in "MFC-SEJ-01 claude-mfc-sup-sj SEJ sejong -" "MFC-CHC-01 claude-mfc-sup-cc CHC chuncheon A-H1-06=A-H3-02,A-H2-07=A-H3-03" \
            "MFC-BNG-01 claude-mfc-sup-bn BNG busan-namgu A-H1-02=A-H2-01,A-H1-03=A-H2-02,A-H1-04=A-H2-03,A-H1-05=A-H2-04,A-H1-06=A-H3-01,A-H2-07=A-H3-02"; do
     set -- $x; P=$d/layout-$4/export/location-positions.json
-    PMART_TARGET_MFC=$1 PMART_TARGET_SUP=$2 PMART_LOT_PREFIX=$3 $L mfc_clone_center.py stock --placement mixed --apply
+    PMART_TARGET_MFC=$1 PMART_TARGET_SUP=$2 PMART_LOT_PREFIX=$3 $L mfc_clone_center.py stock --placement mixed --apply || echo "  적치 실패 있음 — 아래 stock-retry 가 다시 넣는다"
     PMART_TARGET_MFC=$1 PMART_TARGET_SUP=$2 $L mfc_clone_center.py stock-retry --apply || true
     if [ "$5" != - ]; then   # 넓은 칸으로 적치·옮기기(LAN 과 같음)
       PMART_TARGET_MFC=$1 PMART_TARGET_SUP=$2 PMART_POSITIONS=$P PMART_WIDE_RACKS=$5 $L mfc_clone_center.py wide --apply || true
