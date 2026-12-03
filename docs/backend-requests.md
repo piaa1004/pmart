@@ -123,6 +123,7 @@
 | BR-113 | 보통 | 고객 | 랭킹 탭 "다른 사람들도 많이 눌러 봤어요 · 최근 3시간 클릭 많은 상품" 목록 API + 집계 시각 — 앱은 목 모드에서만(인기순 앞 6개 목 데이터), 실서버는 구획 없음. 같은 요청서 | 요청서 백엔드 세션(PC1 백엔드)에 전달 2026-11-26(앱: 목만) |
 | BR-114 | 높음 | 고객 | 상품 목록·상세의 품절 판정이 장바구니와 다름 — 장바구니는 `shippableAvailable`, product-content(→search·storefront)는 `available` 을 봐서 장바구니 품절 상품이 목록·상세에서 판매 중. 요청서 `docs/handoff/customer-app/2026-11-29-backend-sold-out-mismatch.md` | LAN 배포 2026-11-29(ad8b5eb07, product-content 0.11.1·cart 0.7.0) — 회신 `clients/customer-app/2026-11-29-reply-br114-sold-out-mismatch.md`. 남음: 앱이 422 `details` 의 availableQty 읽기, "취급 OFF 품절"은 서버 추후 |
 | BR-115 | 높음 | 고객·BO | 새 RAG(rag-query 0.5.0)에 옛 도우미 서비스(ai-assistant 1.5.0·customer-assistant 0.6.0, 11-29 중지) 기능 API — 대화 이력·이어 묻기, 답변 다시 보기, 고객 FAQ·FAQ 의견, 상담 도우미, 문서 관리+승인, (결정 필요) 최근 주문 고르기·고객 답 문장. 앱은 해당 입구 숨김. 요청서 `docs/handoff/all/2026-11-30-backend-rag-missing-apis.md` | 요청(2026-11-30, PC1 백엔드에 전달). 고객앱 반영(2026-12-01): FAQ·FAQ 의견 `/rag-faqs`(0.8.0), 최근 주문 고르기 `/rag-recent-orders` + `rag-searches.orderId`·`OrderBrief.orderNumber`(0.10.0, 프론트 후속 요청). 대화 이력(0.9.0)은 고객앱 안 씀. BO 쪽(상담 도우미·문서 관리·FAQ 의견 집계)은 PC 2 |
+| BR-121 | 낮음 | 고객·라이더 | 구글 로그인 — 고객용·라이더용 Google Cloud 프로젝트 나누기(동의 화면 이름·로고가 프로젝트당 하나라 지금은 라이더도 같은 이름을 봄). 나누면 라이더 웹 클라이언트 ID 가 바뀌어 서버 허용 aud(`pmart.rider-auth.google.client-ids`) 값만 바꾸면 됨 — 계약·코드 변경 없음(서버는 이미 고객·라이더 aud 를 따로 봄, ADR-0055). 아래 §BR-121 | 메모(2026-12-03, 사용자 "적어둬") — 나눌지 사용자 결정 전, 백엔드 미전달 |
 | BR-120 | 보통 | BO | 라이더 컴플레인 중복 기록 막기 — `POST /rider-complaints` 가 같은 배송(deliveryId)·같은 종류(complaintType)의 컴플레인이 이미 있으면 409(예 `RIDER_COMPLAINT_DUPLICATE`, details field `complaintId` = 있는 기록). 종류가 다르면 받음(오배송과 파손이 같이 있을 수 있음). 지금은 서버가 확인하지 않아 상담원이 같은 배송을 여러 번 기록하면 목록·종류별 건수에 여러 건(제한 검토는 서로 다른 배송으로 세 영향 없음). 요청서 `docs/handoff/backoffice/2026-12-02-backend-rider-complaint-duplicate.md` | 요청(2026-12-02, 사용자 "1번 — 서버 막기 + 화면 안내"). 백오피스는 기록 전 같은 배송·같은 종류 기록을 찾아 안내하고 [기록]을 막음(계약 조회만) |
 | BR-119 | 높음 | 고객 | 반품·환불(취소 포함) 신청이 들어간 품목은 그 순간부터 리뷰 막기 — ① `GET /me/review-eligibilities`(·`orderWritableCount`·리뷰 수 요약)에서 그 품목을 쓸 수 없음으로(지금은 목록에서 안 가리고 작성 때 "전부 반품"만 거절) ② 작성도 같은 기준으로 거절 ③ "리뷰를 남겨 주세요" 알림도 그 품목은 보내지 않기(지금은 반품 여부를 안 봐서 회수 뒤에도 "상품 어떠냐" 알림이 옴). 일부 수량만 반품 신청해도 그 품목은 막음(사용자 "해당 상품에 대한 걸 막아야"), 신청이 철회·거절되면 다시 열지는 백엔드 제안 | 요청(2026-12-02, 사용자 "반품 환불 신청이 들어간 순간부터") → 사용자 결정(백엔드 세션): 교환은 막지 않음, 철회·거절이면 다시 열림, 이미 쓴 리뷰는 그대로. 구현·배포 전 — 앱은 서버 자격 값만 보임(앱 계산 안 함) |
 | BR-118 | 보통 | 고객 | AI 상담 안내(APP_GUIDE) 카드 → 앱 기능 화면 — hybrid-query 0.19.0 `Hit.appScreen`(MY_INFO·WITHDRAWAL·WISHLIST·TERMS·SUPPORT·ADDRESSES·ORDERS·CLAIMS·NOTIFICATION_SETTINGS·REVIEWS, 경로는 앱이 정함, null 이면 카드 안 펴기). ORDERS 는 고른 주문이 있으면 그 주문 상세. 고객 색인은 APP_GUIDE 16·FAQ 13(POLICY·REFERENCE 없음) | 사용자 결정 (나) 기능 화면 연결(2026-12-02 — 처음 "안내 문서 화면"에서 바꿈, guideId·문서 조회 API 없음). 백엔드 로컬 커밋, 배포 전 — 배포되면 앱 반영 |
@@ -542,3 +543,12 @@
 
 ## BR-78 고객 FAQ 로그인·가입·탈퇴 정책 (고객앱)
 - 2026-11-21 사용자 실기기: 자주 묻는 질문이 "Google 로그인만"이라고 나옴. FAQ·AI 상담은 백엔드 `docs/business/customer-faq/` 색인에서 오는데 `12-account.md` 가 11-09 승인본 그대로. 요청서 `docs/handoff/customer-app/2026-11-21-backend-faq-login-policy.md`. 앱 변경 없음.
+
+## BR-121 구글 로그인 — 고객·라이더 Google Cloud 프로젝트 나누기 (고객앱·라이더앱)
+- 2026-12-03 사용자 질문("구글 프로젝트 두 개로 각각 한 개의 앱으로 구성해야 하나") 정리. 백엔드 요청이 아니라 **나눌 때 같이 바꿀 것 메모**.
+- 지금(확인함): 고객 웹 클라이언트 `293585219605-p6akml…`(고객앱 `google_token_source.dart`, auth-service `pmart.auth.customer.google.client-ids`)·라이더 웹 클라이언트 `293585219605-la3cj…`(라이더앱 `rider_auth.dart`, rider-auth-service `pmart.rider-auth.google.client-ids`) — 프로젝트 번호가 같아 **한 프로젝트**. 서버는 이미 고객·라이더 허용 aud 를 따로 하나씩 본다(ADR-0055, 고객 토큰으로 라이더 로그인 안 됨).
+- 한 프로젝트의 한계: OAuth 동의 화면(앱 이름·로고·지원 이메일)이 프로젝트당 하나 → 라이더도 고객앱과 같은 이름을 본다. 기능 문제는 없음. 프로젝트를 더 만드는 데 비용 없음.
+- 나누면(권장): 새 라이더 프로젝트에 Web 클라이언트 1개(serverClientId·서버 aud) + Android 클라이언트(패키지 `com.pmart.rider_app` × SHA-1 마다 — PC 별 debug 키 또는 공용 debug keystore, release 업로드 키, Play 앱 서명 키).
+  - 앱: 라이더앱 `rider_auth.dart` 의 웹 클라이언트 ID 교체.
+  - 서버(사용자가 백엔드에 전달): `rider-auth-service.yml`(pmart-config) `pmart.rider-auth.google.client-ids` 를 새 ID 로. 계약·코드 변경 없음. 바꾸는 순간 옛 ID 로 받은 토큰은 401 `PROVIDER_REJECTED` 라 앱 배포와 같이 바꾼다.
+  - 구글 sub 는 프로젝트가 달라도 같은 구글 계정이면 보통 같다 — 라이더 계정 연결이 sub 기준이면 영향 없음(나눌 때 백엔드에 확인).
