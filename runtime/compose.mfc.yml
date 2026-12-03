@@ -715,7 +715,7 @@ services:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
       - SPRING_PROFILES_ACTIVE=local,home
       - JAVA_TOOL_OPTIONS=-Xmx${JVM_XMX:-1g}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-mfc-capacity-service:4b03ac0-c7fb2c63-jvm
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-mfc-capacity-service:862a102-c147f141-jvm
     network_mode: service:netns
     restart: on-failure:5
   mfc-fulfillment-service:

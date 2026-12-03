@@ -483,7 +483,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:4b03ac0-c7fb2c63-nff80946
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:862a102-c147f141-nff80946
     network_mode: service:netns
     restart: on-failure:5
   integration-service:

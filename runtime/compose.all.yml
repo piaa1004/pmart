@@ -249,7 +249,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-case-service:4b03ac0-c7fb2c63-n4f33492
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-case-service:862a102-c147f141-n4f33492
     network_mode: service:netns
     restart: on-failure:5
   cdc-inbound-service:
@@ -965,7 +965,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:4b03ac0-c7fb2c63-nff80946
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:862a102-c147f141-nff80946
     network_mode: service:netns
     restart: on-failure:5
   integration-service:
@@ -1407,7 +1407,7 @@ services:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
       - SPRING_PROFILES_ACTIVE=local,home
       - JAVA_TOOL_OPTIONS=-Xmx${JVM_XMX:-1g}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-mfc-capacity-service:4b03ac0-c7fb2c63-jvm
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-mfc-capacity-service:862a102-c147f141-jvm
     network_mode: service:netns
     restart: on-failure:5
   mfc-fulfillment-service:
@@ -1972,7 +1972,7 @@ services:
         required: true
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-review-service:4b03ac0-c7fb2c63-n17242e4
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-review-service:862a102-c147f141-n17242e4
     network_mode: service:netns
     restart: on-failure:5
   rider-auth-service:

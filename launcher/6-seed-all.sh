@@ -3,14 +3,15 @@
 # 원본 데이터: <pmart-project>/pmart-seed(README). LAN 원본 스크립트를 주소·토큰만 로컬로 바꿔 그대로 돌린다(runtime/lan-seed.sh).
 # 먼저: ./2-up.sh setup,backoffice,mfc,mail,cdc   (mail = 직원 계정 발급용 메일 서버 — 직원 단계에 꼭 필요)
 # 몇 시간 걸린다(칸 약 11만·재고·직원 235). 중간에 멈춰도 다시 돌리면 된 것은 건너뛴다(각 스크립트가 그렇게 만들어짐).
-# 단계만 골라 돌리기: ./6-seed-all.sh products centers mfc-cells mfc-stock staff cdc tms   (기본 = 전부, 이 순서)
+# 단계만 골라 돌리기: ./6-seed-all.sh products display centers mfc-cells mfc-stock staff cdc tms   (기본 = 전부, 이 순서)
+#   display = LAN 홈 진열 v18·배너 15·진행 중 행사 8(runtime/seed-display.sh, 2026-12-03) — products 다음
 . "$(dirname "$0")/_common.sh"
 no_build_running
 set -e
 cd "$RT"
 export PMART_RUN_LIMIT="${PMART_RUN_LIMIT:-86400}"   # lan-seed.sh 의 한 번 실행 시간 한도(사람이 돌릴 때는 사실상 없음)
 L=./lan-seed.sh
-steps="${*:-base products centers mfc-cells mfc-stock staff cdc tms}"
+steps="${*:-base products display centers mfc-cells mfc-stock staff cdc tms}"
 has() { case " $steps " in *" $1 "*) return 0;; esac; return 1; }
 for a in api-gateway employee-auth-service hr-service product-service mfc-location-service mail-provisioner cdc-location-service fleet-service; do
   ./check-apps.sh 2>/dev/null | grep -q "^$a .* UP " || { echo "$a 가 떠 있지 않다 — 먼저 ./2-up.sh setup,backoffice,mfc,mail,cdc"; exit 1; }
@@ -19,6 +20,7 @@ d=docs/simulator/mfc
 
 if has base; then echo "== 기본(부산진구 센터·카테고리·권역·시험 상품 7)"; ./seed-local.sh; fi
 if has products; then echo "== 상품 504(LAN 정본 seed-v2)"; ./seed-products.sh MFC-BJG-01; fi
+if has display; then echo "== 홈 진열·배너·행사(LAN v18 사본)"; ./seed-display.sh; fi
 if has centers; then echo "== 센터 6·권역·MFC 취급"; ./seed-centers.sh; ./mail-local.sh; fi
 
 if has mfc-cells; then
