@@ -58,7 +58,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-api-gateway:4b03ac0-c7fb2c63-n81a8c06
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-api-gateway:862a102-c147f141-n5c09cbf
     network_mode: service:netns
     restart: on-failure:5
   audit-service:
@@ -445,7 +445,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:4b03ac0-c7fb2c63-nff80946
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-hybrid-query-service:862a102-c147f141-nff80946
     network_mode: service:netns
     restart: on-failure:5
   kafka:
@@ -588,7 +588,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=local,home
       - JAVA_TOOL_OPTIONS=-Xmx${JVM_XMX:-512m}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-mfc-capacity-service:4b03ac0-c7fb2c63-jvm
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-mfc-capacity-service:862a102-c147f141-jvm
     network_mode: service:netns
     restart: on-failure:5
   mfc-fulfillment-service:
@@ -1020,7 +1020,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-review-service:4b03ac0-c7fb2c63-n17242e4
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-review-service:862a102-c147f141-n17242e4
     network_mode: service:netns
     restart: on-failure:5
   s3:

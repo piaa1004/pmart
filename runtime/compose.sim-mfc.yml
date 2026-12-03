@@ -165,7 +165,7 @@ services:
       PMART_SECRETS_DIR: /secrets
       SIM_INNER_PORT: "5190"
       SIM_PORT: "5180"
-    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-mfc:c38ae86
+    image: ${IMAGE_REGISTRY:-docker.io/heeji4445}/pmart-native-sim-mfc:4f08c7f
     mem_limit: 768m
     network_mode: service:netns
     restart: on-failure:5

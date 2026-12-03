@@ -105,7 +105,7 @@ docker logs --tail 100 pmart-home-<앱>-1          # 예: pmart-home-order-servi
 | `3-status.sh` | `check-apps.sh`, `mem-snapshot.sh` | `runtime/` |
 | `4-staff.sh` | `keycloak-staff.sh`, `keycloak-login-test.py` | `runtime/` |
 | `5-seed.sh` | `seed-local.sh` → 백엔드 `deploy/lan/seed/Seed.java`(실행할 때 복사해 씀) + `seed-stock.py`(MFC 칸·재고) | `runtime/` |
-| `6-seed-all.sh` | `seed-local.sh`·`seed-products.sh`·`seed-centers.sh`·`mail-local.sh`·`seed-cdc-approvals.py` + `lan-seed.sh`(LAN 원본 `mfc_clone_center`·`mfc_test_workers`·`cdc_*`·`tms_*` 를 주소·토큰만 로컬로) | `runtime/` + `<pmart-project>\pmart-seed\` |
+| `6-seed-all.sh` | `seed-local.sh`·`seed-products.sh`·`seed-display.sh`(홈 진열·배너·행사)·`seed-centers.sh`·`mail-local.sh`·`seed-cdc-approvals.py` + `lan-seed.sh`(LAN 원본 `mfc_clone_center`·`mfc_test_workers`·`cdc_*`·`tms_*` 를 주소·토큰만 로컬로) | `runtime/` + `<pmart-project>\pmart-seed\` |
 | `9-down.sh` | `up.sh down` | `runtime/` |
 | `_common.sh` | — (경로·공통 확인) | 이 폴더 |
 

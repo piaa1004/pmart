@@ -156,7 +156,7 @@ runtime/
 │  ├─ logstash/                 검색 색인 파이프라인
 │  └─ keycloak/                 직원 로그인 realm(로컬판)·로그인 화면 테마
 ├─ ⑥ 시험 데이터 스크립트(위 6)
-│  ├─ seed-local.sh  seed-stock.py  seed-products.*  seed-centers.*  seed-cdc-approvals.py
+│  ├─ seed-local.sh  seed-stock.py  seed-products.*  seed-display.*  seed-centers.*  seed-cdc-approvals.py
 │  ├─ lan-seed.sh + lan-seed-*.py   LAN seed 스크립트를 주소·토큰만 로컬로 바꿔 실행
 │  └─ mail-local.sh                 Keycloak realm 에 사내 메일(SMTP) 설정
 ├─ ⑥-2 시뮬레이터 컨테이너  infra.yml 의 sim-mfc·sim-rider·sim-cdc(profile 같은 이름) — 이미지는 ../simulators/Dockerfile(scripts/sim-build.sh), 켜기 ../launcher/7-sim.sh up <이름>

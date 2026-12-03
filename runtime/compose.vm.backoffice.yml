@@ -58,7 +58,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-api-gateway:4b03ac0-c7fb2c63-n81a8c06
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-api-gateway:862a102-c147f141-n5c09cbf
     network_mode: service:netns
     restart: on-failure:5
   approval-service:
@@ -166,7 +166,7 @@ services:
       postgres:
         condition: service_healthy
         required: true
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-case-service:4b03ac0-c7fb2c63-n4f33492
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-case-service:862a102-c147f141-n4f33492
     network_mode: service:netns
     restart: on-failure:5
   center-master-service:
