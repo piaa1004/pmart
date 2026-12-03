@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 빌드 VM(GCP e2-highmem-8 · 디스크 200GB, Ubuntu 24.04) — 쓸 때만 만들고 끝나면 지운다(2026-12-02 사용자 "빌드 위치는 별도 빌드 VM").
+# 빌드 VM(GCP 기본 c3-highcpu-22 Spot · 디스크 100GB, Ubuntu 24.04) — 쓸 때만 만들고 끝나면 지운다(2026-12-02 사용자 "빌드 위치는 별도 빌드 VM").
 # 개발자 PC(Windows Git Bash)에서 돌린다. 절차는 인수인계서 2026-12-02 §9-2 를 스크립트로 옮긴 것. 이미지는 docker.io/piaa73(사용자 본인 계정)
 # 사용: ops/build-vm.sh create     VM 만들기  ※ 비용 — 사용자가 정해서
 #       ops/build-vm.sh upload     pmart-native·pmart-backend(.config-repo 포함)·pmart-clients·시뮬레이터 3개를 tar 로 올리고 빌드 .env 를 만든다
@@ -18,8 +18,10 @@ DH_USER="${PMART_DH_USER:-piaa73}"; DH_TOKEN_FILE="${PMART_DH_TOKEN_FILE:-$HOME/
 case "${1:-}" in
   create)
     s="$(startup_file)"
+    # 머신(2026-12-03 사용자 "vm 조금 더 빠른 걸로"): c3-highcpu-22(22 vCPU·44GB, 서울 Spot 약 $0.40/h — C3 할당량 24, 전체 리전 CPU 32).
+    #   Native 빌드 하나 최대 약 9GB 라 44GB 면 넉넉하다. 2026-12-02·03 은 e2-standard-8 Spot(약 $0.19/h)으로 Native 하나 7~10분. 다른 머신은 PMART_BUILD_TYPE=
     # 비용(2026-12-02 노트북 seo): 기본 Spot(회수되면 정지 — 다시 start 하고 run 하면 된 앱은 건너뛴다), 디스크 100GB(12-01 전체 53개 빌드에 67GB 실측)
-    g compute instances create "$VM" --zone="$ZONE" --machine-type="${PMART_BUILD_TYPE:-e2-highmem-8}" $(spot_flags) \
+    g compute instances create "$VM" --zone="$ZONE" --machine-type="${PMART_BUILD_TYPE:-c3-highcpu-22}" $(spot_flags) \
       --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size="${PMART_BUILD_DISK:-100GB}" --boot-disk-type=pd-balanced \
       --metadata-from-file=startup-script="$s"
     rm -f "$s"; echo "IP $(IP) — 몇 분 뒤(Docker 설치) ops/build-vm.sh upload";;
@@ -43,7 +45,7 @@ case "${1:-}" in
     echo "빌드: $b"
     # & 는 nohup 하나에만 — 앞의 && 목록 전체에 걸면 그 셸이 ssh 출력을 붙잡아 빌드가 끝날 때까지 안 돌아온다(2026-12-02 실측)
     sshv "$(IP)" "cd ~/pmart/pmart-native && mkdir -p logs && : > logs/summary.txt && { nohup sh -c 'scripts/sync-runtime.sh && scripts/setup-workspace.sh && { $b; }' > logs/run-all.log 2>&1 < /dev/null & } && echo '시작 — ops/build-vm.sh status'";;
-  status) sshv "$(IP)" 'cd ~/pmart/pmart-native && tail -n 15 logs/summary.txt; echo ---; tail -n 3 logs/run-all.log; pgrep -f build-all.sh >/dev/null && echo "빌드 중" || echo "빌드 끝(또는 안 돔)"';;
+  status) sshv "$(IP)" 'cd ~/pmart/pmart-native && tail -n 15 logs/summary.txt; echo ---; tail -n 3 logs/run-all.log; pgrep -f "[b]uild-all.sh|[w]eb-build.sh|[s]im-build.sh" >/dev/null && echo "빌드 중" || echo "빌드 끝(또는 안 돔)"';;
   push) sshv "$(IP)" 'cd ~/pmart/pmart-native && scripts/push.sh';;
   fetch)
     t="$(mktemp -d)"

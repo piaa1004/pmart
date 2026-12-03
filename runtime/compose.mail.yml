@@ -109,7 +109,7 @@ services:
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/,file:/config-home/
       SPRING_CLOUD_CONFIG_SERVER_VAULT_SCHEME: http
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/config-server/
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-config-server:4b03ac0-c7fb2c63-n6f0789e
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-config-server:862a102-c147f141-n6f0789e
     network_mode: service:netns
     restart: on-failure
     volumes:

@@ -9,7 +9,7 @@
 - **실행 VM** `pmart-run`(GCP 프로젝트 `pmart-123`, `asia-northeast3-a`): 앱·DB·Kafka·Vault·Keycloak·ES·감시(Prometheus·Alertmanager·Grafana)·로그(Kibana·logstash-logs·filebeat)·Swagger UI 를 모두 한 netns 로 띄운다. LAN Config Server·Eureka·LAN CA·LAN 비밀 없이 혼자 돈다.
 - 접속은 **고정 공개 IP + HTTPS**(VM 전용 사설 CA `runtime/tls/tls.sh`), GCP 방화벽은 사용자 IP 만. 주소는 `runtime/.env` 의 `PMART_PUBLIC_HOST` 하나에서 나온다.
 - **nginx 는 정적 파일만 준다(프록시 금지, 2026-12-02 사용자).** 화면은 게이트웨이 `https://<IP>:8443` 을 직접 부르고 **CORS 는 api-gateway**(`runtime/config-home/api-gateway-home.yml`).
-- **빌드는 별도 빌드 VM**(`pmart-build`, e2-highmem-8 · 200GB) — 빌드할 때만 만들고 **끝나면 반드시 지운다**(비용). `ops/build-vm.sh`.
+- **빌드는 별도 빌드 VM**(`pmart-build`, 기본 c3-highcpu-22 Spot · 100GB) — 빌드할 때만 만들고 **끝나면 반드시 지운다**(비용). `ops/build-vm.sh`.
 - 개발자 PC(Windows Git Bash)에서는 `ops/`(VM 만들기·올리기·터널·CA 신뢰·폰 앱)만 돌린다. 이 PC 에는 Python 이 없다(gcloud 는 딸린 Python — `ops/_gcp.sh`).
 - VM 생성·삭제·push 는 비용·외부 영향이 있어 **사용자가 시킬 때만** 한다. 저장소는 VM 에서 clone 하지 않고 PC 의 clone 을 tar 로 올린다.
 

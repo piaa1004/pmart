@@ -6,7 +6,7 @@ LAN 에 있던 것(앱 53개, DB·Kafka·Vault·Keycloak·ES, 감시·로그·AP
 | 항목 | 값 |
 |---|---|
 | 실행 VM | `pmart-run` — e2 맞춤형 6 vCPU · 42GB, Ubuntu 24.04, 디스크 100GB, 서울(asia-northeast3-a), **기본 Spot**(`PMART_SPOT=0` 이면 일반) |
-| 빌드 VM | `pmart-build` — e2-highmem-8 · 디스크 100GB(`PMART_BUILD_DISK`), **기본 Spot**. **빌드할 때만 만들고 끝나면 지운다**(`ops/build-vm.sh`) |
+| 빌드 VM | `pmart-build` — 기본 c3-highcpu-22(22 vCPU·44GB, 약 $0.40/h) · 디스크 100GB(`PMART_BUILD_DISK`), **기본 Spot**. **빌드할 때만 만들고 끝나면 지운다**(`ops/build-vm.sh`) |
 | GCP | 프로젝트 `pmart-123`(`PMART_GCP_PROJECT`), SSH 사용자 `SEO`(`PMART_VM_USER`), 키 `~/.ssh/google_compute_engine` |
 | 이미지 | `docker.io/piaa73/pmart-native-<앱>`(사용자 본인 Docker Hub 계정) |
 | 접속 | VM **고정 공개 IP + HTTPS**(VM 전용 사설 CA). GCP 방화벽은 **사용자 IP 만**(+ VM 자기 IP) |
@@ -108,7 +108,7 @@ powershell -NoProfile -File ops/trust-ca.ps1          # 현재 사용자 "신뢰
 빌드는 실행 VM 에서 하지 않는다(Native 빌드 하나가 최대 11.6GB). 빌드할 때만 빌드 VM 을 만들고, 이미지를 확인하면 지운다.
 
 ```bash
-ops/build-vm.sh create       # e2-highmem-8 · 100GB · Spot  ※ 비용
+ops/build-vm.sh create       # c3-highcpu-22 · 100GB · Spot  ※ 비용(머신 바꾸기 PMART_BUILD_TYPE=)
 ops/build-vm.sh upload       # pmart-native·pmart-backend(.config-repo 포함)·pmart-clients·시뮬레이터 → ~/pmart, 빌드 .env
 ops/build-vm.sh login        # Docker Hub(piaa73) — 토큰은 PC 의 ~/.pmart-cloud/dockerhub-token/pmart-token.txt 에서 stdin
 ops/build-vm.sh run api-gateway web   # 고른 것만 다시 빌드(§0). 인자 없이 run = 전부(53 + web + sim, 몇 시간)
