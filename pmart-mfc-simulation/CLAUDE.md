@@ -25,7 +25,7 @@ npm run typecheck
 npm run build
 ```
 
-## 참고 문서 (백엔드, 읽기 전용)
+## 참고 문서 (백엔드 — 같은 저장소)
 - MFC 업무: `../pmart-backend/docs/business/MFC-business-logic.md` (1장 시설, 2장 작업, 3장 재고)
 - 주문→이행 사가: `../pmart-backend/docs/business/flows/order-checkout-saga.md`
 - 취소·인계 경합: `../pmart-backend/docs/business/flows/cancel-vs-handover.md`

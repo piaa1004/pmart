@@ -25,7 +25,7 @@ Vite 6 + TypeScript 5 (strict) + React 19 + react-three-fiber 9 (Three.js 0.169)
 - 사용자 결정(2026-11-24): 층마다 2,867평 균등, 주간조 있음. 차량은 층마다 북쪽 벽 도크(기사 사진 도크 문 "4-16" = 층-번호, 사용자 2026-11-26 — 지하 B1 접안을 바꿈). 작업 방식·장비·시간을 정할 때 이 자료와 어긋나면 안 된다.
 - 사용자 개념도·DC Wave 초안은 `docs/design/ref/`(원본, 수정하지 않음).
 
-## 비즈니스 로직 근거 (`../pmart-backend/docs`, 읽기 전용)
+## 비즈니스 로직 근거 (`../pmart-backend/docs`)
 - **CDC 업무 정본: `../pmart-backend/docs/business/WMS-business-logic.md`** — 특히 §12 이관 할당·Wave·실제 피킹(CDC-F-016~018), §13 가상 분류·검품·상차와 단일 출발(CDC-F-019~022), §14 운송 결과·MFC 원수령·수량 대사(CDC-F-023~025).
 - MFC 문서(`MFC-business-logic.md`)의 규칙을 CDC 에 섞지 않는다. 용어·약어(TRF·TOUT·TIN·LPN·FEFO 등)는 `docs/business/glossary.md`.
 - 운송: `docs/business/TMS-business-logic.md`, 보충 흐름 `docs/business/flows/replenishment-transfer.md`, `flows/forecast-based-supply-request.md`, SCM `SCM-business-logic.md`.
@@ -50,13 +50,8 @@ Vite 6 + TypeScript 5 (strict) + React 19 + react-three-fiber 9 (Three.js 0.169)
 - 무거운 시험(vitest·build 등) 전에 PC 의 남은 실메모리를 본다. 4GB 아래면 미루고 사용자에게 알린다. 다른 세션이 띄운 프로세스는 끄지 않고 알린다.
 - 작업 일지를 `docs/worklog/YYYY-MM-DD.md` 에 남긴다(형식은 `../pmart-mfc-simulation/docs/worklog/README.md` 를 따름).
 
-## MFC 시뮬레이터 최신 반영 (PC1 담당)
-`../pmart-mfc-simulation` 은 **다른 PC(PC1)** 가 개발한다(origin `code-and-pick/pmart-mfc-simulation`, `main`).
-사용자가 "MFC 쪽 새로운 거 반영해줘" 같은 요청을 하면:
-1. `git -C ../pmart-mfc-simulation status` 로 로컬 변경을 확인한다. 커밋 안 된 변경이 있으면 버리거나 stash 하지 말고 사용자에게 알린 뒤 진행 여부를 묻는다.
-2. `git -C ../pmart-mfc-simulation pull --ff-only` 로 받아온다(merge·rebase·reset·push 하지 않는다. ff 가 안 되면 멈추고 보고).
-3. `git -C ../pmart-mfc-simulation log --oneline <이전 HEAD>..HEAD` 와 diff 로 바뀐 점을 정리하고, 이 프로젝트에 반영할 것(공통 구조·백엔드 어댑터·규칙·`CLAUDE.md` 변경 등)을 골라 반영한다.
-4. 무엇을 받아와 무엇을 반영했는지 일지에 남긴다.
+## 개인 저장소
+이 폴더는 개인 저장소 `piaa1004/pmart` 의 한 폴더다(2026-12-05 — 팀 시절 PC 나누기·포크 PR·다른 폴더 읽기 전용 규칙 없앰). 같은 저장소의 다른 폴더도 같이 고친다. 커밋·푸시·서버 반영·작업 일지는 루트 `CLAUDE.md` 를 따른다. MFC 시뮬레이터는 같은 저장소 `../pmart-mfc-simulation` 그대로 쓴다(따로 pull 하지 않음). 팀 저장소 변경을 받을 때만 `../pmart-native/ops/upstream-pull.sh <폴더>`.
 
 ## 명령 (구성 후)
 ```bash

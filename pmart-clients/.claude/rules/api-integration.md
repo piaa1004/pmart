@@ -16,7 +16,6 @@ paths:
 - 경로·필드·enum은 생성 코드에서만 가져온다. 문자열 경로·필드명을 손으로 만들지 않는다.
 - 계약에 없는 것이 필요하면 `docs/backend-requests.md` 에 BR 항목을 추가하고, 목에서만 쓰며 코드에 `// BR-xx` 를 남긴다.
 - 계약을 다시 생성하면 `contracts.lock` 의 백엔드 SHA를 갱신하고 diff 영향을 worklog에 적는다.
-- `../pmart-backend` 는 읽기 전용이다.
 
 ## 요청
 - 변경 요청은 `pmart_core`(웹은 `src/api`)의 명령 헬퍼로만 보낸다. 헬퍼가 `Idempotency-Key`·`X-Source-System`·`X-Expected-Version` 을 붙인다.

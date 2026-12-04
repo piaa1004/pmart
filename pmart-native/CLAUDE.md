@@ -9,10 +9,10 @@
 
 ## 실행 대상
 - **실행 VM** `pmart-run`(GCP 프로젝트 `pmart-123`, `asia-northeast3-a`): 앱·DB·Kafka·Vault·Keycloak·ES·감시(Prometheus·Alertmanager·Grafana)·로그(Kibana·logstash-logs·filebeat)·Swagger UI 를 모두 한 netns 로 띄운다. LAN Config Server·Eureka·LAN CA·LAN 비밀 없이 혼자 돈다.
-- 접속은 **고정 공개 IP + HTTPS**(VM 전용 사설 CA `runtime/tls/tls.sh`), GCP 방화벽은 사용자 IP 만. 주소는 `runtime/.env` 의 `PMART_PUBLIC_HOST` 하나에서 나온다.
+- 접속은 **도메인 `pmart-seo.duckdns.org` + Let's Encrypt**(2026-12-03 — 고정 IP·사설 CA 대신 임시 IP + DuckDNS, 기기 Tailscale 켜야 열림). 주소는 `runtime/.env` 의 `PMART_PUBLIC_HOST` 하나에서 나온다.
 - **nginx 는 정적 파일만 준다(프록시 금지, 2026-12-02 사용자).** 화면은 게이트웨이 `https://<IP>:8443` 을 직접 부르고 **CORS 는 api-gateway**(`runtime/config-home/api-gateway-home.yml`).
 - **빌드는 별도 빌드 VM**(`pmart-build`, 기본 c3-highcpu-22 Spot · 100GB) — 빌드할 때만 만들고 **끝나면 반드시 지운다**(비용). `ops/build-vm.sh`.
-- 개발자 PC(Windows Git Bash)에서는 `ops/`(VM 만들기·올리기·터널·CA 신뢰·폰 앱)만 돌린다. 이 PC 에는 Python 이 없다(gcloud 는 딸린 Python — `ops/_gcp.sh`).
+- 개발자 PC(Windows Git Bash)에서는 `ops/`(VM 만들기·올리기·터널·CA 신뢰·폰 앱)만 돌린다. Python 은 `python`(Store 별칭 `python3` 아님 — gcloud 는 딸린 Python `ops/_gcp.sh`).
 - VM 생성·삭제·push 는 비용·외부 영향이 있어 **사용자가 시킬 때만** 한다. 저장소는 VM 에서 clone 하지 않고 PC 의 clone 을 tar 로 올린다.
 
 ## 메모리 기준 (VM 42GB)
@@ -31,16 +31,16 @@
   - 시뮬레이터 3개: node + vite 컨테이너(VM 127.0.0.1:15180~15182) — `scripts/sim-build.sh`, `docs/simulator-containers.md`.
   - 빌드할 때 백엔드(build-all)만 하고 끝내지 않는다: build-all → web-build → sim-build → push → gen-apps·gen-compose(`compose.web.yml`·`compose.sim-*.yml` 까지). 빌드·push 는 사용자가 시킬 때만.
 
-## 참고 저장소 (읽기 전용)
-| 저장소 | 경로 | 볼 것 |
-|---|---|---|
-| 백엔드 | `C:\development\pmart-project\pmart-backend`(fork piaa1004/pmart-backend, 원본 code-and-pick — 읽기 전용) | `CLAUDE.md`, `docs/architecture/service-map.md`, `docs/adr/`, `gradle/libs.versions.toml`, `build-logic/`, `deploy/local/`, `deploy/lan/` |
-| 클라이언트 | `C:\development\pmart-project\pmart-clients`(fork piaa1004/pmart-clients) | `CLAUDE.md`, 앱이 부르는 게이트웨이 경로·포트 |
-| **Native 검증** | `pmart-native-check`(PC 6 에만 — 노트북 seo 에는 없음) | 2026-11-06 백엔드 `3b97707` 기준 실측(`REPORT.md`, `GUIDE-16GB-native-build-and-run.md`). 빌더·패치·스크립트·`runtime/` 의 출발점. 겪은 오류와 해결은 가이드 §16 |
+## 같은 저장소의 다른 폴더 (2026-12-05 — 읽기 전용 규칙 없앰, 같이 고친다)
+| 폴더 | 볼 것 |
+|---|---|
+| `../pmart-backend` | `CLAUDE.md`, `docs/architecture/service-map.md`, `docs/adr/`, `gradle/libs.versions.toml`, `build-logic/`, `deploy/local/`, `deploy/lan/` |
+| `../pmart-clients` | `CLAUDE.md`, 앱이 부르는 게이트웨이 경로·포트 |
+| `../pmart-config` | config-server 설정(빌드 고정 판 `runtime/versions.env` CONFIG_SHA) |
+| Native 검증 `pmart-native-check` | 이 저장소에 없음(팀 저장소·`_old-git/github-backup-2026-12-05/pmart-native-check.bundle`). 2026-11-06 백엔드 `3b97707` 기준 실측 — 빌더·패치·스크립트의 출발점 |
 
-- 두 저장소의 파일은 **수정하지 않는다.** 이 저장소에서 만든 결과물이 백엔드에 들어가야 하면 사용자에게 먼저 묻는다(문서 §10: 개발자 포크의 `home-native` 브랜치, `deploy/home/`).
-- check 저장소도 고치지 않는다. 필요한 파일은 이 저장소로 복사해 고친다.
-- `C:\development\pmart-project` 의 그 밖 폴더(`pmart-backend-cdc` 등)는 참고하지 않는다.
+- 백엔드·앱을 고친 결과를 서버에 반영하는 순서는 루트 `CLAUDE.md`. 빌드는 고정 커밋(`runtime/versions.env`)을 쓰므로 백엔드를 고치면 그 값도 올린다.
+- Native 전용 변경은 지금처럼 `patches/`·`native-config/`(볼륨 안 복사본)로 하고, 백엔드 소스에 넣을지는 사용자에게 묻는다.
 
 ## 백엔드 사실 (2026-11-27 확인)
 - Gradle 모노레포, Java 21, Spring Boot 4.0.9, Spring Cloud 2025.1.4, Jib 3.5.4, Confluent 8.3.2, Spring AI 2.0.2(ai-assistant 만).
@@ -96,8 +96,7 @@
 - 메모리·시작 시간·이미지 크기는 **실측한 값과 추정치를 구분**해 적는다. 문서 §7 의 수치는 추정치다.
 
 ## 절대 규칙
-- 참고 저장소(`pmart-backend`, `pmart-clients`) 파일 수정 금지.
-- 도메인 책임·API 계약·Outbox/Inbox·Saga 구조는 바꾸지 않는다. 바꾸는 것은 물리 배치와 실행 방식뿐이다.
+- 실행 환경(이 폴더) 작업에서는 도메인 책임·API 계약·Outbox/Inbox·Saga 구조를 바꾸지 않는다 — 물리 배치와 실행 방식만. 기능 변경은 사용자가 시킬 때 백엔드 규칙(`../pmart-backend/CLAUDE.md`)대로.
 - 서비스 간 직접 DB 접근 금지. PostgreSQL 을 하나로 합쳐도 서비스별 DB·계정·권한은 나눈다.
 - 비밀값(키·비밀번호·토큰)·개인 데이터는 Git 에 넣지 않는다. `.env.example` 만 커밋한다. LAN 비밀과 섞지 않는다.
 - 요청 없이 새 프레임워크 도입·주 버전 변경 금지.
