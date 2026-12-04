@@ -6,9 +6,9 @@
 
 **고객 · 라이더 · MFC 현장 앱과 운영 백오피스 웹 — 한 저장소에서**
 
-<img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
+<a href="https://github.com/code-and-pick"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="https://github.com/code-and-pick/pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="https://github.com/code-and-pick/pmart-backend/tree/main/contracts/openapi"><img src="https://img.shields.io/badge/API_%EA%B3%84%EC%95%BD-2B3150?style=for-the-badge&logo=openapiinitiative&logoColor=white" alt="API 계약"></a>
 
-[PMart 소개](https://github.com/code-and-pick) &nbsp;·&nbsp; [백엔드](https://github.com/code-and-pick/pmart-backend) &nbsp;·&nbsp; [API 계약](https://github.com/code-and-pick/pmart-backend/tree/main/contracts/openapi)
+<img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
 <br>
 
