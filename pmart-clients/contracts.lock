@@ -1,0 +1,260 @@
+{
+  "dart": {
+    "backendCommit": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+    "backendContractsDirty": false,
+    "generatedAt": "2026-12-02T04:03:44.731531Z",
+    "generator": "openapi-generator-cli 7.26.0 (dart-dio, json_serializable)",
+    "regenerated": [
+      "auth-service",
+      "employee-auth-service",
+      "customer-service",
+      "cart-service",
+      "product-service",
+      "product-content-service",
+      "pricing-service",
+      "search-service",
+      "storefront-service",
+      "delivery-serviceability-service",
+      "delivery-capacity-service",
+      "order-service",
+      "promotion-service",
+      "order-orchestration-service",
+      "payment-service",
+      "claim-service",
+      "review-service",
+      "case-service",
+      "customer-assistant-service",
+      "hybrid-query-service",
+      "notification-service",
+      "delivery-tracking-service",
+      "delivery-dispatch-service",
+      "delivery-execution-service",
+      "rider-service",
+      "rider-auth-service",
+      "center-master-service",
+      "mfc-fulfillment-service",
+      "mfc-capacity-service",
+      "mfc-inbound-service",
+      "mfc-quality-service",
+      "mfc-inventory-service",
+      "cdc-outbound-service",
+      "transport-execution-service"
+    ],
+    "serviceCommits": {
+      "auth-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "employee-auth-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "customer-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "cart-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "product-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "product-content-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "pricing-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "search-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "storefront-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "delivery-serviceability-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "delivery-capacity-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "order-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "promotion-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "order-orchestration-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "payment-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "claim-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "review-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "case-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "customer-assistant-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "hybrid-query-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "notification-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "delivery-tracking-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "delivery-dispatch-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "delivery-execution-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "rider-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "rider-auth-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "center-master-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "mfc-fulfillment-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "mfc-capacity-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "mfc-inbound-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "mfc-quality-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "mfc-inventory-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "cdc-outbound-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+      "transport-execution-service": "98c17e2ced9331d74ef1a2fb86d1dee03753e653"
+    },
+    "services": {
+      "auth-service": [
+        "customer",
+        "rider",
+        "mfc"
+      ],
+      "employee-auth-service": [
+        "mfc"
+      ],
+      "customer-service": [
+        "customer"
+      ],
+      "cart-service": [
+        "customer"
+      ],
+      "product-service": [
+        "customer",
+        "mfc"
+      ],
+      "product-content-service": [
+        "customer"
+      ],
+      "pricing-service": [
+        "customer"
+      ],
+      "search-service": [
+        "customer"
+      ],
+      "storefront-service": [
+        "customer"
+      ],
+      "delivery-serviceability-service": [
+        "customer"
+      ],
+      "delivery-capacity-service": [
+        "customer"
+      ],
+      "order-service": [
+        "customer"
+      ],
+      "promotion-service": [
+        "customer"
+      ],
+      "order-orchestration-service": [
+        "customer"
+      ],
+      "payment-service": [
+        "customer"
+      ],
+      "claim-service": [
+        "customer"
+      ],
+      "review-service": [
+        "customer"
+      ],
+      "case-service": [
+        "customer",
+        "rider"
+      ],
+      "customer-assistant-service": [
+        "customer"
+      ],
+      "hybrid-query-service": [
+        "customer"
+      ],
+      "notification-service": [
+        "customer",
+        "rider"
+      ],
+      "delivery-tracking-service": [
+        "customer",
+        "rider",
+        "mfc"
+      ],
+      "delivery-dispatch-service": [
+        "rider"
+      ],
+      "delivery-execution-service": [
+        "rider",
+        "customer"
+      ],
+      "rider-service": [
+        "rider",
+        "mfc"
+      ],
+      "rider-auth-service": [
+        "rider"
+      ],
+      "center-master-service": [
+        "rider"
+      ],
+      "mfc-fulfillment-service": [
+        "mfc"
+      ],
+      "mfc-capacity-service": [
+        "mfc"
+      ],
+      "mfc-inbound-service": [
+        "mfc"
+      ],
+      "mfc-quality-service": [
+        "mfc"
+      ],
+      "mfc-inventory-service": [
+        "mfc"
+      ],
+      "cdc-outbound-service": [
+        "mfc"
+      ],
+      "transport-execution-service": [
+        "mfc"
+      ]
+    }
+  },
+  "web": {
+    "backendCommit": "98c17e2ced9331d74ef1a2fb86d1dee03753e653",
+    "backendContractsDirty": false,
+    "generatedAt": "2026-12-02T03:52:29.918Z",
+    "generator": "openapi-typescript 7.13.0 (TS 5.9)",
+    "services": [
+      "_internal-dead-letters",
+      "ai-assistant-service",
+      "approval-service",
+      "audit-service",
+      "auth-service",
+      "backoffice-bff",
+      "cart-service",
+      "case-service",
+      "cdc-inbound-service",
+      "cdc-inventory-service",
+      "cdc-location-service",
+      "cdc-outbound-service",
+      "cdc-quality-service",
+      "center-master-service",
+      "chunking-service",
+      "claim-service",
+      "cold-chain-service",
+      "customer-assistant-service",
+      "customer-service",
+      "delivery-capacity-service",
+      "delivery-dispatch-optimizer",
+      "delivery-dispatch-service",
+      "delivery-execution-service",
+      "delivery-serviceability-service",
+      "delivery-tracking-service",
+      "demand-planning-service",
+      "embedding-service",
+      "employee-auth-service",
+      "fleet-service",
+      "fulfillment-routing-service",
+      "hr-service",
+      "hybrid-query-service",
+      "integration-service",
+      "mail-provisioner",
+      "mfc-capacity-service",
+      "mfc-fulfillment-service",
+      "mfc-inbound-service",
+      "mfc-inventory-service",
+      "mfc-location-service",
+      "mfc-quality-service",
+      "notification-service",
+      "order-orchestration-service",
+      "order-service",
+      "payment-service",
+      "pricing-service",
+      "procurement-service",
+      "product-content-service",
+      "product-service",
+      "promotion-service",
+      "replenishment-service",
+      "review-service",
+      "rider-auth-service",
+      "rider-service",
+      "search-service",
+      "storefront-service",
+      "supplier-service",
+      "transport-execution-service",
+      "transport-planning-service",
+      "transport-routing-service"
+    ]
+  }
+}

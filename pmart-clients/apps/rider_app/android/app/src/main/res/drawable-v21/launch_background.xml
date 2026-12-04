@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 켤 때(Android 11 이하) 바탕 — 픽라이더 보라. 그다음 Flutter 첫 화면이 전체 시작 그림을 그린다. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/pick_rider_splash" />
+</layer-list>

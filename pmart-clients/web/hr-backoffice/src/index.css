@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+/* 글꼴 Pretendard(백오피스와 같음) */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+/* 공용 움직임(@pmart/web-ui) */
+@import '../../ui/src/motion.css';
+@plugin "daisyui";
+/* 공유 패키지(@pmart/web-ui)의 컴포넌트가 쓰는 클래스도 읽는다 */
+@source "../../ui/src";
+
+/* 2026-11-20 웹 백오피스 맞추기 2단계: 쿠팡 윙(wing.css)·자체 테마 대신 공용 콘솔(AWS 모양) 테마·겉모습 — 백오피스와 같다 */
+@import '../../ui/src/console.css';
+/* 백오피스 화면 기준(공용 standard.css, 2026-11-25 PC 5 요청 — 라이더 백오피스와 같은 색·둥글기·상태 점·알림 띠·목록 틀).
+   어두운 테마도 이 파일(짙은 회색 #0b0d10 + 파랑) — 예전 MFC 관제실 tower.css(남색·보라)는 이 앱에서 뺐다 */
+@import '../../ui/src/standard.css';

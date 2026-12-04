@@ -1,0 +1,20 @@
+@import 'tailwindcss';
+/* 글꼴 Pretendard(통합 백오피스와 같음) */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+/* 공용 움직임(@pmart/web-ui) */
+@import '../../ui/src/motion.css';
+@plugin "daisyui";
+/* 공유 패키지(@pmart/web-ui)의 컴포넌트가 쓰는 클래스도 읽는다 */
+@source "../../ui/src";
+
+/* 2026-11-20 웹 백오피스 맞추기 4단계: 쿠팡 윙(wing.css)·자체 테마 대신 공용 콘솔(AWS 모양) 테마·겉모습 — 통합 백오피스와 같다 */
+@import '../../ui/src/console.css';
+
+/* 2026-11-21 라이더 시뮬레이터 모양 시범(사용자 지시) — 공용 console.css 를 고치지 않고 이 앱에서만 뒤에 덮는다 */
+@import './sim-look.css';
+/* 2026-11-21 대시보드 분석 구역(라이더 시뮬레이터 분석 탭 모양) */
+@import './features/dashboard/analysis.css';
+
+
+/* 2026-11-21 시뮬레이터 모양 2단계 — 찾기 칸 + 깔때기 팝업, ⓘ 접기, 줄 아래 펼침(shared/simList.tsx) */
+@import './sim-list.css';

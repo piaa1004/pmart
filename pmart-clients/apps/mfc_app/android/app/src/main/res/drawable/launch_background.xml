@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면 배경: 픽PDA 연보라. 그림은 앱이 뜨면 StartSplashScreen 이 화면 가득 그린다. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+</layer-list>

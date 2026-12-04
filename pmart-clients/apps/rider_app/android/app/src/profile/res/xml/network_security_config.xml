@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  profile 빌드에서만(debug 의 같은 파일과 같게, 2026-11-30): 위치 전송 서비스(RiderLocationService, 네이티브 HTTPS)가
+  LAN 게이트웨이(사설 CA, 백엔드 ADR-0057)를 믿고, PC 6 로컬 Native 환경(http 게이트웨이 18080)은 이 세 주소만 http 를 허용한다.
+  운영(release) 빌드에는 들어가지 않는다. 인증서 원본: pmart-backend/deploy/lan/tls/pmart-lan-root-ca.crt (공개 인증서 — 비밀값 아님).
+-->
+<network-security-config>
+    <base-config>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/pmart_lan_root_ca" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

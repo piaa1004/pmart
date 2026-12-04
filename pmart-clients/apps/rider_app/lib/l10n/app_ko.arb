@@ -1,0 +1,1122 @@
+{
+  "@@locale": "ko",
+  "appTitle": "픽라이더",
+  "offersEmpty": "배차를 기다리는 중이에요",
+  "offerRemaining": "{seconds}초 남음",
+  "@offerRemaining": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "offerFee": "배달료 {fee}",
+  "@offerFee": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "pollingStopped": "지금은 새 제안을 받을 수 없는 상태예요",
+  "offerFeeUnknown": "배달료 확인 중",
+  "dropAreaUnknown": "도착 지역 확인 중",
+  "distanceKm": "{km}km",
+  "@distanceKm": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "weightKg": "{kg}kg",
+  "@weightKg": {
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "containsAlcohol": "주류 포함",
+  "accept": "배차 수락",
+  "waitingHide": "취소",
+  "waitingHidden": "이 배송을 목록에서 뺐어요",
+  "reject": "거절",
+  "ok": "확인",
+  "retry": "다시 시도",
+  "offerAssigned": "배정됐어요. 배송 정보를 확인해 주세요",
+  "offerUnknown": "응답이 반영됐는지 확인하는 중이에요. 다시 수락하면 같은 요청으로 확인해요",
+  "offerFailed": "응답하지 못했어요. 목록을 다시 확인해 주세요",
+  "offerForbidden": "지금은 배차를 받을 수 없어요. 계정 상태를 확인해 주세요",
+  "acceptGoneList": "이미 없어진 배송이에요. 목록을 다시 불러왔어요",
+  "lateExpired": "응답 시간이 지났어요",
+  "lateAlreadyAssigned": "다른 라이더에게 이미 배정됐어요",
+  "lateOrderCancelled": "주문이 취소됐어요",
+  "lateIneligible": "지금은 이 배송을 맡을 수 없어요(진행 중 배송·용량 등)",
+  "rejectionNotice": "거절이 5번 이어졌어요. 신규배차를 잠시 꺼 둘까요?",
+  "reconnecting": "연결 확인 중이에요. 잠시 뒤 다시 조회해요",
+  "reconnectingShort": "연결을 다시 확인하고 있어요",
+  "offDuty": "운행 종료",
+  "newDispatch": "신규배차",
+  "cannotEndWithActive": "진행 중인 배송이 있어서 운행을 끝낼 수 없어요",
+  "dutyChangeFailed": "운행 상태를 바꾸지 못했어요",
+  "dutyLoadFailed": "운행 상태를 불러오지 못했어요",
+  "deliveryLoadFailed": "배송 정보를 불러오지 못했어요",
+  "deliveryNumber": "배송 {id}",
+  "@deliveryNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "sync": "전송·확인",
+  "checkAgain": "다시 확인",
+  "exAssigned": "픽업지로 이동해주세요",
+  "exAtStore": "포장을 인계받아 주세요",
+  "exPickedUp": "전달지로 이동해주세요",
+  "exAtCustomer": "고객에게 전달해주세요",
+  "exCompleted": "전달 완료",
+  "exFailed": "전달 실패 접수",
+  "exCancelled": "배송 취소",
+  "exOther": "상태 확인 중",
+  "doNotRepeat": "보낸 요청의 결과를 확인하는 중이에요. 같은 동작을 다시 하지 마세요",
+  "arriveStore": "가게 도착",
+  "handoverProgress": "포장 인계 {done} / {total}",
+  "@handoverProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scanQr": "포장의 QR코드를 스캔하세요",
+  "scanOtherDelivery": "이 배송의 포장이 아니에요",
+  "scanDuplicate": "이미 스캔한 포장이에요",
+  "scanUnreadable": "QR 을 읽지 못했어요. 다시 스캔해 주세요",
+  "packageLabel": "포장 {id}",
+  "@packageLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "hoWaiting": "스캔 전",
+  "hoWorking": "인계 확인 중",
+  "hoDone": "인계 완료",
+  "hoChecking": "인계 결과 확인 중 · 다시 스캔하지 마세요",
+  "hoStopped": "출고가 중지된 포장이에요. 점원에게 돌려주세요",
+  "hoAlready": "이미 인계된 포장이에요",
+  "hoInvalidated": "재포장돼서 무효가 된 라벨이에요. 새 라벨을 스캔해 주세요",
+  "hoMismatch": "다른 배송의 포장이에요",
+  "hoFenceActive": "다른 인계가 진행 중인 포장이에요",
+  "hoForbidden": "이 배송의 배정 라이더가 아니에요",
+  "hoRejected": "인계할 수 없는 포장이에요",
+  "hoFenceExpired": "인계 확인 시간이 지났어요. 포장 QR 을 다시 스캔해 주세요",
+  "hoNotAssigned": "이 배송이 지금 배정돼 있지 않아요(배차가 바뀌었을 수 있어요)",
+  "hoConfig": "센터 설정이 안 돼 있어 인계할 수 없어요. 점원에게 알려 주세요",
+  "hoState": "지금은 인계할 수 없는 상태예요. 배송 화면을 다시 확인해 주세요",
+  "partialHandover": "일부 포장만 인계됐어요. 남은 포장을 스캔해야 픽업할 수 있어요",
+  "pickupDone": "픽업 완료",
+  "arriveCustomer": "고객 도착",
+  "dropInfoUnavailable": "전달지 정보를 불러오지 못했어요",
+  "methodFace": "고객에게 직접 전달",
+  "methodContactless": "요청하신 곳에 두었어요",
+  "photoGuide": "다른 고객·신분증·출입 비밀번호가 찍히지 않게 찍어 주세요. 사진은 앨범에 저장하지 않아요.",
+  "takePhoto": "전달 사진 촬영하기",
+  "photoUploaded": "사진 올리기 완료 (다시 찍기)",
+  "uploadFailed": "사진을 올리지 못했어요. 다시 시도하거나 지원센터에 알려 주세요",
+  "completeDelivery": "전달 완료",
+  "deliveryDone": "빠르고 안전하게 배달해주셔서\n감사합니다.",
+  "contactSupport": "지원센터에 문의해 주세요",
+  "reportFailure": "전달할 수 없어요",
+  "failureTitle": "전달할 수 없는 이유",
+  "frAbsent": "고객 부재",
+  "frAddress": "주소 오류",
+  "frUnreachable": "연락 안 됨",
+  "frRefused": "수령 거부",
+  "frDamaged": "상품 파손",
+  "frIncident": "사고·고장",
+  "frOther": "기타",
+  "qQueued": "전송 대기",
+  "qAwaiting": "확정 대기",
+  "failureSentChecking": "전달 불가 신고를 보냈어요. 반영되는지 확인하는 중이에요",
+  "qApplied": "반영",
+  "qRejected": "거절",
+  "qChecking": "확인 중",
+  "helpRequest": "도움요청",
+  "helpTitle": "어떤 도움이 필요한가요?",
+  "hcUnreachable": "고객과 연락이 안 돼요",
+  "hcAddress": "주소 문제",
+  "hcGoods": "상품 이상",
+  "hcPhoto": "사진을 올릴 수 없어요",
+  "hcAccident": "사고·고장",
+  "hcApp": "앱 오류",
+  "hcOther": "기타",
+  "exReturnPickedUp": "회수함 · MFC로 이동",
+  "exReturned": "반납 완료",
+  "recGoCollect": "회수지로 이동해주세요",
+  "recGoReturn": "MFC로 반납하러 가주세요",
+  "recClaimReturn": "반품 회수",
+  "recMisdelivery": "오배송 회수",
+  "recOther": "회수",
+  "recFailedReturn": "전달 실패 반납",
+  "failureConfirmedTitle": "지원센터가 전달 불가를 확정했어요",
+  "failureConfirmedPreparing": "상품을 MFC에 반납하는 배송을 준비하고 있어요. 잠시만 기다려 주세요",
+  "failureConfirmedReturn": "상품을 MFC에 반납해 주세요",
+  "failureConfirmedStore": "상품은 매장에서 처리해요. 이 배송은 끝났어요",
+  "goReturn": "반납하러 가기",
+  "goReturnToast": "반납 배송이 배정됐어요. MFC로 가져가 주세요",
+  "returnByOtherRider": "반납은 다른 라이더가 맡았어요. 받으러 오는 라이더에게 상품을 넘겨 주세요. 궁금하면 지원센터 대화로 물어봐 주세요",
+  "pinRecovery": "회수",
+  "pinReturn": "반납",
+  "liveChatIntro": "궁금한 점을 보내 주세요. 지원센터가 확인하고 이 화면으로 답해요.",
+  "liveChatClosed": "지원센터가 이 상담을 마쳤어요. 다시 보내면 새 상담이 시작돼요.",
+  "supportPhotoFailed": "사진을 불러오지 못했어요",
+  "recoveryDetailAfterAccept": "정확한 주소·연락처·받을 상품은 수락 뒤 보여요",
+  "recoveryDistance": "회수지에서 {km}km",
+  "@recoveryDistance": {"placeholders": {"km": {"type": "String"}}},
+  "plcHanded": "고객에게 직접",
+  "plcFrontDoor": "문 앞",
+  "plcSecurity": "경비실",
+  "plcBox": "택배함",
+  "plcOther": "기타 장소",
+  "recoveryNaviName": "회수지",
+  "recoveryNoAddress": "회수지 주소 없음 — 원래 놓은 곳으로 가 주세요",
+  "recoveryContactUnavailable": "회수지 정보를 불러오지 못했어요",
+  "recoveryPlaceLabel": "회수지(받는 곳)",
+  "recoveryReceiver": "받는 분 {name}",
+  "@recoveryReceiver": {"placeholders": {"name": {"type": "String"}}},
+  "recoveryOrigin": "원래 놓은 곳: {place}",
+  "@recoveryOrigin": {"placeholders": {"place": {"type": "String"}}},
+  "recoveryCalls": "전화 {count}번 걸었어요",
+  "@recoveryCalls": {"placeholders": {"count": {"type": "int"}}},
+  "recoveryCall": "회수지 전화연결",
+  "recoveryItems": "받을 상품",
+  "recoveryItemsUnknown": "받을 상품 정보가 없어요. 지원센터에 문의해 주세요",
+  "recoveryItemUnnamed": "상품 {n}",
+  "@recoveryItemUnnamed": {"placeholders": {"n": {"type": "int"}}},
+  "recoveryItemLine": "{name} × {qty}",
+  "@recoveryItemLine": {"placeholders": {"name": {"type": "String"}, "qty": {"type": "int"}}},
+  "recoveryPhotoTitle": "받은 상품 사진",
+  "returnPlaceLabel": "반납할 곳(MFC)",
+  "returnPickupButton": "회수했어요",
+  "returnStoreButton": "MFC에 반납했어요",
+  "returnStoreConfirm": "반납했어요",
+  "returnCodeBody": "MFC 직원에게 회수 상품을 넘기고, 직원 화면에 뜨는 인증번호 {length}자리를 받아 입력해 주세요. 번호가 맞아야 반납이 끝나요.",
+  "@returnCodeBody": {"placeholders": {"length": {"type": "int"}}},
+  "returnCodeLabel": "인증번호",
+  "returnCodeMockHint": "목업 인증번호: {code}",
+  "@returnCodeMockHint": {"placeholders": {"code": {"type": "String"}}},
+  "rejReturnCode": "인증번호가 맞지 않아요. MFC 직원에게 번호를 다시 확인해 주세요",
+  "rejReturnCodeLeft": "인증번호가 맞지 않아요. {count}번 더 틀리면 잠겨요. MFC 직원에게 번호를 다시 확인해 주세요",
+  "@rejReturnCodeLeft": {"placeholders": {"count": {"type": "int"}}},
+  "rejReturnLocked": "인증번호를 5번 틀려 잠겼어요. MFC 직원에게 새 번호를 받아 다시 입력해 주세요",
+  "rejReturnRequired": "MFC 직원 화면의 인증번호를 넣어야 반납할 수 있어요",
+  "returnDoneBanner": "반납완료",
+  "offerRecoveryRoute": "{area} → MFC",
+  "@offerRecoveryRoute": {"placeholders": {"area": {"type": "String"}}},
+  "pushView": "보기",
+  "hcDeliveryFailure": "전달 불가 신고",
+  "failureFrom": "{origin} → 전달할 수 없어요",
+  "@failureFrom": {"placeholders": {"origin": {"type": "String"}}},
+  "failureTries": "시도: 전화 {count}번",
+  "@failureTries": {"placeholders": {"count": {"type": "int"}}},
+  "failureOnly": "전달할 수 없어요",
+  "supportPhoto": "사진",
+  "supportPhotoTitle": "첨부한 사진",
+  "failureReceived": "전달 불가 신고가 접수됐어요",
+  "failureReceivedNote": "지원센터가 확인하고 있어요. 누르면 신고 내용과 대화를 볼 수 있어요",
+  "forkReported": "이미 전달 불가 신고가 접수됐어요. 아래 버튼을 누르면 신고 내용과 지원센터 대화로 가요.",
+  "helpOpen": "지원센터에 접수했어요",
+  "helpInProgress": "지원센터가 처리하고 있어요",
+  "helpResolved": "지원센터가 처리를 마쳤어요",
+  "helpUnknown": "접수됐는지 확인하는 중이에요",
+  "helpRejected": "도움요청을 보내지 못했어요. 내용을 확인하고 다시 보내 주세요",
+  "helpRejectedPhoto": "이 배송에 올린 사진만 붙일 수 있어요. 사진 없이 다시 보내 주세요",
+  "loginHello": "안녕하세요\n라이더님!",
+  "loginGuide": "가입할 때 쓴 계정으로 로그인해요.",
+  "loginGoogle": "Google로 로그인",
+  "loginMisconfigured": "로그인 설정이 아직 끝나지 않았어요. 관리자에게 알려 주세요",
+  "loginRejected": "이 계정으로는 로그인할 수 없어요. 지원센터에 문의해 주세요",
+  "loginUnavailable": "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요",
+  "loginNoAccount": "아직 계정이 없으신가요?",
+  "loginApply": "지원하기",
+  "signupIntroTitle": "배달 경험이 없어도\n누구나 할 수 있는\n픽라이더!",
+  "signupIntroBody": "내가 원하는 다양한\n이동 수단으로 배달하세요",
+  "signupStart": "지금 가입하기",
+  "signupAgree": "동의하고 계속하기",
+  "signupNext": "다음으로",
+  "signupFinish": "완료",
+  "consentContract": "배송대행 계약서",
+  "consentPrivacy": "개인정보 수집 및 이용 동의",
+  "consentLocation": "위치기반서비스 이용약관 동의",
+  "consentThirdParty": "개인정보 및 위치정보 제3자 제공 동의",
+  "consentMarketing": "광고성 정보 수신 동의",
+  "consentRequired": "{title} (필수)",
+  "@consentRequired": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "consentOptional": "{title} (선택)",
+  "@consentOptional": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "termsTitle": "서비스 이용 및 약관",
+  "termsPending": "약관 본문은 확정된 뒤에 여기에 표시됩니다.",
+  "termsConfirm": "모두 확인했습니다",
+  "signupPhoneTitle": "휴대폰 번호를\n입력해주세요",
+  "signupPhoneGuide": "신규 가입을 위해 연락받을\n휴대폰 번호를 입력해주세요.",
+  "fieldPhone": "휴대폰 번호",
+  "fieldPhoneHint": "010-0000-0000",
+  "phoneVerify": "인증하기",
+  "checkAtSignup": "가입할 때 다시 한 번 확인해요",
+  "checkFailed": "확인하지 못했어요. 잠시 뒤 다시 눌러 주세요",
+  "nameJamo": "이름을 다시 확인해주세요",
+  "nameInvalid": "이름은 한글 또는 영문 2글자 이상으로 입력해 주세요",
+  "phoneVerifyNote": "인증하기를 눌러 가입할 수 있는 번호인지 확인해 주세요",
+  "phoneAvailable": "가입할 수 있는 번호예요",
+  "phoneDuplicate": "이미 가입된 번호예요. 다른 번호를 입력해 주세요",
+  "phoneFormat": "휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)",
+  "fieldName": "이름",
+  "fieldNameHint": "이름을 입력하세요",
+  "signupNoticeTitle": "지원 유의사항",
+  "signupNoticeBody": "- 이미 가입된 번호로는 다시 가입할 수 없습니다.\n- 가입하면 바로 운행을 시작할 수 있습니다.",
+  "signupBankTitle": "정산 받을 계좌정보를\n등록해주세요",
+  "fieldBank": "은행",
+  "fieldHolder": "예금주",
+  "fieldAccount": "계좌번호",
+  "fieldAccountHint": "숫자만 입력",
+  "accountVerifyNote": "인증하기를 눌러 등록할 수 있는 계좌인지 확인해 주세요",
+  "accountAvailable": "등록할 수 있는 계좌예요",
+  "accountDuplicate": "이미 등록된 계좌예요. 다른 계좌를 입력해 주세요",
+  "bankLoadFailed": "은행 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요",
+  "accountNeedBank": "은행을 먼저 선택해 주세요",
+  "accountFormat": "계좌번호를 다시 확인해주세요",
+  "selectHint": "선택",
+  "bankNoticeTitle": "계좌 등록 안내",
+  "bankNoticeBody": "지금 등록하지 않아도 가입 뒤 내 정보에서 등록할 수 있습니다. 등록을 시작했다면 은행·예금주·계좌번호를 모두 입력해 주세요.",
+  "bankSaved": "계좌정보를 입력했습니다",
+  "signupDeliveryTitle": "배달 정보를\n입력해주세요",
+  "fieldResidence": "거주지 주소",
+  "fieldResidenceHint": "예) 목동동로 12 또는 목동아파트",
+  "fieldResidenceDetailHint": "나머지 주소를 입력하세요",
+  "fieldArea": "배달 지역",
+  "areaNotice": "선택한 지역을 기준으로 배차를 받습니다. 지역은 가입 뒤 내 정보에서 바꿀 수 있습니다.",
+  "fieldVehicle": "배달 수단",
+  "areaSheetTitle": "배달 지역을 선택해주세요",
+  "areaPrev": "이전으로",
+  "areaDone": "선택완료",
+  "areaResidenceOnly": "거주지 주소가 있는 {region} 안의 지점만 고를 수 있어요.",
+  "@areaResidenceOnly": { "placeholders": { "region": { "type": "String" } } },
+  "areaResidenceOutside": "거주지 주소가 배달 권역(충청·강원·전라·경상) 밖이라 고를 수 있는 지점이 없어요.",
+  "areaNeedResidence": "거주지 주소를 먼저 넣어 주세요. 거주지 권역 안의 지점만 고를 수 있어요.",
+  "vehicleMotorcycle": "오토바이",
+  "vehicleBicycle": "자전거",
+  "vehicleEBike": "전기자전거",
+  "vehicleKickboard": "킥보드",
+  "fieldHolderHint": "가입자 본인 이름",
+  "holderMismatch": "예금주가 가입자 이름과 같아야 해요",
+  "fieldResidenceSearch": "주소 검색으로 도로명·지번 주소를 고르세요",
+  "fieldLicenseOptional": "운전면허 번호 (선택)",
+  "fieldLicenseRequired": "운전면허 번호 (필수)",
+  "feeGuideLink": "배달료 확인하기",
+  "feeAgreeNote": "배달료를 확인하였으며 이에 동의합니다.",
+  "feeGuideTitle": "배달료 안내",
+  "feeGuideIntro": "배달 수단과 거리에 따라 배달료(수행료)가 정해져요. 부산 지역은 같은 기준을 써요.",
+  "feeGuideOthers": "자전거 · 전기자전거 · 킥보드 · 오토바이 · 자동차",
+  "feeGuideWalk": "도보",
+  "feeGuideWalkExtra": "945m부터는 100m마다 100원 추가",
+  "feeGuideNote1": "실제 배달료는 배차 요청마다 표시되는 금액이에요. 수락할 때 금액이 확정돼요.",
+  "feeGuideNote2": "엘리베이터 고장 등 추가 이동, 장거리 할증, 보상은 지원센터 확인 뒤 따로 더해져요.",
+  "feeGuideNote3": "배달 완료 5시간 뒤 수익이 확정되고, 3영업일 뒤 정산돼요.",
+  "feeGuideAgree": "확인했어요",
+  "licenseRequiredNote": "오토바이·자동차·킥보드는 운전면허가 필요해요. 번호를 넣고 중복확인을 해 주세요",
+  "fieldLicenseHint": "00-00-000000-00",
+  "licenseCheck": "중복확인",
+  "licenseAvailable": "등록할 수 있는 면허예요",
+  "licenseDuplicate": "이미 다른 라이더가 등록한 면허예요",
+  "licenseOptional": "입력하면 중복확인을 해야 다음으로 넘어갈 수 있어요",
+  "licenseFormat": "면허 번호 숫자 12자리를 모두 입력해 주세요",
+  "menuInquiries": "지원센터 문의",
+  "menuNotifications": "알림",
+  "menuArea": "배달 지역",
+  "recordTitle": "배달 내역",
+  "recordReadOnly": "끝난 배송이에요. 내용을 확인만 할 수 있어요.",
+  "recordLoadFailed": "배송을 불러오지 못했어요",
+  "recordHelpTitle": "이 배송의 도움요청",
+  "recordNoHelp": "이 배송에서 보낸 도움요청이 없어요",
+  "recordHelpFailed": "도움요청 목록을 불러오지 못했어요",
+  "recordOpen": "배송 내역",
+  "endingDuty": "종료하는 중…",
+  "endDutyAskTitle": "오늘도 수고하셨습니다",
+  "endDutyAsk": "운행을 종료하시겠습니까?",
+  "dutyEndedButton": "운행 종료됨",
+  "dutyEndedNow": "운행을 종료했어요",
+  "dutyOffNote": "지금은 운행 중이 아니에요",
+  "areaChangeOnDuty": "운행을 종료한 뒤 배달 지역을 바꿀 수 있어요",
+  "areaChangeTitle": "배달 지역 바꾸기",
+  "areaChangeAsk": "배달 지역을 {name}(으)로 바꿀까요?\n바로 반영되고, 다음 운행부터 이 지점의 배차를 받아요.",
+  "@areaChangeAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "areaChangeConfirm": "바꾸기",
+  "areaChangeSubmit": "이 지점으로 바꾸기",
+  "areaOutside": "지금 위치가 이 지점 배달 지역 밖이에요. 그 지역 안에서 바꿔 주세요",
+  "areaOutsideShort": "지금 위치에서는 이 지점으로 바꿀 수 없어요",
+  "areaOutsideTag": "지역 밖",
+  "areaLocationUnknown": "지금 위치를 확인하지 못했어요. 위치를 켜고 다시 해 주세요",
+  "areaLocationNote": "지금 위치를 확인하지 못했어요. 위치를 켜고 다시 열어 주세요",
+  "areaRegion": "권역",
+  "areaBranch": "지점",
+  "areaBranchCount": "지점 {count}곳",
+  "@areaBranchCount": { "placeholders": { "count": { "type": "int" } } },
+  "areaNow": "현 지역",
+  "areaNext": "바꿀 곳",
+  "areaChangeNote": "바로 반영돼요. 다음 운행부터 바꾼 지점의 배차를 받아요.",
+  "areaChangeDone": "배달 지역을 바꿨어요",
+  "areaChangeFailed": "배달 지역을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요",
+  "areaChangeUnknown": "바뀌었는지 확인하지 못했어요. 마이페이지에서 배달 지역을 다시 확인해 주세요",
+  "areaChangeUnavailable": "이 지점은 지금 고를 수 없어요. 다른 지점을 골라 주세요",
+  "menuSupport": "지원센터",
+  "supportCenterNote": "배송 중인 건은 배송 화면의 도움요청을 써 주세요.",
+  "supportChat": "채팅 상담",
+  "supportChatSub": "상담원과 바로 이야기해요",
+  "supportNew": "문의 남기기",
+  "supportNewSub": "답변이 오면 알려 드려요",
+  "supportMine": "내 문의",
+  "supportHello": "무엇을 도와드릴까요?",
+  "appealKindEarning": "수행료 이의",
+  "appealLoadFailed": "소명·이의 내역을 불러오지 못했어요",
+  "appealPickDelivery": "이의 신청할 배송을 골라 주세요",
+  "appealPickNone": "이의 신청할 수 있는 배송이 없어요",
+  "appealPickFailed": "배송 목록을 불러오지 못했어요",
+  "notiToday": "오늘",
+  "notiYesterday": "어제",
+  "notiGrouped": "알림 {n}개",
+  "@notiGrouped": { "placeholders": { "n": { "type": "int" } } },
+  "inqIntro": "정산·계정·앱 오류처럼 배송과 상관없는 일을 지원센터에 물어보세요. 배송 중인 건은 배송 화면의 도움요청을 써 주세요.",
+  "inqNew": "새 문의 남기기",
+  "liveChatTitle": "실시간 채팅 상담",
+  "liveChatConnecting": "상담원을 연결하고 있어요…",
+  "liveChatHint": "메시지를 입력하세요 (개인정보는 적지 마세요)",
+  "liveChatFailed": "메시지를 주고받지 못했어요. 잠시 뒤 다시 보내 주세요",
+  "liveChatUnavailable": "실시간 채팅 상담은 아직 준비 중이에요. 문의를 남겨 주시면 지원센터가 답해 드려요.",
+  "inqEmpty": "남긴 문의가 없어요",
+  "inqLoadFailed": "문의를 불러오지 못했어요",
+  "inqSettlement": "정산",
+  "inqAccount": "계정",
+  "inqAppError": "앱 오류",
+  "inqOther": "기타",
+  "inqReceived": "접수됨",
+  "inqAnswered": "답변 완료",
+  "inqUnknown": "확인 중",
+  "inqKind": "문의 유형",
+  "inqTitle": "제목",
+  "inqBody": "내용",
+  "inqBodyHint": "개인정보(주민번호·비밀번호 등)는 적지 마세요",
+  "inqSend": "지원센터에 보내기",
+  "inqSent": "문의를 남겼어요. 답변이 오면 알림함에 알려 드려요",
+  "inqSendFailed": "보내지 못했어요. 같은 내용으로 다시 눌러 주세요",
+  "blockedWords": "쓸 수 없는 말이 들어 있어요. 고쳐서 다시 보내 주세요",
+  "inqReplies": "지원센터 답변",
+  "inqWaiting": "아직 답변이 없어요. 답변이 오면 알림함에 알려 드려요",
+  "supportCenter": "PMart 지원센터",
+  "notiEmpty": "새 알림이 없어요",
+  "noticeTag": "공지",
+  "notiKindSupport": "지원센터",
+  "notiKindInquiry": "문의",
+  "notiKindAccount": "알림",
+  "noticeTitle": "공지",
+  "noticeMissing": "공지를 다시 열 수 없어요. 알림함에서 다시 골라 주세요",
+  "notiLoadFailed": "알림을 불러오지 못했어요",
+  "loadFailedHint": "연결 상태를 확인하고 다시 시도해 주세요",
+  "areaLoadFailed": "배달 지역 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요",
+  "regionChungcheong": "충청권",
+  "regionGangwon": "강원권",
+  "regionJeolla": "전라권",
+  "regionGyeongsang": "경상권",
+  "addressSearchTitle": "주소 검색",
+  "addressSearchFailed": "주소 검색을 열지 못했어요. 인터넷 연결을 확인해 주세요",
+  "vehicleCar": "자동차",
+  "vehicleWalk": "도보",
+  "signupDoneTitle": "신규 가입이\n완료되었습니다",
+  "signupDoneBody": "지금 바로 운행을 시작할 수 있어요.\n안전 운행 부탁드립니다.",
+  "pinPickup": "픽업",
+  "pinDrop": "전달",
+  "pinEta": "도착예상",
+  "myPage": "마이페이지",
+  "profilePhoto": "프로필 사진",
+  "phoneVerifyTitle": "전화번호 인증이 필요해요",
+  "phoneVerifyBody": "가입하신 뒤에 새로 생긴 절차예요. 본인 휴대폰 번호를 한 번만 확인해 주세요.",
+  "phoneVerifyLater": "나중에",
+  "phoneVerifyGo": "지금 인증하기",
+  "phoneVerifyTitleShort": "전화번호 인증",
+  "phoneVerifyHeadline": "본인 휴대폰 번호를\n확인해 주세요",
+  "phoneVerifyField": "휴대폰 번호",
+  "phoneVerifyStart": "인증하기",
+  "phoneAttachDone": "전화번호 인증을 마쳤어요",
+  "phoneAttachFailed": "인증을 마치지 못했어요. 잠시 뒤 다시 해 주세요",
+  "phoneAttachNotVerified": "번호 확인이 끝나지 않았거나 시간이 지났어요. 다시 인증해 주세요",
+  "phoneAttachOther": "이 번호로 가입한 다른 계정이 있어요. 지원센터에 문의해 주세요",
+  "phoneAttachBlocked": "탈퇴한 번호라 아직 쓸 수 없어요. 지원센터에 문의해 주세요",
+  "myInfoTitle": "내 정보",
+  "myInfoName": "이름",
+  "myInfoPhone": "전화번호",
+  "myInfoAccount": "로그인 계정",
+  "myInfoVehicle": "운행수단",
+  "vehicleChangeDone": "운행수단을 바꿨어요",
+  "vehicleChangeFailed": "운행수단을 바꾸지 못했어요",
+  "vehicleChangeOnDelivery": "배송 중에는 운행수단을 바꿀 수 없어요",
+  "vehicleChangeUnknown": "바뀌었는지 확인하지 못했어요. 내 정보에서 다시 확인해 주세요",
+  "vehicleLicenseNeeded": "운전면허를 등록해야 바꿀 수 있어요",
+  "vehicleLicenseScreenTitle": "운전면허 등록",
+  "vehicleLicenseHeadline": "{vehicle}로 바꾸려면\n운전면허 번호가 필요해요",
+  "@vehicleLicenseHeadline": { "placeholders": { "vehicle": { "type": "String" } } },
+  "vehicleLicenseSubmit": "등록하고 바꾸기",
+  "deliveryList": "배달리스트",
+  "riderGreeting": "라이더님",
+  "riderGreetingNamed": "{name} 라이더님",
+  "@riderGreetingNamed": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "safetyHelmet": "안전을 위해 승차용 안전모를 착용해주세요",
+  "startDuty": "운행시작",
+  "endDuty": "운행종료",
+  "newDispatchOffNotice": "신규배차를 켜면 배달을 시작할 수 있어요!",
+  "detail": "상세",
+  "storeLabel": "바로픽 {mfcId}",
+  "@storeLabel": {
+    "placeholders": {
+      "mfcId": {
+        "type": "String"
+      }
+    }
+  },
+  "storeUnknown": "픽업지 확인 중",
+  "activeCount": "진행 중인 배달 {count}건",
+  "@activeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "openDelivery": "배달 정보 보기",
+  "offerDetailTitle": "신규배달",
+  "offerGone": "이미 처리됐거나 시간이 지난 제안이에요",
+  "pickupPlace": "픽업지",
+  "dropPlace": "전달지",
+  "dropDetailAfterAccept": "상세 주소는 배차를 수락한 뒤에 보여요",
+  "offerInfo": "배달정보",
+  "alcoholNotice": "주류가 포함되어 있어요",
+  "offerDistance": "이동 거리",
+  "offerWeight": "무게",
+  "navigate": "길찾기",
+  "navigateHow": "길찾기를 누르면 앱 안에서 카카오내비 음성 길안내가 열려요. 앱 안 길안내를 쓸 수 없으면 카카오내비 앱으로 열어요.",
+  "checkRequestNote": "고객요청사항을 확인해주세요",
+  "orderInfo": "주문정보",
+  "orderNumber": "주문번호",
+  "packageCount": "포장 {count}개",
+  "@packageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "locationShared": "배달안내를 위해 고객에게 전달 완료까지 실시간 위치가 제공됩니다.",
+  "qrPickup": "QR코드 픽업",
+  "scanManual": "스캔이 안된다면 여기를 눌러 입력하세요",
+  "scanInputHint": "QR 원문 입력",
+  "mockQr": "목 QR {pkg}",
+  "@mockQr": {
+    "placeholders": {
+      "pkg": {
+        "type": "String"
+      }
+    }
+  },
+  "completeAsk": "고객님께 어떻게\n전달하셨나요?",
+  "next": "다음",
+  "doneBanner": "배달완료",
+  "doneFee": "배달료 {fee}",
+  "@doneFee": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "photoTitle": "촬영하기",
+  "photoAsk": "전달한 위치가\n사진에 잘 보이나요?",
+  "photoHeading": "전달위치 촬영",
+  "photoShoot": "촬영",
+  "pastList": "이전내역",
+  "listBannerTitle": "현재 배달 {count}건 진행 중입니다.",
+  "@listBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listBannerBody": "배달을 누르면 수행 화면으로 이동해요.",
+  "listLoadFailed": "배달 목록을 불러오지 못했어요",
+  "listEmpty": "진행 중인 배달이 없어요",
+  "newDispatchOn": "신규배차 진행 중입니다",
+  "newDispatchOff": "신규배차가 꺼져 있습니다",
+  "statCompleted": "완료건수",
+  "statEarnings": "오늘수입",
+  "statUnavailable": "확인 불가",
+  "statLoading": "확인 중",
+  "countUnit": "{count}건",
+  "@countUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feeUncalculated": "산정 불가",
+  "todayHistory": "오늘배달내역",
+  "safetyBannerTitle": "안전 운행 안내",
+  "menuSettlements": "정산내역",
+  "menuHistory": "배달기록",
+  "menuTime": "운행시간",
+  "settingsTitle": "환경설정",
+  "settingsBasic": "기본설정",
+  "settingsMode": "배차 방식 선택",
+  "settingsOneAtATime": "하나씩 배달하기",
+  "settingsNavApp": "길찾기 연결",
+  "navAppKakao": "카카오내비",
+  "settingsPolicy": "약관 및 정책",
+  "settingsLicenses": "오픈소스 라이선스 확인",
+  "settingsSaveFailed": "설정을 바꾸지 못했어요",
+  "settingsLoadFailed": "설정을 불러오지 못했어요",
+  "logout": "로그아웃",
+  "withdraw": "계정탈퇴",
+  "wdCancel": "취소",
+  "wdTitle": "계정탈퇴 전에 확인해 주세요",
+  "wdNote1": "진행 중인 배송이나 아직 정산되지 않은 수행료가 있으면 탈퇴할 수 없어요. 배송을 마치고 정산이 끝난 뒤 다시 신청해 주세요.",
+  "wdNote2": "탈퇴하면 이 계정으로 로그인할 수 없고, 배차·정산 정보는 법령에서 정한 기간 동안만 보관된 뒤 지워져요.",
+  "wdNote3": "계정 제한을 조사하는 중이면 조사가 끝난 뒤 탈퇴할 수 있어요.",
+  "wdReason": "탈퇴 사유 (선택)",
+  "wdAgree": "위 내용을 확인했어요",
+  "wdConfirmTitle": "정말 탈퇴할까요?",
+  "wdConfirmBody": "탈퇴가 끝나면 되돌릴 수 없어요.",
+  "wdDone": "탈퇴가 완료됐어요. 그동안 고마웠어요",
+  "wdBlocked": "지금은 탈퇴할 수 없어요. 진행 중인 배송·미정산 수행료·계정 제한 조사가 끝난 뒤 다시 신청해 주세요",
+  "wdBlockDelivery": "진행 중인 배송이 있어요. 배송을 끝내 주세요",
+  "wdBlockSettle": "아직 확정되지 않은 수행료가 있어요. 배달 완료 5시간 뒤 확정되면 다시 신청해 주세요",
+  "wdBlockAdjust": "지원센터가 정산을 확인하고 있어요. 확인이 끝난 뒤 다시 신청해 주세요",
+  "wdBlockHelp": "처리 중인 도움요청이 있어요. 도움요청이 끝난 뒤 다시 신청해 주세요",
+  "wdBlockReview": "계정 제한을 검토하고 있어요. 지원센터에 문의해 주세요",
+  "wdBlockOther": "확인이 필요한 일이 있어요. 지원센터에 문의해 주세요",
+  "wdFailed": "탈퇴 신청이 받아들여지지 않았어요. 지원센터에 문의해 주세요",
+  "wdUnknown": "탈퇴 신청 결과를 확인하지 못했어요. 다시 눌러 주세요(같은 신청으로 확인해요)",
+  "wdReauthFailed": "네이버 확인을 하지 못했어요. 잠시 뒤 다시 눌러 주세요(탈퇴 신청은 보내지 않았어요)",
+  "wdNotReady": "지금은 앱에서 탈퇴를 처리할 수 없어요(서버 준비 중). 탈퇴를 원하시면 지원센터 문의로 남겨 주세요",
+  "wdRetryLater": "지금은 탈퇴를 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요(아무것도 바뀌지 않았어요)",
+  "wdPending": "탈퇴를 처리하고 있어요. 잠시 뒤 다시 확인해 주세요",
+  "modeTitle": "원하는 배차방식을\n선택하세요",
+  "modeAi": "AI추천배차 모드",
+  "modeNormal": "일반배차 모드",
+  "modeAiNote": "서버가 추천한 배달을 제안받아요",
+  "modeNormalNote": "배달리스트에서 직접 골라 수락해요",
+  "monthDay": "{month}월 {day}일",
+  "@monthDay": {
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursMinutes": "{hours}시간 {minutes}분",
+  "@hoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "timeToday": "오늘",
+  "timeWeek": "주간",
+  "stEstimated": "정산예정",
+  "stAwaiting": "확정 대기",
+  "stConfirmed": "지급 확정",
+  "stPaying": "지급중",
+  "stPaid": "지급완료",
+  "stPayFailed": "지급 실패",
+  "stAdjusted": "조정",
+  "totalCount": "배달건",
+  "totalFee": "배달료",
+  "totalDistance": "총거리",
+  "tookMinutes": "총 {minutes}분 소요",
+  "@tookMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "signupToHome": "시작하기",
+  "cancelAssignment": "배차취소",
+  "cancelAssignmentAsk": "이 배달의 배차를 취소할까요? 상품은 점포에 남고 다른 라이더에게 다시 배차돼요.",
+  "keepDelivery": "계속 배달",
+  "cancelPenaltyNotice": "최근 7일 동안 배차취소를 할 때마다 AI 추천 제안 순서가 뒤로 밀리고, 배달리스트에 새 배송이 1분 늦게 보여요.",
+  "locationNoticeTitle": "픽라이더 운행 중",
+  "locationNoticeText": "배차와 배달을 위해 위치를 보내고 있어요",
+  "locationNoticeChannel": "운행 중 위치 전송",
+  "locationAskTitle": "위치 권한",
+  "locationAskBody": "운행·배달 중에는 위치를 보내야 배차를 받고 배달 위치가 끊기지 않아요. 보내는 동안에는 알림이 떠 있어서, 다른 앱으로 넘어가도 계속 보내요.\n\n알림을 허용하고, 위치는 '앱 사용 중에만 허용'이나 '항상 허용' 중 골라 주세요.",
+  "locationAskAllow": "설정하기",
+  "batteryAskTitle": "배터리 사용 제한 풀기",
+  "batteryAskBody": "휴대폰 절전 기능이 앱을 꺼 버리면 운행·배달 중에도 위치 전송이 멈춰요. 그러면 배차를 못 받거나 관제에 '위치 끊김'으로 보여요.\n\n다음 창에서 '픽라이더'의 배터리 최적화를 꺼 주세요(허용).",
+  "later": "나중에",
+  "supportTitle": "지원센터",
+  "supportIntro": "보낸 요청은 지원센터 상담원이 확인하고 처리해요.",
+  "supportDeliveryActions": "배송 처리",
+  "supportDetailHint": "상황을 적어 주세요 (선택)",
+  "supportSend": "지원센터에 보내기",
+  "supportSent": "지원센터에 보냈어요",
+  "supportHistory": "보낸 요청",
+  "supportShowMore": "더보기 ({count}건)",
+  "@supportShowMore": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "supportShowLess": "접기",
+  "supportEmpty": "아직 보낸 요청이 없어요",
+  "supportReplyPending": "요청을 누르면 진행상황과 상담원 대화를 볼 수 있어요.",
+  "supportOpenThread": "대화 보기",
+  "supportCount": "요청 {count}건",
+  "@supportCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "supportThreadTitle": "지원센터 대화",
+  "supportThreadIntro": "상담원과 이 요청에 대해 이야기할 수 있어요.",
+  "supportThreadWaiting": "상담원이 배정되면 여기로 답장이 와요.",
+  "supportThreadUnavailable": "상담원 대화는 아직 서버에서 지원하지 않아요. 처리 상태만 볼 수 있어요.",
+  "supportThreadFailed": "대화를 불러오지 못했어요. 잠시 뒤 다시 확인할게요.",
+  "supportThreadMissing": "이 요청을 찾을 수 없어요. 이미 정리됐거나 다른 배송의 요청이에요.",
+  "supportThreadClosedOnSend": "보내는 사이 지원센터가 처리를 마쳐 보내지 못했어요. 더 필요하면 새 도움요청을 남겨 주세요.",
+  "supportThreadClosed": "처리가 끝난 요청이에요. 더 필요하면 지원센터에서 새 요청을 보내 주세요.",
+  "supportThreadHint": "상담원에게 보낼 내용",
+  "supportAgent": "지원센터 상담원",
+  "orderPlace": "주문장소",
+  "packagesLabel": "포장",
+  "packagesPreparing": "포장 준비 중",
+  "orderNoShort": "주문 {no}",
+  "@orderNoShort": {
+    "placeholders": {
+      "no": { "type": "String" }
+    }
+  },
+  "orderDetailPending": "메뉴 품목·금액·요청사항은 아직 서버에서 받을 수 없어요",
+  "menuItems": "메뉴 품목",
+  "itemLine": "{name} × {qty}",
+  "@itemLine": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "qty": {"type": "int"}
+    }
+  },
+  "menuAmount": "메뉴금액",
+  "customerRequest": "고객요청사항",
+  "noRequest": "없음",
+  "packedTag": "포장완료",
+  "offerTotalFee": "총 배달료 {fee}",
+  "@offerTotalFee": {"placeholders": {"fee": {"type": "String"}}},
+  "acceptAll": "{count}건 모두 수락",
+  "@acceptAll": {"placeholders": {"count": {"type": "int"}}},
+  "rejectAll": "모두 거절",
+  "acceptShort": "수락",
+  "secondsLeft": "{seconds}초",
+  "@secondsLeft": {"placeholders": {"seconds": {"type": "int"}}},
+  "searchingOffers": "적합한 배달을 찾고 있어요",
+  "storeNameLabel": "가게명",
+  "itemQty": "{qty}개",
+  "@itemQty": {"placeholders": {"qty": {"type": "int"}}},
+  "callStoreShort": "가게 전화",
+  "callCustomerShort": "고객 전화",
+  "customerRequestLabel": "고객 요청사항",
+  "storeRequestLabel": "가게 요청사항",
+  "deliveryRequestLabel": "배달 요청사항",
+  "callStore": "가게전화연결",
+  "storePhoneUnavailable": "가게 전화번호를 아직 받을 수 없어요",
+  "customerPhoneAfterPickup": "고객 연락처는 픽업한 뒤에 열려요",
+  "pickupIn": "픽업까지 {eta}",
+  "@pickupIn": {
+    "placeholders": {
+      "eta": {"type": "String"}
+    }
+  },
+  "arriveDue": "도착 예상 {time}",
+  "@arriveDue": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "deliveryFee": "배달료",
+  "sendingNow": "서버에 보내는 중이에요",
+  "martLabel": "마트(픽업지)",
+  "dropDetailAfterPickup": "상세 주소와 고객 연락처는 픽업한 뒤에 보여요",
+  "dragForDetail": "누르거나 위로 올려 배달 정보 보기",
+  "sheetCollapse": "눌러서 지도 보기",
+  "naviNoDestination": "목적지 위치를 몰라 길찾기를 할 수 없어요",
+  "naviInstall": "카카오내비가 없어 설치 화면을 열었어요",
+  "naviUnavailable": "카카오내비를 열 수 없어요",
+  "naviDropName": "PMart 전달지",
+  "naviInAppFallback": "앱 안 길안내를 쓸 수 없어 카카오내비 앱으로 열었어요 ({reason})",
+  "@naviInAppFallback": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "naviErrAuth": "카카오내비 SDK 사용 권한 없음 {code}",
+  "@naviErrAuth": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
+  "naviErrLocation": "현재 위치를 몰라요",
+  "naviErrOther": "오류 {code}",
+  "@naviErrOther": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
+  "dueIn": "{minutes}분 후 {what}예정",
+  "@dueIn": {
+    "placeholders": {
+      "minutes": {"type": "int"},
+      "what": {"type": "String"}
+    }
+  },
+  "dueLate": "{what}예정 {minutes}분 지남",
+  "@dueLate": {
+    "placeholders": {
+      "minutes": {"type": "int"},
+      "what": {"type": "String"}
+    }
+  },
+  "dueNow": "곧 {what}예정",
+  "@dueNow": {
+    "placeholders": {
+      "what": {"type": "String"}
+    }
+  },
+  "duePickupWord": "픽업",
+  "dueDropWord": "전달",
+  "pickupDue": "픽업 예정 {time}",
+  "@pickupDue": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "dropDue": "전달 예정 {time}",
+  "@dropDue": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "rejHandover": "모든 포장의 인계가 확인돼야 픽업 완료를 할 수 있어요",
+  "rejContacts": "고객에게 2번 이상 연락한 기록이 필요해요",
+  "rejState": "이미 처리됐거나 지금 단계에서 할 수 없는 요청이에요. 화면을 최신으로 맞췄어요",
+  "rejOther": "요청이 받아들여지지 않았어요. 도움요청으로 지원센터에 알려 주세요",
+  "previousPhoto": "이전에 찍은 사진",
+  "keepPhoto": "이 사진 그대로",
+  "takeNewPhoto": "새로 찍기",
+  "takePhotoShort": "사진 찍기",
+  "photoUploading": "사진을 올리는 중이에요",
+  "photoDone": "사진 올리기 완료",
+  "retakePhoto": "다시 찍기",
+  "retryUpload": "다시 올리기",
+  "arrivalConfirming": "고객 도착을 서버에 알리는 중이에요. 확인되면 전달완료를 누를 수 있어요",
+  "failurePhoto": "증빙 사진",
+  "failureSubmit": "전달 불가 알리기",
+  "failureHelpDetail": "사유: {reason}",
+  "@failureHelpDetail": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "forkTitle": "전달을 끝낼 수 없나요?",
+  "forkAskNote": "지원센터에 물어보기만 하려면 아래에 내용을 쓰고 보내 주세요. 전달할 수 없으면 아래 버튼을 눌러 주세요(고객 전화 2번·사진 필요).",
+  "forkGiveUp": "전달할 수 없어요",
+  "failureTalk": "신고 내용·대화",
+  "supportMasked": "지원센터가 가린 메시지예요",
+  "normalModeNotice": "일반 배차모드예요. 배달리스트에서 배송을 골라 수락해 주세요 ›",
+  "failureResume": "고객과 연락됐어요 · 전달 계속하기",
+  "failureResumeMessage": "고객과 다시 연락이 됐어요. 전달할 수 있어요 — 전달 불가를 반려해 주세요.",
+  "failureResumeNotSent": "지원센터에 알리지 못했어요. 대화에서 다시 보내 주세요",
+  "failureRejected": "전달 불가가 반려됐어요. 고객에게 전달을 계속해 주세요",
+  "scanManualNumber": "스캔이 안 된다면 여기를 눌러 숫자를 입력하세요",
+  "labelNumberTitle": "포장 라벨 숫자 입력",
+  "labelNumberGuide": "QR코드 아래에 적힌 숫자를 입력하세요",
+  "labelNumberHint": "라벨 숫자",
+  "labelNumberFormat": "라벨 숫자 4자리를 입력해 주세요",
+  "labelNumberWrong": "이 배달의 포장 숫자가 아니에요. {count}번 더 틀리면 숫자 입력이 막혀요",
+  "@labelNumberWrong": {"placeholders": {"count": {"type": "int"}}},
+  "labelNumberLocked": "숫자를 5번 틀려 숫자 입력이 막혔어요. QR코드를 스캔하거나 MFC 직원에게 확인받아 주세요",
+  "labelNumberAmbiguous": "같은 숫자의 포장이 여럿이에요. QR코드를 스캔해 주세요",
+  "labelNumberNoResult": "결과를 확인하지 못했어요. 같은 숫자를 다시 입력해 주세요",
+  "labelNumberUnknown": "이 배달의 포장 숫자가 아니에요. 다시 확인해 주세요",
+  "labelNumberWrongSibling": "이 주문의 포장 숫자가 아니에요. 같이 픽업하는 다른 주문의 포장이면 그 주문 화면에서 넣어 주세요. {count}번 더 틀리면 숫자 입력이 막혀요",
+  "@labelNumberWrongSibling": {"placeholders": {"count": {"type": "int"}}},
+  "dropAddressClosed": "상세 주소는 전달 중에만 보여요",
+  "labelNumberUnknownSibling": "이 주문의 포장 숫자가 아니에요. 같이 픽업하는 다른 주문의 포장이면 그 주문 화면에서 넣어 주세요",
+  "cancelAccepted": "배차취소를 접수했어요",
+  "cancelPickedUp": "픽업한 뒤에는 배차취소를 할 수 없어요. 도움요청으로 지원센터에 알려 주세요",
+  "cancelRejected": "배차취소를 할 수 없어요",
+  "cancelUnknown": "배차취소가 접수됐는지 확인하지 못했어요. 다시 누르면 같은 요청으로 확인해요",
+  "locationUnavailable": "현재 위치를 확인할 수 없어요. 위치 권한과 GPS를 확인해 주세요",
+  "exUnassigned": "배정이 취소되었습니다",
+  "exFailureReported": "전달 실패를 알렸어요 · 운영자 확인 중",
+  "failureWaiting": "지원센터가 확인하고 있어요. 반려되면 전달을 계속해요",
+  "failureNeedsPhoto": "전달 실패를 알리려면 증빙 사진을 먼저 올려 주세요",
+  "failureNeedsContacts": "고객에게 2번 이상 연락한 기록이 필요해요(지금 {count}번)",
+  "@failureNeedsContacts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dropInfoNotFound": "전달지 정보를 불러오지 못했어요. 지원센터에 문의해 주세요",
+  "callCustomer": "고객전화연결",
+  "callResultAsk": "고객과 통화됐나요?",
+  "callAnswered": "통화됨",
+  "callNoAnswer": "안 받음",
+  "contactCount": "연락 기록 {count}번",
+  "@contactCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "entranceFree": "공동현관 없음",
+  "entrancePassword": "공동현관 비밀번호",
+  "entranceCall": "호출",
+  "entranceOther": "기타 출입",
+  "hcStoreWaiting": "점포에서 기다리고 있어요",
+  "hcStatusCorrection": "배달 상태를 잘못 눌렀어요",
+  "restrictedNoDispatch": "계정 제한으로 배차를 받을 수 없어요",
+  "restrictionLifted": "계정 제한이 해제되었습니다",
+  "restrictDispatch": "신규배차 제한",
+  "restrictSuspended": "계정 일시 중지",
+  "restrictTerminated": "계약 종료",
+  "restrictForever": "기한 없음",
+  "appealRestrictionTitle": "계정 제한 소명",
+  "appealEarningTitle": "수행료 이의 신청",
+  "appealRestrictionIntro": "지금 걸린 계정 제한에 대해 사정을 적어 주세요. 라이더 운영팀이 확인하고 결과를 알림으로 알려 드려요. 인정되면 제한이 풀려요.",
+  "appealEarningIntro": "이 배송 수행료에 대해 이의를 적어 주세요. 라이더 운영팀이 확인하고 결과를 알림으로 알려 드려요. 인정되면 수행료 조정을 따로 처리해요.",
+  "appealHint": "무슨 일이 있었는지 적어 주세요",
+  "appealNoPii": "고객 주소·전화번호 같은 개인정보는 적지 마세요.",
+  "appealSubmit": "신청하기",
+  "appealSending": "보내는 중…",
+  "appealSubmitted": "신청했어요",
+  "appealSubmittedNote": "결정되면 알림으로 알려 드려요. 지원센터의 내 문의에서 결과를 볼 수 있어요.",
+  "appealMine": "신청 내역",
+  "appealExists": "이 대상에는 이미 신청이 있어요. 지원센터의 내 문의에서 결과를 확인해 주세요.",
+  "appealNothing": "지금 걸린 계정 제한이 없어요.",
+  "appealUnknown": "신청이 접수됐는지 확인하지 못했어요. 다시 누르면 같은 신청으로 확인해요.",
+  "appealFailed": "신청하지 못했어요. 잠시 후 다시 해 주세요.",
+  "appealOpen": "결정 대기",
+  "appealUpheld": "유지",
+  "appealAccepted": "인정",
+  "appealDecisionNote": "결정 이유: {note}",
+  "@appealDecisionNote": {"placeholders": {"note": {"type": "String"}}},
+  "appealButton": "이의 신청",
+  "appealRestrictionButton": "소명하기",
+  "compensationLine": "이의 인정 보상 · {day} · 지급 예정일 {payoutDate}",
+  "@compensationLine": {"placeholders": {"day": {"type": "String"}, "payoutDate": {"type": "String"}}},
+  "appealCompensation": "보상금 {amount}",
+  "@appealCompensation": {"placeholders": {"amount": {"type": "String"}}},
+  "restrictUntil": "{until}까지",
+  "@restrictUntil": {
+    "placeholders": {
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "modeSingle": "한집",
+  "modeBundled": "알뜰",
+  "modeScheduled": "예약",
+  "arriveStoreGroup": "가게 도착 ({n}건 함께)",
+  "@arriveStoreGroup": { "placeholders": { "n": { "type": "int" } } },
+  "qrPickupGroup": "QR코드 픽업 ({n}건 함께)",
+  "@qrPickupGroup": { "placeholders": { "n": { "type": "int" } } },
+  "pickupDoneGroup": "{n}건 픽업 완료",
+  "@pickupDoneGroup": { "placeholders": { "n": { "type": "int" } } },
+  "pickupOrderN": "{n}번 주문",
+  "@pickupOrderN": { "placeholders": { "n": { "type": "int" } } },
+  "bundleCount": "알뜰 {count}건",
+  "@bundleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stopLabel": "{n}번",
+  "@stopLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "etaMinutes": "약 {minutes}분",
+  "@etaMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "pickupDistance": "픽업지까지",
+  "offerBags": "봉투",
+  "bagCount": "봉투 {count}개",
+  "@bagCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabActive": "진행",
+  "tabWaiting": "대기",
+  "waitingEmpty": "지금 고를 수 있는 배달이 없어요.\n위치가 확인되지 않아도 목록이 비어 보여요(단말 시간을 자동으로 맞춰 주세요).",
+  "waitingLoadFailed": "배차 대기 목록을 불러오지 못했어요",
+  "acceptFailed": "수락하지 못했어요. 다시 시도해 주세요",
+  "loginKakao": "카카오로 로그인",
+  "loginNaver": "네이버로 로그인",
+  "loginUnsupported": "이 로그인 방법은 아직 준비 중이에요. Google로 로그인해 주세요",
+  "providerGoogle": "Google",
+  "providerKakao": "카카오",
+  "providerNaver": "네이버",
+  "phoneIdTitle": "본인 확인",
+  "phoneIdGuideSub": "아래 번호로 내용을 그대로 보내 주세요",
+  "phoneIdPendingSub": "보낸 뒤 다시 눌러 주세요 · 남은 횟수 {count}번",
+  "@phoneIdPendingSub": { "placeholders": { "count": { "type": "int" } } },
+  "phoneIdBusySub": "잠시 뒤 다시 눌러 주세요 · 횟수는 그대로예요",
+  "phoneIdExpiredSub": "새로 시작하면 다른 내용이 나와요",
+  "phoneIdFailedSub": "처음부터 다시 해 주세요",
+  "phoneIdStartFailedSub": "잠시 뒤 다시 시도해 주세요",
+  "phoneIdNotSupportedSub": "010 휴대폰 번호만 확인할 수 있어요",
+  "phoneIdTooManySub": "내일 다시 시도해 주세요",
+  "phoneIdNotReadySub": "확인 없이 가입을 이어 갈 수 있어요",
+  "phoneIdOk": "확인",
+  "existingHint": "한 번호로는 라이더 계정을 하나만 만들 수 있어요",
+  "rejoinSub": "탈퇴한 번호는 한동안 다시 가입할 수 없어요",
+  "phoneIdGuide": "문자 한 통이면 확인돼요",
+  "phoneIdTarget": "{phone}",
+  "@phoneIdTarget": { "placeholders": { "phone": { "type": "String" } } },
+  "phoneIdSendTo": "받는 번호",
+  "phoneIdText": "보낼 내용",
+  "phoneIdCopy": "복사",
+  "phoneIdCopied": "복사했어요",
+  "phoneIdExpires": "{time}까지 보내 주세요",
+  "@phoneIdExpires": { "placeholders": { "time": { "type": "String" } } },
+  "phoneIdOpenSms": "문자 앱 열기",
+  "phoneIdSmsFailed": "문자 앱을 열지 못했어요. 번호와 내용을 복사해 보내 주세요",
+  "phoneIdSent": "보냈어요",
+  "phoneIdChecking": "확인하고 있어요",
+  "phoneIdPending": "아직 문자가 오지 않았어요",
+  "phoneIdBusy": "확인이 잠시 밀려 있어요",
+  "phoneIdExpired": "확인 시간이 지났어요",
+  "phoneIdFailed": "확인하지 못했어요",
+  "phoneIdRestart": "다시 시작",
+  "phoneIdStartFailed": "확인을 시작하지 못했어요",
+  "phoneIdRetry": "다시 시도",
+  "phoneIdDone": "본인 확인을 마쳤어요",
+  "phoneIdNeeded": "인증하기를 눌러 본인 확인을 마쳐 주세요",
+  "phoneIdNotSupported": "확인할 수 없는 번호예요",
+  "phoneIdTooMany": "오늘은 더 확인할 수 없어요",
+  "existingTitle": "이미 가입한 번호예요",
+  "existingBody": "가입한 계정으로 로그인해 주세요",
+  "existingProvider": "가입한 방법",
+  "existingJoined": "가입일",
+  "existingEmail": "이메일",
+  "existingOtherPhone": "다른 번호로 가입하기",
+  "rejoinTitle": "탈퇴한 번호예요",
+  "rejoinBody": "{date}부터 다시 가입할 수 있어요",
+  "@rejoinBody": { "placeholders": { "date": { "type": "String" } } },
+  "rejoinOk": "확인",
+  "phoneIdNotReady": "본인 확인 준비 중이에요",
+  "phoneIdSkip": "확인 없이 계속",
+  "existingToLogin": "로그인 화면으로",
+  "loginProviderNotReady": "{provider} 로그인은 아직 준비 중이에요. 다른 방법으로 로그인해 주세요",
+  "@loginProviderNotReady": { "placeholders": { "provider": { "type": "String" } } },
+  "signupPhoneNotVerified": "휴대폰 본인 확인이 필요해요. 인증하기를 다시 눌러 주세요",
+  "signupRejected": "가입하지 못했어요. 입력한 내용을 확인해 주세요",
+  "signupUnknown": "가입 결과를 확인하지 못했어요. 잠시 뒤 완료를 다시 눌러 주세요",
+  "deductionTitle": "오배송 차감",
+  "deductionBanner": "오배송 차감",
+  "deductionRemaining": "앞으로 뺄 금액 {amount}",
+  "@deductionRemaining": {"placeholders": {"amount": {"type": "String"}}},
+  "deductionPending": "확정 전 {amount}",
+  "@deductionPending": {"placeholders": {"amount": {"type": "String"}}},
+  "deductionRemainingLabel": "앞으로 뺄 금액",
+  "deductionPendingLabel": "확정 전 금액",
+  "earningRolledFrom": "{date} 지급 실패 — {payoutDate}에 다시 지급",
+  "@earningRolledFrom": {"placeholders": {"date": {"type": "String"}, "payoutDate": {"type": "String"}}},
+  "deductionManual": "직접 차감",
+  "deductionReason": "차감 사유",
+  "deductionBannerFailed": "오배송 차감 내역을 읽지 못했어요",
+  "deductionStatePending": "이의 가능",
+  "deductionStateObjected": "이의 검토 중",
+  "deductionStateConfirmed": "확정",
+  "deductionStateCancelled": "취소",
+  "deductionDelivery": "배송 {number}",
+  "@deductionDelivery": {"placeholders": {"number": {"type": "String"}}},
+  "deductionLeft": "남은 금액 {amount}",
+  "@deductionLeft": {"placeholders": {"amount": {"type": "String"}}},
+  "deductionDeadline": "{when}까지 이의할 수 있어요",
+  "@deductionDeadline": {"placeholders": {"when": {"type": "String"}}},
+  "deductionApplied": "{date} 지급에서 −{amount}",
+  "@deductionApplied": {"placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
+  "deductionMyObjection": "내 이의",
+  "deductionDecisionAccepted": "이의 인정 — 차감 취소",
+  "deductionDecisionRejected": "이의 거절 — 차감 확정",
+  "deductionObject": "이의하기",
+  "deductionObjectTitle": "차감 이의",
+  "deductionObjectHint": "왜 내 잘못이 아닌지 적어 주세요(2자 이상)",
+  "deductionObjectSend": "이의 보내기",
+  "deductionObjectOnce": "이의는 한 번만 할 수 있어요",
+  "deductionObjectDone": "이의를 보냈어요. 지원센터가 검토해요.",
+  "deductionObjectClosed": "이의 기한이 지났거나 이미 이의했어요.",
+  "deductionObjectUnknown": "이의가 접수됐는지 확인하지 못했어요. 다시 누르면 같은 이의로 확인해요.",
+  "deductionObjectFailed": "이의를 보내지 못했어요. 잠시 후 다시 해 주세요.",
+  "deductionEmpty": "오배송 차감 내역이 없어요"
+}

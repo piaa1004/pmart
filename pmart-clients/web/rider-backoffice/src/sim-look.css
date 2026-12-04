@@ -1,0 +1,382 @@
+/* 라이더 시뮬레이터 모양 시범(2026-11-21 사용자 "라이더 백오피스에만 라이더 시뮬레이션 UI 적용시켜봐 — 기능·보이는 정보·내용은 허락받고").
+   요청서: pmart-rider-simulation/docs/rider-backoffice-ui-design-request.md §2·§3(겉모양만). 기준 화면: 라이더 시뮬레이터 src/ui/theme.css.
+   공용 console.css(통합·MFC·인사 백오피스가 같이 씀)는 고치지 않는다 — 이 파일은 라이더 백오피스 index.css 에서만, console.css 뒤에 읽는다.
+   원칙: 짙은 회색 바탕 + 얇은 선, 강조는 파랑 하나(보라 안 씀), 색은 문제·주의·진행 중에만, 줄·칸을 색으로 칠하지 않고 왼쪽 띠·점으로, 그림자 없음, 둥글기 10px. */
+
+/* ① 색 토큰 — daisyUI 테마 변수를 다시 정한다(화면 코드는 변수만 써서 따라온다). 밝은 화면 = pmart(기본), 어두운 화면 = pmart-dark */
+:root,
+[data-theme='pmart'] {
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f5f7;
+  --color-base-300: #e3e6eb;
+  --color-base-content: #111827;
+  --color-neutral: #111827;
+  --color-neutral-content: #f4f5f7;
+  --color-primary: #2563eb;
+  --color-primary-content: #ffffff;
+  --color-info: #2563eb;
+  --color-info-content: #ffffff;
+  --color-success: #16a34a;
+  --color-success-content: #ffffff;
+  --color-warning: #ea580c;
+  --color-warning-content: #ffffff;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
+  --radius-box: 10px;
+  --radius-field: 6px;
+  --radius-selector: 6px;
+  --depth: 0;
+  --pm-soft: #f3f4f6; /* 옅은 판(고른 줄·머리) */
+  --pm-sub: #6b7280; /* 보조 글 */
+  --pm-row-line: #e3e6eb;
+  --pm-btn-main: #111827;
+  --pm-btn-main-fg: #ffffff;
+  --pm-btn-border: #cfd4dc;
+  --pm-btn-fg: #111827;
+  --pm-chart-1: #2563eb;
+  --pm-chart-1-soft: color-mix(in oklab, #2563eb 22%, #ffffff);
+}
+[data-theme='pmart-dark'] {
+  --color-base-100: #14171c;
+  --color-base-200: #0b0d10;
+  --color-base-300: #23272e;
+  --color-base-content: #e4e7ec;
+  --color-neutral: #1b1f25;
+  --color-neutral-content: #e4e7ec;
+  --color-primary: #4c8dff;
+  --color-primary-content: #0b0d10;
+  --color-info: #4c8dff;
+  --color-info-content: #0b0d10;
+  --color-success: #22c55e;
+  --color-success-content: #0b0d10;
+  --color-warning: #f59e0b;
+  --color-warning-content: #0b0d10;
+  --color-error: #f05252;
+  --color-error-content: #0b0d10;
+  --radius-box: 10px;
+  --radius-field: 6px;
+  --radius-selector: 6px;
+  --depth: 0;
+  --pm-soft: #1b1f25;
+  --pm-sub: #8b929d;
+  --pm-row-line: #23272e;
+  --pm-btn-main: #e4e7ec;
+  --pm-btn-main-fg: #0b0d10;
+  --pm-btn-border: #3a404a;
+  --pm-btn-fg: #e4e7ec;
+  --pm-chart-1: #4c8dff;
+  --pm-chart-1-soft: color-mix(in oklab, #4c8dff 32%, #14171c);
+}
+
+/* 주의 글자 — console.css 는 노랑이 흐려 본문색과 섞었다. 주황은 그대로 읽혀서 섞지 않는다 */
+main [class*='--color-warning)_60%'] {
+  color: var(--color-warning);
+}
+
+/* ② 상태 = 작은 점(7px) + 글자(shared/admin.tsx StatusText). 평상시 값은 보조 글색, 색 글자는 문제·주의·진행 중에만 */
+.pm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pm-sub);
+}
+.pm-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--pm-sub) 70%, transparent);
+}
+.pm-status[data-tone='success']::before {
+  background: var(--color-success);
+}
+.pm-status[data-tone='error'] {
+  color: var(--color-error);
+}
+.pm-status[data-tone='error']::before {
+  background: var(--color-error);
+}
+.pm-status[data-tone='warning'] {
+  color: var(--color-warning);
+}
+.pm-status[data-tone='warning']::before {
+  background: var(--color-warning);
+}
+.pm-status:is([data-tone='info'], [data-tone='accent']) {
+  color: var(--color-info);
+}
+.pm-status:is([data-tone='info'], [data-tone='accent'])::before {
+  background: var(--color-info);
+}
+
+/* ③ 문제 줄 — 칠하지 않고 왼쪽 띠만(라이더 관제 목록은 ControlPage 에서 바탕을 뺐다). 옅은 색 바탕 상자도 판 색 + 왼쪽 띠로 */
+main :is([class~='bg-error/5'], [class~='bg-error/10']) {
+  background-color: var(--color-base-100);
+  box-shadow: inset 3px 0 0 var(--color-error);
+}
+main [class~='bg-warning/15'] {
+  background-color: var(--pm-soft);
+  box-shadow: inset 3px 0 0 var(--color-warning);
+}
+main [role='alert'].border-warning,
+main [role='alert'].border-error,
+main [role='alert'].border-info {
+  background-color: var(--color-base-100);
+}
+
+/* ④ 둥글기 10px, 그림자 없음 — console.css 가 2px 로 깎던 것을 되돌린다. 입력칸·단추는 6px(--radius-field) */
+main :is(.rounded-lg, .rounded-xl, .rounded-2xl) {
+  border-radius: var(--radius-box);
+}
+main .rounded-md {
+  border-radius: var(--radius-field);
+}
+main :is(.shadow-sm, .shadow) {
+  box-shadow: none;
+}
+
+/* ⑤ 고른 칩 — 파랑으로 꽉 채우지 않고 옅은 판 + 파랑 글자 + 1px 파랑 테두리 */
+main [role='radiogroup'] > [role='radio'][aria-checked='true'] {
+  background: var(--pm-soft);
+  color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+main [role='radiogroup'] > [role='radio'][aria-checked='true'] > span {
+  opacity: 1;
+  color: color-mix(in oklab, var(--color-primary) 75%, transparent);
+}
+main [role='radiogroup'] {
+  border-color: var(--color-base-300);
+}
+main [role='radiogroup'] > [role='radio'] {
+  border-color: var(--color-base-300);
+}
+/* 양 끝 칩은 상자 모서리(바깥 1px 안쪽)만큼 둥글게 — 상자가 overflow-hidden 이라 고른 칩의 파란 안쪽 테두리가 모서리에서 잘려 보였다(2026-11-21 사용자) */
+main [role='radiogroup'] > [role='radio']:first-child {
+  border-top-left-radius: calc(var(--radius-field) - 1px);
+  border-bottom-left-radius: calc(var(--radius-field) - 1px);
+}
+main [role='radiogroup'] > [role='radio']:last-child {
+  border-top-right-radius: calc(var(--radius-field) - 1px);
+  border-bottom-right-radius: calc(var(--radius-field) - 1px);
+}
+/* 2026-11-25 사용자 "구분 탭 선택할 때 클릭하는 느낌으로 바꾸고, 선택된 거 파란 테두리 … 아래테두리 잘리네"
+   — 상자가 overflow-hidden 이고 칩 높이가 상자 안쪽에 딱 맞아(36-2=34) 배율(125% 등)에 따라 고른 칩 아래 1px 가 잘렸다.
+   상자는 자르지 않고(양 끝 칩은 위에서 모서리를 둥글게 맞춤), 칩은 상자 높이를 그대로 채운다.
+   누르는 동안 살짝 들어가고(눌림 색·크기), 마우스를 올리면 손가락 모양. */
+main [role='radiogroup'] {
+  overflow: visible;
+}
+main [role='radiogroup'] > [role='radio'] {
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    transform 0.08s ease,
+    box-shadow 0.12s ease;
+}
+main [role='radiogroup'] > [role='radio']:active {
+  transform: scale(0.96);
+  background: var(--color-base-200);
+}
+main [role='radiogroup'] > [role='radio'][aria-checked='true']:active {
+  background: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));
+}
+/* 화면 안 탭(상담 중·배송 사건 등 밑줄 탭) — 2026-11-25 사용자 "탭 선택할 때도 선택하는 UI가 너무 딱딱해. 클릭되는 느낌"
+   마우스를 올리면 손가락·옅은 판·글자 진하게, 누르는 동안 살짝 들어가고, 밑줄·색은 부드럽게 바뀐다. */
+main [role='tablist'] > [role='tab'] {
+  cursor: pointer;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.2s ease,
+    transform 0.08s ease;
+}
+main [role='tablist'] > [role='tab']:hover {
+  /* 바탕이 base-200 이라 같은 색은 안 보였다 — 주 색을 옅게 */
+  background: color-mix(in oklab, var(--color-primary) 7%, transparent);
+}
+main [role='tablist'] > [role='tab'][aria-selected='false']:hover {
+  color: var(--color-base-content);
+}
+main [role='tablist'] > [role='tab']:active {
+  transform: translateY(1px) scale(0.98);
+  background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+}
+main [role='tablist'] > [role='tab']:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+main [role='radiogroup'] > [role='radio']:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+  position: relative;
+  z-index: 1;
+}
+main .btn-neutral.btn-xs {
+  --btn-color: var(--pm-soft);
+  --btn-fg: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* ⑥ 숫자 — 고정폭 숫자. 숫자 칸 값이 0 이면 보조 글색(shared/admin.tsx StatCard 가 이름에 data-zero) */
+main :is(table, .pm-stat-value, .pm-kpi, time) {
+  font-variant-numeric: tabular-nums;
+}
+.pm-stat:has([data-zero]) .pm-stat-value {
+  color: var(--pm-sub);
+}
+/* ID·센터 코드·배송번호 — 모노 글꼴 대신 본문 글꼴 + 고정폭 숫자 */
+.font-mono {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ⑦ 어두운 화면 지도 — 지도 그림(타일 img)만 살짝 낮춘다. 라이더·센터 표시(HTML)에는 걸지 않는다. 반전은 쓰지 않는다 */
+[data-theme='pmart-dark'] [data-testid='rider-map'] img {
+  filter: brightness(0.98) saturate(0.9);
+}
+
+/* ⑧ 표 — 머리는 보조 글색 600·판과 같은 바탕·아래 1px 선, 줄 사이 선, 마우스를 올리면 옅은 판 */
+main table th {
+  color: var(--pm-sub);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-base-300);
+}
+@media (min-width: 1280px) {
+  main table > thead th {
+    background-color: var(--color-base-100);
+  }
+}
+main table tbody tr {
+  border-color: var(--pm-row-line);
+}
+main table tbody tr:hover > td {
+  background-color: var(--pm-soft);
+}
+
+/* ⑨ 머리 줄·왼쪽 메뉴 — 판 색 바탕 + 선 하나(어두운 화면은 바탕과 같은 짙은 색) */
+[data-theme='pmart-dark'] :is(header.h-11, [data-testid='side-menu']):not(main *) {
+  background-color: var(--color-base-200);
+}
+
+/* 오류·주의 알림(daisyUI alert) — 빨강·주황으로 꽉 채우지 않고 판 색 + 왼쪽 띠 + 색 글자 */
+main .alert:is(.alert-error, .alert-warning, .alert-info, .alert-success) {
+  background-color: var(--color-base-100);
+  border: 1px solid var(--color-base-300);
+  color: var(--color-base-content);
+}
+main .alert.alert-error {
+  box-shadow: inset 3px 0 0 var(--color-error);
+}
+main .alert.alert-warning {
+  box-shadow: inset 3px 0 0 var(--color-warning);
+}
+main .alert.alert-info {
+  box-shadow: inset 3px 0 0 var(--color-info);
+}
+main .alert.alert-success {
+  box-shadow: inset 3px 0 0 var(--color-success);
+}
+
+/* 불러오기 실패·권한 없음·결과 확인 중 상자는 공용 QueryState(2026-11-25 PC 2, 아이콘·굵은 제목·한 줄·오른쪽 단추)가 그린다 —
+   예전 daisyUI alert 세로 쌓기 덮어쓰기는 지웠다("> .btn" 여백이 새 상자의 오른쪽 단추를 4px 내렸다). */
+
+/* 할 일 0건(shared/admin.tsx AllDone) — 성공처럼 초록으로 칠하지 않고 판 위 회색 한 줄 */
+.pm-empty-line {
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+  color: var(--pm-sub);
+  padding: 1.25rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+/* 결과 줄 정렬(최신순 | 과거순 — 공용 ResultBar 의 글자 단추)에도 위 고른 칩 테두리가 붙는데, 글자 단추라 여백이 없어
+   테두리가 글자에 붙어 겹쳤다(2026-11-24 사용자 "최신순 과거순 버튼 테두리가 너무 좁게 쳐져 있어 글자랑 겹치네"). 여백·둥근 모서리를 준다. */
+/* 정렬(최신순|과거순·가입 최근 순|상태 바뀐 최근 순) — 2026-11-24 사용자 "얘네 비좁고 뚱뚱해 보여. UI 개별로":
+   붙은 테두리 단추 대신 떨어진 작은 알약, 안 고른 것은 테두리 없는 옅은 글자, 고른 것만 옅은 파랑 바탕·파란 글자 */
+main [role='radiogroup'][aria-label='정렬'] {
+  gap: 6px;
+  border: 0;
+  background: transparent;
+}
+main [role='radiogroup'][aria-label='정렬'] > [role='radio'] {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  box-shadow: none;
+}
+main [role='radiogroup'][aria-label='정렬'] > [role='radio'][aria-checked='true'] {
+  border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* 찾기 줄은 위 숫자 띠 바로 밑이 아니라 아래 목록 쪽에 붙게 — 위로 여백(2026-11-24 사용자 "검색창이 위에 통계 배너 바로 아래 있게 하지마. 밑에 목록 위쪽에 있게 해서 여백감을 두자. 다른 탭도") */
+main form.pm-fbar {
+  margin-top: 28px;
+}
+
+/* 라이더 번호 링크(라이더 상세로)는 표의 어느 칸이든 점선 밑줄 — 누르면 라이더 정보로 간다는 표시
+   (2026-11-24 사용자 "라이더 번호 밑에 점선 왜 없앴어 다시 복구 시켜. 이거 있어야 클릭하면 라이더 정보탭으로 가겠구나 하지").
+   표 첫 칸 링크만 점선이라 둘째 칸 이후(직원 처리 기록·상담·지급 등)·새 "제한 중" 표에서는 밑줄이 없었다. 단추 모양 링크는 제외. */
+/* 번호는 RiderName 의 inline-flex 상자 안이라 링크의 밑줄이 안으로 이어지지 않았다(그래서 그동안 점선이 안 보였다) — 상자에도 직접 준다 */
+main a[href^='/riders/']:not(.btn) > span,
+main a[href^='/riders/']:not(.btn) {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+/* 배송 번호 링크(배송 상세로)도 같은 점선(2026-11-24 사용자 "배송번호 밑에 링크 들어가지는데 배송번호에 점선으로 밑줄 안 그어져 있네").
+   번호는 DeliveryNo 의 inline-flex 상자 안 font-mono 글자라 그 글자에 직접 준다(종류 꼬리표 네모칸에는 안 그음). 단추 모양 링크는 제외 */
+main a[href^='/deliveries/']:not(.btn) .font-mono,
+main a[href^='/deliveries/']:not(.btn) {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+/* 라이더 관제 목록 거르기 — 라이더 시뮬레이터처럼 둥근 알약(2026-11-25). 시뮬레이터처럼 넘치면 다음 줄로(한 줄이면 칩이 잘려 보였다) */
+.pm-pill-chips [role='radiogroup'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+}
+.pm-pill-chips [role='radiogroup'] > [role='radio'] {
+  white-space: nowrap;
+  border: 1px solid var(--color-base-300);
+  border-radius: 9999px !important;
+  padding: 4px 12px;
+  font-size: 13px;
+  background: var(--color-base-100);
+}
+.pm-pill-chips [role='radiogroup'] > [role='radio'][aria-checked='true'] {
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  border-color: var(--color-base-content);
+  box-shadow: none;
+}
+/* 넘치면 옆으로 밀되 스크롤 막대는 숨긴다(막대가 칩 밑에 보였다) */
+.pm-pill-chips {
+  scrollbar-width: none;
+}
+.pm-pill-chips::-webkit-scrollbar {
+  display: none;
+}
