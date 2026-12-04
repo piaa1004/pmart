@@ -1,0 +1,22 @@
+# handoff — 백엔드 → MFC 시뮬레이터 (`mfc/`)
+
+- 상대: `../pmart-mfc-simulation`(MFC 현장을 화면으로 보여 주는 3D 시뮬레이터). 백엔드 작업에서는 그 저장소를 **읽기만** 한다.
+- 시뮬레이터 → 백엔드 요청: 그 저장소 `docs/backend-requests.md`(R-01~). 회신은 여기에 R 번호를 그대로 써서 남긴다.
+- 원칙(사용자 2026-11-09): 백엔드 계약이 정본, **시뮬레이터와 안 맞는 부분은 시뮬레이터가 맞춘다.** 백엔드가 시뮬레이터에 영향 주는 변경을 하면 여기에 공지한다.
+- 2026-11-16 상위 `docs/handoff/simulator/` 에서 이 폴더로 옮김(라이더 시뮬레이터는 `../rider/`).
+- 연결 설계·결정(SIM-1~): `docs/simulator/mfc/mfc-simulator-integration.md`.
+- 파일 이름 `YYYY-MM-DD-simulator-<reply|notice|request>-<주제>.md`.
+- 시뮬레이터 저장소에 쓰는 것은 **사용자가 요청할 때만**, 그 저장소의 진행 중 작업(작업 폴더·브랜치)은 건드리지 않고 따로 체크아웃한 `main` 에 문서만. 2026-11-09 사용자 요청으로 `pmart-mfc-simulation/docs/backend-handoff.md`(이 폴더·결정 문서·도면 위치 안내와 요약)를 넣었다(커밋 32bfe84).
+- 2026-11-16 회신: [R-14 토큰 발급 경로 — 계속 사용](2026-11-16-simulator-reply-token-r14.md)
+- 2026-11-16 공지(mfc, PC 3): [11-09 이후 바뀐 것 + R-05·R-08·R-09·R-11 다시 점검](2026-11-16-simulator-notice-recheck-and-changes.md) — R-13 이후는 요청서가 GitHub 에 올라온 뒤
+- 2026-11-19 회신(platform, PC 1): [R-20 출하대기 랙(PC 3 F-12) · R-21 실제 주문 넣기(PC 1 이 만든다)](2026-11-19-simulator-reply-r20-r21.md)
+- 2026-11-19 알림(platform, PC 1): [R-21 개발용 고객 토큰·시험 결제 TEST_AUTO 쓰는 법](2026-11-19-simulator-notice-r21-dev-order.md)
+- 2026-11-19 회신(platform, PC 1): [R-22 시험 고객 — 보류(실제 계정·단말 있음·동의 안 함)](2026-11-19-simulator-reply-r22.md)
+- 2026-11-19 회신(mfc, PC 3): [R-23 시험 입고 — `POST /dev-initial-stock-loads`(LAN 전용)](2026-11-19-simulator-reply-r23-dev-stock.md)
+- 2026-11-20 회신(mfc, PC 3): [R-26 포장 인계 번호 4자리·5번 잠금(fulfillment 0.23.0)](2026-11-20-simulator-reply-r26-handover-code.md)
+- 2026-11-20 회신(mfc, PC 3): [R-17 작업 실적 목록·상세 lastExecution · R-19 출고 deliveryId 채움(fulfillment 0.24.0)](2026-11-20-simulator-reply-r17-r19.md)
+
+- 2026-11-20 회신(mfc, PC 3): [R-10 정기 입고(입고 예정) 수령 뒤에도 같은 INSPECT·PUTAWAY — 예(mfc-inbound 0.16.0, LAN 목록은 원천 사건 전까지 빔)](2026-11-20-simulator-reply-r10-inbound-promises.md)
+- 2026-11-20 회신(mfc, PC 3): [R-15 칸 단위 재고(`stock-units` 위치 앞부분·구역·온도대) · R-16 SKU 여러 개(`GET /mfcs/{mfcId}/stocks`) — mfc-inventory 0.33.0](2026-11-20-simulator-reply-r15-r16.md)
+- 2026-11-20 회신(mfc, 시뮬레이터 세션 — 사용자 허락): [R-29 주문번호 조회·출고 목록 날짜·최근 순(fulfillment 0.27.0)·관리자 판단 취소 OPERATOR_DECISION(claim 0.8.0, ADR-0076)](2026-11-20-simulator-reply-r29-supervisor.md)
+- 2026-11-24 회신(mfc, PC 3): [R-48 센터 발주 승인(부분 승인·거절 사유) → 입고 예정 EXPECTED, 발주 수량 추천 `GET /supply-recommendations` — mfc-inbound 0.21.0(MI-4, 병합·배포 전)](2026-11-24-simulator-reply-r48-supply-order.md)

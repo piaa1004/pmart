@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.pmart.local/events/DeliveryCreated.v1.json",
+  "title": "DeliveryCreated",
+  "description": "배송 단위 생성(이행 계획 기준; 10,000g 초과 분할은 order-service 결정). 주소 원문 없음. 발행 delivery-dispatch. 구독 delivery-execution, delivery-tracking, order, commerce. 토픽 delivery.delivery.v1. 단계 ① 2026-11-16 DD-2: type RETURN + purpose MISDELIVERY_RECOVERY = 확인된 오배송 회수 배송(case MisdeliveryConfirmed → dispatch) — shipmentId 는 'RCV-<caseId>', dropAddressRef 는 'mfc:<mfcId>'(도착지가 MFC), caseId·originDeliveryId(오배송된 원래 배송). 회수지 좌표는 싣지 않는다.",
+  "allOf": [
+    {
+      "$ref": "_envelope.v1.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "DeliveryCreated"
+        },
+        "aggregateType": {
+          "const": "Delivery"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "deliveryId",
+            "orderId",
+            "shipmentId",
+            "type",
+            "mfcId",
+            "dropAddressRef"
+          ],
+          "properties": {
+            "deliveryId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "deliverySeq": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "2026-11-18 — 같은 주문의 몇 번째 배송(1부터, dispatch 가 정함). 화면 배송 번호 = 화면용 주문번호-이 값(ADR-0070)"
+            },
+            "orderId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "shipmentId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "claimId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "FORWARD",
+                "RETURN",
+                "RESHIPMENT"
+              ]
+            },
+            "mfcId": {
+              "$ref": "_defs.v1.json#/$defs/CenterId"
+            },
+            "dropAddressRef": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "deliveryMode": {
+              "$ref": "_defs.v1.json#/$defs/DeliveryMode"
+            },
+            "arrivalWindow": {
+              "$ref": "_defs.v1.json#/$defs/TimeWindow"
+            },
+            "packageIds": {
+              "type": "array",
+              "items": {
+                "$ref": "_defs.v1.json#/$defs/Ref"
+              }
+            },
+            "createdAt": {
+              "$ref": "_defs.v1.json#/$defs/DateTime"
+            },
+            "purpose": {
+              "type": "string",
+              "enum": [
+                "DELIVERY",
+                "CLAIM_RETURN",
+                "MISDELIVERY_RECOVERY",
+                "MISDELIVERY_RESHIPMENT",
+                "MISDELIVERY_REDELIVERY",
+                "FAILED_DELIVERY_RETURN"
+              ],
+              "description": "2026-11-16 — 없으면 FORWARD 는 DELIVERY. RETURN 만 CLAIM_RETURN·MISDELIVERY_RECOVERY·FAILED_DELIVERY_RETURN(2026-11-17 — 확정된 전달 실패 뒤 상품을 든 원래 라이더에게 바로 배정, originDeliveryId = 실패한 배송). MISDELIVERY_RESHIPMENT(2026-11-16) — type RESHIPMENT, 오배송 재발송(caseId). MISDELIVERY_REDELIVERY(ADR-0065) — type RESHIPMENT, 잘못 둔 곳 → 실제 집, dropAddressRef order:<orderId>:redelivery:<destinationId>"
+            },
+            "caseId": {
+              "$ref": "_defs.v1.json#/$defs/Ref",
+              "description": "MISDELIVERY_RECOVERY — 오배송 확인 사건(case)"
+            },
+            "returnLines": {
+              "type": "array",
+              "description": "CLAIM_RETURN(2026-11-17) — claim 이 회수 요청한 줄·수량(ReturnPickupRequested lines 그대로). execution 이 ReturnPickedUp·ReturnDelivered lines 로 싣는다",
+              "items": {
+                "type": "object",
+                "required": ["orderLineId", "qty"],
+                "properties": {
+                  "orderLineId": { "$ref": "_defs.v1.json#/$defs/Ref" },
+                  "qty": { "$ref": "_defs.v1.json#/$defs/PositiveQty" }
+                },
+                "additionalProperties": true
+              }
+            },
+            "pickupRequestId": {
+              "$ref": "_defs.v1.json#/$defs/Ref",
+              "description": "CLAIM_RETURN(2026-11-17 DD-3) — claim 회수 요청 번호(<claimId>-P<n>, 시도마다 하나). 배송 하나 = 요청 하나"
+            },
+            "pickupAddressRef": {
+              "$ref": "_defs.v1.json#/$defs/Ref",
+              "description": "CLAIM_RETURN(2026-11-17) — 회수지(고객 집) 주소 참조 order:<orderId>. 주소 원문 없음"
+            },
+            "originDeliveryId": {
+              "$ref": "_defs.v1.json#/$defs/Ref",
+              "description": "MISDELIVERY_RECOVERY — 오배송된 원래 배송"
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    }
+  ]
+}

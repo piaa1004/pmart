@@ -1,0 +1,2622 @@
+openapi: 3.1.0
+info:
+  title: mfc-fulfillment-service
+  version: 0.36.0
+  description: |
+    0.31.1(2026-11-20, 라이더 앱 실서버 — PC 5 작성·PC 3 검토): 번호 인계 `POST /packages/handover-code-authorizations` 에서 그 출고의 **이미 인계된 포장 숫자**면 409 `ALREADY_HANDED_OVER`(틀린 횟수에 넣지 않음). 인계 뒤 같은 번호를 다시 넣으면 HANDOVER_CODE_MISMATCH 로 세어 5번이면 잠기던 것.
+    MFC 작업(PICK/PACK/DISPATCH Task)·Shipment·Package·HandoverFact·**인계 fence**의 정본. (docs/architecture/service-map.md §5, ADR-0006)
+
+    0.2.0(2026-11-07, 슬라이스 6b): 점원 단말 Task API·포장 밀봉 구현. 작업자 = 운영자 계정(작업자 로그인 BR-02 결정 전 잠정) — 그 센터 권한 +
+    역할 `MFC_WORKER`. 담당은 mfc-capacity 수동 배정(센터 관리자 `MFC_SUPERVISOR`, WK-02 — Q-08 전 수동 지정만)의 투영과 시작 때 동기 조회.
+    PICK 시작(센터에서 그 주문의 첫 시작)이 준비 시작 PreparationStarted(D6-1). 피킹 실적은 mfc-inventory PICK(선반 → 장바구니 또는 포장 구역)으로, 포장 밀봉은
+    PACK(PICKED → PACKED, 장바구니면 패킹대로 옮기며)으로 반영한다. 결품 보고는 작업을 BLOCKED 로 두고 LineShortageReported 만 낸다(재고 처리는 IV-09 단계).
+    DISPATCH·인계 fence 는 아직 501(6c).
+
+    0.3.0(2026-11-08, IV-08 집품 뒤 취소, ADR-0046): 피킹이 시작된 주문의 **전체** 작업 중지는 PENDING 으로 받은 뒤 남은 작업 취소·작업 종료
+    (완료량 있으면 CLOSED_PARTIAL)·밀봉 포장 INVALIDATED·출고 CANCELLED·복귀 작업(RETURN) 생성 → mfc-inventory cancel-returns(집품·포장분
+    취소 복귀 대기, 예약 해제)가 반영되면 RESOLVED(packages[] 모두 STOPPED, notStartedLines 빈 배열)·WorkStopResult. RETURN 작업은 그때 READY.
+    점원은 RETURN 을 시작해 executionType RETURN 실적(포장 위치 → 선반, inventory MOVE)으로 복귀한다 — 다 옮기면 COMPLETED, 판매 가능 복귀.
+    진행 중(재고 결과 대기) 실적·포장이 있으면 그 결과가 날 때까지 PENDING(sweep 재시도). 피킹 뒤 부분 중지는 아직 없다(PENDING).
+
+    0.4.0(2026-11-08, 슬라이스 6c 라이더 인계, ADR-0047 — 인계 계약 정본 docs/business/flows/package-handover-contract.md):
+    배정은 delivery-dispatch 사건(DeliveryCreated·DeliveryAssigned·DeliveryAssignmentChanged·DeliveryCancelledBeforePickup, 토픽
+    delivery.delivery.v1)의 투영. 라이더(토큰 RIDER, 주체 = riderId)가 포장 QR 을 찍으면 인계 허가(fence, 유효시간은 센터 설정
+    `pmart.fulfillment.handover-fence-ttl."[센터]"` — 없으면 422 CONFIG_REQUIRED) → 인계 확정(mfc-inventory 인계 전기 H−q·E−q·R−q) →
+    포장 HANDED_OVER, 출고 PARTIALLY_HANDED_OVER/HANDED_OVER, PackageHandedOver. 중지와 허가·확정은 주문 잠금으로 한 줄 — 중지 기록이 있으면
+    허가 거절, 살아 있는 fence·결과 대기 인계가 있으면 중지는 그 포장 HANDOVER_IN_PROGRESS 로 대기, 인계된 포장이 있으면 전체 중지는 거절
+    (packages[] 에 HANDED_OVER, 작업 그대로 — 인계분 회수는 CS). 만료된 fence 는 확정 요청 전일 때만 끝난 것으로 본다.
+    비정본: 수량(mfc-inventory), 취소 판단(order-orchestration/claim), 배차(delivery-dispatch), 작업자 배정 정본(mfc-capacity), 주문 상태(order).
+
+    상태 기계
+    - TSK: WAITING→READY→ASSIGNED→IN_PROGRESS→COMPLETED / BLOCKED / FAILED / CANCELLED / CLOSED_PARTIAL (계획 = 완료 + 취소 + 잔량)
+    - SHP: PREPARING→READY→PARTIALLY_HANDED_OVER→HANDED_OVER / CANCELLED / CLOSED_PARTIAL
+    - PKG: OPEN→SEALED→HANDED_OVER / SEALED→INVALIDATED(재포장·피킹 뒤 중지) / OPEN→VOIDED(재고 PACK 거절)
+    - 인계 fence: AuthorizePackageHandover → HANDOVER_IN_PROGRESS(handoverAuthorizationId, fenceVersion) → CommitPackageHandover → mfc-inventory 커밋 → HANDED_OVER.
+      WorkStopResult와 PackageHandedOver는 같은 packageId에 상호 배타. fence 만료는 취소 성공이 아니다.
+
+    0.5.0(2026-11-16, 오배송 재발송 — ADR-0052 결정 4, 사용자 "새상품 재배차 서비스 넣어" → "전부 PR로"): ConfirmOrder 에 `kind`(ORIGINAL 기본 / RESHIPMENT)·`reshipmentRef`(오배송 확인 사건 caseId).
+      RESHIPMENT 는 **같은 주문의 두 번째 작업 지시**(원래 작업 지시와 따로 — 주문당 ORIGINAL 하나, 같은 reshipmentRef 는 하나). 자기 재고 예약(reservationId)으로 덮이는지 보고, 이미 중지된 수량은 빼지 않는다(배송된 상품을 다시 보내는 것).
+      재발송 출고의 WorkAccepted·PackingFinished·ShipmentReady·DispatchRequested·LineShortageReported 에 `purpose: MISDELIVERY_RESHIPMENT`·`caseId`. WorkAccepted/WorkRejected 집계는 fulfillmentId(원래 주문 집계 버전과 겹치지 않게).
+      `GET /internal/work-orders?orderId=` 와 작업 중지는 원래(ORIGINAL) 작업 지시만 본다.
+
+    0.7.0(2026-11-16, PDA 피킹 스캔 대조 — 사용자 승인으로 PC 1 수정): 작업 상세 TaskLine 에 `barcodes`(그 SKU 의 활성 바코드 전부 — 제조사 880… + 점포 299… 처럼 여럿일 수 있음)를 더하고,
+      그동안 늘 null 이던 `barcode` 는 그 첫 값으로 채운다(하위 호환). 저장하지 않고 **조회 때** mfc-inventory SKU 투영(`GET /internal/skus?skus=`, 100건씩)에서 읽는다 — 이미 만든 작업도 바로 맞는다.
+      재고 조회가 안 되거나 투영이 없는 SKU 는 `barcode` null·`barcodes` 빈 배열(상세 자체는 실패하지 않음).
+
+    0.9.0(2026-11-17, 백오피스 처리 대기 BO-12 — 요청 F-4, backoffice 사용자 결정 2026-11-16 "A안"): 멈춘 것을 찾는 목록 둘
+      `GET /stop-requests?failed=true`(실패로 멈춘 집품 뒤 중지)·`GET /package-handovers?status=REJECTED`(재고가 거절한 인계 D-8) —
+      OPERATOR_ADMIN(모든 센터) 토큰, 오래된 순·커서, 개인정보 없음, 처리되면(RESOLVED·다시 보냄) 빠진다. 재시도 두 경로(`/internal/…/retries`)는
+      본문에 선택 `{operatorId, reason}` 을 받아 **실제로 다시 시도했을 때** 재시도 기록(`manual_retry`)으로 남기고 목록의 `lastRetry` 로 보인다.
+      중지 요청에 실패 시각(`failedAt`)을 저장한다(0.9.0 전 실패분은 null — 화면은 requestedAt).
+
+    0.10.0(2026-11-17, 백오피스 통합 조회 MFC 칸 BO-11 — 요청 F-3): `GET /work-orders?orderId=` — 주문 번호로 현장 상태(작업 지시·결정·출고별
+      작업·작업자·시작/끝 시각·결품 보고·포장·인계·중지 요청). 직원 토큰: OPERATOR_ADMIN·CS_AGENT·RIDER_OPS 는 모든 센터, 그 밖 운영자는 자기 센터만.
+      개인정보 없음.
+    0.11.0(2026-11-17, LOT 바코드 GS1-128 — 요청 IV-4): PICK 작업 상세 `picks[].lotNo`(mfc-inventory 0.21.0 피킹 계획 사본) — PDA 가 찍은 GS1 (10) 과 대조.
+    0.12.0(2026-11-17, 작업자 오늘 업무 내역 — 요청 F-7): `GET /tasks` 에 `activityFrom`·`activityTo`(서울 날짜), `TaskSummary.completedAt`,
+      `GET /internal/work-activities`(작업 실적·포장 — mfc-capacity 가 모은다).
+    0.13.0(2026-11-17, 포장 라벨 번호 — 요청 F-5·F-8): 화면용 주문번호 `orderNumber`(order OrderConfirmed 사본 — 포장·출고·작업 응답),
+      포장 라벨 숫자 `Package.handoverCode`(6자리 무작위 → 0.23.0 센터 안 겹치지 않는 4자리), 라이더 숫자 인계 `POST /packages/handover-code-authorizations`.
+    0.14.0(2026-11-17, 배차 요청 시점 — 요청 F-2): `POST /shipments/{id}/dispatch-requests` 를 피킹 시작 전(피킹 작업 READY 이후)부터 — 분 = 출하 준비까지.
+    0.15.0(2026-11-17, 센터 출고 목록 — 요청 F-9, PC 2 포장 인계 현황): `GET /shipments?mfcId=&state=` — 출고마다 PICK·PACK 상태·포장별 인계(원천 값).
+    0.16.0(2026-11-17, 거절 사유 — mfc-app 요청 E1·E3): `TaskExecution.rejectCode`·`rejectReason`(REJECTED 일 때, 저장해 두던 재고 거절 사유를 나눠서), 코드 목록.
+    0.17.0(2026-11-18, 권한 — 요청 MB-3, PC 3 결정): 확인 필요 포장 목록(`GET /packages?checkRequired=true`)·점원 확인(`handover-checks`)을 그 센터 MFC_SUPERVISOR 도(MFC_WORKER 와 함께).
+    0.18.0(2026-11-18, mfc-app 요청 — 피킹한 사람이 그 주문 패킹): 작업 목록·요약 `pickedBy`(PACK 만, 같은 출고 PICK 을 끝낸 담당). 추가 칸만.
+    0.19.0(2026-11-19, 결품률 지표 — 요청 F-10, 백오피스 대시보드): `GET /metrics/picking-lines?from=&to=&mfcId=` — 날짜(Asia/Seoul, 주문 피킹 시작 시각)·센터별 pickedLines·shortLines·shortLinesByReason(SHORT·DAMAGED·BLOCKED), 줄 단위. 원래 주문 작업만(재발송 제외).
+    0.20.0(2026-11-19, 출하대기 랙 — 요청 F-12·시뮬레이터 R-20·PDA BR-52 R20): `POST /packages/{packageId}/staging {stagingLocation}` — 밀봉 포장을 출하대기 랙(구역 DISPATCH_STAGING)에, mfc-inventory 작업 실행 STAGE 로 포장분 PACKED 위치만 옮김(수량·예약 불변). `Package.packingLocation`·`stagingLocation`. 인계 전기·중지 복귀는 지금 있는 곳(랙 또는 패킹대).
+    0.21.0(2026-11-19, MFC 백오피스 센터 운영판 — 요청 OE-1·OE-2·DL-1): `GET /shortages`(센터 결품 보고 목록 + 전체 건수, V18 결품 줄에 상품·LOT·위치·보고자), `GET /shipments/promise-summary`(출하 약속 초과·임박·여유·없음 출고 수, 임박 기본 15분 — 사용자 2026-11-19), 인계 판정(`HandoverResolution`)에 `handoverCode`·`orderNumber`, 센터 출고 목록 `CenterShipment.packages[].handoverCode`(bff DL-2 원천).
+    0.22.0(2026-11-19, 결품 사유 변질 — 품질 사고 MB-2 결정 2 "파손·변질만"): 결품 사유에 **SPOILED(변질 — 상함·부패·냉장 이탈 흔적 등 실물은 있으나 팔 수 없음)**. 재고는 DAMAGED 처럼 그 LOT 을 격리하고, mfc-quality 가 변질(SPOILAGE) 사고를 자동으로 연다. 지표 `shortLinesByReason.SPOILED`(선택 칸 — 예전 응답 하위 호환), 결품 목록 `reason=SPOILED`.
+    0.23.0(2026-11-20, 포장 인계 번호 4자리 — MFC 시뮬레이터 R-26, 사용자 결정 "앞으로 발생하는 주문 인계 번호는 다 4자리"): 새 포장의 `handoverCode` 는 **4자리**, 같은 센터에서 지금 쓰는(OPEN·SEALED) 포장끼리 겹치지 않는다(인계·무효가 되면 다시 쓰인다 — 직원이 번호로 불러도 된다). 이미 6자리를 받은 포장은 그대로이고 입력도 받는다 (`handoverCode` pattern `^([0-9]{4}|[0-9]{6})$`). 숫자 인계에서 같은 라이더·배송이 **5번** 틀리면 409 `HANDOVER_CODE_LOCKED`(맞는 번호도 거절 — QR·점원 확인만), 틀릴 때 409 HANDOVER_CODE_MISMATCH details `attemptsLeft`.
+    0.24.0(2026-11-20, 작업 실적 목록·출고 배송 ID — MFC 시뮬레이터 R-17·R-19): `GET /tasks/{taskId}/executions`(그 작업의 실적, 최근 순 — 유형·작업자·`fromLocation`·`toLocation`·줄(orderLineId·sku·lotId·pickedQty)·상태·`recordedAt`), `TaskExecution` 에 같은 칸(단건 조회도), 작업 상세 `lastExecution`(가장 최근 실적의 칸·시각 — 실제 작업자가 마지막으로 찍은 칸, SIM-2a). `Shipment.deliveryId` 를 채운다(인계 사실의 배송, 없으면 delivery-dispatch DeliveryCreated 투영의 취소 안 된 배송 — 배송이 생기기 전·취소만 있으면 null). 추가 칸·조회만.
+    0.25.0(2026-11-20, PDA 피패킹·복귀 — mfc-app BR-52 R19·R20): 작업 상세 줄 `temperatureZone`(SKU 보관 온도대 AMBIENT·CHILLED·FROZEN — mfc-inventory SKU 사본, 조회 때 읽음, 모르면 null — R19-2). 작업 목록 `cartCode`(장바구니 `CRT-…` 를 찍으면 그 장바구니로 집품한 출고의 작업 — R20-5). 포장 밀봉·조회 `icePackCount`(아이스팩 수, 선택 — R19-9 사용자 결정 2026-11-20 "아이스팩 수만 기록"). 복귀(RETURN) 실적: 냉장·냉동 상품 줄은 보낸 resultQuality 와 상관없이 **늘 QUARANTINED**(격리로 선반에 — 품질 판정 뒤에만 판매, R19-8 사용자 결정 2026-11-20 "항상 품질 검사"), 복귀 예외 보고(`shortage` — 한 줄·옮긴 양 0, 사유 SHORT·DAMAGED·SPOILED·BLOCKED, R19-7)를 기록만 한다(재고·작업 상태 그대로).
+    0.26.0(2026-11-20, 복귀 예외 처리 — mfc-app BR-52 R19-7 사용자 결정 2026-11-20 "응"): 복귀(RETURN) 예외 보고가 기록만에서 처리로. **DAMAGED·SPOILED** = `toLocation`(격리로 둘 선반) 필수(없으면 400 TO_LOCATION_REQUIRED) — 일반 복귀와 같은 재고 MOVE 를 resultQuality QUARANTINED 로(격리·보관 — 해제·폐기는 mfc-quality), 실적 appliedQty = 예외 수량, 작업 줄 완료량에 더한다. **SHORT·BLOCKED** = 재고 호출 없이 실적 APPLIED(appliedQty = 예외 수량), 작업 줄 취소량에 더한다 — 포장·장바구니 위치에 CANCEL_RETURN_PENDING 으로 남은 재고는 관리자가 재고 정정(승인)으로 맞춘다. 둘 다 남은 복귀량이 줄고 다 처리되면 작업 COMPLETED, `GET /shortages` 에 taskType RETURN 줄로 남는다(locationCode = 복귀 대상이 놓인 위치). LineShortageReported 는 내지 않는다(취소된 주문). 0.25.0 에 기록만 한 예외 보고(appliedQty 0)는 처리한 양으로 세지 않는다. 결품률 지표는 그대로(PICK 작업 줄만).
+    0.27.0(2026-11-20, 센터 관리자 지난 주문 조회 — MFC 시뮬레이터 R-29 3번, 사용자 "R-29 … 니가 바로 고쳐"): `GET /work-orders` 가 `orderId` 대신 화면용 주문번호 `orderNumber`(8자리, 공백·하이픈 무시)로도 찾는다 — 둘 중 정확히 하나(아니면 400), 번호 사본이 없으면 404. `GET /shipments` 에 `orderNumber`·`createdFrom`/`createdTo`(출고 만든 날, Asia/Seoul, 최대 31일)·`sort`(oldest 기본 = 예전 그대로 / recent = 만든 순 거꾸로) — 번호·날짜를 주고 state 를 안 주면 모든 상태(지난 주문). 권한은 그대로. 추가 칸만.
+    0.28.0(2026-11-20, 관리자 작업 중지 — MFC 시뮬레이터 R-29 2단계, 사용자 결정 2026-11-20, ADR-0079): `POST /tasks/{taskId}/blocks`(그 센터 `MFC_SUPERVISOR` 또는 `OPERATOR_ADMIN`, 사유 필수) — READY·ASSIGNED·IN_PROGRESS 작업을 BLOCKED(`blockKind` SUPERVISOR)로. 담당·시작·집품분·재고·예약·배차 요청은 그대로(WK-04 "고장만으로 예약 해제 안 됨"). 결과를 기다리는 실적·열린 포장이 있으면 409 EXECUTION_IN_FLIGHT. 막힌 작업의 시작·실적·포장 밀봉은 409 **TASK_BLOCKED**(결품으로 막힌 것도 같은 코드). `GET /tasks/{taskId}/controls`(관리자 조작 기록, 최근 순), 작업 상세 `blockKind`. 작업자는 예전처럼 PDA 문제 보고(결품)만.
+    0.29.0(2026-11-20, 관리자 막힘 해제 — R-29 2단계, ADR-0079): `POST /tasks/{taskId}/unblocks`(같은 역할, 사유 + 실물 확인 `cartChecked: true` 필수 — 빠지면 400, false 면 422 PHYSICAL_CHECK_REQUIRED). 관리자 중지(blockKind SUPERVISOR)만 푼다(결품 BLOCKED 409 BLOCKED_BY_SHORTAGE). mfc-capacity 활성 배정이 있고 그 작업자가 지금 맡을 수 있으면(workerEligibility 없음) ASSIGNED(그 사람, 시작은 다시), 아니면 capacity 배정을 풀고 READY. 완료량 그대로. capacity 조회·해제 실패 503(바꾸지 않음).
+    0.30.0(2026-11-20, 관리자 부분 종료 — R-29 2단계, ADR-0079): `POST /tasks/{taskId}/partial-closes`(같은 역할, 사유 필수, **PICK 만**). 아직 집지 않은 잔량만 끝낸다 — 집은 양이 0 이면 422 NOTHING_EXECUTED(주문 취소 OPERATOR_DECISION·복귀로). 작업은 BLOCKED(`blockKind` PARTIAL_CLOSE) + 줄마다 `LineShortageReported`(reason **PARTIAL_CLOSE**, shortQty = 잔량) — 결품과 같은 사가가 잔량 취소(shortage-resolutions) → 예약 해제(inventory PARTIAL_CLOSE_CANCELLED) → 주문 수량 변경 → 그 품목 부분 환불. 잔량이 다 취소되면 PICK **CLOSED_PARTIAL**·포장 준비(집은 양은 그대로 포장). 결품 목록 사유에 PARTIAL_CLOSE(결품률 지표에는 세지 않음). 결품으로 막힌 작업은 409 BLOCKED_BY_SHORTAGE, 처리 중이면 409 PARTIAL_CLOSE_PENDING(해제도 같은 코드).
+    0.31.0(2026-11-20, 피킹 끝 PACK 바로 배정 — ADR-0080, 사용자 "응"): API 모양 변화 없음. PACK 이 대기에서 풀릴 때 내는 TaskProgressed(state READY/ASSIGNED, previousState WAITING)에 `pickedBy`(그 출고 PICK 을 끝낸 작업자)를 싣고, 결품 해결로 PICK 이 끝날 때도 이 사건을 낸다 — mfc-capacity 가 그 사람에게 PACK 을 바로 배정(→ AssignmentPublished → ASSIGNED).
+    0.32.0(2026-11-20, 상품별 결품 — 요청 F-13, 백오피스 BR-73·bff BF-3): `GET /metrics/picking-lines/by-sku?from=&to=&mfcId=&sort=&limit=&minPickedLines=` — F-10 과 같은 세는 법을 SKU 로 묶음(결품 0 SKU 제외). 결품률 정렬은 피킹 20줄 이상(기본, 조정 가능)만, 적용값을 응답에. 추가 경로만.
+    0.33.0(2026-11-21, 작업자 도면 위치 — mfc-backoffice 요청): `GET /internal/worker-last-locations?mfcId&since` — 작업자마다 마지막 스캔 칸(피킹 선반·복귀 칸·패킹대)과 시각. mfc-capacity 가 모은다. 추가 경로만.
+    0.34.0(2026-11-21, 시간대별 결품률 지표 — MFC 백오피스 요청 2026-11-21-backend-hourly-metrics): `GET /metrics/picking-lines` 에 `bucket`(HOUR·DAY·WEEK·MONTH, 기본 DAY = 예전 그대로). 칸 시작 = 주문 피킹을 처음 시작한 시각(Asia/Seoul)을 그 단위로 내린 값 — 줄 `date`(칸 시작 날짜, 주는 월요일·달은 1일), HOUR 면 `hour`(칸 시작 시각 +09:00). 기간 HOUR 7일·DAY 92일·WEEK·MONTH 366일. 추가 칸·값만.
+    0.35.0(2026-11-24, 출하 약속 준수율 — MFC 백오피스 요청 2026-11-24-backend-ship-promise-metrics, 사용자 결정 2026-11-24): `GET /metrics/ship-promises?from=&to=&mfcId=&bucket=` — 약속 = 배차 요청 예상 준비 시각, 끝 = 출고 READY, 칸·센터별 due·onTime·late·pending. `GET /shipments/promise-summary` 의 약속도 같은 값으로(전에는 PICK 시작 가능 시각이라 즉시 주문이 늘 초과) — noPromise = 배차 요청 전. 응답 모양은 그대로.
+    0.36.0(2026-11-25, MFC 백오피스 LOT 추적 — 재고 이력 orderId 를 화면 번호로 한 번에): `OrderFulfillmentView.orderNumber`(화면용 주문번호 8자리, `order_display_number` 사본 — 번호 전 주문은 null). 추가 칸만.
+    **사유 값(2026-11-19, 요청 F-11 — 화면 이름표용. 목록 밖 값이 올 수 있다: 재고 서비스가 새 거절 코드를 더하면 그대로 온다 → 화면은 코드 그대로)**
+    - C1 작업 중지 실패 `lastError`(StopRequest·처리 대기 MFC_STOP_FAILED) = `코드: 상세`. 코드:
+      `RECORD_MISMATCH` 집품·포장 기록이 재고 서비스와 맞지 않음(현장 확인 필요) · `RETURN_MISMATCH` 복귀할 위치별 수량 합이 집품·포장량과 다름 ·
+      `INVALID_STATE` 예약 상태가 바뀜(이미 인계·소비 등) · `VERSION_CONFLICT` 동시에 다른 변경 · `NOT_FOUND`(또는 `…_NOT_FOUND`) 예약·위치 없음 · `VALIDATION_FAILED` 요청 값 오류.
+      `PDA_OFFLINE` 같은 값은 없다(목 데이터). 결과 모름(재고 무응답)은 실패가 아니라 서버가 다시 시도한다(lastError 없음).
+    - C2 작업·출고 막힘 `blockReason`(작업 BLOCKED) = **한국어 문장**(코드 아님) 두 가지 —
+      `예약 보류(격리·실사 손실 — 재확보 못 함): <주문 줄> <수량>개, …`(피킹 시작 때 재고가 보류한 양) ·
+      `결품 보고: <주문 줄> <수량>개 <사유>(재확보 못 함), …`(사유 SHORT 부족·DAMAGED 파손·BLOCKED 보류). 화면은 앞부분(`예약 보류`·`결품 보고`)으로 이름표를 붙이고 문장은 상세에.
+      (0.28.0) `관리자 작업 중지: <사유>`(센터 관리자가 멈춤 — `blockKind` SUPERVISOR, 결품 둘은 blockKind null).
+      (0.30.0) `부분 종료(잔량 취소 처리 중): <주문 줄> <수량>개, … — <사유>`(`blockKind` PARTIAL_CLOSE — 결품 사가가 잔량을 취소하면 CLOSED_PARTIAL).
+      문장 안 주문 줄은 시스템 ID 다(ADR-0070 — 목록에는 보이지 않게).
+    - C3 포장 인계 거절 `rejectReason`(PackageHandover·처리 대기 MFC_HANDOVER_REJECTED) = `코드: 상세`. 코드(재고 인계 전기):
+      `INSUFFICIENT_STOCK` 포장 위치에 포장분이 모자람(다른 곳에 놓였거나 이미 나감) · `HANDOVER_QTY_EXCEEDED` 포장한 양보다 많이 넘기려 함 ·
+      `INVALID_STATE` 예약이 확정 상태가 아님(취소·보류) · `FENCE_VERSION_MISMATCH` 같은 포장을 다른 인계 승인으로 이미 넘김 · `VERSION_CONFLICT` 동시에 다른 변경 · `VALIDATION_FAILED` 요청 값 오류.
+      `RECORD_MISMATCH` 는 C1 의 값이다(인계에는 나오지 않음).
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - { name: work-orders, description: 서비스 간 작업 요청·중지 (orchestration) }
+  - { name: tasks, description: 점원 단말 피킹/패킹 실행 }
+  - { name: shipments, description: 출하 단위·포장·QR }
+  - { name: handovers, description: 라이더 QR 인계 fence }
+  - { name: operations, description: '백오피스 처리 대기(BO-12) — 멈춘 중지·거절된 인계 (0.9.0)' }
+
+paths:
+  /internal/work-orders:
+    post:
+      tags: [work-orders]
+      summary: '[orchestration→fulfillment] ConfirmOrder — 작업 요청 수락/거절 (재전달 시 중복 생성 없음)'
+      description: |
+        확정 주문의 이행 계획(shipments)을 받아 출고마다 PICK(READY, 예약 주문은 슬롯 시작 N분 전) + PACK(WAITING) Task 를 만든다
+        (docs/business/flows/order-checkout-saga.md §2.0, 슬라이스 6a 2026-11-07). 작업자 배정·DISPATCH 는 6a 범위 밖.
+        결정은 응답 본문 WorkOrderDecision 이다 — 업무 거절도 201 + decision REJECTED 로 준다(같은 키 재전송 때 같은 결정을 재생).
+        - 작업 버전(workVersion): 주문 하나에 작업 지시(fulfillmentId) 하나, 요청마다 버전 하나. 첫 요청 1, 거절 뒤 재시도는 이전보다 큰 값.
+          같은 orderId·같은 workVersion 재전달은 기존 결정을 돌려준다. 이미 접수된 주문에 새 버전이 오거나
+          마지막 버전보다 작은 값이 오면 409 INVALID_STATE.
+        - 거절 사유(WorkRejectReason): INVENTORY_MISMATCH(재고 예약이 확정 상태로 요청 수량을 덮지 못함 — mfc-inventory 예약 조회),
+          OPERATION_RESTRICTED(센터 운영 중단), CAPACITY_EXCEEDED, LOT_INELIGIBLE, ALREADY_STOPPED(주문 전체가 이미 중지됨).
+          retryable 은 같은 MFC 재시도 대상(INVENTORY_MISMATCH·OPERATION_RESTRICTED, D6-5)인지다.
+        - 이미 부분 중지(order_work_stop)된 주문은 남은 수량만 작업으로 만든다.
+        - 예약 주문 PICK 준비 시각 = arrivalWindow.start − 센터 운영 설정 N분. 설정이 없는 센터는 작업은 접수하고 PICK 만 WAITING(holdReason CONFIG_REQUIRED).
+        WorkAccepted / WorkRejected(토픽 mfc.fulfillment.v1)를 결정과 한 트랜잭션으로 발행한다. 상품준비(PreparationStarted)는 첫 피킹 시작 때(6b).
+      operationId: confirmOrder
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmOrderRequest' }
+      responses:
+        '201':
+          description: 결정 (ACCEPTED — fulfillmentId·작업 ID / REJECTED — rejectReason·retryable)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrderDecision' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503':
+          description: DEPENDENCY_UNAVAILABLE (mfc-inventory 예약 조회 불가 — 결정을 기록하지 않았다. 같은 키로 재전송)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+    get:
+      tags: [work-orders]
+      summary: 주문 ID 로 작업 지시 조회 (마지막 작업 버전 기준)
+      x-added-in: '2026-11-07'
+      operationId: findWorkOrderByOrder
+      parameters:
+        - { name: orderId, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrder' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/work-orders/{fulfillmentId}:
+    get:
+      tags: [work-orders]
+      summary: 작업 요청 조회 (Task·Shipment·Package 상태 요약)
+      operationId: getWorkOrder
+      parameters:
+        - { name: fulfillmentId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkOrder' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/work-orders/{fulfillmentId}/stop-requests:
+    post:
+      tags: [work-orders]
+      summary: '[orchestration→fulfillment] StopWork — 취소 접수에 따른 작업 중지, 포장별 판정 회신'
+      description: |
+        포장별로 STOPPED / HANDOVER_IN_PROGRESS / HANDED_OVER 를 판정한다(S3-a).
+        HANDOVER_IN_PROGRESS 포장은 fence 결과를 기다려 GET …/stop-requests/{stopRequestId} 로 재조회한다.
+        취소 접수시각은 우선순위 근거가 아니다. 같은 stopRequestId 재전송은 기존 판정을 반환한다.
+      operationId: stopWork
+      parameters:
+        - { name: fulfillmentId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stopRequestId, orderId, scope]
+              properties:
+                stopRequestId: { type: string, description: claim-service 발급 }
+                orderId: { type: string }
+                scope: { type: string, enum: [FULL, PARTIAL] }
+                lines:
+                  type: array
+                  description: PARTIAL 시 대상 행
+                  items:
+                    type: object
+                    required: [orderLineId, qty]
+                    properties:
+                      orderLineId: { type: string }
+                      qty: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: 포장별 판정 (즉시 확정 가능 분)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StopRequestResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/work-orders/{fulfillmentId}/stop-requests/{stopRequestId}:
+    get:
+      tags: [work-orders]
+      summary: 중지 요청 판정 재조회 (fence 대기 중·응답 불명 해소)
+      operationId: getStopRequest
+      parameters:
+        - { name: fulfillmentId, in: path, required: true, schema: { type: string } }
+        - { name: stopRequestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StopRequestResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/work-orders/{fulfillmentId}/shortage-resolutions:
+    post:
+      tags: [work-orders]
+      summary: '[orchestration→fulfillment] 결품 해결 — 품절 상품만 취소된 수량을 작업에서 뺀다 (IV-09 2부)'
+      description: |
+        2026-11-07(ADR-0045). 고객 선택 CANCEL_OOS_ONLY 로 결품 수량을 취소할 때. 그 주문 줄의 PICK·PACK 작업 행에서 qty 만큼 취소(cancelledQty)하고,
+        결품으로 BLOCKED 였던 PICK 작업을 다시 진행 상태로(시작한 작업자가 있으면 IN_PROGRESS, 없으면 담당 따라 READY/ASSIGNED). 남은 집품이 0 이면
+        PICK COMPLETED, 포장 작업 준비. PICK 남은 양보다 많으면 409 INVALID_STATE. 같은 Idempotency-Key·같은 본문은 재생.
+        (0.30.0, ADR-0079) 관리자 부분 종료로 막힌 PICK(`blockKind` PARTIAL_CLOSE)은 잔량이 남아 있는 동안 BLOCKED 그대로, 잔량이 0 이 되면 **CLOSED_PARTIAL**(완료가 아니라 부분 종료)·포장 준비.
+        관리자 작업 중지(`blockKind` SUPERVISOR)로 막힌 PICK 은 취소량만 더하고 막힘은 그대로(관리자가 푼다).
+      operationId: resolveShortage
+      parameters:
+        - { name: fulfillmentId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderLineId, qty, resolution]
+              properties:
+                orderLineId: { type: string }
+                qty: { type: integer, minimum: 1 }
+                resolution: { type: string, enum: [CANCEL_ITEM] }
+      responses:
+        '200':
+          description: 반영됨
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/work-orders/{fulfillmentId}/reschedules:
+    post:
+      tags: [work-orders]
+      summary: "[orchestration S4→fulfillment] 예약 시간 변경 — 작업 지시의 도착 시간대·PICK 준비 시각 바꾸기 (0.6.0)"
+      x-added-in: '2026-11-16'
+      description: |
+        S4 예약 시간 변경(OMS §4 — "준비 시작과 시간 변경을 같은 주문에 대해 순서 판정, 먼저 확정된 결과만 유효"). 작업 지시 행을 잠근 뒤
+        **실제 준비 시작(PICK 시작 — preparation_started_at)이 아직 없을 때만** 도착 시간대를 바꾸고 PICK 준비 시각을 다시 계산한다(새 시작 − 센터 N분;
+        미래면 WAITING — 이미 READY·배정된 PICK 도 시작 전이면 WAITING 으로 돌아가고 담당은 그대로, 지났으면 READY 그대로). 작업 배정만으로는 준비 시작이 아니다.
+        준비가 먼저 시작됐으면 409 PREPARATION_STARTED(바꾸지 않음), 예약배달이 아니면 422 NOT_SCHEDULED, 거절·중지된 작업은 409 INVALID_STATE.
+        같은 시간대면 그대로 성공. 같은 Idempotency-Key 재전송은 같은 결과. 재고·출고 단위·포장은 바꾸지 않는다(새 피킹 없음).
+      operationId: rescheduleWorkOrder
+      parameters:
+        - { name: fulfillmentId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, arrivalWindow]
+              properties:
+                orderId: { type: string }
+                sagaId: { type: string }
+                arrivalWindow:
+                  type: object
+                  required: [start, end]
+                  properties:
+                    start: { type: string, format: date-time }
+                    end: { type: string, format: date-time }
+      responses:
+        '200':
+          description: APPLIED (resultId = fulfillmentId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: PREPARATION_STARTED / INVALID_STATE / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: NOT_SCHEDULED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/stop-requests:
+    post:
+      tags: [work-orders]
+      summary: '[orchestration→fulfillment] StopWork (주문 단위) — 작업 지시 ID 를 모르는 취소(S3-a)'
+      description: |
+        orchestration 이 주문 ID 로 중지를 요청한다(작업 지시가 아직 없거나 fulfillmentId 를 모를 때). 판정은 …/work-orders/{fulfillmentId}/stop-requests 와 같다.
+        작업 지시가 없는 주문은 요청 수량 전부 STOPPED(notStartedLines)로 확정하고 **중지 기록을 남긴다** — 이후 같은 주문의 작업 요청(ConfirmOrder)은
+        중지된 수량을 빼고 받는다(슬라이스 6). 같은 stopRequestId 재전송은 기존 판정을 반환한다(다른 본문이면 409 IDEMPOTENCY_CONFLICT).
+        판정 결과는 WorkStopResult(토픽 mfc.fulfillment.v1)로도 발행한다.
+      operationId: stopOrderWork
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stopRequestId, orderId, scope, lines]
+              properties:
+                stopRequestId: { type: string, description: claim-service 발급 }
+                orderId: { type: string }
+                claimId: { type: string }
+                scope: { type: string, enum: [FULL, PARTIAL] }
+                lines:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [orderLineId, qty]
+                    properties:
+                      orderLineId: { type: string }
+                      qty: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: 판정 (state RESOLVED 면 확정, PENDING 이면 GET 으로 재조회)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StopRequestResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/stop-requests/{stopRequestId}/retries:
+    post:
+      tags: [work-orders]
+      summary: '[운영자·내부] 실패로 멈춘 집품 뒤 중지 다시 시도 (0.3.1)'
+      description: |
+        2026-11-08(ADR-0046). 집품 뒤 중지가 실패로 멈추면(재고가 취소 복귀를 거절 — RETURN_MISMATCH·위치 잔량 부족 등, 또는 이 서비스의 집품·포장 기록
+        불일치 RECORD_MISMATCH) 판정은 PENDING + lastError 로 남고 자동 재시도에서 빠진다(같은 본문은 같은 거절). 원인(재고 보정 등)을 고친 뒤 이 요청으로
+        사유를 지우고 다시 끝까지 진행한다. 다시 실패하면 새 lastError. PENDING 이 아니면 지금 판정을 그대로 돌려준다(여러 번 불러도 안전).
+        결과 모름·미전달은 실패가 아니라 자동 재시도 대상이다. 운영자 화면은 백오피스 처리 대기(BO-12) — 목록 `GET /stop-requests?failed=true`(0.9.0).
+        (0.9.0) 본문 `{operatorId, reason}`(선택)을 주면 실제로 다시 시도했을 때(PENDING + 실패 사유였을 때) 재시도 기록으로 남긴다. 본문 없이 부르던 호출자는 그대로.
+      operationId: retryOrderStopRequest
+      parameters:
+        - { name: stopRequestId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManualRetryBody' }
+      responses:
+        '200':
+          description: 재시도 뒤 판정 (RESOLVED, 또는 PENDING — lastError 가 있으면 다시 실패)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StopRequestResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/stop-requests/{stopRequestId}:
+    get:
+      tags: [work-orders]
+      summary: 주문 단위 중지 요청 판정 재조회
+      operationId: getOrderStopRequest
+      parameters:
+        - { name: stopRequestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StopRequestResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /tasks:
+    get:
+      tags: [tasks]
+      summary: 점원 단말 작업 목록 (내 작업·유형·상태 필터)
+      description: |
+        pmart-clients BR-05. MFC-business-logic §2-2 Task, WK-01~05, 단말 표시 항목(:1183).
+        assignee=me 는 인증된 작업자 주체로 해석한다(작업자 로그인 방식은 BR-02 결정 대기).
+        목록의 담당자는 mfc-capacity 배정 정본(AssignmentPublished)의 fulfillment 투영이며, 응답 asOf 가 투영 기준시각이다.
+        투영은 늦을 수 있으므로 시작 가능 여부는 POST …/starts 판정만 믿는다.
+        정렬은 생성시각 오름차순의 표시 정렬이며 실행 우선순위가 아니다(우선순위는 Q-08 결정 대기, :866).
+      x-added-in: '2026-10-24'
+      operationId: listTasks
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: assignee
+          in: query
+          description: 현재는 me 만 지원
+          schema: { type: string, enum: [me] }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/TaskType' } }
+        - name: state
+          in: query
+          description: 여러 값은 반복 파라미터. 생략 시 ASSIGNED, IN_PROGRESS (화면 기본값)
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/TaskState' } }
+        - name: activityFrom
+          in: query
+          description: '(0.12.0, F-7 R1) 활동 날짜(Asia/Seoul) 시작 — 그날부터 시작·실적·끝(COMPLETED·CLOSED_PARTIAL·CANCELLED 로 바뀜)이 있는 작업만. activityTo 만 주면 그 하루, 최대 31일'
+          schema: { type: string, format: date }
+        - name: activityTo
+          in: query
+          description: '(0.12.0) 활동 날짜 끝(포함, Asia/Seoul)'
+          schema: { type: string, format: date }
+        - name: cartCode
+          in: query
+          description: |
+            (0.25.0, mfc-app BR-52 R20-5) 장바구니 코드(`CRT-…`) — 그 장바구니로 집품한(PICK 실적 toLocation, 반영됐거나 결과 대기) 출고의 작업만.
+            패킹대에서 장바구니를 찍어 주문(PACK)을 불러올 때 `type=PACK&cartCode=CRT-…`. state 를 주지 않으면 이때만 기본값이 끝나지 않은 작업
+            (WAITING·READY·ASSIGNED·IN_PROGRESS·BLOCKED) — 장바구니는 다시 쓰이므로 끝난 예전 주문은 빠진다. 권한·정렬은 목록과 같다.
+          schema: { type: string, maxLength: 64 }
+          x-added-in: '2026-11-20'
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TaskSummary' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /tasks/{taskId}:
+    get:
+      tags: [tasks]
+      summary: 작업 상세 (지시 행·확정·잔량·담당 버전)
+      description: |
+        pmart-clients BR-05. 행 정의는 MFC-business-logic §2-2 TaskLine(계획 = 확정완료 + 승인취소 + 잔량).
+        수량은 이 서비스의 작업 실적 기준이며 재고 수량 정본은 mfc-inventory 이다. 완료 표시는 서버 확정(실행 결과 APPLIED) 후에만 한다.
+        재고 확정 대기는 업무 진행 상태와 별도 필드다(:808) — 행의 pendingQty, 상세의 pendingExecutions.
+      x-added-in: '2026-10-24'
+      operationId: getTask
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDetail' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /tasks/{taskId}/releases:
+    post:
+      tags: [tasks]
+      summary: 작업 내놓기 — 교대·퇴근 때 담당을 풀고 READY 로 (0.4.8)
+      description: |
+        2026-11-08 사용자 결정(Q-09): 작업자가 "작업 내놓기"를 하면 잔량을 확인한 뒤 대기로 되돌린다 — 진행 중 실적(RECORDED·결과 모름)·열린 포장이 있으면
+        409 EXECUTION_IN_FLIGHT(끝난 뒤). 담당 본인 또는 그 센터 관리자. ASSIGNED·IN_PROGRESS 만(아니면 409 INVALID_STATE). mfc-capacity 배정을 먼저 풀고
+        (`/internal/assignments/{taskId}/releases`, 실패면 503 — 바꾸지 않음) 작업을 READY 로(담당·시작 지움, 완료량은 그대로 — 다음 사람이 남은 양을 이어서).
+      operationId: releaseTask
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workerId]
+              properties:
+                workerId: { type: string, description: 지금 담당 }
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: 내놓음(READY)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskSummary' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /tasks/{taskId}/blocks:
+    post:
+      tags: [tasks]
+      summary: 관리자 작업 중지 — READY·ASSIGNED·IN_PROGRESS → BLOCKED (0.28.0, ADR-0079)
+      description: |
+        MFC 시뮬레이터 R-29 2단계(사용자 결정 2026-11-20). 현장이 멈췄을 때(설비 고장·오주문 확인 등) 센터 관리자가 작업을 멈춘다(WK-04 해결 대기 BLOCKED).
+        - 누가: 그 센터 `MFC_SUPERVISOR` 또는 `OPERATOR_ADMIN`(모든 센터). 작업자는 이 경로를 쓰지 않는다 — PDA 문제 보고(결품)만.
+        - 언제: READY·ASSIGNED·IN_PROGRESS(업무 §6 상태표). 그 밖 409 INVALID_STATE. 결과를 기다리는 실적(RECORDED·UNKNOWN_RESULT)·열린 포장이 있으면 409 EXECUTION_IN_FLIGHT(retryable — 결과가 난 뒤).
+        - 바뀌는 것: 작업 상태 BLOCKED(`blockKind` SUPERVISOR, `blockReason` = `관리자 작업 중지: <사유>`), 버전 +1, TaskProgressed(state BLOCKED, blockKind·reason·controlledBy).
+        - 그대로인 것: 담당(capacity 배정)·시작 점유·완료량·장바구니에 집은 물건·재고 수량·예약·배차 요청(WK-04 "고장만으로 예약 해제 안 됨", IV-07/08/09 그대로).
+        - 막힌 동안 작업자의 시작·실적·포장 밀봉은 409 TASK_BLOCKED. 해제는 `POST /tasks/{taskId}/unblocks`(0.29.0).
+        같은 Idempotency-Key·같은 본문은 같은 결과(200), 다른 본문이면 409 IDEMPOTENCY_CONFLICT.
+      operationId: blockTask
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200, description: 멈춘 이유(필수 — 기록·화면 표시) }
+      responses:
+        '200':
+          description: 멈춤(BLOCKED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskControl' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE / VERSION_CONFLICT / EXECUTION_IN_FLIGHT / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /tasks/{taskId}/unblocks:
+    post:
+      tags: [tasks]
+      summary: 관리자 막힘 해제 — BLOCKED → ASSIGNED(담당 살아 있으면) 또는 READY (0.29.0, ADR-0079)
+      description: |
+        MFC 시뮬레이터 R-29 2단계(사용자 결정 2026-11-20). 관리자 작업 중지(`blockKind` SUPERVISOR)를 푼다.
+        - 누가: 작업 중지와 같다(그 센터 `MFC_SUPERVISOR` 또는 `OPERATOR_ADMIN`).
+        - 본문: 사유 + **실물 확인 완료 `cartChecked: true` 필수**(장바구니·집은 물건을 사람이 확인했다는 기록, WK-05 "미확정 실물 확인") — 빠지면 400(필수 칸), false 면 422 PHYSICAL_CHECK_REQUIRED.
+        - 결품으로 막힌 작업(blockKind null)은 409 BLOCKED_BY_SHORTAGE(결품 처리가 푼다), BLOCKED 아니면 409 INVALID_STATE.
+        - 판정: mfc-capacity 활성 배정(`GET /assignments?taskId=`)이 있고 그 작업자가 지금 맡을 수 있으면(`workerEligibility` 없음 — 정지·퇴사·업무 변경 아님) **ASSIGNED**(그 담당, 시작 점유는 지운다 — 이어서 하려면 다시 시작, WK-05 "재개 시작은 WK-03").
+          아니면 capacity 배정을 풀고(`/internal/assignments/{taskId}/releases`) **READY**(담당 없음 — 누구나 다음 작업으로 받는다). 근무표(근무 밖)는 보지 않는다(capacity 와 같이 경고만).
+        - 완료량·장바구니 물건·재고·예약은 그대로. 버전 +1, TaskProgressed(controlledBy·reason).
+        - capacity 조회·해제가 안 되면 503(작업은 그대로 BLOCKED — 같은 키로 다시).
+      operationId: unblockTask
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, cartChecked]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200 }
+                cartChecked: { type: boolean, description: '장바구니·집은 물건·작업 위치를 실물로 확인했다(true 만 받는다)' }
+      responses:
+        '200':
+          description: 해제됨(ASSIGNED 또는 READY — toState)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskControl' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE / BLOCKED_BY_SHORTAGE / VERSION_CONFLICT / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: PHYSICAL_CHECK_REQUIRED (cartChecked 가 true 아님)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /tasks/{taskId}/partial-closes:
+    post:
+      tags: [tasks]
+      summary: 관리자 부분 종료 — PICK 의 아직 집지 않은 잔량만 취소, 집은 양은 포장으로 (0.30.0, ADR-0079)
+      description: |
+        MFC 시뮬레이터 R-29 2단계(사용자 결정 2026-11-20). WK-04 "취소 가능한 잔량만 cancelled_qty, 실행>0/잔량취소 후 CLOSED_PARTIAL".
+        - 누가: 작업 중지와 같다(그 센터 `MFC_SUPERVISOR` 또는 `OPERATOR_ADMIN`). 사유 필수. **PICK 만**(그 밖 422 UNSUPPORTED_TASK_TYPE — 집은 물건 취소는 주문 취소·복귀).
+        - 언제: READY·ASSIGNED·IN_PROGRESS 또는 관리자 중지로 BLOCKED. 결품으로 막힘 409 BLOCKED_BY_SHORTAGE, 이미 부분 종료 처리 중 409 PARTIAL_CLOSE_PENDING,
+          결과 대기 실적 409 EXECUTION_IN_FLIGHT, 잔량 없음 409 INVALID_STATE. **집은 양이 0 이면 422 NOTHING_EXECUTED** — 주문 취소(claim 관리자 판단 취소 `OPERATOR_DECISION`)를 쓴다.
+        - 하는 일: 작업 BLOCKED(`blockKind` PARTIAL_CLOSE, 시작 점유 그대로) + 잔량이 있는 줄마다 `LineShortageReported`(reason `PARTIAL_CLOSE`, shortQty = 잔량, lot 없음) —
+          **결품과 같은 사가**(order-orchestration)가 그 품목만 부분 취소·환불한다: `shortage-resolutions`(작업 잔량 취소) → mfc-inventory `shortfall-releases`(사유 PARTIAL_CLOSE_CANCELLED —
+          집지 않은 확정 예약 해제, R−q·A+q) → 주문 수량 변경(SHORTAGE) → 부분 환불. 모든 줄의 잔량이 취소되면 PICK **CLOSED_PARTIAL**, 같은 출고 PACK 준비(집은 양만 포장).
+        - 응답 = 조작 기록(toState BLOCKED). 이 경로는 재고·환불을 직접 부르지 않는다(사가 결과는 작업 상태·TaskProgressed 로 본다).
+      operationId: partialCloseTask
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: 부분 종료 접수(BLOCKED — 결품 사가가 잔량을 취소하면 CLOSED_PARTIAL)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskControl' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE / BLOCKED_BY_SHORTAGE / PARTIAL_CLOSE_PENDING / EXECUTION_IN_FLIGHT / VERSION_CONFLICT / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: NOTHING_EXECUTED (집은 양 0 — 주문 취소로) / UNSUPPORTED_TASK_TYPE (PICK 아님)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /tasks/{taskId}/controls:
+    get:
+      tags: [tasks]
+      summary: 관리자 조작 기록 — 작업 중지·해제·부분 종료 (0.28.0, 최근 순)
+      description: |
+        이 작업에 센터 관리자가 한 조작(누가·언제·사유·전후 상태·작업 버전). 권한은 작업 상세와 같다(그 센터 운영자·OPERATOR_ADMIN 은 다른 센터 작업도 — 0.28.0).
+        담당 바뀜 이력은 mfc-capacity 배정 이력이 정본.
+      operationId: listTaskControls
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TaskControl' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /tasks/{taskId}/starts:
+    post:
+      tags: [tasks]
+      summary: 작업 시작 점유 (WK-03, ASSIGNED→IN_PROGRESS, 한 요청만 성공)
+      description: |
+        pmart-clients BR-05. WK-03 "시작 점유 한 요청만 성공", TC-11(동일 작업 시작 2건 경합 → 활성 시작 1건).
+        사전 조건은 유효 담당·최신 버전·선행 완료·허용 상태(ASSIGNED, 또는 WK-05 재개로 ASSIGNED 복귀한 작업)이다.
+        유효 담당은 투영이 아니라 mfc-capacity GET /assignments?taskId= 동기 조회로 판정한다(1 hop). 조회 불가면 503 으로 거절하고 시작하지 않는다.
+        옛 배정 버전 요청은 VERSION_CONFLICT 이며 details 로 assignmentVersion / taskVersion 을 구분한다(:928).
+        본문 workerId 가 인증 문맥의 작업자와 다르면 403 이다.
+        판정 순서는 담당 조회 → 판정 기록이다. 담당 조회가 실패하면 아무것도 기록하지 않고 503 DEPENDENCY_UNAVAILABLE 을 반환한다(시작 안 됨 확정).
+        이 명령은 UNKNOWN_RESULT 를 반환하지 않는다. 결과가 불명인 경우는 응답을 받지 못한 경우(타임아웃·연결 끊김)뿐이다.
+        같은 Idempotency-Key 재전송은 기록된 판정(STARTED/REJECTED)을 반환한다. 503 은 기록되지 않으므로 같은 키 재전송은 처음부터 다시 판정한다.
+        응답을 받지 못하면 같은 키로 재전송하는 것이 기본 확정 방법이다. GET …/starts/{requestId} 는 조회 전용 보조 수단이다.
+        같은 키의 앞선 요청이 아직 처리 중이면 409 IDEMPOTENCY_CONFLICT(retryable=true)이며, 잠시 뒤 같은 키로 다시 보낸다.
+        같은 키에 다른 본문이면 409 IDEMPOTENCY_CONFLICT(retryable=false)이다.
+        키를 잃었으면 GET /tasks/{taskId} 의 activeStart 로 본인 시작 여부를 확인한다(새 키 재시작은 ALREADY_STARTED).
+        성공 시 Task 는 IN_PROGRESS 가 되고 TaskProgressed 를 발행한다(새 이벤트 없음).
+        Q-09 결정 전 잠정: 시작 점유는 자동 만료하지 않는다. 점유는 실행 완료·WK-04 종결(BLOCKED/FAILED/CANCELLED/CLOSED_PARTIAL)·WK-05 재배정으로 끝난다.
+      x-added-in: '2026-10-24'
+      operationId: startTask
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workerId, assignmentVersion]
+              properties:
+                workerId: { type: string, description: 인증 문맥의 작업자와 대조한다 }
+                assignmentVersion: { type: integer, minimum: 0 }
+                deviceId: { type: string, description: PDA 식별자 }
+      responses:
+        '201':
+          description: 시작 점유 성공 (status APPLIED, version = Task 새 버전)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: ALREADY_STARTED (다른 시작 점유가 이미 성공) / NOT_ASSIGNEE (활성 담당자 불일치) / PREDECESSOR_NOT_COMPLETED / TASK_BLOCKED (0.28.0 — 작업이 BLOCKED, 관리자 해제·결품 처리 뒤) / INVALID_STATE / VERSION_CONFLICT / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503':
+          description: DEPENDENCY_UNAVAILABLE (mfc-capacity 배정 조회 불가). 판정을 기록하지 않았으므로 시작 안 됨이 확정이다. 같은 키로 재전송할 수 있다
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /tasks/{taskId}/starts/{requestId}:
+    get:
+      tags: [tasks]
+      summary: 시작 점유 판정 조회 (requestId = Idempotency-Key)
+      description: |
+        요청한 작업자 본인과 같은 센터 권한자만 조회할 수 있다.
+        기록된 판정(STARTED/REJECTED)만 조회된다. 503 으로 끝난 요청, 서버에 도달하지 않은 요청, 아직 처리 중인 요청은 모두 404 이다.
+        따라서 404 만으로 시작 안 됨을 확정하지 않는다. 같은 Idempotency-Key 로 재전송해 판정을 받는다.
+      x-added-in: '2026-10-24'
+      operationId: getTaskStart
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskStart' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404':
+          description: 기록된 판정 없음 (미도달·503·처리 중). 시작 안 됨의 확정이 아니다
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /tasks/{taskId}/executions:
+    get:
+      tags: [tasks]
+      summary: 작업 실적 목록 — 최근 순 (0.24.0, 시뮬레이터 R-17)
+      description: |
+        그 작업에 등록된 실적(PICK·RETURN) 전부, **최근 순**(recordedAt 내림차순). 상태 무관(RECORDED·INVENTORY_PENDING·APPLIED·REJECTED·UNKNOWN_RESULT) —
+        REJECTED 도 작업자가 그 칸에서 버튼을 누른 기록이다. 실제 작업자 위치(SIM-2a "마지막 버튼 기준")는 첫 항목의 fromLocation·toLocation.
+        PACK 은 실적 대신 포장 밀봉(`POST /shipments/{id}/packages`)이라 여기 없다 — 포장의 packingLocation·stagingLocation 을 본다.
+        권한은 작업 상세와 같다(그 센터 운영자, OPERATOR_ADMIN·서비스는 모든 센터). 최대 size 건(기본 50, ≤ 200).
+      x-added-in: '2026-11-20'
+      operationId: listTaskExecutions
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskExecutionList' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+    post:
+      tags: [tasks]
+      summary: 점원 피킹/패킹 실행 결과 등록 (결품·파손·차단 보고 포함)
+      description: |
+        수량 반영은 mfc-inventory.CommitTaskExecution 으로 요청하고 commitId를 받는다. 자체 사본으로 성공 판단 금지.
+        PICK(2026-11-17 PDA 요청): 집은 양이 있으면 fromLocation(찍은 집품 칸)·toLocation(찍은 장바구니 — 구역 CART, 예전 흐름은 포장 위치 PACKING)
+        필수 — 없으면 400 TO_LOCATION_REQUIRED. 구역이 아니면 재고가 거절(실행 REJECTED, 사유 LOCATION_ZONE_MISMATCH). **한 출고 = 한 장바구니**:
+        같은 출고의 반영됐거나 결과를 기다리는 PICK 실적과 다른 toLocation 이면 409 CART_MISMATCH. 결품 보고만(집은 양 0)이면 toLocation 은 필요 없다.
+        shortage 가 있으면 LineShortageReported 발행(Task → BLOCKED 또는 CLOSED_PARTIAL). reason DAMAGED·SPOILED(0.22.0) 는 quality 가 품질 사고로 연다.
+        RETURN(0.25.0): 냉장·냉동 상품 줄은 늘 QUARANTINED 로 복귀(R19-8). 복귀 예외 보고(shortage, 0.26.0 R19-7): DAMAGED·SPOILED 는 toLocation 선반으로 격리 MOVE, SHORT·BLOCKED 는 재고 호출 없이 처리한 양으로 센다(남은 재고는 관리자 재고 정정) — 둘 다 남은 복귀량이 줄고 LineShortageReported 는 없다.
+      operationId: recordTaskExecution
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskExecutionRequest' }
+      responses:
+        '202':
+          description: 접수 (resultId = executionId, nextAction QUERY_RESULT 가능)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409':
+          description: INVALID_STATE (Task가 ASSIGNED/IN_PROGRESS 아님) / TASK_BLOCKED (0.28.0 — 작업이 BLOCKED) / NOT_ASSIGNEE (활성 담당자 불일치) / VERSION_CONFLICT / CART_MISMATCH (이 출고가 쓰는 장바구니와 다름)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /tasks/{taskId}/executions/{executionId}:
+    get:
+      tags: [tasks]
+      summary: 실행 결과 조회 (inventory 반영 상태·commitId)
+      operationId: getTaskExecution
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: taskId, in: path, required: true, schema: { type: string } }
+        - { name: executionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskExecution' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /shipments/promise-summary:
+    get:
+      tags: [shipments]
+      summary: 출하 약속 요약 — 초과·임박 출고 수 (0.21.0, MFC 백오피스 OE-2)
+      description: |
+        센터 운영판 "출하 약속 초과·임박" 숫자. 그 센터의 취소 안 된 출고 중 **아직 출하 대기(READY) 전인 것만** 센다.
+        출고의 약속 = **배차 요청 `estimatedReadyAt`**(0.35.0 — 사용자 결정 2026-11-24, `/metrics/ship-promises` 와 같다).
+        0.34.0 까지는 작업 `promisedReadyAt`(실제로는 PICK 시작 가능 시각 — 즉시 주문은 접수 시각)를 써서 즉시 주문이 피킹 내내 overdue, 피킹 뒤 noPromise 였다.
+        overdue = 약속 < 지금, dueSoon = 지금 ≤ 약속 < 지금 + dueWithinMinutes, onTime = 그 뒤, noPromise = 배차 요청 전.
+        임박 기본 **15분**(사용자 2026-11-19), 1~240. 그 센터 운영자(작업자·센터 관리자), OPERATOR_ADMIN·서비스는 모든 센터.
+      operationId: getShipmentPromiseSummary
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: dueWithinMinutes, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 240, default: 15 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [overdue, dueSoon, onTime, noPromise, dueWithinMinutes, asOf]
+                properties:
+                  overdue: { type: integer }
+                  dueSoon: { type: integer }
+                  onTime: { type: integer }
+                  noPromise: { type: integer }
+                  dueWithinMinutes: { type: integer }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /shipments/{shipmentId}:
+    get:
+      tags: [shipments]
+      summary: 출하 단위 조회 (Task·Package·fence·ETA 투영)
+      operationId: getShipment
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: shipmentId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Shipment' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /shortages:
+    get:
+      tags: [metrics]
+      summary: 센터 결품 보고 목록 (0.21.0, MFC 백오피스 OE-1)
+      description: |
+        결품 보고(`LineShortageReported`)마다 한 줄 — **재확보하지 못한 결품만**(같은 SKU 적격 LOT 으로 재확보된 결품은 결품이 아니라 남지 않는다).
+        (0.26.0) 복귀(RETURN) 작업의 예외 보고도 한 줄(`taskType` RETURN — 사건 없이, 취소된 주문의 복귀분): DAMAGED·SPOILED 는 격리로 옮겨졌고(품질 처리), SHORT·BLOCKED 는
+        `locationCode`(복귀 대상이 놓인 포장·장바구니 위치)에 남은 재고를 관리자가 재고 정정으로 맞출 대상.
+        PICK 결품:
+        사유 SHORT 부족·DAMAGED 파손·SPOILED 변질(0.22.0)·BLOCKED 예약 보류분(피킹 시작 때). 결품 뒤 처리(대체·부분 환불)는 order-orchestration 결품 사가 몫이라
+        여기에는 처리 상태가 없다 — `taskState` 는 그 작업의 지금 상태(BLOCKED·CLOSED_PARTIAL 등). 최근 순, 커서 = 앞 쪽 마지막 shortageId, size ≤ 200.
+        `total` = 같은 조건 전체 건수(쪽과 무관). 2026-11-19 이전 보고는 lotId·locationCode·reportedBy 가 null(상품은 출고 줄에서 채움).
+        상품명은 표시용(조회 실패면 null). 그 센터 운영자, OPERATOR_ADMIN·서비스는 모든 센터.
+      operationId: listShortages
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: reason
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED, PARTIAL_CLOSE] } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time }, description: 보고 시각 이상 }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time }, description: 보고 시각 미만 }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, asOf]
+                properties:
+                  total: { type: integer }
+                  nextCursor: { type: [string, 'null'] }
+                  asOf: { type: string, format: date-time }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [shortageId, reason, taskId, orderLineId, qty, reportedAt]
+                      properties:
+                        shortageId: { type: string }
+                        reason: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED, PARTIAL_CLOSE], description: 'PARTIAL_CLOSE(0.30.0) = 관리자 부분 종료로 끝낸 잔량(재고 결품 아님, 위치·LOT 없음)' }
+                        taskId: { type: string }
+                        taskType: { type: [string, 'null'] }
+                        taskState: { type: [string, 'null'], description: 그 작업의 지금 상태 }
+                        shipmentId: { type: [string, 'null'] }
+                        orderId: { type: [string, 'null'] }
+                        orderNumber: { type: [string, 'null'], description: 화면용 주문번호 8자리 }
+                        orderLineId: { type: string }
+                        sku: { type: [string, 'null'] }
+                        productName: { type: [string, 'null'] }
+                        lotId: { type: [string, 'null'] }
+                        locationCode: { type: [string, 'null'], description: '피킹한 칸(결품 보고 때). RETURN(0.26.0) 은 복귀 대상이 놓인 위치(fromLocation)' }
+                        qty: { type: integer, description: 보고 수량 }
+                        reportedBy: { type: [string, 'null'], description: 보고한 작업자(운영자 ID — 화면은 이름 · 사번, capacity staff-names) }
+                        reportedAt: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /metrics/picking-lines:
+    get:
+      tags: [metrics]
+      summary: 결품률 지표 — 날짜·센터별 피킹 줄·결품 줄 (0.19.0, 요청 F-10)
+      description: |
+        사용자 결정(2026-11-18): 결품률은 **줄 단위·사유별**(상품마다 단위가 달라 수량을 더하지 않는다). 날짜 = 그 주문의 피킹을 처음 시작한 시각(Asia/Seoul).
+        - `pickedLines` = 그날 피킹을 시작한 주문 줄 수(PICK 작업 줄). **원래 주문 작업만** — 오배송 재발송 작업은 넣지 않는다(같은 주문을 두 번 세지 않게).
+        - `shortLines` = 그중 결품이 한 번이라도 보고된 줄(사유 상관없이 한 번), `shortLinesByReason` = 사유별 줄 수(한 줄에 사유가 둘이면 둘 다 센다 — 합이 shortLines 보다 클 수 있다).
+        - 결품 = LineShortageReported(작업자 결품 SHORT·파손 DAMAGED·예약 보류분 BLOCKED) — **고객 주문에서 실제로 빠진 것**. 작업자가 결품을 보고했어도 같은 SKU 다른 LOT 으로 바로 재확보돼 사건이 없으면 세지 않는다. 이 기능 전(2026-11-19 배포 전) BLOCKED 는 기록이 없어 빠지고, 예전 SHORT·DAMAGED 는 실적에서 옮겼다(재확보분 포함될 수 있음).
+        권한: OPERATOR_ADMIN·서비스는 모든 센터(mfcId 선택), 그 밖 운영자는 토큰 센터만(mfcId 를 주면 그 센터 — 권한 없으면 403). 기간 최대 92일. 0건 날짜는 줄 없음. 개인정보 없음.
+      operationId: getPickingLineMetrics
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: 포함 }
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: bucket
+          in: query
+          required: false
+          x-added-in: '2026-11-21'
+          description: |
+            (0.34.0) 칸 단위. 칸 = 주문 피킹을 처음 시작한 시각(Asia/Seoul)을 내린 값 — HOUR 시 단위(기간 최대 7일), DAY 날짜(기본, 최대 92일),
+            WEEK 월요일 시작 주(최대 366일), MONTH 1일 시작 달(최대 366일). 첫·끝 주·달은 from·to 로 잘린다(그 안의 날만 센다). 0건 칸은 줄 없음.
+          schema: { type: string, enum: [HOUR, DAY, WEEK, MONTH], default: DAY }
+      responses:
+        '200':
+          description: OK (칸·센터 순)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, mfcId, pickedLines, shortLines, shortLinesByReason]
+                      properties:
+                        date: { type: string, format: date, description: '칸 시작 날짜(Asia/Seoul) — DAY 는 그날, WEEK 는 월요일, MONTH 는 1일, HOUR 는 그 시각의 날짜' }
+                        hour: { type: [string, 'null'], format: date-time, description: '(0.34.0) bucket=HOUR 일 때만 — 칸 시작 시각(+09:00, 예 2026-11-21T14:00:00+09:00), 그 밖은 null' }
+                        mfcId: { type: string }
+                        pickedLines: { type: integer }
+                        shortLines: { type: integer }
+                        shortLinesByReason:
+                          type: object
+                          required: [SHORT, DAMAGED, BLOCKED]
+                          properties:
+                            SHORT: { type: integer }
+                            DAMAGED: { type: integer }
+                            SPOILED: { type: integer, description: '(0.22.0) 변질 — 선택 칸' }
+                            BLOCKED: { type: integer }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /metrics/picking-lines/by-sku:
+    get:
+      tags: [metrics]
+      summary: 상품(SKU)별 피킹 줄·결품 줄 — 결품 많은 상품 상위 N (0.32.0, 요청 F-13)
+      description: |
+        `GET /metrics/picking-lines` 와 **같은 세는 법**(날짜 = 주문 피킹을 처음 시작한 Asia/Seoul 날짜, 원래 주문 작업만 — 재발송 제외, 결품 = LineShortageReported,
+        관리자 부분 종료 PARTIAL_CLOSE 제외, 한 줄에 사유가 둘이면 사유별로 각각)을 기간 전체에 대해 SKU 로 묶는다. 센터를 고르지 않으면(OPERATOR_ADMIN·서비스) 모든 센터를 합친다.
+        - 결품 줄이 0 인 SKU 는 넣지 않는다.
+        - `sort=shortLines`(기본): 결품 줄 많은 순 → 피킹 줄 많은 순 → sku. 하한 없음.
+        - `sort=shortRate`: 결품 줄/피킹 줄 높은 순 → 결품 줄 많은 순 → sku. **피킹 줄이 `minPickedLines`(기본 20, 1~1000) 이상인 SKU 만** — 피킹이 적은 상품이 한두 번 결품으로 위에 오지 않게(20줄부터 결품 1줄 = 5%p, PC 3·사용자 2026-11-20). 적용한 값을 응답 `minPickedLines` 에 싣는다(shortLines 정렬이면 null).
+        - 비율은 싣지 않는다 — 화면이 `shortLines`/`pickedLines` 로 계산.
+        - `productName` = 작업 접수 때 받은 상품명 사본(기간 안 가장 최근 것, 없으면 null). 상품 ID 는 이 서비스에 없어 싣지 않는다.
+        권한·기간은 `/metrics/picking-lines` 와 같다(OPERATOR_ADMIN·서비스 모든 센터, 그 밖 운영자는 토큰 센터만, 최대 92일). 개인정보 없음.
+      operationId: getPickingLineMetricsBySku
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: 포함 }
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [shortLines, shortRate], default: shortLines } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { name: minPickedLines, in: query, required: false, description: 'sort=shortRate 일 때만 — 이 수 이상 피킹된 SKU 만(기본 20)', schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        '200':
+          description: OK (정렬 순, 최대 limit 줄)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, sort]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, pickedLines, shortLines, shortLinesByReason]
+                      properties:
+                        sku: { type: string }
+                        productName: { type: [string, 'null'] }
+                        pickedLines: { type: integer }
+                        shortLines: { type: integer }
+                        shortLinesByReason:
+                          type: object
+                          required: [SHORT, DAMAGED, SPOILED, BLOCKED]
+                          properties:
+                            SHORT: { type: integer }
+                            DAMAGED: { type: integer }
+                            SPOILED: { type: integer }
+                            BLOCKED: { type: integer }
+                  sort: { type: string, enum: [shortLines, shortRate] }
+                  minPickedLines: { type: [integer, 'null'], description: 'sort=shortRate 일 때 적용한 하한, 아니면 null' }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /metrics/ship-promises:
+    get:
+      tags: [metrics]
+      summary: 출하 약속 준수율 지표 — 칸·센터별 (0.35.0, MFC 백오피스 요청 2026-11-24-backend-ship-promise-metrics)
+      description: |
+        센터가 책임지는 몫 — **배차 요청 때 라이더에게 알린 예상 준비 시각까지 포장을 끝냈나**(사용자 결정 2026-11-24).
+        - 약속 = 출고의 배차 요청 `estimatedReadyAt`(점원이 요청한 시각 + 예상 포장 분). **배차 요청이 없는 출고는 세지 않는다.**
+        - 끝 = 출고 출하 대기(READY — 모든 포장 밀봉) 시각 `readyAt`. 라이더 인계 시각은 쓰지 않는다(라이더 도착에 따라 달라짐).
+        - 칸 = 약속 시각(Asia/Seoul)을 bucket 단위로 내린 값. 취소된 출고 제외, 재발송 출고 포함.
+        - `due` = 약속 시각이 지난(asOf 기준) 출고, `onTime` = 그중 약속 시각까지 READY, `late` = due − onTime(아직 READY 전 포함), `pending` = 약속이 아직 안 온 출고(분모 밖).
+        - 출하 대기 뒤에 배차를 요청한 출고는 약속보다 먼저 끝난 것이라 onTime 이다.
+        권한·기간·0건 칸 규칙은 `/metrics/picking-lines` 와 같다(OPERATOR_ADMIN·서비스 모든 센터, 그 밖 운영자는 토큰 센터만, HOUR 7일·DAY 92일·WEEK·MONTH 366일, 0건 칸 줄 없음). 개인정보 없음.
+      operationId: getShipPromiseMetrics
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-24'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: 포함 }
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: bucket, in: query, required: false, description: '칸 단위 — `/metrics/picking-lines` 와 같다(칸 시작 = 약속 시각)', schema: { type: string, enum: [HOUR, DAY, WEEK, MONTH], default: DAY } }
+      responses:
+        '200':
+          description: OK (칸·센터 순)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, asOf]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, mfcId, due, onTime, late, pending]
+                      properties:
+                        date: { type: string, format: date, description: '칸 시작 날짜(Asia/Seoul)' }
+                        hour: { type: [string, 'null'], format: date-time, description: 'bucket=HOUR 일 때만 칸 시작 시각(+09:00), 그 밖은 null' }
+                        mfcId: { type: string }
+                        due: { type: integer, description: '약속 시각이 지난 출고 = onTime + late' }
+                        onTime: { type: integer }
+                        late: { type: integer }
+                        pending: { type: integer, description: '약속이 아직 안 온 출고(비율 분모에서 뺀다)' }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /shipments:
+    get:
+      tags: [shipments]
+      summary: '[직원] 센터 출고 목록 — 포장 인계 현황(관리자 화면·센터 모니터)용 (0.15.0, F-9)'
+      description: |
+        업무 원문 Delivery §10.1(포장 인계 현황)·§3.1(출고요청·피킹중·패킹중·출고대기를 주문번호로, MFC 관리자 모니터)·§3.4(포장마다 인계 시각·주체)·§3.7(일부 인계).
+        권한(F-3 과 같다): OPERATOR_ADMIN·CS_AGENT·RIDER_OPS 는 모든 센터, 그 밖 운영자는 그 센터 직원(센터 관리자 포함 — 작업자도 막지 않는다, bff 가 고른다).
+        `state` 반복 가능, 비우면 끝나지 않은 출고(PREPARING·READY·PARTIALLY_HANDED_OVER). 만든 순(오래된 것부터), 커서 = 마지막 shipmentId.
+        항목은 원천 값 그대로 — 단계 이름(출고요청·피킹중·패킹중·출고대기·일부 인계·인계 완료)은 bff 가 정한다. 포장은 살아 있는 것만(재포장 전·재고 거절 포장 제외).
+        개인정보·메모·QR 없음. 배송·라이더 도착은 delivery 쪽.
+        (0.27.0, R-29 — 지난 주문 조회) `orderNumber`·`createdFrom`/`createdTo`·`sort` 를 더한다. 번호나 날짜를 주고 `state` 를 비우면 **모든 상태**(인계 끝난·취소된 출고 포함 — 지난 주문을 찾는 것이므로).
+        날짜는 출고를 만든 시각(작업 접수 시각)의 Asia/Seoul 날짜 — 만든 시각은 바뀌지 않아 커서가 흔들리지 않는다. `sort=recent` 는 만든 순 거꾸로(최근 것부터), 커서는 같은 방식(마지막 shipmentId).
+      operationId: listCenterShipments
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: state
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { $ref: '#/components/schemas/ShipmentState' } }
+        - name: orderNumber
+          in: query
+          description: '(0.27.0, R-29) 화면용 주문번호(숫자 8자리, 공백·하이픈 무시) 완전 일치 — 그 주문의 출고(원래·재발송). 8자리가 아니면 400'
+          schema: { type: string, maxLength: 12 }
+          x-added-in: '2026-11-20'
+        - name: createdFrom
+          in: query
+          description: '(0.27.0, R-29) 출고 만든 날짜(Asia/Seoul) 시작. createdTo 만 주면 그 하루, 최대 31일'
+          schema: { type: string, format: date }
+          x-added-in: '2026-11-20'
+        - name: createdTo
+          in: query
+          description: '(0.27.0) 출고 만든 날짜 끝(포함, Asia/Seoul)'
+          schema: { type: string, format: date }
+          x-added-in: '2026-11-20'
+        - name: sort
+          in: query
+          description: '(0.27.0, R-29) oldest(기본, 만든 순 — 예전과 같다) / recent(만든 순 거꾸로)'
+          schema: { type: string, enum: [oldest, recent], default: oldest }
+          x-added-in: '2026-11-20'
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CenterShipment' } }
+                  nextCursor: { type: [string, 'null'] }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /shipments/{shipmentId}/dispatch-requests:
+    post:
+      tags: [shipments]
+      summary: 배차 요청 — 점원만, 예상 포장 시간과 함께 (0.4.5, D-5 / 0.4.11 자동 요청 없음)
+      description: |
+        2026-11-08 사용자 결정 D-5(Delivery §3.1): 점원이 포장을 시작하면 예상 포장 시간(분, 필수)을 넣고 배차를 요청한다 → `DispatchRequested`
+        (trigger MANUAL, estimatedReadyAt = 지금 + 분). **0.4.11(사용자 2026-11-13 "자동요청빼", BR-51): 배차는 점원 요청만** — 요청 없이
+        출하 대기(READY)가 돼도 서버가 자동으로 요청하지 않는다(그 출고는 `dispatchRequest` 가 없는 채로 남고, 점원이 READY 뒤에도 요청할 수 있다).
+        출고당 한 번 — 이미 요청됐으면 그 요청을 200 으로 돌려준다(새 사건 없음). 그 센터 MFC_WORKER.
+        **(0.14.0, 요청 F-2 — 사용자 2026-11-13 "피킹 시작 전에 포장소요시간 입력해서 그 값이 배차요청할 때 넘어가게")** 피킹 작업이 열린 뒤(READY·ASSIGNED·
+        IN_PROGRESS·BLOCKED·COMPLETED) 또는 포장이 시작·완료된 출고면 요청한다 — PDA 는 피킹 시작 전에 분을 넣고 부른다. 분 = **지금부터 출하 준비까지**
+        예상 시간(피킹 전이면 피킹 포함, 1~180). 예약 주문의 대기(PICK WAITING)·출고 취소·포장 취소/부분 종료는 409 INVALID_STATE.
+        배차 자체(라이더 찾기)는 delivery-dispatch.
+      operationId: requestDispatch
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: shipmentId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estimatedPackMinutes]
+              properties:
+                estimatedPackMinutes: { type: integer, minimum: 1, maximum: 180 }
+      responses:
+        '201':
+          description: 요청함
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DispatchRequest' }
+        '200':
+          description: 이미 요청된 출고 — 그 요청
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DispatchRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE(포장 시작 전·취소된 출고)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /shipments/{shipmentId}/packages:
+    post:
+      tags: [shipments]
+      summary: 포장 밀봉 (OPEN→SEALED) → 포장 QR 발급, PackingFinished
+      description: 포장 내용(PackageContent)·봉투 수·주류 여부·부피/무게를 기록한다. 모든 포장이 SEALED 되면 ShipmentReady 발행(배차 요청 정보 포함).
+      operationId: sealPackage
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: shipmentId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SealPackageRequest' }
+      responses:
+        '201':
+          description: 포장 생성·QR 발급
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Package' }
+        '409':
+          description: INVALID_STATE (Shipment CANCELLED/HANDED_OVER) / TASK_BLOCKED (0.28.0 — 포장 작업이 BLOCKED) / CONTENT_MISMATCH (패킹 완료 수량 초과)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /packages:
+    get:
+      tags: [handovers]
+      summary: 점원 확인이 필요한 포장 목록 — 센터 전체 (0.4.9)
+      description: |
+        PDA 응답 다듬기(2026-11-08 공지 계획): 포장마다 handover-resolution 을 부르지 않고, 인계 허가가 만료됐지만 확정 요청이 없어
+        점원 확인(POST /packages/{id}/handover-checks)이 필요한 포장을 한 번에. 지금은 checkRequired=true 만(그 밖은 400). 그 센터 작업자·센터 관리자.
+        허가 만료가 오래된 순.
+        (0.17.0, MB-3) 그 센터 MFC_WORKER 또는 MFC_SUPERVISOR.
+      operationId: listPackagesToCheck
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: checkRequired, in: query, required: true, schema: { type: boolean } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/HandoverResolution' } }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /packages/{packageId}/staging:
+    post:
+      tags: [shipments]
+      summary: 포장을 출하대기 랙에 올림 (0.20.0, 요청 F-12)
+      description: |
+        PDA 포장 ⑤단계(봉투를 출하대기 랙에 올리고 랙을 찍음)·MFC 시뮬레이터 R-20. 그 센터 MFC_WORKER·MFC_SUPERVISOR. **밀봉(SEALED) 포장만**(아니면 409 INVALID_STATE).
+        mfc-inventory 작업 실행 `STAGE` 로 포장분 PACKED 위치만 지금 위치(패킹대 또는 다른 랙) → `stagingLocation`(구역 DISPATCH_STAGING — 아니면 재고 거절 422 STAGING_REJECTED). 수량·예약·포장 상태 불변.
+        같은 랙이면 그대로 200. 다른 랙을 찍으면 그 랙으로 옮긴다. 같은 Idempotency-Key 다시 보내기 = 같은 반영(재고 실행 ID 를 키로 정함), 결과 모름 503 UNKNOWN_RESULT → 같은 키로 다시.
+        라이더 인계(재고 인계 전기)·주문 중지 복귀는 이제 포장분이 지금 있는 곳(랙)을 쓴다. 재포장해도 랙 위치는 그대로.
+      operationId: stagePackage
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stagingLocation]
+              properties:
+                stagingLocation: { type: string, maxLength: 40, description: '출하대기 랙 위치 코드(예 DSP-A-01)' }
+      responses:
+        '200':
+          description: 랙에 있음
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Package' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+  /packages/{packageId}:
+    get:
+      tags: [shipments]
+      summary: 포장 조회 (상태·버전·QR·fence)
+      operationId: getPackage
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Package' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /packages/handover-code-authorizations:
+    post:
+      tags: [handovers]
+      summary: '라벨 숫자로 인계 허가 — QR 스캔이 안 될 때 (0.13.0, F-8)'
+      description: |
+        라이더 앱 숫자 입력(요청 F-8). 포장 라벨에 찍힌 `handoverCode`(4자리 — 0.23.0, 그 전 포장은 6자리)를 받는다. 그 배송(deliveryId)의 출고에서 숫자가 같은 **밀봉(SEALED)** 포장을 찾아
+        QR 을 찍은 것과 **같은 허가**(`/packages/{packageId}/handover-authorizations` — 같은 검사·응답·멱등)로 넘긴다. 그 뒤 확정·판정 조회는 응답의
+        packageId 로 그대로.
+        이 센터 출고의 배송이 아니면 409 DELIVERY_MISMATCH, 그 출고에 숫자가 같은 밀봉 포장이 없으면 409 HANDOVER_CODE_MISMATCH(다른 배송·다른 센터 포장도
+        여기 — 시도는 경고 로그, details `attemptsLeft` 남은 횟수), 같은 숫자 포장이 둘 이상이면 409 HANDOVER_CODE_AMBIGUOUS(QR 로 — 0.23.0 부터 센터 안 번호가
+        겹치지 않아 6자리 옛 포장에서만). 같은 라이더·배송이 5번 틀리면 409 HANDOVER_CODE_LOCKED(0.23.0, R-26 — 맞는 번호도 거절, QR 을 찍거나 점원
+        확인). 0.31.1(2026-11-20 — 라이더 앱 실서버): 그 출고에서 **이미 인계된(HANDED_OVER) 포장의 숫자**면 409 ALREADY_HANDED_OVER(틀린 횟수에 넣지 않음 —
+        인계 뒤 같은 번호를 다시 넣어 잠기던 것). 토큰 RIDER, 주체 = riderId.
+      operationId: authorizeHandoverByCode
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [riderId, deliveryId, handoverCode]
+              properties:
+                riderId: { type: string }
+                deliveryId: { type: string }
+                handoverCode: { type: string, pattern: '^([0-9]{4}|[0-9]{6})$', description: '포장 라벨 숫자 — 4자리(0.23.0), 그 전 포장은 6자리' }
+      responses:
+        '201':
+          description: fence 개시(QR 허가와 같다)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverAuthorization' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+
+  /packages/{packageId}/handover-authorizations:
+    post:
+      tags: [handovers]
+      summary: AuthorizePackageHandover — 라이더 QR 스캔, fence HANDOVER_IN_PROGRESS 개시
+      description: |
+        배정 라이더·배송번호·포장번호 일치, 기인계·무효 라벨·제한 라이더·중지 확정 포장을 검사한다.
+        성공 시 handoverAuthorizationId·fenceVersion·fenceExpiresAt 발급. 만료 후 재스캔 필요(만료 ≠ 취소 성공).
+        구현(0.4.0): 토큰 RIDER 이고 주체 = riderId(아니면 403). scannedCode = 포장 qrCode(`PKG:<id>:<버전>`, 아니면 409 PACKAGE_INVALIDATED).
+        포장 SEALED·출고 READY/PARTIALLY_HANDED_OVER·주문 중지 없음(아니면 409 INVALID_STATE)·배정(deliveryId 가 이 출고의 배송, 상태 ASSIGNED —
+        아니면 409 DELIVERY_MISMATCH / NOT_ASSIGNED)·배정 라이더 = riderId(아니면 403 RIDER_MISMATCH). 같은 라이더·배송이 살아 있는 fence 를
+        다시 찍으면 같은 허가(201), 다른 라이더면 409 FENCE_ACTIVE, 확정 요청 뒤 결과 대기면 409 HANDOVER_RESULT_PENDING. 제한 라이더 검사는
+        rider-service(RiderRestricted) 투영이 생기면.
+      operationId: authorizePackageHandover
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [riderId, deliveryId, scannedCode]
+              properties:
+                riderId: { type: string }
+                deliveryId: { type: string }
+                scannedCode: { type: string, description: QR 원문 (packageId + packageVersion) }
+                scannedAt: { type: string, format: date-time }
+      responses:
+        '201':
+          description: fence 개시
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverAuthorization' }
+        '403':
+          description: FORBIDDEN (배정 라이더 불일치·제한 라이더)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE (중지 확정·SEALED 아님) / ALREADY_HANDED_OVER / PACKAGE_INVALIDATED (구 라벨) / DELIVERY_MISMATCH (타 주문·타 배송) / NOT_ASSIGNED (배정 없음·해제) / FENCE_ACTIVE (다른 승인 진행 중) / HANDOVER_RESULT_PENDING (확정 결과 대기)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: CONFIG_REQUIRED (센터 인계 허가 유효시간 미설정)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /packages/{packageId}/handover-commits:
+    post:
+      tags: [handovers]
+      summary: CommitPackageHandover — mfc-inventory 커밋 후 HANDED_OVER, PackageHandedOver 발행
+      description: |
+        fence 유효(handoverAuthorizationId·fenceVersion 일치, 미만료)를 확인한 뒤 mfc-inventory.CommitPackageHandover 를 호출한다(2 hop).
+        inventory 응답 불명이면 UNKNOWN_RESULT 로 응답하고 fence 유지. 호출자는 GET …/handover-resolution 으로 해소한다.
+        구현(0.4.0): 토큰 RIDER·주체 = riderId = fence 라이더(아니면 403). 인계 ID(handoverId)는 포장당 하나 — 같은 허가로 다시 오면 같은 인계.
+        재고 반영(201 APPLIED) / 결과 모름·미전달(202 UNKNOWN_RESULT, 같은 인계 ID 로 서버가 다시 보냄) / 재고 거절(202 REJECTED — fence 유지,
+        재인계·취소 모두 막고 대사 필요, nextAction RECONCILE). fence 만료 뒤 첫 확정은 409 FENCE_EXPIRED(다시 찍기).
+      operationId: commitPackageHandover
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [handoverAuthorizationId, fenceVersion, riderId]
+              properties:
+                handoverAuthorizationId: { type: string }
+                fenceVersion: { type: integer, minimum: 0 }
+                riderId: { type: string }
+                handedOverAt: { type: string, format: date-time }
+      responses:
+        '201':
+          description: 인계 확정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverCommitResult' }
+        '202':
+          description: 결과 모름(UNKNOWN_RESULT) 또는 재고 거절(REJECTED) — 본문 status·nextAction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverCommitResult' }
+        '409':
+          description: INVALID_STATE (fence 없음) / FENCE_EXPIRED / FENCE_VERSION_MISMATCH / ALREADY_HANDED_OVER
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /packages/{packageId}/handover-resolution:
+    get:
+      tags: [handovers]
+      summary: QueryHandoverResolution — 포장 인계 판정 조회 (stopRequest·fence·inventory commit 결합)
+      operationId: getHandoverResolution
+      x-pmart-user-types: [OPERATOR, RIDER]
+      x-pmart-user-types-note: "추정 — 코드에 호출자 종류 검사 없음, 인계 판정은 라이더 앱·점원 단말 둘 다 조회"
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+        - { name: stopRequestId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverResolution' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /packages/{packageId}/handover-checks:
+    post:
+      tags: [handovers]
+      summary: 인계 허가 만료 뒤 점원 확인 — 포장대에 있음(허가 해제) / 없음(그 라이더에게 인계 확정) (0.4.4, D-1)
+      description: |
+        2026-11-08 사용자 결정 D-1 안 C. 라이더가 QR 을 찍은 뒤 확정 없이 허가가 만료되면(앱 오류·통신 단절) 실물이 라이더에게 갔을 수 있다.
+        그런 포장은 **같은 라이더·같은 배송의 다시 찍기만** 확인 없이 허용하고, 다른 라이더 허가(409 FENCE_EXPIRED_UNCONFIRMED)·주문 중지
+        (PENDING)·재포장은 점원이 이 요청으로 실물을 확인한 뒤에만 진행한다. 배정이 바뀌어도 이전 라이더 허가를 자동으로 끝내지 않는다.
+        AT_STATION = 포장대에 있음 → 허가 해제(EXPIRED), 대기 중지는 sweep 이 이어 감. TAKEN_BY_RIDER = 포장대에 없음 → 허가 라이더에게 인계된 것으로
+        인계 사실을 만들고 재고 인계 전기(라이더 확정과 같은 경로, PackageHandedOver). 그 센터 MFC_WORKER. 허가가 아직 살아 있으면 409 FENCE_ACTIVE,
+        확인할 허가가 없으면 409 INVALID_STATE. 같은 Idempotency-Key 는 같은 결과.
+        (0.17.0, MB-3) 그 센터 MFC_WORKER 또는 MFC_SUPERVISOR.
+      operationId: checkPackageHandover
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: { type: string, enum: [AT_STATION, TAKEN_BY_RIDER] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: 확인 뒤 판정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverResolution' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: FENCE_ACTIVE(허가 유효시간이 남음) / INVALID_STATE(확인할 허가 없음)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/package-handovers/{handoverId}/retries:
+    post:
+      tags: [handovers]
+      summary: '[운영자·내부] 재고가 거절한 인계 다시 보내기 (0.4.1)'
+      description: |
+        2026-11-08(ADR-0047, 결정 목록 D-8). 인계 확정을 재고가 거절하면 인계 사실은 REJECTED 로 멈추고 자동 재시도·재인계·취소를 모두 막는다
+        (MFC 1551행 — 승인 정정/복구 전 자동 재개 금지). 운영자가 실물을 확인하고 재고를 정정한 뒤 이 요청으로 같은 인계 ID 를 재고에 다시 보낸다.
+        REJECTED 가 아니면 지금 결과를 그대로 돌려준다(여러 번 불러도 안전). 다시 거절되면 새 사유로 REJECTED. 운영자 화면은 백오피스 처리 대기(BO-12) —
+        목록 `GET /package-handovers?status=REJECTED`(0.9.0). (0.9.0) 본문 `{operatorId, reason}`(선택)을 주면 실제로 다시 보냈을 때(REJECTED 였을 때) 재시도 기록으로 남긴다.
+      operationId: retryPackageHandover
+      parameters:
+        - { name: handoverId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManualRetryBody' }
+      responses:
+        '200':
+          description: 다시 보낸 뒤 결과 (APPLIED / UNKNOWN_RESULT / REJECTED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HandoverCommitResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /work-orders:
+    get:
+      tags: [operations]
+      summary: '[직원] 주문 번호로 현장 상태 보기 — 통합 조회 MFC 칸 BO-11 (0.10.0)'
+      description: |
+        요청 F-3. 상담원이 "상품 준비 중" 주문이 현장 어디서 멈췄는지 본다. 이 서비스 원장만 읽는다(다른 서비스 호출 없음).
+        - 권한: OPERATOR_ADMIN·CS_AGENT·RIDER_OPS 는 모든 센터. 그 밖 운영자는 토큰 센터의 작업 지시만 — 그 주문의 작업 지시가 모두 다른 센터면 403.
+        - 작업 지시도 중지 요청도 없으면 404 WORK_ORDER_NOT_FOUND(주문이 아직 MFC 에 오지 않음). 중지 요청만 있으면(작업 지시 전 취소) 200 + workOrders 빈 배열 —
+          센터를 알 수 없어 본사 역할만 볼 수 있다(그 밖 403).
+        - 원래(ORIGINAL)와 오배송 재발송(RESHIPMENT) 작업 지시를 모두, 만든 순으로.
+        - 결품은 점원이 보고한 기록(`shortages[]`)과 작업 줄의 취소 수량(`tasks[].cancelledQty` — 결품 해결·중지로 뺀 양)을 따로 준다. 결품 처리 결정은 주문·사가 쪽 정본.
+        - 개인정보 없음: 배송지·고객 정보는 이 서비스에 없다. 점원 메모(결품 note)는 싣지 않는다. 작업자·라이더 ID 는 직원 화면용 식별자.
+        - (0.27.0, R-29) `orderId` 대신 화면용 주문번호 `orderNumber` 로도 찾는다(센터 관리자가 라벨·화면의 8자리로). 둘 중 정확히 하나 — 둘 다·둘 다 없음은 400.
+          번호는 order OrderConfirmed 사본(`orderNumber` 칸과 같은 곳)에서 orderId 로 바꾼다 — 사본이 없으면(번호 전 주문·사건이 아직 안 옴) 404 WORK_ORDER_NOT_FOUND. 권한·응답은 orderId 와 같다.
+      operationId: getOrderFulfillment
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: orderId, in: query, required: false, description: 'orderId 또는 orderNumber 중 하나(0.27.0 전에는 필수)', schema: { type: string, maxLength: 64 } }
+        - name: orderNumber
+          in: query
+          required: false
+          description: '(0.27.0, R-29) 화면용 주문번호(숫자 8자리, 공백·하이픈 무시) 완전 일치. 8자리가 아니면 400'
+          schema: { type: string, maxLength: 12 }
+          x-added-in: '2026-11-20'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderFulfillmentView' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /stop-requests:
+    get:
+      tags: [operations]
+      summary: '[운영자] 실패로 멈춘 집품 뒤 중지 목록 — 처리 대기 BO-12 (0.9.0)'
+      description: |
+        요청 F-4. 판정이 PENDING 이고 실패 사유(lastError)가 있어 자동 재시도에서 빠진 중지 요청 — 주문의 취소 사가는 이것을 기다림으로만 본다.
+        OPERATOR_ADMIN 만(모든 센터, mfcId 로 거를 수 있음). 오래된 순(실패 시각, 없으면 요청 시각). 다시 시도해 RESOLVED 가 되거나 사유가 지워지면 빠진다.
+        지금은 `failed=true` 만 받는다(그 밖 400). 개인정보 없음.
+      operationId: listFailedStopRequests
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: failed, in: query, required: true, schema: { type: boolean } }
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, asOf]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FailedStopRequest' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /package-handovers:
+    get:
+      tags: [operations]
+      summary: '[운영자] 재고가 거절한 인계 목록 — 처리 대기 BO-12 (0.9.0)'
+      description: |
+        요청 F-4. 인계 확정을 mfc-inventory 가 거절해 REJECTED 로 멈춘 인계(D-8) — 재인계·취소가 막혀 있다. 실물 확인 → 재고 정정 → 다시 보내기
+        (`POST /internal/package-handovers/{handoverId}/retries`). OPERATOR_ADMIN 만(모든 센터, mfcId 로 거를 수 있음). 오래된 순(거절 시각).
+        다시 보내면(REQUESTED·APPLIED) 빠진다. 지금은 `status=REJECTED` 만 받는다(그 밖 400). 개인정보 없음(라이더 ID 는 직원 화면용 식별자).
+      operationId: listRejectedHandovers
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: status, in: query, required: true, schema: { type: string } }
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, asOf]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RejectedHandover' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /shipments/{shipmentId}/repackings:
+    post:
+      tags: [shipments]
+      summary: 포장 사이 재구성 — 같은 출고의 포장 여러 개를 새 포장들로 다시 나눔 (0.4.7, C-12 1부)
+      description: |
+        2026-11-08(남은 일 C-12 1부). 같은 출고의 밀봉 포장들(packageIds)을 새 포장들(packages)로 다시 나눈다 — 봉투가 무겁거나 온도별로 나눌 때.
+        **합계는 그대로**: (주문 줄·SKU·LOT)별 수량 합이 정확히 같아야(아니면 422 CONTENT_MISMATCH). 그래서 재고(포장 위치의 PACKED 단위)·예약은
+        변하지 않는다. 수량을 줄이는 재구성(포장 중 파손 등)은 재고 PACK 되돌림이 필요해 아직 없다.
+        모든 이전 포장이 같은 포장 위치·SEALED·인계 허가 없음(만료·미확인 포함)·결과 대기 인계 없음·중지 없음이어야(409, 단건 재포장과 같은 코드).
+        새 포장은 새 ID·packageVersion(이전 최대+1)·새 QR, 무게·부피는 비움(다시 잴 때까지). 이전 포장은 INVALIDATED + PackageInvalidated
+        (newPackageId = 첫 새 포장, newPackageIds = 전부). 그 센터 MFC_WORKER. 같은 Idempotency-Key 는 같은 새 포장들.
+      operationId: regroupPackages
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: shipmentId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, packageIds, packages]
+              properties:
+                reason: { type: string, enum: [DAMAGED_BAG, CONTENT_CHANGE, LABEL_UNREADABLE, SHORTAGE_ADJUST] }
+                packageIds: { type: array, minItems: 1, items: { type: string } }
+                packages:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [bagCount, contents]
+                    properties:
+                      bagCount: { type: integer, minimum: 1 }
+                      contents:
+                        type: array
+                        minItems: 1
+                        items: { $ref: '#/components/schemas/PackageContentLine' }
+      responses:
+        '201':
+          description: 새 포장들
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409':
+          description: INVALID_STATE / ALREADY_HANDED_OVER / FENCE_ACTIVE / FENCE_EXPIRED_UNCONFIRMED / HANDOVER_RESULT_PENDING
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: CONTENT_MISMATCH(합계가 다름·LOT 없음·다른 출고·다른 포장 위치)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /packages/{packageId}/repackings:
+    post:
+      tags: [shipments]
+      summary: 재포장 — 새 Package 버전 발급, 구 라벨 INVALIDATED (PackageInvalidated)
+      description: |
+        인계 전(SEALED)만 가능. 재포장 후 구 QR 스캔은 PACKAGE_INVALIDATED 로 거절된다.
+        구현(0.4.2, WK-07): 그 센터 작업자(MFC_WORKER). 새 포장 = 새 packageId·packageVersion+1·새 QR, 내용·봉투 수·포장 위치·PACK 확정 ID 는
+        그대로(재고·예약 변화 없음). 이전 포장 INVALIDATED(invalidatedReason = `<reason>→<새 packageId>`) + PackageInvalidated(newPackageId).
+        주문 잠금 아래 — 인계됨(ALREADY_HANDED_OVER)·살아 있는 fence(FENCE_ACTIVE)·결과 대기 인계(HANDOVER_RESULT_PENDING)·중지 기록·SEALED 아님
+        (INVALID_STATE)은 409. contents 는 지금 내용과 같아야 한다 — 포장 사이 재구성·수량 감소는 아직 없음(422 CONTENT_MISMATCH).
+        라벨 재출력은 이 요청이 아니다(기존 QR 그대로). 같은 Idempotency-Key 는 같은 새 포장.
+      operationId: repackPackage
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: packageId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [DAMAGED_BAG, CONTENT_CHANGE, LABEL_UNREADABLE, SHORTAGE_ADJUST] }
+                contents:
+                  type: array
+                  description: 변경된 내용물. 생략 시 기존 내용 유지
+                  items: { $ref: '#/components/schemas/PackageContentLine' }
+      responses:
+        '201':
+          description: 새 Package (packageVersion+1, 새 QR)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Package' }
+        '409':
+          description: INVALID_STATE / ALREADY_HANDED_OVER / FENCE_ACTIVE / HANDOVER_RESULT_PENDING
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: CONTENT_MISMATCH (내용물 변경 — 아직 없음)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/work-activities:
+    get:
+      tags: [work-activities]
+      summary: '[mfc-capacity→mfc-fulfillment] 작업자 한 명의 처리 내역(기간) — 요청 F-7 R3'
+      description: |
+        mfc-capacity 작업자 "오늘 업무 내역"(`GET /mfcs/{mfcId}/workers/{workerId}/activities`)이 모으는 이 서비스 몫. 내부 호출(토큰 없음, ADR-0026).
+        이 서비스 원장에서 그 센터·그 운영자가 [from, to) 에 처리한 것: PICK·RETURN(작업 실적 — 반영된 것과 대기 중)·PACK(포장 밀봉).
+        시각 순. 기간은 최대 48시간(넘으면 400), 최대 500건.
+      operationId: listWorkActivities
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: operatorId, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WorkActivity' } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/worker-last-locations:
+    get:
+      tags: [work-activities]
+      summary: '[mfc-capacity→mfc-fulfillment] 작업자마다 마지막으로 스캔한 칸 — 작업자 도면 위치'
+      description: |
+        mfc-capacity `GET /mfcs/{mfcId}/worker-positions`(센터 도면 작업자 위치, 2026-11-21 mfc-backoffice 요청)가 모으는 이 서비스 몫. 내부 호출(토큰 없음, ADR-0026).
+        그 센터에서 `since` 이후 처리 기록이 있는 작업자마다 가장 늦은 한 건의 칸(위치 코드)·시각 — PICK·RETURN 실적(PICK 은 집은 선반 = fromLocation, RETURN 은 내려놓은 칸 = toLocation, 없으면 출발 칸), PACK 포장(패킹대).
+        실내 측위가 아니라 "마지막으로 칸을 스캔한 자리"다. 칸이 없는 기록은 빠진다. 최대 500명.
+      operationId: listWorkerLastLocations
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: since, in: query, required: true, schema: { type: string, format: date-time }, description: '이 시각 이후 기록만(최대 24시간 전)' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WorkerLastLocation' } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+components:
+  schemas:
+    WorkerLastLocation:
+      type: object
+      description: '작업자 한 명의 마지막 스캔 칸(작업자 도면 위치) — mfc-capacity 가 여러 서비스 것을 모은다(같은 모양)'
+      required: [workerId, locationCode, activityType, at]
+      properties:
+        workerId: { type: string, description: 운영자(작업자) ID }
+        locationCode: { type: string, description: 마지막으로 스캔한 칸 코드 }
+        activityType: { type: string, description: '그 기록의 처리 종류(work-activities 와 같은 값)' }
+        at: { type: string, format: date-time }
+    CenterShipment:
+      type: object
+      description: '(0.15.0, F-9) 센터 출고 한 건 — 포장 인계 현황'
+      required: [shipmentId, orderId, fulfillmentId, mfcId, workOrderKind, state, createdAt, packageCounts, packages]
+      properties:
+        shipmentId: { type: string }
+        orderId: { type: string }
+        orderNumber: { type: [string, 'null'], description: '화면용 주문번호(F-5) — 번호 전 주문은 null' }
+        fulfillmentId: { type: string }
+        mfcId: { type: string }
+        workOrderKind: { type: string, description: 'ORIGINAL / RESHIPMENT(오배송 재발송)' }
+        state: { $ref: '#/components/schemas/ShipmentState' }
+        createdAt: { type: string, format: date-time }
+        readyAt: { type: [string, 'null'], format: date-time, description: 출하 대기(READY)가 된 시각 }
+        dispatchRequestedAt: { type: [string, 'null'], format: date-time, description: 점원 배차 요청 시각 }
+        pick: { $ref: '#/components/schemas/CenterShipmentTask' }
+        pack: { $ref: '#/components/schemas/CenterShipmentTask' }
+        packageCounts:
+          type: object
+          required: [total, sealed, handedOver]
+          properties:
+            total: { type: integer, description: 살아 있는 포장(OPEN·SEALED·HANDED_OVER) }
+            sealed: { type: integer, description: 밀봉(인계 대기) }
+            handedOver: { type: integer }
+        packages:
+          type: array
+          items:
+            type: object
+            required: [packageId, state, fenceState]
+            properties:
+              packageId: { type: string }
+              state: { $ref: '#/components/schemas/PackageState' }
+              fenceState: { type: string, description: 'NONE·HANDOVER_IN_PROGRESS·COMMITTED·EXPIRED 등 인계 허가 상태' }
+              handoverAuthorizedAt: { type: [string, 'null'], format: date-time, description: 라이더 스캔(허가) 시각 }
+              handedOverAt: { type: [string, 'null'], format: date-time }
+              riderId: { type: [string, 'null'], description: 인계 받은 라이더(인계 끝난 포장만) }
+              handoverCode: { type: [string, 'null'], description: '(0.21.0, DL-1·DL-2) 포장 라벨 숫자 4자리(0.23.0 — 그 전 포장은 6자리) — 목록 화면 표기(bff 포장 인계 현황이 그대로 넘김)', x-added-in: '2026-11-19' }
+    CenterShipmentTask:
+      type: [object, 'null']
+      description: '작업 지금 상태(없으면 null)'
+      properties:
+        state: { $ref: '#/components/schemas/TaskState' }
+        blockReason: { type: [string, 'null'], description: "막힌 사유 — 한국어 문장(코드 아님). (F-11) 값 목록은 info 설명 '사유 값' C2" }
+        startedAt: { type: [string, 'null'], format: date-time }
+    WorkActivity:
+      type: object
+      description: '처리 한 건(F-7 R3) — mfc-capacity 가 여러 서비스 것을 모은다(같은 모양)'
+      required: [activityType, refId, at]
+      properties:
+        activityType: { type: string, description: '처리 종류 — 서비스마다 정한 값(경로 설명)' }
+        refId: { type: string, description: 실행·실사·판정·이동 ID }
+        taskId: { type: [string, 'null'], description: 작업 ID(있으면) }
+        sku: { type: [string, 'null'], description: 한 SKU 일 때만 }
+        qty: { type: [integer, 'null'], description: 처리 수량(SKU 단위 합) }
+        result: { type: [string, 'null'], description: 'APPLIED·REJECTED·UNKNOWN_RESULT·CAPTURED·COMPLETED 등 그 원장의 상태' }
+        at: { type: string, format: date-time }
+    TaskState:
+      type: string
+      enum: [WAITING, READY, ASSIGNED, IN_PROGRESS, COMPLETED, BLOCKED, FAILED, CANCELLED, CLOSED_PARTIAL]
+    TaskType:
+      type: string
+      enum: [PICK, PACK, DISPATCH, RETURN]
+      description: RETURN(0.3.0) = 집품 뒤 취소의 복귀 작업(포장 위치 → 선반)
+    TaskAssignment:
+      type: object
+      description: mfc-capacity 배정 정본의 투영
+      properties:
+        workerId: { type: [string, 'null'] }
+        assignmentVersion: { type: integer }
+        asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+    TaskSummary:
+      type: object
+      properties:
+        taskId: { type: string }
+        taskType: { $ref: '#/components/schemas/TaskType' }
+        state: { $ref: '#/components/schemas/TaskState' }
+        version: { $ref: '_common.yaml#/components/schemas/Version' }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        fulfillmentId: { type: string }
+        shipmentId: { type: [string, 'null'] }
+        pickedBy: { type: [string, 'null'], description: '(0.18.0, mfc-app 피킹→패킹 같은 사람) PACK 만 — 같은 출고 PICK 을 끝낸 담당 작업자. 다음 작업 받기(mfc-capacity)가 이 사람에게만 그 PACK 을 준다(장바구니를 든 사람, 업무 §7-6). PICK 이 안 끝났거나 PACK 이 아니면 null', x-added-in: '2026-11-18' }
+        orderNumber: { type: [string, 'null'], description: '(0.13.0, F-5) 화면용 주문번호 — 점원이 라이더·상담원과 같은 번호로 말한다. 번호 전 주문은 null' }
+        assignment: { $ref: '#/components/schemas/TaskAssignment' }
+        lineCount: { type: integer }
+        plannedQty: { type: integer }
+        completedQty: { type: integer }
+        remainingQty: { type: integer }
+        promisedReadyAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        late: { type: boolean, description: '(0.4.8) 시작 뒤 예상 시간의 2배를 넘김 — 센터 관리자 화면 표시만(자동으로 빼앗지 않음, Q-09)' }
+        idle: { type: boolean, description: '(0.4.8) 진행 중인데 30분 동안 실적 없음 — 알림만(자동 해제 없음)' }
+        lastActivityAt: { type: [string, 'null'], format: date-time, description: '(0.4.8) 시작 또는 마지막 실적 시각' }
+        completedAt: { type: [string, 'null'], format: date-time, description: '(0.12.0, F-7 R2) COMPLETED·CLOSED_PARTIAL 이 된 시각. 그 밖 null' }
+        headline:
+          type: object
+          description: '(0.4.9) 목록 표시용 — 첫 줄 상품명과 나머지 줄 수("상품명 외 N건"). 목록도 lineCount·plannedQty·completedQty·remainingQty 를 채운다'
+          properties:
+            productName: { type: [string, 'null'] }
+            otherLineCount: { type: integer }
+    TaskLine:
+      type: object
+      required: [taskLineId, orderLineId, sku, plannedQty, completedQty, cancelledQty, remainingQty]
+      properties:
+        taskLineId: { type: string }
+        orderLineId: { type: string }
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        productName: { type: string, description: 표시용 사본 }
+        barcode: { type: [string, 'null'], description: '필수 스캔 대조값 — barcodes 의 첫 값(0.7.0 부터 채움, 하위 호환). 모르면 null. 스캔 대조는 barcodes 전체로 한다' }
+        barcodes:
+          type: array
+          items: { type: string }
+          description: '(0.7.0) 그 SKU 의 활성 바코드 전부(선행 0 보존, mfc-inventory SKU 투영 사본 — 조회 때 읽음). 스캔 값이 이 중 하나면 같은 상품. 재고 조회 실패·투영 없음이면 빈 배열'
+          x-added-in: '2026-11-16'
+        temperatureZone:
+          type: [string, 'null']
+          enum: [AMBIENT, CHILLED, FROZEN, null]
+          description: |
+            (0.25.0, mfc-app BR-52 R19-2) 상품 보관 온도대 — mfc-inventory SKU 사본 storageType(조회 때 읽음, 저장 안 함). PICK·PACK·RETURN 모두.
+            PDA 는 PACK 에서 봉투 온도대를 이것으로 정하고 다른 온도대를 한 봉투에 담지 못하게 한다. 재고 조회 실패·투영 없음·모르는 값이면 null(작업자가 고름).
+          x-added-in: '2026-11-20'
+        locationId:
+          type: [string, 'null']
+          description: 지시 로케이션 (예 B04-02-205). PACK·DISPATCH 는 null 일 수 있음
+        lotId:
+          type: [string, 'null']
+          description: 예약 로트. 다른 로트 집품은 실적 차단(IV-07)
+        expiresOn: { type: [string, 'null'], format: date, description: 로트 유통기한 (Asia/Seoul) }
+        picks:
+          type: array
+          description: |
+            PICK 지시(0.2.0) — 한 줄이 여러 LOT 예약 조각으로 나뉠 수 있어(줄당 LOT 수 제한 없음) LOT 마다 남은 집품량과 선반 위치 후보.
+            locationId·lotId·expiresOn 은 첫 지시의 사본. 재고 조회가 안 되면 빈 배열(asOf freshness STALE).
+            RETURN(0.3.0): LOT 마다 남은 복귀량과 복귀 대상이 놓인 위치 — 포장 전이면 장바구니, 포장분은 패킹대(locations[].qty = 그 위치에서 더 옮길 양) — 이 서비스 기록이라 늘 FRESH.
+          items:
+            type: object
+            properties:
+              lotId: { type: string }
+              lotNo: { type: [string, 'null'], description: '(0.11.0, IV-4) PICK 만 — LOT 번호(GS1-128 (10)). PDA 는 찍은 LOT 바코드의 (10) 을 이것과 대조(다르면 막기 — 서버도 예약 LOT 이 아니면 LOT_MISMATCH 로 거절). 재고 조회가 안 되면·RETURN 은 null' }
+              expiresOn: { type: [string, 'null'], format: date }
+              remainingQty: { type: integer, description: 이 LOT 조각에서 더 집을 양 }
+              locations:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    locationCode: { type: string }
+                    qty: { type: integer, description: 그 위치의 LOT 선반 잔량(이 주문 몫만이 아님) }
+                    allocatedQty: { type: integer, description: '(0.4.3) 그 위치에서 이 주문 몫으로 배정된 남은 양 — 피킹 시작 때 배정. 배정된 위치가 앞에 온다' }
+              visitSeq:
+                type: [integer, 'null']
+                description: '(0.4.10, PICK 만) 방문 순서(1부터) — 이 조각을 집는 칸(배정 칸 우선)의 순서. 냉장 → 냉동 → 상온 C~H, 칸 사이는 걷는 거리 최단(ADR-0050). 줄·조각은 이 순서로 온다'
+              suggestedToLocations:
+                type: array
+                items: { type: string }
+                description: '(0.4.6, RETURN 만) 돌려놓을 추천 선반 — 그 상품이 있던 칸 → 기타 칸 순, 진열 규칙 통과 칸만(mfc-inventory placement-suggestions). 조회 실패면 빈 배열'
+              unallocatedQty:
+                type: [integer, 'null']
+                description: '(0.4.9, PICK 만) 칸을 못 정한 양 — 시작 전에는 선반 잔량으로 모자란 양, 시작 뒤에는 이 주문 몫으로 배정 못 한 양'
+              pickStatus:
+                type: [string, 'null']
+                enum: [OK, PARTIAL, NOT_FOUND, DONE, null]
+                description: '(0.4.9, PICK 만) 화면 표시용 — OK 칸 정해짐, PARTIAL 일부만, NOT_FOUND 어느 칸에서도 못 찾음, DONE 다 집음'
+              notice:
+                type: [string, 'null']
+                description: '(0.4.9) 화면에 그대로 보일 짧은 안내(예: "어느 칸에서도 못 찾음 — 센터 관리자 확인"). 없으면 null'
+        plannedQty: { type: integer }
+        completedQty: { type: integer, description: 서버 확정 실적 }
+        cancelledQty: { type: integer, description: 승인 취소 }
+        remainingQty: { type: integer, description: 계획 - 확정 - 취소 }
+        pendingQty:
+          type: integer
+          description: 접수됐지만 재고 확정 대기인 실적 (remainingQty 에 아직 반영 안 됨)
+    TaskActiveStart:
+      type: object
+      description: 성공한 시작 점유. IN_PROGRESS 일 때만 응답에 포함
+      properties:
+        requestId: { type: string }
+        workerId: { type: string }
+        deviceId: { type: [string, 'null'] }
+        startedAt: { type: string, format: date-time }
+    TaskPendingExecution:
+      type: object
+      properties:
+        executionId: { type: string }
+        state: { type: string, enum: [RECORDED, INVENTORY_PENDING, UNKNOWN_RESULT] }
+        recordedAt: { type: string, format: date-time }
+    TaskDetail:
+      allOf:
+        - $ref: '#/components/schemas/TaskSummary'
+        - type: object
+          properties:
+            lines: { type: array, items: { $ref: '#/components/schemas/TaskLine' } }
+            activeStart: { $ref: '#/components/schemas/TaskActiveStart' }
+            pendingExecutions:
+              type: array
+              description: 재고 확정 전 실행 결과. 상세는 GET …/executions/{executionId}
+              items: { $ref: '#/components/schemas/TaskPendingExecution' }
+            lastExecution:
+              description: '(0.24.0, R-17) 가장 최근 실적(상태 무관)의 칸·시각 — 실적이 없으면(또는 PACK) null. 전체는 GET …/executions'
+              x-added-in: '2026-11-20'
+              oneOf:
+                - $ref: '#/components/schemas/TaskLastExecution'
+                - type: 'null'
+            blockReason: { type: [string, 'null'], description: "막힌 사유 — 한국어 문장(코드 아님). (F-11) 값 목록은 info 설명 '사유 값' C2" }
+            blockKind:
+              type: [string, 'null']
+              enum: [SUPERVISOR, PARTIAL_CLOSE, null]
+              description: '(0.28.0, R-29) BLOCKED 를 누가 걸었나 — SUPERVISOR = 센터 관리자 작업 중지(해제는 관리자). PARTIAL_CLOSE(0.30.0) = 관리자 부분 종료 처리 중(결품 사가가 잔량을 취소하면 CLOSED_PARTIAL). null = 결품·예약 보류(결품 처리가 푼다) 또는 BLOCKED 아님'
+              x-added-in: '2026-11-20'
+            packingLocations:
+              type: array
+              description: PACK — 이 출고의 집품분이 놓인 위치(PICK 실적의 도착지 — 장바구니 또는 포장 위치, 0.2.0)
+              items: { type: string }
+            routeMethod:
+              type: [string, 'null']
+              enum: [ROUTING, NEAREST_FALLBACK, CODE_ORDER, null]
+              description: '(0.4.10, PICK 만) 방문 순서를 정한 방법 — ROUTING(mfc-capacity OR-Tools), NEAREST_FALLBACK(가까운 칸부터), CODE_ORDER(순서를 못 받아 칸 코드 순). 피킹 시작 때 정한다'
+            asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+    TaskControl:
+      type: object
+      description: '(0.28.0, R-29) 센터 관리자 작업 조작 한 건 — 작업 중지(BLOCK)·해제(UNBLOCK, 0.29.0)·부분 종료(PARTIAL_CLOSE, 0.30.0)'
+      required: [controlId, taskId, action, fromState, toState, taskVersion, reason, actorId, at]
+      properties:
+        controlId: { type: string }
+        taskId: { type: string }
+        action: { type: string, description: 'BLOCK · UNBLOCK · PARTIAL_CLOSE(0.30.0) — 뒤 버전에서 더할 수 있다(모르는 값은 그대로 표시)' }
+        fromState: { $ref: '#/components/schemas/TaskState' }
+        toState: { $ref: '#/components/schemas/TaskState' }
+        taskVersion: { type: integer, description: 조작 뒤 작업 버전 }
+        reason: { type: string }
+        actorId: { type: string, description: 조작한 운영자 ID(직원 화면용 식별자) }
+        workerId: { type: [string, 'null'], description: 조작 뒤 담당(없으면 null) }
+        at: { type: string, format: date-time }
+    TaskStart:
+      type: object
+      properties:
+        requestId: { type: string }
+        taskId: { type: string }
+        outcome: { type: string, enum: [STARTED, REJECTED] }
+        rejectCode:
+          type: [string, 'null']
+          description: ALREADY_STARTED / NOT_ASSIGNEE / PREDECESSOR_NOT_COMPLETED / INVALID_STATE / VERSION_CONFLICT
+        workerId: { type: string }
+        assignmentVersion: { type: integer }
+        taskVersion: { type: integer }
+        decidedAt: { type: string, format: date-time }
+    ShipmentState:
+      type: string
+      enum: [PREPARING, READY, PARTIALLY_HANDED_OVER, HANDED_OVER, CANCELLED, CLOSED_PARTIAL]
+    PackageState:
+      type: string
+      enum: [OPEN, SEALED, HANDED_OVER, INVALIDATED, VOIDED]
+    FenceState:
+      type: string
+      enum: [NONE, HANDOVER_IN_PROGRESS, COMMITTED, EXPIRED]
+    PackageContentLine:
+      type: object
+      required: [orderLineId, sku, qty]
+      properties:
+        orderLineId: { type: string }
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+        lotId: { type: string }
+    ConfirmOrderRequest:
+      type: object
+      required: [orderId, mfcId, reservationId, shipments]
+      properties:
+        orderId: { type: string }
+        orderVersion: { type: integer }
+        workVersion: { type: integer, minimum: 1, default: 1, description: '작업 버전(2026-11-07 추가). 첫 요청 1, 같은 MFC 재시도마다 1씩 증가' }
+        sagaId: { type: string, description: '요청한 orchestration 사가(2026-11-07 추가, 추적용)' }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        reservationId: { type: string }
+        capacityHoldId: { type: string }
+        deliveryMode: { type: string, enum: [SINGLE, BUNDLED, SCHEDULED] }
+        outOfStockPreference: { type: string, description: '고객 사전 선택(결품 처리, 2026-11-07 추가) — OrderConfirmed 사본' }
+        arrivalWindow:
+          type: object
+          description: '도착 희망 시간대(2026-11-07 추가, OrderConfirmed 사본). 예약 주문 PICK 준비 시각의 기준(start − N분)'
+          properties:
+            start: { type: string, format: date-time }
+            end: { type: string, format: date-time }
+        promisedReadyAt: { type: string, format: date-time, description: 예약배달은 슬롯 기준 준비 완료 목표 }
+        kind: { type: string, enum: [ORIGINAL, RESHIPMENT], default: ORIGINAL, description: '0.5.0 — RESHIPMENT = 오배송 재발송(같은 주문의 두 번째 작업 지시, reshipmentRef 필수)', x-added-in: '2026-11-16' }
+        reshipmentRef: { type: string, maxLength: 64, description: '0.5.0 — RESHIPMENT 의 근거(오배송 확인 사건 caseId). 같은 값은 작업 지시 하나', x-added-in: '2026-11-16' }
+        shipments:
+          type: array
+          minItems: 1
+          description: '출고 단위. 6a 는 주문당 1개(D6-2)'
+          items:
+            type: object
+            required: [shipmentId, lines]
+            properties:
+              shipmentId: { type: string, description: order-service 이행 계획의 shipmentId }
+              deliveryId: { type: string }
+              weightG: { type: integer }
+              lines:
+                type: array
+                minItems: 1
+                items: { $ref: '#/components/schemas/ConfirmOrderLine' }
+    ConfirmOrderLine:
+      type: object
+      description: '출고 행(2026-11-07 — PackageContentLine 에 단말 표시용 사본을 더함)'
+      required: [orderLineId, sku, qty]
+      properties:
+        orderLineId: { type: string }
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+        lotId: { type: string }
+        productName: { type: string, description: '주문 당시 상품명 사본(PDA 표시)' }
+        unitsPerSku: { type: integer, minimum: 1 }
+        weightG: { type: integer, minimum: 0, description: 행 전체 중량 }
+    WorkRejectReason:
+      type: string
+      description: |
+        작업 거절 사유(2026-11-07). retryable(같은 MFC 재시도 대상, D6-5) = INVENTORY_MISMATCH·OPERATION_RESTRICTED.
+        CAPACITY_EXCEEDED·LOT_INELIGIBLE·ALREADY_STOPPED 는 재시도하지 않는다.
+      enum: [INVENTORY_MISMATCH, OPERATION_RESTRICTED, CAPACITY_EXCEEDED, LOT_INELIGIBLE, ALREADY_STOPPED]
+    WorkOrderDecision:
+      type: object
+      description: 'ConfirmOrder 결정(2026-11-07)'
+      required: [orderId, workVersion, decision, decidedAt]
+      properties:
+        fulfillmentId: { type: string }
+        orderId: { type: string }
+        workVersion: { type: integer }
+        decision: { type: string, enum: [ACCEPTED, REJECTED] }
+        rejectReason: { $ref: '#/components/schemas/WorkRejectReason' }
+        retryable: { type: boolean, description: 'REJECTED 일 때 같은 MFC 재시도 대상인지' }
+        message: { type: string }
+        shipmentIds: { type: array, items: { type: string } }
+        taskIds: { type: array, items: { type: string } }
+        decidedAt: { type: string, format: date-time }
+    WorkOrder:
+      type: object
+      properties:
+        fulfillmentId: { type: string }
+        orderId: { type: string }
+        mfcId: { type: string }
+        version: { type: integer }
+        workVersion: { type: integer, description: '마지막 작업 버전(2026-11-07 추가)' }
+        acceptance: { type: string, enum: [ACCEPTED, REJECTED] }
+        rejectReason: { $ref: '#/components/schemas/WorkRejectReason' }
+        preparationStartedAt: { type: [string, 'null'], format: date-time }
+        tasks:
+          type: array
+          items:
+            type: object
+            properties:
+              taskId: { type: string }
+              taskType: { type: string, enum: [PICK, PACK, DISPATCH] }
+              state: { $ref: '#/components/schemas/TaskState' }
+              shipmentId: { type: string }
+              readyAt: { type: [string, 'null'], format: date-time, description: 'PICK 준비 시각(2026-11-07 추가). 예약 주문은 슬롯 시작 − N분' }
+              holdReason: { type: [string, 'null'], description: 'WAITING 사유(2026-11-07 추가). CONFIG_REQUIRED = 센터 준비 시각 설정 없음' }
+              assigneeId: { type: string }
+              assignmentVersion: { type: integer }
+              plannedQty: { type: integer }
+              completedQty: { type: integer }
+              cancelledQty: { type: integer }
+              remainingQty: { type: integer, description: 계획 = 완료 + 취소 + 잔량 }
+        shipments: { type: array, items: { $ref: '#/components/schemas/Shipment' } }
+    StopRequestResult:
+      type: object
+      properties:
+        stopRequestId: { type: string }
+        fulfillmentId: { type: string }
+        orderId: { type: string }
+        state: { type: string, enum: [PENDING, RESOLVED, UNKNOWN] }
+        notStartedLines:
+          type: array
+          description: 작업 지시가 생기기 전에 중지된 수량(포장 없음 — 전부 STOPPED)
+          items:
+            type: object
+            properties:
+              orderLineId: { type: string }
+              qty: { type: integer }
+        packages:
+          type: array
+          items:
+            type: object
+            properties:
+              packageId: { type: string }
+              shipmentId: { type: string }
+              verdict: { type: string, enum: [STOPPED, HANDOVER_IN_PROGRESS, HANDED_OVER] }
+              fenceVersion: { type: integer }
+              fenceExpiresAt: { type: [string, 'null'], format: date-time }
+              inventoryCommitId: { type: [string, 'null'], description: HANDED_OVER 시 재고 commitId }
+              stoppedLines:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    orderLineId: { type: string }
+                    qty: { type: integer }
+                    workStateAtStop: { type: string, enum: [NOT_PICKED, PICKED, PACKED] }
+        resolvedAt: { type: string, format: date-time }
+        lastError:
+          type: [string, 'null']
+          description: '0.3.1 — 집품 뒤 중지가 실패로 멈춘 사유(코드: 상세). 있으면 자동 재시도 안 함 — POST …/retries'
+    TaskExecutionRequest:
+      type: object
+      required: [executionType, workerId, lines]
+      properties:
+        executionType: { type: string, enum: [PICK, PACK, RETURN], description: '0.2.0: PICK 만. PACK 실적은 포장 밀봉(POST /shipments/{id}/packages)으로 — PACK 은 422. RETURN(0.3.0) = 복귀 작업 실적(lines[].pickedQty = 옮긴 양, lotId 필수)' }
+        workerId: { type: string }
+        assignmentVersion: { type: integer }
+        fromLocation: { type: string, description: 'PICK — 집은 선반 위치(한 실행 = 한 선반). RETURN — 복귀 대상이 놓인 위치(picks[].locations — 장바구니·패킹대)' }
+        toLocation: { type: string, description: 'PICK — 담은 장바구니(구역 CART) 또는 포장 위치(PACKING). 집은 양이 있으면 필수(400 TO_LOCATION_REQUIRED), 한 출고 = 한 장바구니(409 CART_MISMATCH). RETURN — 되돌린 선반(온도대 = SKU 보관 유형)' }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [orderLineId, sku, pickedQty]
+            properties:
+              orderLineId: { type: string }
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              pickedQty: { type: integer, minimum: 0 }
+              resultQuality:
+                type: string
+                enum: [NORMAL, QUARANTINED]
+                description: |
+                  RETURN 만 — 복귀 중 이상품이면 QUARANTINED(격리로 선반에), 기본 NORMAL(판매 가능).
+                  (0.25.0, R19-8 사용자 결정 2026-11-20 "항상 품질 검사") 상품 보관 온도대가 CHILLED·FROZEN 이면 보낸 값과 상관없이 **QUARANTINED** 로 기록·반영한다
+                  (선반에 격리 — mfc-quality 해제 판정 뒤에만 판매, 폐기도 거기서). 온도대를 알려고 mfc-inventory SKU 사본을 읽는다 — 조회가 안 되면 503(기록 없음, 같은 키로 다시).
+              shortage:
+                type: object
+                description: |
+                  결품·파손·변질·차단 보고 (pickedQty < 계획량일 때).
+                  RETURN(0.25.0, R19-7): 복귀 예외 보고 — 일반 복귀와 섞지 않은 한 줄(pickedQty 0 + shortage, lotId·fromLocation 필수)만 따로. qty ≤ 그 줄·LOT·위치의 남은 복귀량(아니면 409 QTY_EXCEEDS_REMAINING).
+                  사유 SHORT 출발 칸에 없음·모자람 / DAMAGED 파손 / SPOILED 변질 / BLOCKED 도착 칸을 못 씀(가득·막힘·접근 불가).
+                  (0.26.0, 사용자 결정 2026-11-20) **DAMAGED·SPOILED**: toLocation(격리로 둘 선반) 필수(없으면 400 TO_LOCATION_REQUIRED) — 일반 복귀와 같은 재고 MOVE 를
+                  resultQuality QUARANTINED 로(재고 거절이면 실적 REJECTED, 다른 키로 다시). 반영되면 appliedQty = qty, 남은 복귀량이 준다. 해제·폐기는 mfc-quality.
+                  **SHORT·BLOCKED**: 재고 호출 없이 실적 APPLIED(appliedQty = qty) — 그 양을 처리한 것으로 세어(작업 줄 취소량) 남은 복귀량이 준다. 위치에 남은 재고(CANCEL_RETURN_PENDING)는
+                  관리자가 재고 정정(승인)으로 맞춘다 — `GET /shortages` 에 taskType RETURN 으로 보인다. 둘 다 다 처리되면 작업 COMPLETED, LineShortageReported 없음.
+                properties:
+                  qty: { type: integer, minimum: 1 }
+                  reason: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED], description: 'SHORT 못 찾음·DAMAGED 파손·SPOILED(0.22.0) 변질(상함·부패 등)·BLOCKED 보류' }
+                  note: { type: string, maxLength: 200 }
+                  evidenceRef: { type: string }
+        durationSec: { type: integer, description: 패킹 소요시간 }
+    TaskExecution:
+      type: object
+      properties:
+        executionId: { type: string }
+        taskId: { type: string }
+        executionType: { type: string, enum: [PICK, RETURN], description: '(0.24.0, R-17) 실적 유형', x-added-in: '2026-11-20' }
+        workerId: { type: string, description: '(0.24.0, R-17) 실적을 등록한 작업자', x-added-in: '2026-11-20' }
+        fromLocation: { type: [string, 'null'], description: '(0.24.0, R-17) 등록 본문 그대로 — PICK 집은 선반, RETURN 복귀 대상이 놓인 위치. 결품 보고만이면 null 일 수 있다', x-added-in: '2026-11-20' }
+        toLocation: { type: [string, 'null'], description: '(0.24.0, R-17) PICK 담은 장바구니(또는 포장 위치), RETURN 되돌린 선반. 결품 보고만이면 null', x-added-in: '2026-11-20' }
+        lines:
+          type: array
+          description: '(0.24.0, R-17) 등록 본문의 줄 — 결품은 shortages 로 따로'
+          x-added-in: '2026-11-20'
+          items: { $ref: '#/components/schemas/TaskExecutionLine' }
+        state: { type: string, enum: [RECORDED, INVENTORY_PENDING, APPLIED, REJECTED, UNKNOWN_RESULT] }
+        inventoryCommitId: { type: [string, 'null'] }
+        appliedQty: { type: integer }
+        rejectCode:
+          type: [string, 'null']
+          description: |
+            (0.16.0, mfc-app E1·E3) REJECTED 일 때 재고(mfc-inventory) 거절 코드 그대로, 아니면 null. 알려진 코드(재고 PICK·PACK·RETURN 반영):
+            `LOT_MISMATCH`(예약에 없는 LOT — 지시 LOT 을 집을 것) · `PICK_QTY_EXCEEDED`(예약 남은 양 초과) · `INSUFFICIENT_STOCK`(그 칸에 그 LOT·상태 수량 부족) ·
+            `LOCATION_ZONE_MISMATCH`(도착지가 장바구니·포장 위치 아님 등) · `LOCATION_CLOSED`(실사 잠금 등 닫힌 칸) · `LOCATION_NOT_REGISTERED`(모르는 칸) ·
+            `LOCATION_ALLOCATED_TO_OTHER`(다른 주문 몫으로 배정된 칸) · `SKU_ALREADY_SHELVED`·`TEMPERATURE_ZONE_MISMATCH`(복귀 칸 규칙) · `INVALID_STATE`(업무 상태 전이 불가) ·
+            `VERSION_CONFLICT` · `CONFIG_REQUIRED`. 모르는 코드는 그대로 보이면 된다(코드가 없는 옛 기록은 REJECTED).
+        rejectReason: { type: [string, 'null'], description: '(0.16.0, E1) REJECTED 일 때 짧은 설명(재고가 준 문장 그대로) — 화면에 그대로 보여도 된다. 아니면 null' }
+        shortages:
+          type: array
+          items:
+            type: object
+            properties:
+              orderLineId: { type: string }
+              qty: { type: integer }
+              reason: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED] }
+        recordedAt: { type: string, format: date-time }
+    TaskExecutionLine:
+      type: object
+      description: (0.24.0, R-17) 실적 한 줄 — 등록 본문 그대로
+      properties:
+        orderLineId: { type: string }
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        lotId: { type: [string, 'null'] }
+        pickedQty: { type: integer, description: 'PICK 집은 양, RETURN 옮긴 양' }
+    TaskExecutionList:
+      type: object
+      description: (0.24.0, R-17) 작업 실적 목록 — 최근 순
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TaskExecution' } }
+    TaskLastExecution:
+      type: object
+      description: (0.24.0, R-17) 그 작업의 가장 최근 실적(상태 무관) — 실제 작업자가 마지막으로 찍은 칸
+      properties:
+        executionId: { type: string }
+        executionType: { type: string, enum: [PICK, RETURN] }
+        workerId: { type: string }
+        fromLocation: { type: [string, 'null'] }
+        toLocation: { type: [string, 'null'] }
+        state: { type: string, enum: [RECORDED, INVENTORY_PENDING, APPLIED, REJECTED, UNKNOWN_RESULT] }
+        recordedAt: { type: string, format: date-time }
+    SealPackageRequest:
+      type: object
+      required: [contents, bagCount]
+      properties:
+        packingLocation: { type: string, description: '포장 위치(패킹대, 구역 PACKING). 장바구니로 집품했으면 필수 — 장바구니의 집품분을 이 패킹대로 옮기며 PACKED(아니면 재고가 거절 422 PACK_REJECTED). 집품분이 이 위치에 있으면 옮기지 않음(예전 흐름). 없으면 집품분 위치가 하나일 때 그 위치(0.2.0)' }
+        contents:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PackageContentLine' }
+        bagCount: { type: integer, minimum: 0 }
+        containsAlcohol: { type: boolean }
+        temperatureZone: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+        icePackCount: { type: integer, minimum: 0, description: '(0.25.0, mfc-app BR-52 R19-9 — 사용자 결정 2026-11-20 "아이스팩 수만 기록") 넣은 아이스팩 수. 선택 — 없으면 기록 안 함(null)', x-added-in: '2026-11-20' }
+        weightG: { type: integer, minimum: 0 }
+        volumeCm3: { type: integer, minimum: 0 }
+        packedBy: { type: string }
+    Package:
+      type: object
+      properties:
+        packageId: { type: string }
+        packageVersion: { type: integer, description: 재포장마다 증가. QR에 포함 }
+        shipmentId: { type: string }
+        orderId: { type: string }
+        orderNumber: { type: [string, 'null'], description: '(0.13.0, F-5) 화면용 주문번호(숫자 8자리) — 라벨에 크게. 번호 전 주문은 null(orderId 를 쓴다)' }
+        version: { $ref: '_common.yaml#/components/schemas/Version' }
+        state: { $ref: '#/components/schemas/PackageState' }
+        qrCode: { type: string }
+        packingLocation: { type: [string, 'null'], description: '(0.20.0) 밀봉한 포장 위치(패킹대)', x-added-in: '2026-11-19' }
+        stagingLocation: { type: [string, 'null'], description: '(0.20.0, F-12) 올려 둔 출하대기 랙 — null 이면 아직 패킹대', x-added-in: '2026-11-19' }
+        handoverCode: { type: [string, 'null'], description: '(0.13.0, F-8) 라벨 숫자 4자리(0.23.0 — 센터 안 OPEN·SEALED 포장끼리 겹치지 않음, 그 전 포장은 6자리) — QR 이 안 찍힐 때 라이더가 입력(POST /packages/handover-code-authorizations). 재포장하면 새 포장의 새 숫자' }
+        contents: { type: array, items: { $ref: '#/components/schemas/PackageContentLine' } }
+        bagCount: { type: integer }
+        containsAlcohol: { type: boolean }
+        temperatureZone: { type: string }
+        icePackCount: { type: [integer, 'null'], description: '(0.25.0, R19-9) 밀봉 때 받은 아이스팩 수 — 안 받았으면 null. 재포장은 그대로, 재구성(포장 사이)은 null', x-added-in: '2026-11-20' }
+        weightG: { type: integer }
+        fence:
+          type: object
+          properties:
+            state: { $ref: '#/components/schemas/FenceState' }
+            handoverAuthorizationId: { type: [string, 'null'] }
+            fenceVersion: { type: integer }
+            riderId: { type: [string, 'null'] }
+            expiresAt: { type: [string, 'null'], format: date-time }
+        sealedAt: { type: [string, 'null'], format: date-time }
+        handedOverAt: { type: [string, 'null'], format: date-time }
+        invalidatedReason: { type: [string, 'null'] }
+    Shipment:
+      type: object
+      properties:
+        shipmentId: { type: string }
+        fulfillmentId: { type: string }
+        orderId: { type: string }
+        orderNumber: { type: [string, 'null'], description: '(0.13.0, F-5) 화면용 주문번호. 번호 전 주문은 null' }
+        deliveryId: { type: [string, 'null'], description: '(0.24.0, R-19 — 그 전에는 늘 null) 이 출고를 싣는 배송. 포장 인계 사실이 있으면 그 배송, 없으면 delivery-dispatch DeliveryCreated 투영(출고 ID 로)의 취소 안 된 가장 최근 배송. 배송이 아직 안 생겼거나 픽업 전 취소만 있으면 null. 배차 상세는 delivery-dispatch `GET /deliveries/{deliveryId}/dispatch`' }
+        version: { $ref: '_common.yaml#/components/schemas/Version' }
+        state: { $ref: '#/components/schemas/ShipmentState' }
+        holdReason: { type: [string, 'null'] }
+        packages: { type: array, items: { $ref: '#/components/schemas/Package' } }
+        packingDurationSec: { type: integer }
+        bagCount: { type: integer }
+        containsAlcohol: { type: boolean }
+        weightG: { type: integer }
+        volumeCm3: { type: integer }
+        readyAt: { type: [string, 'null'], format: date-time }
+        dispatchRequest:
+          description: 0.4.5 — 배차 요청(없으면 null)
+          oneOf:
+            - $ref: '#/components/schemas/DispatchRequest'
+            - type: 'null'
+        riderEta:
+          type: object
+          description: 점원 화면용 ETA 투영 (delivery 사본)
+          properties:
+            eta: { type: string, format: date-time }
+            asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+    DispatchRequest:
+      type: object
+      required: [shipmentId, trigger, estimatedReadyAt, requestedAt]
+      properties:
+        shipmentId: { type: string }
+        trigger:
+          type: string
+          enum: [MANUAL, AUTO_ON_READY]
+          description: 0.4.11 부터 새 요청은 늘 MANUAL. AUTO_ON_READY 는 그 전에 자동 요청된 출고 기록에만 남는다(새로 나오지 않음)
+        estimatedPackMinutes: { type: [integer, 'null'] }
+        estimatedReadyAt: { type: string, format: date-time }
+        requestedAt: { type: string, format: date-time }
+        requestedBy: { type: [string, 'null'] }
+    HandoverAuthorization:
+      type: object
+      properties:
+        handoverAuthorizationId: { type: string }
+        packageId: { type: string }
+        packageVersion: { type: integer }
+        fenceVersion: { type: integer }
+        riderId: { type: string }
+        deliveryId: { type: string }
+        fenceExpiresAt: { type: string, format: date-time }
+        authorizedAt: { type: string, format: date-time }
+    OrderFulfillmentView:
+      type: object
+      description: '(0.10.0) 주문 한 건의 현장 상태 — 원천 기준 시각 asOf'
+      required: [orderId, workOrders, stopRequests, asOf]
+      properties:
+        orderId: { type: string }
+        orderNumber: { type: [string, 'null'], x-added-in: '2026-11-25', description: '(0.36.0) 화면용 주문번호 8자리(order OrderConfirmed 사본) — 번호 전 주문은 null' }
+        workOrders: { type: array, items: { $ref: '#/components/schemas/FulfillmentLookupWorkOrder' } }
+        stopRequests: { type: array, items: { $ref: '#/components/schemas/FulfillmentLookupStop' } }
+        asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+    FulfillmentLookupWorkOrder:
+      type: object
+      required: [fulfillmentId, kind, mfcId, workVersion, acceptance, createdAt, shipments]
+      properties:
+        fulfillmentId: { type: string }
+        kind: { type: string, enum: [ORIGINAL, RESHIPMENT] }
+        mfcId: { type: string }
+        workVersion: { type: integer, description: 마지막 작업 버전 }
+        acceptance: { type: string, enum: [ACCEPTED, REJECTED], description: 마지막 버전 결정 }
+        rejectReason: { type: [string, 'null'] }
+        rejectMessage: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        preparationStartedAt: { type: [string, 'null'], format: date-time, description: 첫 PICK 시작(준비 시작) }
+        createdAt: { type: string, format: date-time }
+        shipments: { type: array, items: { $ref: '#/components/schemas/FulfillmentLookupShipment' } }
+    FulfillmentLookupShipment:
+      type: object
+      required: [shipmentId, state, tasks, shortages, packages]
+      properties:
+        shipmentId: { type: string }
+        state: { $ref: '#/components/schemas/ShipmentState' }
+        readyAt: { type: [string, 'null'], format: date-time, description: 출하 대기(READY)가 된 시각 }
+        dispatchRequestedAt: { type: [string, 'null'], format: date-time, description: 점원 배차 요청 시각 }
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [taskId, taskType, state, plannedQty, completedQty, cancelledQty, remainingQty]
+            properties:
+              taskId: { type: string }
+              taskType: { type: string, enum: [PICK, PACK, RETURN, DISPATCH] }
+              state: { $ref: '#/components/schemas/TaskState' }
+              workerId: { type: [string, 'null'], description: 담당(배정 투영) }
+              startedBy: { type: [string, 'null'] }
+              startedAt: { type: [string, 'null'], format: date-time }
+              endedAt: { type: [string, 'null'], format: date-time, description: 'COMPLETED·CLOSED_PARTIAL·CANCELLED·FAILED 가 된 시각(그 밖 null)' }
+              blockReason: { type: [string, 'null'], description: "막힌 사유 — 한국어 문장(코드 아님). (F-11) 값 목록은 info 설명 '사유 값' C2" }
+              plannedQty: { type: integer }
+              completedQty: { type: integer }
+              cancelledQty: { type: integer }
+              remainingQty: { type: integer }
+        shortages:
+          type: array
+          description: 점원 결품 보고(작업 실적 기록) — 메모는 싣지 않는다
+          items:
+            type: object
+            required: [taskId, orderLineId, sku, qty, reportedAt, executionState]
+            properties:
+              taskId: { type: string }
+              orderLineId: { type: string }
+              sku: { type: string }
+              qty: { type: integer }
+              reason: { type: [string, 'null'] }
+              reportedAt: { type: string, format: date-time }
+              executionState: { type: string, enum: [RECORDED, APPLIED, REJECTED, UNKNOWN_RESULT], description: 재고 결품 보고 반영 상태 }
+        packages:
+          type: array
+          items:
+            type: object
+            required: [packageId, state, fenceState]
+            properties:
+              packageId: { type: string }
+              state: { $ref: '#/components/schemas/PackageState' }
+              sealedAt: { type: [string, 'null'], format: date-time }
+              fenceState: { type: string, description: 'NONE / HANDOVER_IN_PROGRESS / COMMITTED / EXPIRED' }
+              handoverAuthorizedAt: { type: [string, 'null'], format: date-time, description: 라이더 인계 허가 시각 }
+              handoverStatus: { type: [string, 'null'], description: '인계 확정 상태 REQUESTED / APPLIED / UNKNOWN_RESULT / REJECTED(없으면 null)' }
+              handoverRejectReason: { type: [string, 'null'] }
+              handedOverAt: { type: [string, 'null'], format: date-time, description: 인계 확정 시각 }
+    FulfillmentLookupStop:
+      type: object
+      required: [stopRequestId, scope, state, requestedAt]
+      properties:
+        stopRequestId: { type: string }
+        scope: { type: string, enum: [FULL, PARTIAL] }
+        state: { type: string, enum: [PENDING, RESOLVED] }
+        lastError: { type: [string, 'null'], description: "실패로 멈춘 사유(있으면 처리 대기 목록에도 있다) — '코드: 상세'. (F-11) 값 목록은 info 설명 '사유 값' C1" }
+        requestedAt: { type: string, format: date-time }
+        failedAt: { type: [string, 'null'], format: date-time }
+        resolvedAt: { type: [string, 'null'], format: date-time }
+    ManualRetryBody:
+      type: object
+      description: '(0.9.0) 운영자 재시도 기록 — 둘 다 선택. 백오피스 bff 가 운영자 ID(토큰 주체)와 메모(BO-12 필수)를 넘긴다'
+      properties:
+        operatorId: { type: string, maxLength: 64 }
+        reason: { type: string, maxLength: 500 }
+    LastRetry:
+      type: object
+      description: '(0.9.0) 가장 최근 운영자 재시도 기록'
+      required: [retriedAt]
+      properties:
+        operatorId: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        retriedAt: { type: string, format: date-time }
+    FailedStopRequest:
+      type: object
+      required: [stopRequestId, orderId, state, scope, lastError, requestedAt]
+      properties:
+        stopRequestId: { type: string }
+        orderId: { type: string }
+        claimId: { type: [string, 'null'] }
+        fulfillmentId: { type: [string, 'null'], description: 그 주문의 원래(ORIGINAL) 작업 지시 }
+        mfcId: { type: [string, 'null'] }
+        state: { type: string, enum: [PENDING] }
+        scope: { type: string, enum: [FULL, PARTIAL] }
+        lastError: { type: string, description: "실패 사유 '코드: 상세'. (F-11) 값 목록은 info 설명 '사유 값' C1" }
+        failedAt: { type: [string, 'null'], format: date-time, description: '실패 시각 — 0.9.0 전에 실패한 것은 null(요청 시각을 쓴다)' }
+        requestedAt: { type: string, format: date-time }
+        lastRetry:
+          oneOf:
+            - $ref: '#/components/schemas/LastRetry'
+            - { type: 'null' }
+    RejectedHandover:
+      type: object
+      required: [handoverId, packageId, shipmentId, status, deliveryId, riderId, rejectedAt, requestedAt]
+      properties:
+        handoverId: { type: string }
+        packageId: { type: string }
+        shipmentId: { type: string }
+        fulfillmentId: { type: [string, 'null'] }
+        orderId: { type: [string, 'null'] }
+        deliveryId: { type: string }
+        riderId: { type: string }
+        mfcId: { type: [string, 'null'] }
+        status: { type: string, enum: [REJECTED] }
+        rejectReason: { type: [string, 'null'], description: "거절 사유 '코드: 상세'. (F-11) 값 목록은 info 설명 '사유 값' C3" }
+        rejectedAt: { type: string, format: date-time }
+        requestedAt: { type: string, format: date-time }
+        lastRetry:
+          oneOf:
+            - $ref: '#/components/schemas/LastRetry'
+            - { type: 'null' }
+    HandoverCommitResult:
+      type: object
+      required: [status, handoverId]
+      properties:
+        status: { $ref: '_common.yaml#/components/schemas/CommandStatus' }
+        requestId: { type: string }
+        handoverId: { type: string, description: HandoverFact ID }
+        inventoryCommitId: { type: [string, 'null'], description: mfc-inventory commitId. UNKNOWN_RESULT 시 null }
+        packageState: { $ref: '#/components/schemas/PackageState' }
+        shipmentState: { $ref: '#/components/schemas/ShipmentState' }
+        handedOverAt: { type: string, format: date-time }
+        nextAction: { type: string }
+        rejectReason: { type: [string, 'null'], description: "0.4.1 — REJECTED 사유 '코드: 상세'. 운영자가 고친 뒤 POST /internal/package-handovers/{handoverId}/retries. (F-11) 값 목록은 info 설명 '사유 값' C3" }
+    HandoverResolution:
+      type: object
+      properties:
+        packageId: { type: string }
+        handoverCode: { type: [string, 'null'], description: '(0.21.0, DL-1) 포장 라벨 숫자 4자리(0.23.0 — 그 전 포장은 6자리) — 목록 화면 표기(ADR-0070)', x-added-in: '2026-11-19' }
+        orderNumber: { type: [string, 'null'], description: '(0.21.0, DL-1) 화면용 주문번호 8자리 — 번호 전 주문은 null', x-added-in: '2026-11-19' }
+        packageVersion: { type: integer }
+        packageState: { $ref: '#/components/schemas/PackageState' }
+        verdict: { type: string, enum: [READY, STOPPED, HANDOVER_IN_PROGRESS, HANDED_OVER, UNKNOWN], description: 'READY(0.4.0) = 인계 전·중지 없음' }
+        fence:
+          type: object
+          properties:
+            state: { $ref: '#/components/schemas/FenceState' }
+            handoverAuthorizationId: { type: [string, 'null'] }
+            fenceVersion: { type: integer }
+            expiresAt: { type: [string, 'null'], format: date-time }
+        handoverId: { type: [string, 'null'] }
+        inventoryCommitId: { type: [string, 'null'] }
+        inventoryApplyStatus: { type: string, enum: [NOT_REQUESTED, PROCESSING, APPLIED, REJECTED, UNKNOWN_RESULT] }
+        stopRequestId: { type: [string, 'null'] }
+        checkRequired: { type: boolean, description: '0.4.4 — 허가가 만료됐지만 확정 요청이 없어 점원 확인(handover-checks)이 필요함' }
+        shipmentId: { type: string, description: (0.4.9) }
+        orderId: { type: string, description: (0.4.9) }
+        packingLocation: { type: [string, 'null'], description: '(0.4.9) 포장이 놓인 위치' }
+        riderId: { type: [string, 'null'], description: '(0.4.9) 인계 허가를 받은 라이더' }
+        lastCheck:
+          type: [object, 'null']
+          properties:
+            result: { type: string, enum: [AT_STATION, TAKEN_BY_RIDER] }
+            checkedBy: { type: string }
+            checkedAt: { type: string, format: date-time }
+        asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'

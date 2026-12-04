@@ -1,0 +1,547 @@
+# api-gateway 고유 설정(모든 프로필). 환경별 값은 api-gateway-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 옮긴 원본: pmart-backend services/.../application.yml (2026-11-02)
+# api-gateway 설정. 라우팅 표는 contracts/openapi/*.yaml 의 servers.url + 첫 경로 세그먼트에서 도출했다(2026-10-23).
+# - /api/v1/internal/** 은 서비스 간 전용이라 라우팅·인가 모두 거부한다(서비스 토큰은 Service DNS 로 직접 호출).
+# - 같은 세그먼트를 여러 서비스가 쓰는 me / riders / deliveries 는 더 구체적인 경로를 음수 order 로 먼저 매칭한다.
+# - 업스트림 주소는 pmart.gateway.upstream.<service> (기본: Kubernetes Service DNS). 환경별 주소는 api-gateway-<프로필>.yml 에서 덮어쓴다(설정 서버 값이 환경변수보다 우선).
+# - 공개 경로(pmart.gateway.public-paths)는 계약에서 security: [] 인 작업만. 그 외 모든 /api/** 는 JWT 필수.
+# - 처리율 제한(pmart.gateway.rate-limit): JWT subject / 클라이언트 IP 단위 Redis 토큰 버킷. Redis 장애 시 허용(fail-open).
+spring:
+  reactor:
+    # WebFlux 는 요청 하나가 여러 스레드를 오간다. 현재 span(traceId)을 Reactor Context → ThreadLocal 로 옮겨야
+    # 보안 오류 응답(ProblemResponseWriter: Tracer.currentSpan())·로그 MDC 에 traceId 가 보인다(2026-11-03 LAN 에서 빠져 있었음)
+    context-propagation: auto
+  webflux:
+    problemdetails:
+      enabled: true # 404(라우트 없음) 등 WebFlux 자체 오류도 RFC 9457
+  cloud:
+    # 주체 차단 사건(ADR-0054 ⑤) — SubjectBlocked(auth 등) → 게이트웨이 Redis 차단 목록. 함수 subjectBlocks(SubjectBlockEvents).
+    # 게이트웨이는 DB 가 없어 common-messaging 기본값(inbox·dead_letter)이 없다 → 그룹·재시도·DLT 를 여기 적는다. 쓰기는 멱등(늦은 차단 시각만 남김).
+    # Bus(lan)는 busConsumer 를 이 뒤에 붙인다. 바꾸면 재시작한다. 단위 시험은 definition 을 비우고 enabled=false.
+    function:
+      definition: subjectBlocks
+    stream:
+      bindings:
+        subjectBlocks-in-0:
+          destination: platform.subject-block.v1
+          group: api-gateway # 게이트웨이가 여러 대여도 Redis 를 같이 쓰므로 한 대만 받으면 된다
+          consumer:
+            max-attempts: 4
+            back-off-initial-interval: 1000
+            back-off-multiplier: 2.0
+            back-off-max-interval: 10000
+            retryable-exceptions:
+              java.lang.IllegalArgumentException: false # 계약에 어긋난 사건 — 바로 DLT
+      kafka:
+        bindings:
+          subjectBlocks-in-0:
+            consumer:
+              enable-dlq: true
+              dlq-name: platform.subject-block.v1.DLT
+              ack-mode: RECORD
+              configuration:
+                auto.offset.reset: earliest # 처음 붙을 때 남아 있는 차단도 받는다(지난 차단은 남길 기간 0 이라 쓰지 않음)
+                isolation.level: read_committed
+                key.deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+                value.deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 1000 # ms
+            response-timeout: 10s
+          # 업스트림으로 가는 Cookie 헤더는 CookieStripGlobalFilter 가 지운다(예전 default-filters RemoveRequestHeader=Cookie).
+          # 라우트 metadata pmart-keep-cookies: true 인 라우트(Keycloak 로그인 화면 /iam)만 예외 — Keycloak 로그인은 쿠키로 이어진다
+          routes:
+            # 직원 로그인 화면(ADR-0056 결정 11) — Keycloak 의 pmart-staff 로그인에 필요한 경로만 중계한다.
+            # 관리 콘솔·Admin API(/iam/admin/**)·master Realm(/iam/realms/master/**)·계정 화면 등 그 밖의 /iam 은 라우트가 없어 404
+            - id: keycloak-iam
+              uri: ${pmart.gateway.upstream.keycloak}
+              predicates:
+                - Path=/iam/realms/pmart-staff/protocol/openid-connect/**,/iam/realms/pmart-staff/login-actions/**,/iam/realms/pmart-staff/.well-known/**,/iam/resources/**
+              filters:
+                - StripPrefix=1
+              metadata:
+                pmart-keep-cookies: true
+            # 웹 백오피스 refresh 쿠키 갱신(ADR-0059) — employee-auth-service 쿠키(__Secure-pmart_ea_*)만 넘기고 나머지 쿠키는 지운다.
+            # 일반 employee-auth-service 라우트보다 먼저(order)
+            - id: employee-auth-refresh-cookie
+              uri: ${pmart.gateway.upstream.employee-auth-service}
+              predicates:
+                - Path=/api/v1/employee-auth/tokens/refresh/*
+              order: -100
+              metadata:
+                pmart-keep-cookie-prefixes: __Secure-pmart_ea_
+            - id: hybrid-query-me # 2026-12-01 ADR-0106 전환(사용자 "전환해줘") — 최근 검색어 조회·삭제를 기록하는 rag-query 로. 되돌리기 = uri 를 search-service 로(id search-service-me)
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/me/recent-searches/**
+              order: -100
+            - id: notification-service-me
+              uri: ${pmart.gateway.upstream.notification-service}
+              predicates:
+                - Path=/api/v1/me/notifications/**,/api/v1/me/notification-settings,/api/v1/me/notification-setting-changes/**,/api/v1/me/push-tokens,/api/v1/me/push-tokens/**,/api/v1/rider-notices,/api/v1/rider-notices/** # 푸시 토큰(BR-09, notification 0.3.0 — 2026-11-17)
+              order: -99
+            - id: customer-service-me
+              uri: ${pmart.gateway.upstream.customer-service}
+              predicates:
+                - Path=/api/v1/me,/api/v1/me/**
+              order: -98
+            - id: delivery-tracking-service-rider
+              uri: ${pmart.gateway.upstream.delivery-tracking-service}
+              predicates:
+                - Path=/api/v1/riders/me/locations/**,/api/v1/deliveries/*/eta,/api/v1/deliveries/*/stream,/api/v1/rider-locations # 라이더 관제(tracking 0.8.0, #149 2026-11-17)
+              order: -97
+            - id: delivery-execution-service-rider
+              uri: ${pmart.gateway.upstream.delivery-execution-service}
+              predicates:
+                - Path=/api/v1/riders/me/deliveries,/api/v1/riders/me/earnings,/api/v1/riders/me/compensations,/api/v1/riders/me/deductions,/api/v1/riders/me/deductions/**,/api/v1/riders/me/operating-time,/api/v1/rider-earnings,/api/v1/rider-earnings/**,/api/v1/rider-operating-time,/api/v1/surcharge-requests,/api/v1/surcharge-requests/**,/api/v1/delivery-stats,/api/v1/delivery-metrics # 대시보드 배송 수(0.21.0, #155)·직원용 수행료·운행시간(execution 0.16.0, #149)·엘리베이터 추가 배달료 신청(0.19.0, #152) 2026-11-17
+              order: -96
+            - id: delivery-dispatch-service-deliveries
+              uri: ${pmart.gateway.upstream.delivery-dispatch-service}
+              predicates:
+                - Path=/api/v1/deliveries/*/dispatch,/api/v1/deliveries/*/assignment-cancellations/**
+              order: -95
+            - id: delivery-execution-service-deliveries
+              uri: ${pmart.gateway.upstream.delivery-execution-service}
+              predicates:
+                - Path=/api/v1/deliveries/**,/api/v1/delivery-help-requests,/api/v1/delivery-staff-actions,/api/v1/return-handovers,/api/v1/return-handovers/**,/api/v1/rider-payouts,/api/v1/rider-payouts/**,/api/v1/rider-payout-rollovers,/api/v1/rider-compensations,/api/v1/rider-compensations/**,/api/v1/rider-deductions,/api/v1/rider-deductions/** # 직원 배송 찾기(/deliveries)·도움요청 대기 목록(execution 0.4.0, 2026-11-15)
+              order: -94
+            - id: rider-service-riders
+              uri: ${pmart.gateway.upstream.rider-service}
+              predicates:
+                - Path=/api/v1/riders/**,/api/v1/rider-staff-actions,/api/v1/rider-appeals,/api/v1/rider-appeals/**
+              order: -93
+            - id: promotion-service # 2026-11-20 쿠폰·기간 할인(ADR-0082)
+              uri: ${pmart.gateway.upstream.promotion-service}
+              predicates:
+                - Path=/api/v1/promotions,/api/v1/promotions/**,/api/v1/coupon-campaigns,/api/v1/coupon-campaigns/**,/api/v1/me/coupons
+              order: -101 # /me/** (customer-service, -98) 보다 먼저
+            - id: review-service # 2026-11-16 리뷰(ADR-0063)
+              uri: ${pmart.gateway.upstream.review-service}
+              predicates:
+                - Path=/api/v1/products/*/reviews,/api/v1/reviews,/api/v1/reviews/*,/api/v1/reviews/*/helpful,/api/v1/reviews/*/reports,/api/v1/review-reports,/api/v1/review-reports/*,/api/v1/review-reports/*/resolutions,/api/v1/me/review-eligibilities,/api/v1/review-photos,/api/v1/review-photos/*
+              order: -101 # /me/** (customer-service, -98)·/products/** 보다 먼저
+            - id: product-service
+              uri: ${pmart.gateway.upstream.product-service}
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/skus/**,/api/v1/sku-issuances/**,/api/v1/categories/**,/api/v1/barcodes/**,/api/v1/product-drafts/**,/api/v1/product-import-batches/**,/api/v1/category-tree-versions/**,/api/v1/category-tree-additions,/api/v1/category-tree-addition-uploads
+            - id: product-content-service
+              uri: ${pmart.gateway.upstream.product-content-service}
+              predicates:
+                - Path=/api/v1/product-contents/**,/api/v1/content-drafts/**,/api/v1/content-import-batches/**,/api/v1/content-images/**
+            - id: customer-service
+              uri: ${pmart.gateway.upstream.customer-service}
+              predicates:
+                - Path=/api/v1/guest-delivery-addresses/**,/api/v1/device-consents,/api/v1/device-consent-changes,/api/v1/consent-terms,/api/v1/consent-terms/**,/api/v1/customers,/api/v1/customers/**,/api/v1/product-wish-counts # 직원 고객 조회(customer 0.11.0 CU-3·CU-4, 2026-11-20)
+            - id: cart-service
+              uri: ${pmart.gateway.upstream.cart-service}
+              predicates:
+                - Path=/api/v1/carts/**
+            # 상품 검색 ES First(ADR-0104 초안, 2026-11-30 — 사용자 "응해줘"): 상품 목록만 rag-query 로(같은 URL·계약). 아래 /search/** 보다
+            # 앞이어야 한다(첫 일치). 자동완성·필터·카테고리 이미지·최근 검색어는 search-service 그대로. 되돌리기 = 이 라우트를 지운다
+            # 2026-12-01 ADR-0106 전환(사용자 "전환해줘", 그림자 비교 21/21 같음): 검색 조회 전부 — 자동완성·필터·카테고리 이미지·0건 검색어도.
+            # 되돌리기 = 아래 Path 에서 그 경로를 지운다(search-service 라우트가 /search/** 로 받는다). 동의어 관리(/search/synonym-rules…)는 search-service 그대로
+            - id: hybrid-query-product-search
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/search/products,/api/v1/search/suggestions,/api/v1/search/filters,/api/v1/search/category-images,/api/v1/search/zero-result-keywords
+            - id: search-service
+              uri: ${pmart.gateway.upstream.search-service}
+              predicates:
+                - Path=/api/v1/search/**
+            - id: storefront-service
+              uri: ${pmart.gateway.upstream.storefront-service}
+              predicates:
+                - Path=/api/v1/storefront/**
+            - id: pricing-service
+              uri: ${pmart.gateway.upstream.pricing-service}
+              predicates:
+                - Path=/api/v1/prices/**,/api/v1/price-versions/**,/api/v1/price-version-applications/**,/api/v1/price-import-batches/**
+            - id: hybrid-query-order-list # 2026-12-01 지시서 1011 §7(사용자 "전환해줘") — 고객 주문 목록 조회만 검색 사본으로(정확한 경로 + GET). 주문 생성·상세·취소·숨기기는 아래 order-service 그대로. 되돌리기 = 이 경로를 지운다
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/orders
+                - Method=GET
+              order: -100
+            - id: order-service
+              uri: ${pmart.gateway.upstream.order-service}
+              predicates:
+                - Path=/api/v1/order-drafts/**,/api/v1/orders/**,/api/v1/delivery-options,/api/v1/fulfillment-issues,/api/v1/fulfillment-issues/**
+            - id: claim-service
+              uri: ${pmart.gateway.upstream.claim-service}
+              predicates:
+                - Path=/api/v1/claims/**
+            - id: payment-service
+              uri: ${pmart.gateway.upstream.payment-service}
+              predicates:
+                - Path=/api/v1/webhooks/**,/api/v1/payments/**,/api/v1/payment-confirmations/**,/api/v1/payment-authorization-failures/**,/api/v1/payment-widget-config/**
+            - id: mfc-inventory-service-sku-handlings
+              uri: ${pmart.gateway.upstream.mfc-inventory-service}
+              predicates:
+                - Path=/api/v1/stock-summaries,/api/v1/stock-summaries/*/skus,/api/v1/stock-stream,/api/v1/mfcs/*/sku-handlings/**,/api/v1/mfcs/*/sku-handling-batches/**,/api/v1/mfcs/*/stock,/api/v1/mfcs/*/stocks,/api/v1/mfcs/*/stock-units,/api/v1/mfcs/*/stock-ledger,/api/v1/mfcs/*/stock-holds,/api/v1/mfcs/*/stock-corrections,/api/v1/mfcs/*/count-sessions/**,/api/v1/mfcs/*/count-plans/**,/api/v1/mfcs/*/count-found-items/**,/api/v1/mfcs/*/unshippable-lots,/api/v1/mfcs/*/replenishment-policies,/api/v1/mfcs/*/lot-labels,/api/v1/mfcs/*/lot-labels/**,/api/v1/mfcs/*/lot-numbers,/api/v1/mfcs/*/lot-resolutions # LOT 라벨(L1~L6, 2026-11-17 #101)·LOT 찾기 GS1(IV-4 #112) · 보충 기준(IV-04) · 순환 실사(IV-11)·출하 부적격 LOT 회수 목록(2026-11-08)·재고 실시간 스트림 SSE(IV-7 0.46.0)
+              order: -90
+            - id: cdc-inventory-service-sku-handlings
+              uri: ${pmart.gateway.upstream.cdc-inventory-service}
+              predicates:
+                - Path=/api/v1/cdcs/*/sku-handlings/**,/api/v1/cdcs/*/sku-handling-batches/**,/api/v1/cdcs/*/stock-snapshot,/api/v1/cdcs/*/location-stocks,/api/v1/cdcs/*/recount-holds,/api/v1/cdcs/*/recount-holds/**,/api/v1/cdcs/*/count-sessions,/api/v1/cdcs/*/count-sessions/**,/api/v1/cdcs/*/transit-losses,/api/v1/cdcs/*/stock-movements,/api/v1/cdcs/*/transits # 재고 현황(cdc-inventory 0.6.0, 2026-11-25 DC 백오피스) · 재계수 대기(0.7.0 #491) · 실사(0.8.0 #498) · 운송 손실(0.14.0 #504)
+              order: -89
+            - id: cdc-outbound-service
+              uri: ${pmart.gateway.upstream.cdc-outbound-service}
+              predicates:
+                - Path=/api/v1/waves/**,/api/v1/cdcs/*/tasks/**,/api/v1/cdcs/*/workers/*/next-tasks,/api/v1/cdcs/*/workers/*/available-tasks,/api/v1/cdcs/*/workers/*/task-claims,/api/v1/sorting-results,/api/v1/inspection-results,/api/v1/loading-results,/api/v1/work-results/**,/api/v1/cdcs/*/transfers/*/pre-departure-cancellations,/api/v1/cdcs/*/transfers/*/pre-departure-cancellations/**,/api/v1/cdcs/*/regions,/api/v1/cdcs/*/transfers,/api/v1/cdcs/*/transfers/*,/api/v1/cdcs/*/outbound-summary,/api/v1/cdcs/*/waves,/api/v1/cdcs/*/departures,/api/v1/cdcs/*/transfers/*/readiness,/api/v1/cdcs/*/workers,/api/v1/cdcs/*/workers/*/location-scans,/api/v1/cdcs/*/shortages,/api/v1/cdcs/*/lpns,/api/v1/cdcs/*/events,/api/v1/cdcs/*/outbound-summary/daily,/api/v1/cdcs/*/worker-throughput,/api/v1/cdcs/*/operating-metrics,/api/v1/cdcs/*/shifts,/api/v1/cdcs/*/shift-assignments,/api/v1/cdcs/*/shift-assignments/**,/api/v1/cdcs/*/staffing # (0.11.0 2026-11-25 DC 백오피스 TRF 목록·상세·출고 집계) CDC 출고(2026-11-25 R-16, cdc 시뮬레이터 실서버 모드) · 미출발 취소(0.7.0 #466)
+              order: -88
+            - id: cdc-location-service
+              uri: ${pmart.gateway.upstream.cdc-location-service}
+              predicates:
+                - Path=/api/v1/cdcs/*/locations/**,/api/v1/cdcs/*/locations,/api/v1/cdcs/*/aisle-pick-methods,/api/v1/cdcs/*/dock-reservations # CDC 위치(cdc-location 0.3.0 #456, 2026-11-25 R-16) · 통로 피킹 방식(0.5.0 #483)
+              order: -87
+            - id: cdc-quality-service
+              uri: ${pmart.gateway.upstream.cdc-quality-service}
+              predicates:
+                - Path=/api/v1/cdcs/*/quality-holds,/api/v1/cdcs/*/quality-holds/**,/api/v1/cdcs/*/disposal-approvals,/api/v1/cdcs/*/disposal-approvals/**,/api/v1/cdc-recalls,/api/v1/cdc-recalls/**,/api/v1/cdcs/*/operation-restrictions,/api/v1/cdcs/*/operation-restrictions/** # CDC 품질 보류·폐기(cdc-quality 0.2.0 #510, 2026-11-26) · 리콜(0.3.0 #513) · 운영 제한(0.4.0 #515)
+              order: -86
+            - id: cdc-inbound-service
+              uri: ${pmart.gateway.upstream.cdc-inbound-service}
+              predicates:
+                - Path=/api/v1/cdcs/*/putaway-tasks,/api/v1/cdcs/*/putaway-tasks/**,/api/v1/cdcs/*/replenishment-checks # CDC 적치 지시·자동 보충(cdc-inbound 0.2.0 #520, 2026-11-26)
+              order: -85
+            - id: fleet-service
+              uri: ${pmart.gateway.upstream.fleet-service}
+              predicates:
+                - Path=/api/v1/carriers,/api/v1/vehicles,/api/v1/vehicles/**,/api/v1/drivers,/api/v1/drivers/** # TMS 운송사·차량·기사(fleet 0.2.0 #527, 2026-11-26)
+              order: -84
+            - id: transport-planning-service
+              uri: ${pmart.gateway.upstream.transport-planning-service}
+              predicates:
+                - Path=/api/v1/cdcs/*/routes,/api/v1/cdcs/*/routes/**,/api/v1/cdcs/*/transport-requests,/api/v1/cdcs/*/transport-requests/**,/api/v1/cdcs/*/transport-orders,/api/v1/cdcs/*/transport-orders/** # TMS 노선·이관요청서·운송지시서(transport-planning 0.2.0 #529, 2026-11-26)
+              order: -83
+            - id: transport-execution-service
+              uri: ${pmart.gateway.upstream.transport-execution-service}
+              predicates:
+                - Path=/api/v1/cdcs/*/trips,/api/v1/mfcs/*/inbound-trips,/api/v1/trips/** # TMS 운행(transport-execution 0.2.0 #530, 2026-11-26)
+              order: -82
+            - id: mfc-fulfillment-service
+              uri: ${pmart.gateway.upstream.mfc-fulfillment-service}
+              predicates:
+                - Path=/api/v1/tasks/**,/api/v1/shipments/**,/api/v1/packages/**,/api/v1/work-orders/**,/api/v1/package-handovers/**,/api/v1/stop-requests/**,/api/v1/metrics/picking-lines,/api/v1/metrics/picking-lines/by-sku,/api/v1/metrics/ship-promises,/api/v1/shortages # 직원 조회 work-orders(F-3)·package-handovers·stop-requests — 계약·허용 목록엔 있었는데 경로가 빠져 404(2026-11-17 시뮬레이터 알림)
+            - id: mfc-capacity-service
+              uri: ${pmart.gateway.upstream.mfc-capacity-service}
+              predicates:
+                - Path=/api/v1/assignments/**,/api/v1/assignment-plans/**,/api/v1/operation-restrictions/**,/api/v1/mfcs/*/workers,/api/v1/mfcs/*/workers/**,/api/v1/mfcs/*/break-pin,/api/v1/mfcs/*/staff-names,/api/v1/mfcs/*/staff-contacts,/api/v1/mfcs/*/staff-contacts/**,/api/v1/mfcs/*/count-windows,/api/v1/mfcs/*/worker-positions # 작업자·업무·근무(WK-02, 2026-11-08) · 재고 실사 시간대(capacity 0.33.0 #301) · 작업자 도면 위치(0.34.0)
+            - id: mfc-location-service
+              uri: ${pmart.gateway.upstream.mfc-location-service}
+              predicates:
+                - Path=/api/v1/locations/**,/api/v1/putaway-candidates/**
+            - id: mfc-quality-service
+              uri: ${pmart.gateway.upstream.mfc-quality-service}
+              predicates:
+                - Path=/api/v1/quality-decisions/**,/api/v1/return-inspections,/api/v1/return-inspections/**,/api/v1/disposal-approvals/**,/api/v1/quality-incidents/**,/api/v1/quality-evidence-photos,/api/v1/quality-evidence-photos/**
+            - id: mfc-inbound-service
+              uri: ${pmart.gateway.upstream.mfc-inbound-service}
+              predicates:
+                - Path=/api/v1/inbound-promises/**,/api/v1/supply-requests/**,/api/v1/supply-recommendations,/api/v1/return-receipts,/api/v1/return-receipts/**,/api/v1/return-arrivals,/api/v1/dev-initial-stock-loads,/api/v1/initial-stock-loads,/api/v1/initial-stock-loads/**,/api/v1/inbound-tasks,/api/v1/inbound-tasks/**,/api/v1/move-orders,/api/v1/move-orders/**,/api/v1/task-exceptions # 재고 이동 지시(IV-03, 2026-11-08)
+            - id: delivery-serviceability-service
+              uri: ${pmart.gateway.upstream.delivery-serviceability-service}
+              predicates:
+                - Path=/api/v1/serviceability-checks/**,/api/v1/delivery-conditions/**,/api/v1/serviceability-versions/**,/api/v1/address-geocodes,/api/v1/address-reverse-geocodes
+            - id: delivery-capacity-service
+              uri: ${pmart.gateway.upstream.delivery-capacity-service}
+              predicates:
+                - Path=/api/v1/slots/**
+            - id: delivery-dispatch-service
+              uri: ${pmart.gateway.upstream.delivery-dispatch-service}
+              predicates:
+                - Path=/api/v1/dispatch-requests/**,/api/v1/offers/**,/api/v1/delivery-list/**,/api/v1/rider-assignments,/api/v1/dispatch-staff-actions,/api/v1/dispatch-delays,/api/v1/metrics/on-time-deliveries,/api/v1/metrics/dispatch,/api/v1/metrics/auto-cancellations # 라이더 배정 이력(dispatch 0.8.0, #157 2026-11-18)
+            - id: auth-service
+              uri: ${pmart.gateway.upstream.auth-service}
+              predicates:
+                - Path=/api/v1/auth/**
+            - id: rider-auth-service # 라이더 Google 로그인·라이더 토큰(ADR-0054 E)
+              uri: ${pmart.gateway.upstream.rider-auth-service}
+              predicates:
+                - Path=/api/v1/rider-auth/**
+            - id: employee-auth-service # 직원 로그인(Keycloak 기밀 클라이언트)·직원 토큰(ADR-0056)
+              uri: ${pmart.gateway.upstream.employee-auth-service}
+              predicates:
+                - Path=/api/v1/employee-auth/**
+            - id: hr-service # 직원 등록·인사 정보·계정 발급(ADR-0056)
+              uri: ${pmart.gateway.upstream.hr-service}
+              predicates:
+                - Path=/api/v1/hr/**
+            - id: audit-service
+              uri: ${pmart.gateway.upstream.audit-service}
+              predicates:
+                - Path=/api/v1/audit-entries/**,/api/v1/pii-access-logs/** # 개인정보 열람 기록 조회(OPERATOR_ADMIN, audit 0.3.0 2026-11-16)
+            - id: backoffice-bff
+              uri: ${pmart.gateway.upstream.backoffice-bff}
+              predicates:
+                - Path=/api/v1/backoffice/views/**,/api/v1/backoffice/commands/**
+            - id: approval-service
+              uri: ${pmart.gateway.upstream.approval-service}
+              predicates:
+                - Path=/api/v1/change-requests/**,/api/v1/approvals/**,/api/v1/batch-changes/**,/api/v1/policy-references/**
+            - id: order-orchestration-service-redelivery-payments # 오배송 다시 배송비 결제 대기 — 고객 본인(2026-11-16 #51, ADR-0065)
+              uri: ${pmart.gateway.upstream.order-orchestration-service}
+              predicates:
+                - Path=/api/v1/redelivery-payments/**,/api/v1/redelivery-payments
+            - id: case-service
+              uri: ${pmart.gateway.upstream.case-service}
+              predicates:
+                - Path=/api/v1/cases/**,/api/v1/obligations/**,/api/v1/cs-intakes/**,/api/v1/help-requests/**,/api/v1/shift-handovers/**,/api/v1/inquiries/**,/api/v1/inquiry-photos/**,/api/v1/rider-complaints/**,/api/v1/customer-notes/**
+            - id: center-master-service
+              uri: ${pmart.gateway.upstream.center-master-service}
+              predicates:
+                - Path=/api/v1/centers/**,/api/v1/mfc-pickup-points
+            - id: hybrid-query-service # 새 RAG 질문 검색(ADR-0099). 토큰 필수 — 범위는 서비스가 토큰 주체로(직원·회원 고객)
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/rag-searches
+              metadata:
+                response-timeout: 85000 # 2026-11-30 답 생성 생각 단계 켬 — 생성 제한 75s + 검색보다 길게(사용자 "가"). 전: 35000. ms
+            - id: hybrid-query-customer # 2026-12-01 BR-115 ③④⑦: 고객 FAQ·FAQ 의견·최근 주문(옛 customer-assistant 의 것). 토큰 필수 — 고객·운영 구분은 서비스가
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/rag-faqs,/api/v1/rag-faqs/**,/api/v1/rag-faq-feedback,/api/v1/rag-recent-orders
+            - id: hybrid-query-history # 2026-12-01 BR-115 ①②: 채팅 이력·질문 기록·답변 다시 보기(직원·회원 고객, 본인 것만 — 서비스가 토큰 주체로)
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/rag-chat-sessions,/api/v1/rag-chat-sessions/**,/api/v1/rag-question-history,/api/v1/rag-answers/**
+            - id: hybrid-query-consult # 2026-12-01 BR-115 ⑤ 상담 도우미(ADR-0093 — 옛 /assistant/consult-guides). 상담원만 — 서비스가 역할로
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/rag-consult-guides
+            - id: ai-assistant-service # 1차 RAG 앞당김(ADR-0036). 운영자만 — 서비스가 typ=OPERATOR 검사
+              uri: ${pmart.gateway.upstream.ai-assistant-service}
+              predicates:
+                - Path=/api/v1/assistant/**
+              metadata:
+                # 모델 생성(재생성 1회 포함)이 10초를 넘을 수 있다 — 서비스 처리 하드 타임아웃 60s 보다 길게(2026-11-09 답변 평가 N08 504). ms
+                response-timeout: 65000
+            - id: customer-assistant-service # 고객앱 RAG(ADR-0051). 회원 고객만 — 서비스가 typ=CUSTOMER 검사(비회원 403, C2)
+              uri: ${pmart.gateway.upstream.customer-assistant-service}
+              predicates:
+                - Path=/api/v1/customer-assistant/**
+              metadata:
+                response-timeout: 65000 # 모델 생성 — 서비스 하드 타임아웃 60s 보다 길게(운영자용과 같음). ms
+server:
+  port: 8080
+pmart:
+  gateway:
+    # 주체 차단 목록(ADR-0054 ⑤, SubjectBlockFilter): 차단된 주체가 차단 전에 받은 토큰 → 401 SUBJECT_BLOCKED. Redis 장애는 통과(결정 H).
+    subject-blocklist:
+      enabled: true
+      max-token-lifetime: PT2H # 모든 발급자의 access token 중 가장 긴 수명보다 길게(고객 30분·직원 15분·비회원 1시간). 수명을 늘리면 같이
+      lookup-timeout: PT0.2S
+    upstream:
+      product-service: http://product-service:8101
+      product-content-service: http://product-content-service:8102
+      review-service: http://review-service:8108
+      promotion-service: http://promotion-service:8109
+      customer-service: http://customer-service:8103
+      cart-service: http://cart-service:8104
+      search-service: http://search-service:8105
+      storefront-service: http://storefront-service:8106
+      pricing-service: http://pricing-service:8107
+      order-service: http://order-service:8201
+      order-orchestration-service: http://order-orchestration-service:8202
+      fulfillment-routing-service: http://fulfillment-routing-service:8203
+      claim-service: http://claim-service:8204
+      payment-service: http://payment-service:8205
+      mfc-inventory-service: http://mfc-inventory-service:8301
+      mfc-fulfillment-service: http://mfc-fulfillment-service:8302
+      cdc-inventory-service: http://cdc-inventory-service:8601
+      cdc-outbound-service: http://cdc-outbound-service:8603
+      cdc-location-service: http://cdc-location-service:8602
+      cdc-quality-service: http://cdc-quality-service:8604
+      cdc-inbound-service: http://cdc-inbound-service:8605
+      fleet-service: http://fleet-service:8703
+      transport-planning-service: http://transport-planning-service:8701
+      transport-execution-service: http://transport-execution-service:8702
+      mfc-capacity-service: http://mfc-capacity-service:8303
+      mfc-location-service: http://mfc-location-service:8304
+      mfc-quality-service: http://mfc-quality-service:8305
+      mfc-inbound-service: http://mfc-inbound-service:8306
+      delivery-serviceability-service: http://delivery-serviceability-service:8401
+      delivery-capacity-service: http://delivery-capacity-service:8402
+      rider-service: http://rider-service:8403
+      delivery-dispatch-service: http://delivery-dispatch-service:8404
+      delivery-execution-service: http://delivery-execution-service:8405
+      delivery-tracking-service: http://delivery-tracking-service:8406
+      auth-service: http://auth-service:8501
+      rider-auth-service: http://rider-auth-service:8510
+      employee-auth-service: http://employee-auth-service:8511
+      hr-service: http://hr-service:8512
+      keycloak: http://keycloak:8080 # 직원 로그인 화면 /iam(ADR-0056)
+      notification-service: http://notification-service:8502
+      audit-service: http://audit-service:8503
+      backoffice-bff: http://backoffice-bff:8504
+      approval-service: http://approval-service:8505
+      case-service: http://case-service:8506
+      center-master-service: http://center-master-service:8507
+      ai-assistant-service: http://ai-assistant-service:8508
+      customer-assistant-service: http://customer-assistant-service:8509
+      hybrid-query-service: http://hybrid-query-service:8517
+    cors:
+      # 자격 증명(쿠키) CORS 를 거는 경로(ADR-0059 — 웹 백오피스 refresh 쿠키가 심기고·실리고·지워지는 곳만). 출처는 프로필 파일 credentialed-origins
+      credentialed-paths:
+        - /api/v1/employee-auth/tokens
+        - /api/v1/employee-auth/tokens/refresh/*
+        - /api/v1/employee-auth/logouts
+    # 인증 없이 통과시키는 작업(계약 security: []). 메서드·경로 모두 일치해야 한다.
+    public-paths:
+      - method: POST
+        path: /api/v1/guest-delivery-addresses # customer-service
+      - method: GET
+        path: /api/v1/guest-delivery-addresses/* # customer-service
+      - method: GET
+        path: /api/v1/device-consents # customer-service 로그인 전 기기 동의(2026-11-19 BR-59)
+      - method: POST
+        path: /api/v1/device-consent-changes # customer-service
+      - method: GET
+        path: /api/v1/consent-terms # customer-service
+      - method: GET
+        path: /api/v1/consent-terms/*/* # customer-service 약관 본문(0.6.1)
+      - method: GET
+        path: /api/v1/product-wish-counts # customer-service 상품별 찜 수(0.17.0 BR-100 R3)
+      - method: GET
+        path: /api/v1/categories/tree # product-service
+      - method: GET
+        path: /api/v1/categories/*/filters # product-service
+      - method: GET
+        path: /api/v1/product-contents # product-content-service
+      - method: GET
+        path: /api/v1/product-contents/* # product-content-service
+      - method: GET
+        path: /api/v1/product-contents/*/rating-summary # product-content-service 평점 집계(2026-11-19, 0.2.1 — 비회원도)
+      - method: GET
+        path: /api/v1/content-images/* # product-content-service
+      - method: GET
+        path: /api/v1/products/*/reviews # review-service
+      - method: GET
+        path: /api/v1/reviews/* # review-service
+      - method: GET
+        path: /api/v1/review-photos/* # review-service
+      - method: GET
+        path: /api/v1/prices # pricing-service
+      - method: GET
+        path: /api/v1/prices/* # pricing-service
+      - method: POST
+        path: /api/v1/serviceability-checks # delivery-serviceability-service
+      - method: GET
+        path: /api/v1/serviceability-checks/* # delivery-serviceability-service
+      - method: GET
+        path: /api/v1/search/products # hybrid-query-service(2026-11-30 ADR-0104 — 전: search-service)
+      - method: GET
+        path: /api/v1/search/suggestions # hybrid-query-service(2026-12-01 ADR-0106 — 전: search-service)
+      - method: GET
+        path: /api/v1/search/filters # hybrid-query-service(2026-12-01 ADR-0106)
+      - method: GET
+        path: /api/v1/search/category-images # hybrid-query-service(2026-12-01 ADR-0106, 0.13.0 BR-89)
+      - method: GET
+        path: /api/v1/storefront/home # storefront-service
+      - method: GET
+        path: /api/v1/storefront/tabs/* # storefront-service
+      - method: GET
+        path: /api/v1/storefront/custom-tabs/* # storefront-service MD 탭(0.9.0, 2026-11-21)
+      - method: GET
+        path: /api/v1/storefront/sections/*/items # storefront-service
+      - method: GET
+        path: /api/v1/storefront/products/*/related # storefront-service 함께 산 상품(0.19.0 BR-100 R5)
+      - method: GET
+        path: /api/v1/storefront/care-cards # storefront-service 상품페이지 관리 카드(0.20.0 BR-102)
+      - method: GET
+        path: /api/v1/storefront/banners # storefront-service
+      - method: GET
+        path: /api/v1/storefront/banner-images/* # storefront-service(배너 이미지, 2026-11-20 ADR-0075 — 게시된 것만)
+      - method: POST
+        path: /api/v1/webhooks/toss # payment-service
+      - method: POST
+        path: /api/v1/auth/social-logins # auth-service
+      - method: GET
+        path: /api/v1/auth/social-logins/* # auth-service
+      - method: POST
+        path: /api/v1/auth/social-logins/*/completions # auth-service
+      - method: POST
+        path: /api/v1/auth/social-logins/*/identity-verifications # auth-service 휴대폰 확인 시작(2026-11-20 ADR-0074)
+      - method: POST
+        path: /api/v1/auth/social-logins/*/identity-verifications/*/confirmations # auth-service 휴대폰 확인
+      - method: POST
+        path: /api/v1/auth/tokens # auth-service
+      - method: POST
+        path: /api/v1/auth/guest-sessions # auth-service (비회원 세션)
+      - method: GET
+        path: /api/v1/auth/oauth-callbacks/naver/customer # auth-service 네이버 콜백 중계(2026-11-19 BR-66)
+      - method: GET
+        path: /api/v1/auth/oauth-callbacks/naver/rider # auth-service 네이버 콜백 중계(라이더 앱)
+      - method: POST
+        path: /api/v1/auth/naver-token-exchanges # auth-service 네이버 인가 코드 서버 교환(2026-11-20 ADR-0078)
+      - method: POST
+        path: /api/v1/rider-auth/social-logins # rider-auth-service (라이더 Google 로그인)
+      - method: GET
+        path: /api/v1/rider-auth/social-logins/* # rider-auth-service
+      - method: POST
+        path: /api/v1/rider-auth/tokens # rider-auth-service
+      - method: POST
+        path: /api/v1/rider-auth/naver-token-exchanges # rider-auth-service 네이버 인가 코드 서버 교환(ADR-0078)
+      # employee-auth-service(ADR-0056): 브라우저가 여는 로그인 시작·Keycloak 콜백(302), 티켓 교환·갱신
+      - method: GET
+        path: /api/v1/employee-auth/logins
+      - method: GET
+        path: /api/v1/employee-auth/logins/callback
+      - method: POST
+        path: /api/v1/employee-auth/tokens
+      - method: POST
+        path: /api/v1/employee-auth/tokens/refresh
+      - method: POST
+        path: /api/v1/employee-auth/tokens/refresh/* # 쿠키 갱신(ADR-0059) — 토큰 없음, CSRF·소유권은 서비스가 본다
+      # Keycloak 로그인 화면 중계(/iam, ADR-0056 결정 11) — PMart 계약이 아니라 Keycloak 의 OIDC·로그인 경로. 라우트(keycloak-iam)와 같은 범위만
+      - method: GET
+        path: /iam/realms/pmart-staff/protocol/openid-connect/**
+      - method: POST
+        path: /iam/realms/pmart-staff/protocol/openid-connect/**
+      - method: GET
+        path: /iam/realms/pmart-staff/login-actions/**
+      - method: POST
+        path: /iam/realms/pmart-staff/login-actions/**
+      - method: GET
+        path: /iam/realms/pmart-staff/.well-known/**
+      - method: GET
+        path: /iam/resources/**
+    # 비회원 토큰(typ=GUEST)을 통과시키는 경로. 그 밖에서는 403(각 서비스도 pmart.security.guest-paths 로 같은 규칙).
+    guest-paths:
+      - /api/v1/carts/**
+      - /api/v1/slots
+      - /api/v1/delivery-conditions
+      - /api/v1/address-geocodes
+      - /api/v1/address-reverse-geocodes
+      - /api/v1/delivery-options
+      - /api/v1/auth/logouts
+      - /api/v1/auth/sessions/current
+      - /api/v1/coupon-campaigns # 2026-11-25 BR-104 — 목록 읽기만(받기 …/downloads 는 회원만)
+    # 경로별 사용자 종류 허용 목록(ADR-0054 §6.1). 목록은 계약의 x-pmart-user-types 로 만든 생성 파일(access/user-type-allowlist.txt).
+    # RECORD: 막지 않고 어긋난 요청을 경고 로그·지표(pmart_gateway_user_type_allowlist_total)로만 — 빠진 경로를 찾는 단계.
+    # ENFORCE: 어긋나면 403 USER_TYPE_NOT_ALLOWED(목록에 없는 경로도 거부). OFF: 보지 않음.
+    user-type-allowlist:
+      mode: RECORD
+    # 처리율 제한. 수치는 잠정값(2026-10-23) — 부하 시험·운영 지표로 조정한다. 환경별로 바꾸려면 api-gateway-<프로필>.yml
+    rate-limit:
+      enabled: true
+      trusted-proxies: 1 # Ingress 1단. X-Forwarded-For 의 오른쪽 1개만 신뢰
+      anonymous: # 공개 작업(검색·홈·로그인) — IP 단위
+        replenish-rate: 10
+        burst-capacity: 20
+      authenticated: # JWT subject 단위
+        replenish-rate: 20
+        burst-capacity: 40
+      exempt-paths:
+        - /api/v1/webhooks/** # PG(토스) 웹훅: 발신 IP 가 몰리고 재전송은 PG 가 관리
+        # 공개 사진(2026-11-20, 고객 앱 목록·상세가 느린 원인): 앱 Image 요청은 토큰 없이 와서 IP 단위 익명 한도(10/s·20)에 걸려
+        # 카테고리 목록 스크롤 한 번에 21건 중 11건이 429 였다. 읽기 전용·1년 immutable 캐시라 제한에서 뺀다(올리기 POST 는 경로가 달라 제한 그대로)
+        - /api/v1/content-images/*
+        - /api/v1/review-photos/*
+        - /api/v1/storefront/banner-images/*
+management:
+  health:
+    redis:
+      enabled: false # 처리율 제한은 fail-open 이라 Redis 장애로 게이트웨이를 내리지 않는다

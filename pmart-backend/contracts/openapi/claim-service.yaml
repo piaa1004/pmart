@@ -1,0 +1,1021 @@
+openapi: 3.1.0
+info:
+  title: claim-service
+  version: 0.16.0
+  description: |
+    0.16.0(2026-12-01, 지시서 1011 클레임 연결 — 사용자 "추천대로"): 내부 `GET /internal/claim-search-exports` — 검색 적재(claim-search 백필)용, 고객에게 보일 칸만.
+    0.14.0(2026-11-24 BR-92 — 고객 앱 요청 "취소·반품 내역에 상품이 SKU 로 보여"): `ClaimLine` 에 접수 때의 주문 품목 사본 `productName`·`optionLabel`·`imageUrl`
+      (order 내부 원장 — 이름·옵션은 주문 당시 사본, 사진은 접수 때의 대표 사진). 이름 사본이 없는 옛 주문(2026-11-02 이전)·이 판 전에 접수된 클레임·사진 조회 실패는 null.
+    0.13.0(2026-11-23 CL-8 — 통합 백오피스 센터 고르기, 사용자 "주문에 붙은 것만"): 직원 `GET /claims`·`/claims/counts`·`/claims/metrics/refunds` 에 선택 `mfcId`(원주문 이행 센터 — 취소·반품 모두).
+      클레임은 접수 때 원주문 센터를 저장하고, 그 전 행은 서버가 order 원장으로 채운다(채우기 전·주문에 센터가 없으면 센터를 고를 때 빠진다). 고객 토큰은 무시(늘 본인).
+    0.12.0(2026-11-21 CL-2 — 백오피스 요청, 사용자 "추천대로"): 반품 `pickup.feeRefundOnCancel` — 지금 반품을 취소하면 낸 회수비를 어떻게 하는지(서버 판정 그대로):
+    `REFUND`(우리 잘못뿐·실패 없음 — 돌려줌)·`NO_REFUND`(고객 사유 있음 — 안 돌려줌)·`AGENT_CHOOSES`(파손·기타 — 상담원이 `feeRefund` 로 고름, 기본 안 돌려줌)·null(낸 회수비 없음). 화면은 AGENT_CHOOSES 일 때만 고르기를 보이면 된다.
+    0.11.0(2026-11-21, MFC 백오피스 요청 DC-1 — 사용자 "dc-1로 할게"): 직원 회사 사유 전체 취소(`DISPATCH_UNAVAILABLE`·`OPERATOR_DECISION`)는 `lines` 를
+    **생략할 수 있다** — 서버가 order 원장에서 "모든 행 × 미이행 수량"을 채운다(센터 관리자가 주문 행을 읽을 API 가 없어서, 화면이 들고 있던 수량이 그 사이 바뀌어 422 가 나지 않게).
+    주면 지금처럼 검사한다. 그 밖의 접수(고객 취소·고객센터 취소·반품)는 `lines` 가 필요하다(없으면 400).
+    0.10.0(2026-11-20, CL-4 ADR-0070 화면 번호): Claim·ClaimSummary `claimSeq`(같은 주문·같은 종류 안 순번), Refund `refundSeq`(같은 주문의 환불 순번) — 기존 행은 생성순으로 채움(V7).
+    0.10.0(2026-11-20, 백오피스 CL-7·CL-6 — PC 2 요청 #251·#227, 사용자 "진행해라"): 직원 `GET /claims?customerId=`(클레임 계정 = 주문 고객, 완전 일치 — 고객 토큰은 무시하고 늘 본인),
+    `GET /claims/counts`(목록과 같은 거르기 — state 제외 — 로 상태별 수, `by=type` 이면 종류별. 모든 값을 0 까지, 정확히 세므로 capped 는 늘 false, case StatusCounts 와 같은 모양).
+    0.9.1(2026-11-20, PC 5 요청 — 사용자 "쿠폰 안 되면 자동취소만", "약속+30분"): 내부 시스템 취소 `POST /internal/claims/system-cancellations` 사유에 **`DISPATCH_UNAVAILABLE`** — delivery-dispatch 가 배송 약속 시각 + 30분이 지나도 라이더가 배정되지 않은(픽업 전) 고객 배송의 주문을 자동 취소. 범위·흐름은 시스템 취소 그대로(CONFIRMED·PREPARING, 전액 환불, 고객 알림은 배차 불가 문구). 2,000원 쿠폰은 promotion 이 생길 때.
+    0.9.0(2026-11-20, ADR-0077 고객 탈퇴): 내부 `GET /internal/accounts/{accountId}/withdrawal-eligibility` — 끝나지 않은 클레임(취소·반품·교환)·환불·분쟁.
+    0.8.0(2026-11-20, ADR-0076 — 사용자 "관리자 사유 취소만 넓힘", MFC 시뮬레이터 R-29 "니가 바로 고쳐"): 사유 **`OPERATOR_DECISION`**(관리자 판단) 직원 전체 취소 —
+    역할은 그 센터 `MFC_SUPERVISOR`·`OPERATOR_ADMIN` 만(**CS_AGENT 403** — 배차 불가와 다름), 배차 불가(0.7.0)와 같은 범위(**상품준비 뒤라도 인계 전**, 인계 뒤·미이행 0 은 422)·흐름, 본인 확인 없음,
+    **사유 메모 `reasonDetail` 필수**(비면 400). 고객 접수 400. CancellationRequested·OrderCancelled `cancelReason` 에 그대로 실린다. 고객 취소 범위(상품준비 전만, ADR-0060)는 그대로.
+    0.7.0(2026-11-19, CL-5 — PC 5 요청, PC 1 사용자 "추천대로 일단" — 쿠폰은 promotion 이 생길 때): 사유 **`DISPATCH_UNAVAILABLE`**(배차 불가) 직원 전체 취소 —
+    그 센터 `MFC_SUPERVISOR`·`CS_AGENT`·`OPERATOR_ADMIN`, **상품준비(PREPARING) 뒤라도 인계 전이면**(시스템 취소와 같은 범위 — 인계 뒤·미이행 0 은 422), 본인 확인 필요 없음(회사 사유),
+    채널 CS·OPERATOR. 뒤 흐름은 그대로(CancellationRequested → S3 → OrderCancelled → 원 승인액 전액 환불). 2,000원 쿠폰은 아직 없다(promotion 미구현).
+    0.5.0(2026-11-18, CL-3 — 백오피스 대시보드 D2, 사용자 "환불은 따로"): 직원(OPERATOR_ADMIN 만) 기간 환불 합 `GET /claims/metrics/refunds?from&to` — 환불 완료 시각(`refund_intent.completed_at`)의 한국 날짜, from·to 포함·필수, 93일 이하. 완료(COMPLETED)된 환불 의도의 금액 합·건수 + 사유 묶음(CANCEL·SHORTAGE·RETURN·RETURN_FEE·OTHER)별. **센터(mfcId) 거르기는 없다**(사용자 동의 2026-11-18 — 취소 클레임에는 센터가 없다). 주문 매출(order `GET /orders/metrics/summary`)에서 빼지 않고 나란히 보인다.
+    0.3.0(2026-11-17, CL-1 추가 결정 1~9 — 사용자 "추천대로"): 회수비 결제 기한 24시간 확정. 반품 전체 기한(접수 + 7일, `Claim.returnDeadlineAt`) — 그 안에 회수가 안 되면 자동 취소(ClaimClosed RETURN_EXPIRED).
+    회수 시도 전체 3번(자동 2 + 상담원 다시 회수 1 — 넘으면 409 PICKUP_ATTEMPTS_EXHAUSTED), 라이더·우리 잘못(RIDER_INCIDENT) 실패는 횟수에서 빼고 바로 다시 요청(`pickup.countedFailures`·`retryAllowed`).
+    회수 실패로 반품을 취소할 때 낸 회수비: 고객 사유 → 돌려주지 않음, 우리 잘못 → 돌려줌, 파손·기타 → 상담원 판단(`RecoveryActionRequest.feeRefund`, 기본 돌려주지 않음) — `feePayment.refundDecision`, 돌려주면 `refunds[]` 에 kind RETURN_FEE.
+    상담원 "받은 만큼만 끝내기"(recovery-actions action CLOSE_AS_RECEIVED — 받은 수량만 환불, 남은 수량 환불 없음 → CLOSED, ClaimClosed RETURN_SHORT_CLOSED). 반품 종결 ClaimClosed 에 행별 반품 수량(returnedLines — order 가 returnedQty 로 기록, O-7).
+    취소·반품·교환 신청·심사·승인 범위, 자격 판정, 신청 가능량, 회수 지시·검수 결과 연결, 환불 의도·금액·상태, 철회의 정본. (docs/architecture/service-map.md §2)
+    PG 실행(payment), 회수 수행(delivery), 검수·재입고(mfc), 주문 수량 정본(order)은 소유하지 않는다.
+    취소(CANCEL)는 접수 후 order-orchestration S3로, 반품·교환은 S6(docs/business/flows/return-exchange-refund.md)로 진행한다.
+    1단계는 취소·반품 접수, 2단계에서 교환·회수를 완성한다.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - { name: claims, description: 고객·CS 클레임 접수·조회·철회 }
+  - { name: decisions, description: 운영자 심사 (BO-12~14) }
+  - { name: refunds, description: 환불 상태 조회 }
+  - { name: internal, description: 서비스 간 (mfc-inbound 회수 수령·orchestration 자동 취소) }
+  - { name: claim-metrics, description: '직원용 기간 집계(백오피스 대시보드 D2, 0.5.0) — OPERATOR_ADMIN 만' }
+
+paths:
+  /claims:
+    post:
+      tags: [claims]
+      summary: 클레임 접수 (CANCEL | RETURN | EXCHANGE)
+      description: |
+        자격·대상 수량·중복·진행 점유를 검증해 접수한다. 접수는 심사·승인이 아니다.
+        접수 기한(Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능)
+        - 일반 교환·반품 수령 후 7일
+        - 신선식품(냉장/냉동) 24시간
+        - 하자·오배송·광고 상이 사유의 교환 수령 후 3개월(달력 월, 없는 날은 말일) 또는 안 날(알 수 있었던 날)부터 30일 중 하나
+        분할배송은 신청 품목의 실제 수령시각(delivery-execution DeliveryCompleted) 기준. 신선 24h 경과라도 사유가 하자이면 특례로 심사한다.
+        신청 가능 수량 = 실제 전달량 − 완료/진행 클레임 점유. CANCEL은 원수량 − 기취소 − 인계 − 진행 클레임.
+        회수·재배달 주소는 원주문 주소 고정. 단순 변심 교환은 왕복 9,000원 청구, 상품/배달 문제는 0원.
+        [2026-10-31 구현] CANCEL 만, 고객 본인 주문(CONFIRMED)의 전체 취소만 받는다(모든 행 × 미이행 수량). 접수와 함께 stopRequestId 를 발급하고
+        ClaimOpened·CancellationRequested(order.claim.v1)를 발행해 orchestration S3 를 시작한다. 상태 OPENED → STOP_PENDING → IN_PROGRESS(취소 확정·환불 실행) → CLOSED(PG 환불 성공) / REJECTED(인계됨).
+        [2026-11-18 구현, 0.4.0 — 고객센터 주문 취소, 사용자 결정] 직원 토큰 + CS_AGENT·OPERATOR_ADMIN(그 밖 403)이 **상품준비 전(주문 CONFIRMED — 첫 피킹 시작 전, 작업자 배정만 된 주문 포함) 주문 전체 취소**를 고객 대신 접수한다.
+        고객 앱 취소와 범위·흐름이 같다(모든 행 × 미이행 수량, STOP_PENDING → OrderCancelled → 전액 환불, 진행 중 취소가 있으면 DUPLICATE_CLAIM). 클레임 계정은 주문의 고객이라 고객이 앱에서 본다.
+        - identityCheck 필수(OTHER 면 note — RETURN 과 같은 규칙, 없으면 400), reason 필수(시스템 사유 400), channel CS(기본)·OPERATOR(CUSTOMER_APP 400), faultCode 는 400(반품 전용), caseRef 선택. 접수 직원·본인 확인 방법·메모·CS 사건은 클레임에 남는다.
+        - 상품준비(PREPARING) 뒤는 ADR-0060 그대로 422 ORDER_NOT_CANCELLABLE(detail 에 "받으신 뒤 반품으로 안내"). 부분 취소 422 PARTIAL_CANCEL_NOT_ALLOWED.
+        - 예외(회사 사유 — 본인 확인 없음, 인계 전이면 상품준비 뒤라도): reason `DISPATCH_UNAVAILABLE`(0.7.0 배차 불가)·`OPERATOR_DECISION`(0.8.0 관리자 판단, ADR-0076 — reasonDetail 필수).
+          배차 불가는 그 센터 MFC_SUPERVISOR(남의 센터 404)·CS_AGENT·OPERATOR_ADMIN, 관리자 판단은 그 센터 MFC_SUPERVISOR·OPERATOR_ADMIN 만(CS_AGENT 403). 채널 CS·OPERATOR.
+        [2026-11-17 구현, 0.2.0 — CL-1·D-7·ADR-0060 결정 2] **인계 뒤 회수(type RETURN)는 고객센터만** 접수한다. 흐름 정본 docs/business/flows/return-exchange-refund.md §6.
+        - 직원 토큰(OPERATOR) + 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). 직원은 RETURN 과 아래 CANCEL(0.4.0)만(EXCHANGE 422 UNSUPPORTED_ACTION). 고객 토큰의 RETURN 은 422 UNSUPPORTED_ACTION(고객센터로 문의).
+        - identityCheck 필수(본인 확인 방법만 기록 — case CS 접수와 같은 값, OTHER 면 note 필수). channel 은 CS(기본)·OPERATOR.
+        - order `GET /internal/orders/{id}` 로 심사: 없는 주문 404, 행마다 요청 ≤ **전달 완료 수량(deliveredQty — 2026-11-17 사용자 "배달 중이나 전달 완료 전에는 반품 불가")** − 이 주문의 진행·완료 반품 수량(취소된 반품 제외). 전달 완료된 수량이 없으면 422 NOT_DELIVERED_YET, 넘으면 QUANTITY_EXCEEDS_AVAILABLE. 수량 행사(1+1·2+1) 줄은 묶음 단위로만 — 원수량 ÷ gcd(유상, 무료)의 배수가 아니면 422 RETURN_BUNDLE_REQUIRED(ADR-0090 A4, 2026-11-26). 접수 기한(7일·24시간)은 아직 보지 않는다(상담원 판단).
+        - faultCode(회사 잘못 — 오배송·상품 불량·배송 중 파손·약속 시간 크게 지연·잘못된 대체)가 있으면 **회수비 면제** → 바로 IN_PROGRESS + 회수 요청(ReturnPickupRequested).
+          없으면(고객 사유) **회수비 9,000원**(상품 환불과 따로 결제) → FEE_PENDING, 결제 시도를 만들고 ReturnFeePaymentRequested. 고객이 앱에서 결제하면 IN_PROGRESS + 회수 요청.
+          기한(`pmart.claim.return-fee-payment-wait`, 접수 + 이 시간 — 사용자 확정 24시간) 안에 결제하지 않으면 CANCELLED. 설정이 없으면 회수비 있는 접수만 422 CONFIG_REQUIRED.
+        - 반품 전체 기한(0.3.0): 접수 + `pmart.claim.return-deadline`(사용자 7일) = `returnDeadlineAt`. 그 안에 회수(수거)가 하나도 안 되면 자동 취소(CANCELLED, ClaimClosed RETURN_EXPIRED — 진행 중인 회수가 있으면 그 결과를 기다림). 설정이 없으면 반품 접수 422 CONFIG_REQUIRED.
+        - 회수 실패(고객 부재 등, delivery ReturnPickupFailed): 첫 실패는 자동으로 두 번째 회수 요청, 두 번째 실패면 RECOVERY_FAILED + ReturnRecoveryFailed(상담원 재연락) — 회수비는 다시 받지 않는다.
+          (0.3.0) 전체 3번(자동 2 + 상담원 1). 라이더·우리 잘못(reason RIDER_INCIDENT)은 횟수에서 빼고 바로 다시 요청.
+        - 회수품 MFC 반입(ReturnItemReceived) → 검수(ReturnInspected)된 수량마다 **원단가 × 수량 − 할인 안분** 전액 환불(RESALE·DISPOSE 모두, 1차 감액 없음), 봉투값·배달팁은 돌려주지 않는다. 모든 행이 검수·환불되면 CLOSED.
+      operationId: createClaim
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateClaimRequest' }
+      responses:
+        '201':
+          description: 접수됨 (같은 키·같은 본문은 기존 클레임 반환)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: CLAIM_WINDOW_EXPIRED / QUANTITY_EXCEEDS_AVAILABLE / RETURN_BUNDLE_REQUIRED (1+1·2+1 줄 묶음 단위 아님, ADR-0090) / DUPLICATE_CLAIM / NOT_DELIVERED_YET / EVIDENCE_REQUIRED / ORDER_NOT_CANCELLABLE / PARTIAL_CANCEL_NOT_ALLOWED (고객 취소는 주문 전체만) / UNSUPPORTED_ACTION (고객 RETURN·직원 CANCEL·EXCHANGE) / NOT_HANDED_OVER (RETURN — 인계된 수량 없음, 0.2.0) / CONFIG_REQUIRED (RETURN 회수비 결제 기한 미설정, 0.2.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+    get:
+      tags: [claims]
+      summary: 클레임 목록 (고객은 본인, 운영자는 orderId·상태 필터)
+      description: |
+        0.6.0(2026-11-19, 클라이언트 BR-33 "내 취소·반품·환불 목록"): 고객 토큰이면 **본인 클레임만**, 최근 접수 순(openedAt·claimId 내림차순).
+        **커서가 실제로 동작한다**(전에는 받기만 하고 늘 첫 쪽) — 응답 `page.nextCursor` 를 다음 요청 `cursor` 로, 없으면 끝. 틀린 커서 400.
+        항목마다 `refund`(상품 환불 요약 — 환불 의도들의 합): NONE 환불 없음 · IN_PROGRESS 진행 중(PG 결과 전 — 완료로 표시하지 않는다) ·
+        COMPLETED 모두 PG 성공 · FAILED 하나라도 실패(상담 필요). 반품 회수비 돌려주기(RETURN_FEE)는 여기에 넣지 않는다 — 상세는 `GET /claims/{id}/refunds`.
+      operationId: listClaims
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - { name: orderId, in: query, schema: { type: string } }
+        - { name: customerId, in: query, x-added-in: '2026-11-20', schema: { type: string, maxLength: 64 }, description: '0.10.0 CL-7 — 직원만: 그 고객(클레임 계정 = 주문 고객)의 클레임. 고객 토큰은 무시(늘 본인)' }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/ClaimType' } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ClaimState' } }
+        - { name: mfcId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 32 }, description: '0.13.0 CL-8 — 직원만: 원주문 이행 센터. 고객 토큰은 무시' }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ClaimSummary' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+
+  /claims/counts:
+    get:
+      tags: [claims]
+      summary: 클레임 상태별(또는 종류별) 수 — 목록 숫자 띠 (0.10.0 CL-6)
+      description: |
+        `GET /claims` 와 같은 거르기(orderId·customerId·type, state 는 없음)로 센다. `by=state`(기본)면 ClaimState 모든 값, `by=type` 이면 ClaimType 모든 값을
+        0 까지 빠짐없이 돌려준다. 정확히 세므로 `capped` 는 늘 false. 고객 토큰은 본인 클레임만. 웹이 claim 을 직접 부른다(bff 거치지 않음).
+      operationId: countClaims
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - { name: orderId, in: query, schema: { type: string } }
+        - { name: customerId, in: query, schema: { type: string, maxLength: 64 }, description: 직원만(고객 토큰은 무시) }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/ClaimType' }, description: by=state 일 때 이 종류만 }
+        - { name: mfcId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 32 }, description: '0.13.0 CL-8 — 직원만: 원주문 이행 센터. 고객 토큰은 무시' }
+        - { name: by, in: query, schema: { type: string, enum: [state, type], default: state } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusCounts' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /claims/{claimId}:
+    get:
+      tags: [claims]
+      summary: 클레임 상세 (심사 결과·회수·환불·재배송 상태를 각각 표시)
+      operationId: getClaim
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /claims/{claimId}/decisions:
+    post:
+      tags: [decisions]
+      summary: "[운영자 BO-14] 심사 결정 (품목별 APPROVED/REJECTED, 회수 필요 여부)"
+      description: |
+        부분 승인 가능(3건 중 2건 승인 → 2건만 후속). 회수 없는 처리(skipPickup)는 승인 사유·증빙 필수.
+        비용 결정(회수비·교환비)은 근거·승인자와 함께 기록. 환불 의도는 여기서 산정되며 PG 실행은 payment가 한다.
+        CANCEL 유형은 S3 결과(orchestration 확정 수량)로 자동 결정되므로 운영자 결정 대상이 아니다(UNSUPPORTED_ACTION).
+      operationId: createClaimDecision
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClaimDecisionRequest' }
+      responses:
+        '202': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: EVIDENCE_REQUIRED (회수 생략·비용 결정 근거 누락) / APPROVAL_REQUIRED / UNSUPPORTED_ACTION
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /claims/{claimId}/decisions/{requestId}:
+    get:
+      tags: [decisions]
+      summary: 심사 결정 결과 조회
+      operationId: getClaimDecision
+      x-pmart-user-types: [OPERATOR]
+      x-pmart-user-types-note: "추정 — 미구현, 심사 결정(운영자 BO-14)을 낸 쪽의 결과 조회로 봄"
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimDecision' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /claims/{claimId}/withdrawals:
+    post:
+      tags: [claims]
+      summary: 클레임 철회 (고객)
+      description: |
+        진행된 회수 수행·실물·PG 취소를 대사해 처리하며 사건을 삭제하지 않는다. 환불이 이미 PG 성공이면 철회 불가(INVALID_STATE).
+        회수 배차가 진행 중이면 dispatch 취소를 요청하고 결과 확인 후 WITHDRAWN으로 전이한다.
+      operationId: createClaimWithdrawal
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 300 }
+      responses:
+        '202': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE (환불 완료·종결) / VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /claims/{claimId}/withdrawals/{requestId}:
+    get:
+      tags: [claims]
+      summary: 철회 요청 결과 조회
+      operationId: getClaimWithdrawal
+      x-pmart-user-types: [CUSTOMER]
+      x-pmart-user-types-note: "추정 — 미구현, 철회(고객)를 요청한 쪽의 결과 조회로 봄"
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  state: { type: string, enum: [PENDING, WITHDRAWN, REJECTED, UNKNOWN] }
+                  reason: { type: string }
+                  reconciledAt: { type: string, format: date-time }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /claims/{claimId}/refunds:
+    get:
+      tags: [refunds]
+      summary: 환불 의도·상태 조회 (PG 성공 전 "완료" 표시 없음)
+      operationId: listClaimRefunds
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  claimId: { type: string }
+                  items: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /claims/metrics/refunds:
+    get:
+      tags: [claim-metrics]
+      summary: 기간 환불 금액 합·건수 — 사유 묶음별 (0.5.0, 대시보드 D2)
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 사용자 결정(CL-3): 매출에서 환불을 빼지 않고 환불 금액을 따로 보인다. 직원 토큰(OPERATOR)의 역할 **OPERATOR_ADMIN 만**(그 밖 직원·고객·라이더 403).
+        **기준 = 환불 완료 시각(`completedAt` — PG 환불 성공을 확인한 시각)의 한국 날짜(Asia/Seoul)** — from 00:00(KST) 이상, to 다음 날 00:00(KST) 미만. from·to 필수·포함.
+        from > to 이면 400, 기간이 93일(포함)을 넘으면 400 VALIDATION_FAILED. **완료(COMPLETED)된 환불만** — 실행 중·결과 불명·실패는 세지 않는다.
+        0.13.0(CL-8): `mfcId` 를 주면 그 센터 주문의 환불만(클레임의 원주문 센터 — 2026-11-18 의 "센터 거르기 없음"을 바꿈). 없으면 모든 센터.
+        사유 묶음(환불 의도의 근거 `reason`):
+        - `CANCEL` = CANCEL_BEFORE_SHIP — 출고 전 전체 취소(고객·고객센터·시스템 자동 취소(이행 거절·전체 결품) 모두. 앞선 결품 부분 환불이 있으면 남은 금액만)
+        - `SHORTAGE` = OUT_OF_STOCK — 결품 부분 환불(ADR-0045)
+        - `RETURN` = RETURN — 반품 검수 환불(검수마다 하나, CL-1)
+        - `RETURN_FEE` = RETURN_FEE — 반품 취소 때 돌려준 회수비(원주문 결제가 아니라 **회수비 결제**의 취소 — 주문 결제 환불만 보려면 이 묶음을 뺀다)
+        - `OTHER` = 그 밖의 근거(지금은 없음 — 새 근거가 생기면 여기에 먼저 모인다)
+        totalAmount·totalCount 는 다섯 묶음 전부의 합. byReason 은 늘 다섯 줄(0 포함, 위 순서). 정수 KRW. 개인정보 없음.
+      operationId: getRefundMetrics
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, description: '시작 날짜(Asia/Seoul, 포함) — 환불 완료 시각의 한국 날짜 기준' }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: '끝 날짜(Asia/Seoul, 포함). from 이상, from 부터 93일(포함) 이하' }
+        - { name: mfcId, in: query, x-added-in: '2026-11-23', schema: { type: string, maxLength: 32 }, description: '0.13.0 CL-8 — 그 센터 주문의 환불만(클레임의 원주문 센터)' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RefundMetrics' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /claims/{claimId}/fee-payment-attempts:
+    post:
+      tags: [claims]
+      summary: "[고객] 반품 회수비 결제 — 새 결제 시도 (앞 시도가 실패·취소됐을 때)"
+      description: |
+        2026-11-17(0.2.0, CL-1). 회수비 결제 대기(FEE_PENDING) 반품 클레임의 고객 본인만. 지금 결제 시도가 없거나 실패·취소면 새 시도를 만들고,
+        아직 쓸 수 있는 시도(CREATED·PENDING 등)면 그대로 돌려준다. 결제는 토스 결제위젯 `orderId = feePayment.paymentAttemptId`, amount 9,000 →
+        payment `POST /payment-confirmations`(기존 결제 승인 그대로). 결제 승인(PaymentApproved)을 받으면 클레임 IN_PROGRESS + 회수 요청.
+        - 남의 것·없는 것 404. 결제 대기가 아니거나 기한(feePayment.deadlineAt)이 지났으면 409 INVALID_STATE. payment 응답 불가 503.
+      x-added-in: '2026-11-17'
+      operationId: createReturnFeePaymentAttempt
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '200':
+          description: 지금 쓸 결제 시도가 담긴 클레임
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /claims/{claimId}/recovery-actions:
+    post:
+      tags: [claims]
+      summary: "[상담원] 반품 회수 후속 조치 — 다시 회수 요청 / 반품 취소 / 받은 만큼만 끝내기"
+      description: |
+        2026-11-17(0.2.0, CL-1 ③). 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). type RETURN 만(그 밖 422 UNSUPPORTED_ACTION).
+        - RETRY_PICKUP: RECOVERY_FAILED(두 번 실패 뒤 상담원이 고객과 다시 연락)에서만 → IN_PROGRESS + 새 회수 요청(ReturnPickupRequested). 회수비는 다시 받지 않는다.
+          (0.3.0) 회수 시도는 전체 3번(자동 2 + 상담원 1 — 라이더·우리 잘못 RIDER_INCIDENT 실패는 세지 않음): 다 썼으면 409 PICKUP_ATTEMPTS_EXHAUSTED, 반품 기한(returnDeadlineAt)이 지났으면 409 RETURN_DEADLINE_PASSED — 둘 다 반품 취소만 할 수 있다.
+        - CANCEL: FEE_PENDING·RECOVERY_FAILED 이고 수거·반입된 회수품이 없을 때만 → CANCELLED + ClaimClosed(RETURN_CANCELLED). 결제 대기 중 회수비는 더 받지 않는다(그 뒤 승인되면 자동 보상 취소).
+          (0.3.0) 이미 낸 회수비: 회수 실패에 고객 사유(부재·연락 두절·주소 오류·거부)가 있으면 돌려주지 않음, 우리 잘못(RIDER_INCIDENT)뿐이면 돌려줌, 파손·기타면 상담원 판단 — `feeRefund`(기본 false).
+          정해진 규칙과 다른 feeRefund(고객 사유에 true, 우리 잘못에 false)·낸 회수비가 없는데 true 는 422 FEE_REFUND_NOT_ALLOWED. 돌려주면 회수비 결제의 전액 취소(환불 kind RETURN_FEE — refunds[]·feePayment.refundIntentId).
+        - CLOSE_AS_RECEIVED(0.3.0, "받은 만큼만 끝내기"): IN_PROGRESS·RECOVERY_FAILED 에서 MFC 가 요청보다 적게 받았을 때 → 행마다 정산 수량(approvedQty) = 받은 수량, 남은 수량은 환불 없음.
+          받은 수량이 모두 검수·환불되면 바로 CLOSED(ClaimClosed RETURN_SHORT_CLOSED), 아니면 IN_PROGRESS 로 두고 검수·환불 뒤 CLOSED. 받은 것이 없으면 409 NOTHING_RECEIVED(취소를 쓴다), 다 받았으면 409 NOT_SHORT, 진행 중인 회수 요청이 있으면 409 PICKUP_IN_PROGRESS.
+          남은 수량은 이 주문에서 다시 반품 접수할 수 없다(반품 가능 수량은 요청 수량으로 계속 점유).
+        - feeRefund 는 CANCEL 에만(그 밖 400). 그 밖 상태 409 INVALID_STATE. note(조치 사유, 필수)는 클레임 조치 기록에만 남고 로그에 쓰지 않는다. X-Expected-Version 이 있으면 클레임 version 과 비교(다르면 409 VERSION_CONFLICT).
+      x-added-in: '2026-11-17'
+      operationId: createReturnRecoveryAction
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoveryActionRequest' }
+      responses:
+        '200':
+          description: 조치가 반영된 클레임 (같은 키·같은 본문은 재생)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE / VERSION_CONFLICT / PICKUP_ATTEMPTS_EXHAUSTED / RETURN_DEADLINE_PASSED / NOTHING_RECEIVED / NOT_SHORT / PICKUP_IN_PROGRESS (0.3.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: UNSUPPORTED_ACTION (RETURN 아님) / FEE_REFUND_NOT_ALLOWED (0.3.0 — 회수비 규칙과 다른 feeRefund)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/accounts/{accountId}/withdrawal-eligibility:
+    get:
+      tags: [internal]
+      summary: '[customer→claim] 탈퇴 가능 여부 (진행 중 클레임·환불·분쟁) — 0.9.0, ADR-0077'
+      description: |
+        그 고객이 낸 클레임 중 끝 상태(완료·거절·철회 등 더 바뀌지 않는 상태)가 아닌 것을 돌려준다.
+        kind — CLAIM_IN_PROGRESS(취소·반품·교환 진행), REFUND_IN_PROGRESS(환불 요청됐으나 결과 전·결과 모름), DISPUTE_OPEN(분쟁·사건 열림). ref = claimId.
+        하나도 없으면 eligible=true. 클레임이 없는 고객도 eligible=true.
+      operationId: getWithdrawalEligibility
+      parameters:
+        - { name: accountId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [eligible, openObligations]
+                properties:
+                  eligible: { type: boolean }
+                  openObligations:
+                    type: array
+                    items: { type: object, properties: { kind: { type: string }, ref: { type: string } } }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+
+  /internal/claim-search-exports:
+    get:
+      tags: [internal]
+      summary: '[search→claim] 검색 적재용 클레임 내보내기 (내부 호출) — 백필(지시서 1011 클레임 연결, 0.16.0)'
+      description: |
+        search-service 클레임 검색 투영(claim-search)이 Kafka 보존(7일)보다 오래된 클레임을 채운다. 클레임 ID 오름차순 키 커서(`after` 보다 큰 ID 부터).
+        `asOf` 는 읽기 시각 — 쪽 사이 변경은 사건이 `version` 비교로 덮는다. 업무 명령·사건을 다시 실행하지 않는다. 게이트웨이에 열지 않는다.
+        **고객에게 보일 칸만**(2026-12-01 사용자 결정 "추천대로"): 종류·상태·사유·줄·수량·접수/결정/종결 시각·반품 기한·회수 상태·환불 진행 요약.
+        넣지 않는 것: 계정 ID(고객 연결은 검색 쪽이 주문 사본으로), 사유 상세 글, 거절 사유, 귀책 코드, 본인 확인 방법·메모, 상담 연결, PG·결제 시도, 금액 상세.
+      x-added-in: '2026-12-01'
+      operationId: exportClaimsForSearch
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: string }, description: '이 클레임 ID 다음부터(없으면 처음부터)' }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: claimIds, in: query, required: false, style: form, explode: false, schema: { type: array, maxItems: 100, items: { type: string } }, description: '이 클레임들만(사건을 받은 검색 투영이 지금 값을 다시 읽을 때). 주면 after·size 무시, nextCursor 없음' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimSearchExportPage' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/claims/system-cancellations:
+    post:
+      tags: [internal]
+      summary: "[orchestration→claim] 시스템 자동 전체 취소 접수 (MFC 작업 거절 뒤, D6-4)"
+      description: |
+        슬라이스 6a(2026-11-07). order-orchestration 이 MFC 작업 거절(재시도 대상이 아니거나 재시도가 끝남)을 확인한 뒤 호출한다
+        (docs/business/flows/order-checkout-saga.md §2.0 D6-4). 고객 선택 단계 없이 주문 전체(모든 행 × 미이행 수량)를 취소하고
+        원 승인액 전액을 환불한다 — 접수 뒤 흐름은 고객 취소와 같다(CancellationRequested → S3 → OrderCancelled → 환불).
+        클레임은 channel SYSTEM, reason 은 요청 값(FULFILLMENT_REJECTED, 2026-11-08 부터 OUT_OF_STOCK — 결품 전체 취소, ADR-0046).
+        - 주문이 CONFIRMED·PREPARING(피킹 시작 뒤 — 현장 중지가 집품분을 취소 복귀로 돌린다) 이 아니면 422 ORDER_NOT_CANCELLABLE.
+        - 앞서 결품 부분 환불이 있었으면 환불은 원 승인액에서 그 합을 뺀 잔액(봉투값·배달팁 포함).
+        - 진행 중인 결품 부분 환불 클레임(현장 중지 없음)은 "진행 중인 취소" 로 보지 않는다.
+        - 같은 주문에 진행 중인 취소 클레임이 이미 있으면(고객이 먼저 취소 등) 새로 만들지 않고 그 클레임을 200 으로 돌려준다.
+        - 같은 Idempotency-Key·같은 본문은 기존 결과를 재생한다.
+      x-added-in: '2026-11-07'
+      operationId: createSystemCancellation
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SystemCancellationRequest' }
+      responses:
+        '201':
+          description: 접수됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '200':
+          description: 이미 진행 중인 취소 클레임 (새로 만들지 않음)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: ORDER_NOT_CANCELLABLE (CONFIRMED 아님·취소할 미이행 수량 없음)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/claims/shortage-refunds:
+    post:
+      tags: [internal]
+      summary: "[orchestration→claim] 결품 부분 환불 (품절 상품만 취소, IV-09 2부)"
+      description: |
+        2026-11-07(ADR-0045). order-orchestration 결품 사가가 고객 사전 선택 CANCEL_OOS_ONLY 인 주문의 결품 수량을 **주문 수량 변경(SHORTAGE) 뒤** 호출한다.
+        - 행마다 요청 수량 ≤ 주문 원장의 출고 전 취소 누계(cancelledBeforeShipQty) − 이미 결품 환불한 수량. 넘으면 422 QUANTITY_EXCEEDS_AVAILABLE.
+        - 환불액 = 원주문 단가 × 수량(1차는 할인 안분 없음 — discountShare 가 0 이 아니면 422 UNSUPPORTED_ACTION). 봉투값·배달팁은 돌려주지 않는다(부분 취소, OMS 10.2).
+        - 클레임은 바로 IN_PROGRESS(type CANCEL, reason OUT_OF_STOCK, channel SYSTEM, 행 APPROVED), 환불 의도 PARTIAL → payment 부분 취소. CancellationRequested 는 내지 않는다(현장 중지는 결품 사가가 이미 했다).
+        - 같은 Idempotency-Key·같은 본문은 재생.
+      x-added-in: '2026-11-07'
+      operationId: createShortageRefund
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, lines]
+              properties:
+                orderId: { type: string }
+                lines:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [orderLineId, qty]
+                    properties:
+                      orderLineId: { type: string }
+                      qty: { type: integer, minimum: 1 }
+                reasonDetail: { type: string, maxLength: 1000 }
+                sourceRef: { type: string, description: 결품 사가 ID }
+                feeDeduction:
+                  type: integer
+                  minimum: 0
+                  x-added-in: '2026-11-16'
+                  description: '공제액(원) — 환불 = 단가 × 수량 − 공제(0 아래로 내려가지 않음). ADR-0065 고객 잘못 오배송 회수 후 환불은 회수비 9,000원. 환불액이 0 이면 환불 의도 없이 클레임을 바로 닫는다'
+                refundOrderFees:
+                  type: boolean
+                  default: false
+                  x-added-in: '2026-11-24'
+                  description: '0.15.0(ADR-0086 결정 8) — 주문 요금(배달팁·봉투값)도 함께 돌려준다. 라이더·우리 잘못 오배송 전 품목 환불(orchestration 재발송 사가 REFUND). 이 주문에 이미 돌려준 요금은 빼고(한 번만), 공제는 상품값에서만'
+      responses:
+        '201':
+          description: 접수됨(환불 실행은 비동기)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: QUANTITY_EXCEEDS_AVAILABLE / UNSUPPORTED_ACTION
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/claims/{claimId}/return-receipts:
+    post:
+      tags: [internal]
+      summary: "[mfc-inbound→claim] 회수품 점포 수령 확인 (품목별 실수령 수량)"
+      description: |
+        회수 승인량 2 / 실수령 1이면 미수령 1을 남긴다. 수령 확인은 검수·환불 완료가 아니다.
+        검수 결과(RESALE/DISPOSE)는 ReturnInspected 이벤트로 수신하며 이 API는 수령 사실만 기록한다.
+      operationId: createReturnReceipt
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnReceiptRequest' }
+      responses:
+        '202': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE (회수 미승인·종결) / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: RECEIPT_EXCEEDS_APPROVED (승인 회수량 초과)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/claims/{claimId}/return-receipts/{requestId}:
+    get:
+      tags: [internal]
+      summary: 회수 수령 확인 결과 조회
+      operationId: getReturnReceipt
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnReceipt' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+components:
+  schemas:
+    ClaimSearchExportPage:
+      type: object
+      required: [items, asOf]
+      properties:
+        nextCursor: { type: [string, 'null'], description: '다음 쪽 after(없으면 끝)' }
+        asOf: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            required: [claimId, orderId, type, state, reason, version, openedAt, lines, refundState]
+            properties:
+              claimId: { type: string }
+              claimSeq: { type: [integer, 'null'] }
+              orderId: { type: string }
+              type: { $ref: '#/components/schemas/ClaimType' }
+              state: { $ref: '#/components/schemas/ClaimState' }
+              reason: { $ref: '#/components/schemas/ClaimReason' }
+              version: { type: integer }
+              openedAt: { type: string, format: date-time }
+              decidedAt: { type: [string, 'null'], format: date-time }
+              closedAt: { type: [string, 'null'], format: date-time }
+              returnDeadlineAt: { type: [string, 'null'], format: date-time }
+              pickupState: { type: [string, 'null'] }
+              refundState: { type: string, description: 'ClaimRefundSummary.state 와 같은 값(NONE·IN_PROGRESS·COMPLETED·…)' }
+              lines:
+                type: array
+                items:
+                  type: object
+                  required: [orderLineId, sku, requestedQty, decision]
+                  properties:
+                    orderLineId: { type: string }
+                    sku: { type: string }
+                    productName: { type: [string, 'null'] }
+                    optionLabel: { type: [string, 'null'] }
+                    requestedQty: { type: integer }
+                    approvedQty: { type: [integer, 'null'] }
+                    decision: { type: string }
+    RefundMetrics:
+      type: object
+      x-added-in: '2026-11-18'
+      description: 기간 완료 환불 합(CL-3, 0.5.0) — 환불 완료 시각 한국 날짜 기준, 모든 센터
+      required: [from, to, totalAmount, totalCount, byReason]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        totalAmount: { type: integer, format: int64, minimum: 0, description: 완료 환불 금액 합(정수 KRW, RETURN_FEE 포함) }
+        totalCount: { type: integer, description: 완료 환불 건수(환불 의도 수) }
+        byReason:
+          type: array
+          description: 사유 묶음별 — 늘 다섯 줄(CANCEL·SHORTAGE·RETURN·RETURN_FEE·OTHER 순, 0 포함)
+          items:
+            type: object
+            required: [reason, amount, count]
+            properties:
+              reason: { type: string, enum: [CANCEL, SHORTAGE, RETURN, RETURN_FEE, OTHER] }
+              amount: { type: integer, format: int64, minimum: 0 }
+              count: { type: integer }
+    ClaimType:
+      type: string
+      enum: [CANCEL, RETURN, EXCHANGE]
+    StatusCounts:
+      type: object
+      x-added-in: '2026-11-20'
+      description: (0.10.0) 목록 상태별 수 — 웹 숫자 띠 공통 모양(case-service StatusCounts 와 같음)
+      required: [counts, asOf]
+      properties:
+        counts:
+          type: array
+          items:
+            type: object
+            required: [key, count, capped]
+            properties:
+              key: { type: string, description: ClaimState(by=state) 또는 ClaimType(by=type) 값 }
+              count: { type: integer, format: int64 }
+              capped: { type: boolean, description: 셀 수 있는 상한을 넘었으면 true — claim 은 늘 false }
+        asOf: { type: string, format: date-time }
+    ClaimState:
+      type: string
+      description: |
+        OPENED 접수. UNDER_REVIEW 심사 중. DECIDED 결정(일부 승인 가능). IN_PROGRESS 회수·환불·재배송 진행. CLOSED 모든 의무 확인 후 종결. WITHDRAWN 철회.
+        CANCEL 유형은 OPENED → STOP_PENDING(출고 중지/인계 확인 중) → IN_PROGRESS → CLOSED 또는 REJECTED(취소 불가).
+        RETURN 유형(0.2.0, 2026-11-17): FEE_PENDING(회수비 결제 대기 — 면제면 건너뜀) → IN_PROGRESS(회수·반입·검수·환불) → CLOSED(모든 행 검수·환불 완료).
+        RECOVERY_FAILED 회수 두 번 실패(상담원 재연락 — 다시 회수 요청·취소·받은 만큼만 끝내기). CANCELLED 회수비 미결제(기한)·상담원 취소·반품 기한(접수 + 7일, 0.3.0) 안에 회수 안 됨.
+      enum: [OPENED, UNDER_REVIEW, STOP_PENDING, DECIDED, IN_PROGRESS, CLOSED, WITHDRAWN, REJECTED, FEE_PENDING, RECOVERY_FAILED, CANCELLED]
+    ClaimReason:
+      type: string
+      description: DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED는 교환 특례 기한(3개월/인지 30일) 대상. FULFILLMENT_REJECTED·OUT_OF_STOCK 는 시스템 접수만(2026-11-07, 고객 접수 불가 — OUT_OF_STOCK 은 결품 부분 환불). DISPATCH_UNAVAILABLE(0.7.0 CL-5)·OPERATOR_DECISION(0.8.0 ADR-0076 관리자 판단 — reasonDetail 필수) 은 직원 전체 취소만(고객 접수 불가)
+      enum: [CHANGE_OF_MIND, DEFECT, WRONG_ITEM, NOT_AS_ADVERTISED, DAMAGED_IN_DELIVERY, MISSING_ITEM, LATE_DELIVERY, CUSTOMER_ABSENT, ADDRESS_ERROR, OTHER, FULFILLMENT_REJECTED, OUT_OF_STOCK, DISPATCH_UNAVAILABLE, OPERATOR_DECISION]
+    ReturnFaultCode:
+      type: string
+      x-added-in: '2026-11-17'
+      description: |
+        회사 잘못 사유 — 있으면 반품 회수비 9,000원 면제(사용자 결정 2026-11-17 CL-1 ②). MISDELIVERY 오배송, DEFECTIVE 상품 불량,
+        DAMAGED_IN_DELIVERY 배송 중 파손, SEVERE_DELAY 약속 시간 크게 지연, WRONG_SUBSTITUTE 잘못된 대체. 없으면 고객 사유(회수비 고객 부담).
+      enum: [MISDELIVERY, DEFECTIVE, DAMAGED_IN_DELIVERY, SEVERE_DELAY, WRONG_SUBSTITUTE]
+    IdentityCheck:
+      type: object
+      x-added-in: '2026-11-17'
+      description: 상담원이 본인 확인을 어떻게 했는지(결과 기록만 — 고객이 말한 값은 넣지 않는다. case CS 접수와 같은 값)
+      required: [method]
+      properties:
+        method: { type: string, enum: [ORDER_DETAILS_MATCH, APP_SIGNED_IN_CHAT, OTHER] }
+        note: { type: string, maxLength: 200, description: 'OTHER 이면 필수 — 어떻게 확인했는지' }
+    RecoveryActionRequest:
+      type: object
+      x-added-in: '2026-11-17'
+      required: [action, note]
+      properties:
+        action: { type: string, enum: [RETRY_PICKUP, CANCEL, CLOSE_AS_RECEIVED], description: 'CLOSE_AS_RECEIVED(0.3.0) — 받은 만큼만 끝내기' }
+        note: { type: string, minLength: 1, maxLength: 500, description: 조치 사유(고객과 다시 연락한 결과 등) }
+        feeRefund:
+          type: boolean
+          x-added-in: '2026-11-17'
+          description: 'CANCEL 만(0.3.0) — 낸 회수비를 돌려주나. 회수 실패가 파손·기타일 때만 상담원이 정한다(없으면 false). 고객 사유면 false, 우리 잘못이면 true 로 정해져 있어 다른 값은 422 FEE_REFUND_NOT_ALLOWED'
+    ReturnFeePayment:
+      type: object
+      x-added-in: '2026-11-17'
+      description: |
+        반품 회수비 결제(상품 환불과 별개 거래). state WAITING 결제 대기 · PAID 결제됨 · UNPAID 기한까지 미결제·취소(클레임 CANCELLED) ·
+        LATE_CANCEL_PENDING/LATE_CANCELLED/LATE_CANCEL_FAILED 기한·취소 뒤 늦게 승인된 결제의 보상 취소 진행·완료·실패(운영자 확인).
+        paymentAttemptId 가 비어 있으면 결제 시도를 준비 중(잠시 뒤 다시 조회).
+      properties:
+        amount: { $ref: '_common.yaml#/components/schemas/Money' }
+        state: { type: string, enum: [WAITING, PAID, UNPAID, LATE_CANCEL_PENDING, LATE_CANCELLED, LATE_CANCEL_FAILED] }
+        paymentAttemptId: { type: string, description: 토스 결제위젯 orderId }
+        orderName: { type: string, description: 결제창 표시용 주문명 }
+        deadlineAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time }
+        refundDecision:
+          type: string
+          enum: [REFUND, KEEP]
+          x-added-in: '2026-11-17'
+          description: '0.3.0 — 결제된 회수비가 있는 반품이 취소됐을 때 회수비를 돌려주나(회수 실패 고객 사유 KEEP·우리 잘못 REFUND·파손·기타 상담원 판단). 없으면 아직 정하지 않음(진행 중·결제 안 됨)'
+        refundIntentId:
+          type: string
+          x-added-in: '2026-11-17'
+          description: '0.3.0 — 돌려줄 때 환불 의도(진행은 refunds[] 의 같은 ID, kind RETURN_FEE)'
+    SystemCancellationRequest:
+      type: object
+      description: 시스템 자동 전체 취소(2026-11-07)
+      required: [orderId, reason]
+      properties:
+        orderId: { type: string }
+        reason: { type: string, enum: [FULFILLMENT_REJECTED, OUT_OF_STOCK, DISPATCH_UNAVAILABLE], description: 'DISPATCH_UNAVAILABLE(0.9.1, 2026-11-20 — delivery-dispatch 자동 취소: 약속+30분 라이더 없음, 인계 전) · OUT_OF_STOCK(2026-11-08, ADR-0046) = 결품 사가의 전체 취소(고객 선택 CANCEL_ALL·주문 전체 결품)' }
+        reasonDetail: { type: string, maxLength: 1000, description: '예 작업 거절 사유 코드·마지막 작업 버전' }
+        sourceRef: { type: string, description: 요청한 사가 ID(추적용) }
+    ClaimLineRequest:
+      type: object
+      required: [orderLineId, qty]
+      properties:
+        orderLineId: { type: string }
+        qty: { type: integer, minimum: 1 }
+        exchangeSku:
+          $ref: '_common.yaml#/components/schemas/Sku'
+          description: EXCHANGE일 때 교환 대상 SKU (동일 SKU 기본)
+    CreateClaimRequest:
+      type: object
+      required: [orderId, type, reason]
+      properties:
+        orderId: { type: string }
+        type: { $ref: '#/components/schemas/ClaimType' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ClaimLineRequest' }
+          description: '취소·반품할 행. 0.11.0 — 직원 회사 사유 전체 취소(DISPATCH_UNAVAILABLE·OPERATOR_DECISION)는 생략하면 서버가 모든 행 × 미이행 수량으로 채운다. 그 밖은 필수(없거나 비면 400)'
+        reason: { $ref: '#/components/schemas/ClaimReason' }
+        reasonDetail: { type: string, maxLength: 1000 }
+        evidenceRefs:
+          type: array
+          description: 사진 등 증빙 참조(file-service). 하자·오배송·광고 상이 사유는 필수
+          items: { type: string }
+        receivedAt:
+          type: string
+          format: date-time
+          description: 고객이 주장하는 수령 시각(참고). 기한 판정은 delivery-execution 실제 전달 시각으로 한다
+        awareAt:
+          type: string
+          format: date-time
+          description: 하자 등을 안 날(알 수 있었던 날). 특례 30일 기산점. 불명이면 증빙 보완 심사
+        channel: { type: string, enum: [CUSTOMER_APP, CS, OPERATOR] }
+        faultCode:
+          $ref: '#/components/schemas/ReturnFaultCode'
+          description: RETURN(직원 접수)만 — 있으면 회수비 면제
+        identityCheck:
+          $ref: '#/components/schemas/IdentityCheck'
+          description: 직원 접수(RETURN·CANCEL — 0.4.0) 필수
+        caseRef: { type: string, maxLength: 64, description: '직원 접수(RETURN·CANCEL) — 연결할 CS 접수·사건 ID(선택, 기록만)', x-added-in: '2026-11-17' }
+    ClaimLine:
+      type: object
+      properties:
+        claimLineId: { type: string }
+        orderLineId: { type: string }
+        sku: { type: string }
+        productName: { type: [string, 'null'], description: '0.14.0 BR-92 — 접수 때 주문 줄의 상품명 사본. 옛 주문·이 판 전 클레임은 null' }
+        optionLabel: { type: [string, 'null'], description: '0.14.0 BR-92 — 접수 때 주문 줄의 옵션 라벨 사본(단일 옵션 상품은 null 일 수 있음 — 주문 줄과 같은 규칙)' }
+        imageUrl: { type: [string, 'null'], description: '0.14.0 BR-92 — 접수 때의 대표 사진(BR-71 주문 줄과 같은 값). 없거나 조회 실패·이 판 전 클레임은 null' }
+        requestedQty: { type: integer }
+        approvedQty: { type: integer, description: 'RETURN — 정산 수량(접수 때 요청 수량, 받은 만큼만 끝내기 뒤 받은 수량 — 0.3.0)' }
+        decision: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        rejectReason: { type: string }
+        pickupRequired: { type: boolean }
+        pickedUpQty: { type: integer, description: 'RETURN — 라이더가 회수지에서 받은 수량(ReturnPickedUp, 0.2.0)' }
+        receivedQty: { type: integer, description: 점포 실수령 수량 }
+        inspection:
+          type: object
+          properties:
+            resaleQty: { type: integer }
+            disposeQty: { type: integer }
+            inspectedAt: { type: string, format: date-time }
+        refundAmount: { $ref: '_common.yaml#/components/schemas/Money', description: 원가격·원안분 기준 }
+        deliveredAt: { type: string, format: date-time, description: 기한 기산 근거(실제 전달 시각) }
+        windowDeadline: { type: string, format: date-time, description: 적용된 접수 기한(Asia/Seoul 경계) }
+        windowRule: { type: string, enum: [GENERAL_7D, FRESH_24H, DEFECT_3M, DEFECT_AWARE_30D] }
+    PickupState:
+      type: string
+      description: 'FAILED(0.2.0) — 회수 두 번 실패(클레임 RECOVERY_FAILED)'
+      enum: [NOT_REQUIRED, REQUESTED, DISPATCHED, PICKED_UP, DELIVERED_TO_STORE, RECEIVED, INSPECTED, FAILED]
+    Claim:
+      type: object
+      properties:
+        claimId: { type: string }
+        claimSeq: { type: integer, x-added-in: '2026-11-20', description: '0.10.0 CL-4 — 같은 주문·같은 종류 안에서 몇 번째 클레임(1부터). 화면 표기 "<주문번호> <종류> <claimSeq>"(예 74939255 반품 1, ADR-0070)' }
+        version: { type: integer }
+        orderId: { type: string }
+        type: { $ref: '#/components/schemas/ClaimType' }
+        state: { $ref: '#/components/schemas/ClaimState' }
+        reason: { $ref: '#/components/schemas/ClaimReason' }
+        reasonDetail: { type: string }
+        channel: { type: string, enum: [CUSTOMER_APP, CS, OPERATOR, SYSTEM], x-added-in: '2026-11-17' }
+        faultCode:
+          $ref: '#/components/schemas/ReturnFaultCode'
+          description: RETURN — 회사 잘못 사유(있으면 회수비 면제)
+        feePayment:
+          $ref: '#/components/schemas/ReturnFeePayment'
+          description: RETURN 고객 사유 — 회수비 결제(면제·RETURN 아님이면 없음)
+        evidenceRefs: { type: array, items: { type: string } }
+        lines: { type: array, items: { $ref: '#/components/schemas/ClaimLine' } }
+        stopRequestId: { type: string, description: CANCEL일 때 S3 멱등 키 }
+        returnDeadlineAt: { type: string, format: date-time, x-added-in: '2026-11-17', description: 'RETURN(0.3.0) — 반품 전체 기한(접수 + 7일). 그 안에 회수가 안 되면 자동 취소' }
+        sagaId: { type: string }
+        pickup:
+          type: object
+          properties:
+            state: { $ref: '#/components/schemas/PickupState' }
+            deliveryId: { type: string, description: 회수 배송번호(dispatch) }
+            addressFixedToOrder: { type: boolean, default: true }
+            attempts: { type: integer, description: '회수 요청 횟수(0.2.0)' }
+            failedAttempts: { type: integer, description: '실패한 회수 수(0.2.0) — 자동 재요청은 한 번, 두 번째 실패면 RECOVERY_FAILED' }
+            countedFailures: { type: integer, x-added-in: '2026-11-17', description: '0.3.0 — 횟수에 드는 실패 수(라이더·우리 잘못 RIDER_INCIDENT 는 빼고). 전체 3번(자동 2 + 상담원 1)' }
+            retryAllowed: { type: boolean, x-added-in: '2026-11-17', description: '0.3.0 — 회수 시도가 남았나(countedFailures < 3). 상담원 다시 회수는 state RECOVERY_FAILED 이고 이 값이 true 이고 returnDeadlineAt 전일 때만' }
+            feeRefundOnCancel:
+              type: [string, 'null']
+              enum: [REFUND, NO_REFUND, AGENT_CHOOSES]
+              x-added-in: '2026-11-21'
+              description: '0.12.0 CL-2 — 지금 취소하면 낸 회수비: REFUND 자동 돌려줌, NO_REFUND 안 돌려줌, AGENT_CHOOSES 상담원이 recovery-actions CANCEL 의 feeRefund 로 고름(없으면 안 돌려줌). 낸 회수비(PAID)가 없으면 null'
+        fees:
+          type: object
+          properties:
+            exchangeRoundTripFee: { $ref: '_common.yaml#/components/schemas/Money', description: 단순 변심 교환 9000 }
+            returnPickupFee: { $ref: '_common.yaml#/components/schemas/Money' }
+            decidedBy: { type: string }
+            evidenceRef: { type: string }
+        refunds: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+        reshipment:
+          type: object
+          description: EXCHANGE 승인 시 교환 이행 단위 (새 주문·새 결제 생성 없음)
+          properties:
+            state: { type: string, enum: [NOT_APPLICABLE, APPROVED, FULFILLMENT_CREATED, IN_PROGRESS, DELIVERED, OUT_OF_STOCK] }
+            shipmentId: { type: string }
+        openedAt: { type: string, format: date-time }
+        decidedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time }
+        sources:
+          type: array
+          description: 조합한 원천별 기준시각 (order·delivery·payment·mfc)
+          items:
+            type: object
+            properties:
+              system: { type: string }
+              asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+    ClaimSummary:
+      type: object
+      properties:
+        claimId: { type: string }
+        claimSeq: { type: integer, x-added-in: '2026-11-20', description: '0.10.0 CL-4 — 같은 주문·같은 종류 안에서 몇 번째 클레임(1부터). 화면 표기 "<주문번호> <종류> <claimSeq>"(예 74939255 반품 1, ADR-0070)' }
+        orderId: { type: string }
+        type: { $ref: '#/components/schemas/ClaimType' }
+        state: { $ref: '#/components/schemas/ClaimState' }
+        openedAt: { type: string, format: date-time }
+        reason: { $ref: '#/components/schemas/ClaimReason' }
+        channel: { type: string, enum: [CUSTOMER_APP, CS, OPERATOR, SYSTEM], x-added-in: '2026-11-19' }
+        closedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-19' }
+        refund: { $ref: '#/components/schemas/ClaimRefundSummary' }
+    ClaimRefundSummary:
+      type: object
+      description: (0.6.0 BR-33) 클레임의 상품 환불 요약 — 환불 의도(refund_intent)들의 합. 회수비 돌려주기는 빼고 상세에서
+      required: [state, requestedAmount, refundedAmount]
+      properties:
+        state: { type: string, enum: [NONE, IN_PROGRESS, COMPLETED, FAILED] }
+        requestedAmount: { $ref: '_common.yaml#/components/schemas/Money', description: 환불하기로 한 금액 합 }
+        refundedAmount: { $ref: '_common.yaml#/components/schemas/Money', description: PG 가 성공한 금액 합 }
+        completedAt: { type: [string, 'null'], format: date-time, description: 마지막으로 PG 성공한 시각 }
+    ClaimDecisionRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [claimLineId, decision]
+            properties:
+              claimLineId: { type: string }
+              decision: { type: string, enum: [APPROVED, REJECTED] }
+              approvedQty: { type: integer, minimum: 0 }
+              pickupRequired: { type: boolean, default: true }
+              rejectReason: { type: string }
+        skipPickupReason: { type: string, description: 회수 생략 시 필수 }
+        skipPickupEvidenceRefs: { type: array, items: { type: string } }
+        fees:
+          type: object
+          properties:
+            exchangeRoundTripFee: { $ref: '_common.yaml#/components/schemas/Money' }
+            returnPickupFee: { $ref: '_common.yaml#/components/schemas/Money' }
+            evidenceRef: { type: string }
+        refundTrigger:
+          type: string
+          description: 환불 개시점. 미지정이면 등록된 정책값, 정책 미설정이면 심사 대기 상신(자동 환불 없음)
+          enum: [ON_PICKUP_CONFIRMED, ON_STORE_RECEIVED, ON_INSPECTED]
+        approvalRef: { type: string, description: 정책 밖 결정(비용 면제 등)일 때 승인 건 ID }
+        note: { type: string, maxLength: 1000 }
+    ClaimDecision:
+      type: object
+      properties:
+        requestId: { type: string }
+        claimId: { type: string }
+        operatorId: { type: string }
+        state: { type: string, enum: [ACCEPTED, APPLIED, REJECTED] }
+        lines: { type: array, items: { $ref: '#/components/schemas/ClaimLine' } }
+        decidedAt: { type: string, format: date-time }
+    RefundState:
+      type: string
+      description: 접수 → 심사/승인 → 실행 대기 → PG 결과 확인 → 완료 / 실패 / 확인 중
+      enum: [RECEIVED, APPROVED, PENDING_EXECUTION, PG_PENDING, COMPLETED, FAILED, UNKNOWN]
+    Refund:
+      type: object
+      properties:
+        refundIntentId: { type: string }
+        refundSeq: { type: integer, x-added-in: '2026-11-20', description: '0.10.0 CL-4 — 같은 주문의 몇 번째 환불(상품·회수비 모두, 1부터). 화면 "<주문번호> 환불 <refundSeq>"' }
+        claimId: { type: string }
+        kind:
+          type: string
+          enum: [ITEMS, RETURN_FEE]
+          x-added-in: '2026-11-17'
+          description: '0.3.0 — ITEMS 상품 환불(원주문 결제의 취소), RETURN_FEE 반품 회수비 돌려주기(회수비 결제의 전액 취소 — breakdown 은 모두 0, amount 가 회수비)'
+        state: { $ref: '#/components/schemas/RefundState' }
+        amount: { $ref: '_common.yaml#/components/schemas/Money', description: 원주문 가격 스냅샷·품목별 할인 안분 }
+        breakdown:
+          type: object
+          properties:
+            itemAmount: { $ref: '_common.yaml#/components/schemas/Money' }
+            discountShare: { $ref: '_common.yaml#/components/schemas/Money' }
+            bagFee: { $ref: '_common.yaml#/components/schemas/Money', description: 전체 취소만 환불 }
+            deliveryTip: { $ref: '_common.yaml#/components/schemas/Money', description: 확정 기준 }
+            feeDeduction: { $ref: '_common.yaml#/components/schemas/Money', description: 교환 왕복·회수비 공제 }
+        paymentAttemptId: { type: string }
+        cancellationRequestId: { type: string, description: payment 취소 거래 requestId }
+        pgResult: { type: string, enum: [SUCCESS, FAILED, UNKNOWN] }
+        requestedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+    ReturnReceiptRequest:
+      type: object
+      required: [mfcId, deliveryId, lines, receivedAt, receivedBy]
+      properties:
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        deliveryId: { type: string, description: 회수 배송번호 }
+        receivedBy: { type: string, description: 점원 식별자 }
+        receivedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [claimLineId, receivedQty]
+            properties:
+              claimLineId: { type: string }
+              receivedQty: { type: integer, minimum: 0 }
+              note: { type: string }
+    ReturnReceipt:
+      type: object
+      properties:
+        requestId: { type: string }
+        claimId: { type: string }
+        state: { type: string, enum: [ACCEPTED, APPLIED, REJECTED] }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              claimLineId: { type: string }
+              approvedQty: { type: integer }
+              receivedQty: { type: integer }
+              outstandingQty: { type: integer, description: 미수령 잔량 }
+        receivedAt: { type: string, format: date-time }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'

@@ -1,0 +1,95 @@
+# ai-assistant-service 색인 대상 명시 목록 (ADR-0036). 여기에 없는 파일은 색인하지 않는다.
+# 2026-11-20 사용자: 운영자용 RAG 는 docs/rag/rag-docs 아래 모든 문서(고객용 customer_app 포함)를 참고한다. README 는 색인하지 않는다.
+#   옛 색인 문서 52개(업무 원문·상담 대본·흐름·상태표·ADR)는 목록에서 뺐다 — 그 문서들의 직원용 내용은 rag-docs 로 옮겨 정리했다
+#   (결정된 내용만, 2026-11-20 "운영자용 RAG 문서 정비"). 정해지지 않은 내용은 rag-docs 에 넣지 않았으므로 지위는 모두 CONFIRMED 로 둔다.
+# 새 문서를 rag-docs 에 더하면 여기에도 한 줄 넣는다 — RealDocumentsIngestTest 가 rag-docs 의 README 밖 .md 가 모두 목록에 있는지 본다.
+# domain = rag-docs 하위 폴더 이름.
+version: 1
+defaultAccessScope: operator
+documents:
+  # --- backoffice ---
+  - { path: docs/rag/rag-docs/backoffice/01-staff-account-login.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/02-roles-permissions.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/03-approval.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/04-personal-info-access.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/05-customer-center-cases.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/06-product-display-search.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/07-rider-operations.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/08-hr-employee-management.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/backoffice/09-lookup-status-metrics.md, domain: backoffice, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- cdc_wms ---
+  - { path: docs/rag/rag-docs/cdc_wms/01-opening-location-sku-handling.md, domain: cdc_wms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/cdc_wms/02-lot-shelf-life.md, domain: cdc_wms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/cdc_wms/03-replenishment-transfer-departure.md, domain: cdc_wms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/cdc_wms/04-operation-restrictions.md, domain: cdc_wms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- commerce ---
+  - { path: docs/rag/rag-docs/commerce/01-product-sku.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/02-pricing-promotions.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/03-home-display.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/04-search.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/05-reviews.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/06-customer-notifications.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/07-cart.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/commerce/08-display-numbers.md, domain: commerce, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- common ---
+  - { path: docs/rag/rag-docs/common/01-glossary.md, domain: common, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/common/02-business-overview.md, domain: common, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- customer_app ---
+  - { path: docs/rag/rag-docs/customer_app/01-signup-login.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/02-withdrawal.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/03-wishlist.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/04-consents-privacy.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/05-customer-center.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/06-order-payment-fees.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/07-delivery-area-address.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/08-order-cancel.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/09-delivery-status.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/10-not-received-misdelivery.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/11-shortage.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/12-missing-damaged-item.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/13-return-exchange.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/14-refund.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/15-notifications.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/customer_app/16-reviews.md, domain: customer_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- delivery ---
+  - { path: docs/rag/rag-docs/delivery/01-service-area.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/02-arrival-slots-promise.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/03-dispatch.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/04-pickup-completion-failure.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/05-incidents-help-recovery.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/06-control-location.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/07-earnings-operations.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/delivery/08-rider-notifications.md, domain: delivery, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- mfc ---
+  - { path: docs/rag/rag-docs/mfc/01-worker-qualification-shift.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/02-task-assignment.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/03-inbound-putaway-move.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/04-picking-packing.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/05-dispatch-handover.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/06-inventory-quality.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/07-supervisor-controls.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/mfc/08-center-zones-throughput.md, domain: mfc, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- order_claim ---
+  - { path: docs/rag/rag-docs/order_claim/01-order-amount.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/02-payment-order-status.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/03-cancel.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/04-shortage.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/05-refund.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/06-return-exchange.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/07-misdelivery.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/08-delivery-issue-consult.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/order_claim/09-consult-records-notifications.md, domain: order_claim, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- rider_app ---
+  - { path: docs/rag/rag-docs/rider_app/01-signup.md, domain: rider_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/rider_app/02-operation-dispatch.md, domain: rider_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/rider_app/03-pickup-delivery.md, domain: rider_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/rider_app/04-earnings.md, domain: rider_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/rider_app/05-restriction-withdrawal.md, domain: rider_app, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- scm ---
+  - { path: docs/rag/rag-docs/scm/01-supply-principles.md, domain: scm, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  # --- tms ---
+  - { path: docs/rag/rag-docs/tms/01-transfer-request-intake.md, domain: tms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/tms/02-dispatch-planning.md, domain: tms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/tms/03-loading-departure-monitoring.md, domain: tms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/tms/04-arrival-handover-exceptions.md, domain: tms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }
+  - { path: docs/rag/rag-docs/tms/05-completion-settlement.md, domain: tms, kind: REFERENCE, authority: CONFIRMED, precedence: 4 }

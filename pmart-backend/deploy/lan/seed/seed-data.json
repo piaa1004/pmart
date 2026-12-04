@@ -1,0 +1,143 @@
+{
+  "_comment": "LAN·로컬 시험 데이터(합성). local-reference/ 의 캡처 자료는 쓰지 않는다. 상품명은 모두 [시험] 으로 시작한다.",
+  "mfcId": "MFC-BJG-01",
+  "_initialStockComment": "--initial-stock 일 때 SKU 마다 넣는 시험 초기 재고(사용자 결정 2026-10-30, INITIAL_STOCK 승인 경로)",
+  "initialStockPerSku": 10,
+  "center": {
+    "_comment": "시험 MFC. 고객 주문 운영 08:00~24:00 매일(사용자 결정 2026-10-31 LAN 시험값 — 00~08 실제 배송 없음은 확정 정책). 위치 = 부산진구지점 실제 주소(사용자 지점 목록 2026-11-16, 좌표는 카카오 주소 검색 — 지번 부전동 112-3). 그 전 서면역 부근 시험 좌표 35.1578·129.0597 에서 약 220m",
+    "profile": {
+      "type": "MFC", "name": "부산진구 MFC", "state": "ACTIVE", "address": "부산 부산진구 동천로 109 삼한골든게이트 2층",
+      "coordinates": { "lat": 35.158501, "lng": 129.062021 },
+      "temperatureZones": ["AMBIENT", "CHILLED", "FROZEN"], "floors": 1
+    },
+    "customerOrderHours": [ { "start": "08:00", "end": "24:00" } ],
+    "_staffHoursComment": "직원 근무 시간표(STAFF) — 근무 미등록 작업자의 근무(사용자 2026-11-09 풀타임 = 센터 운영시간). 07:00 = 오전 입고 수령창 시작, 24:00 = 고객 주문 끝. 임시 구현값",
+    "staffHours": [ { "start": "07:00", "end": "24:00" } ]
+  },
+  "categoryTree": {
+    "sourceNote": "pmart-seed 합성 시험 트리 (deploy/lan/seed/seed-data.json)",
+    "categories": [
+      {
+        "id": "t01", "name": "신선식품", "level": "top", "section": "맛있는것", "filters": ["seed-storage"],
+        "children": [
+          { "id": "t01-c01", "name": "채소", "level": "sub", "filters": [], "children": [] },
+          { "id": "t01-c02", "name": "두부·계란", "level": "sub", "filters": [], "children": [] }
+        ]
+      },
+      {
+        "id": "t02", "name": "간편식", "level": "top", "section": "맛있는것", "filters": ["seed-storage"],
+        "children": [
+          { "id": "t02-c01", "name": "국·탕·찌개", "level": "sub", "filters": [], "children": [] },
+          { "id": "t02-c02", "name": "밀키트·냉동", "level": "sub", "filters": [], "children": [] }
+        ]
+      },
+      {
+        "id": "t03", "name": "생활용품", "level": "top", "section": "편리한것", "filters": [],
+        "children": [
+          { "id": "t03-c01", "name": "휴지·물티슈", "level": "sub", "filters": [], "children": [] }
+        ]
+      }
+    ],
+    "filters": [
+      { "id": "seed-storage", "group": "보관방법", "selectionMode": "multiple", "common": false, "options": ["냉장", "냉동", "실온"] }
+    ]
+  },
+  "serviceability": {
+    "_comment": "부산진구 일대를 덮는 사각형 시험 권역(업무 문서: 초기 부산 MFC 5곳 중 부산진구, TMS 4.2 — 실제 주소·권역 경계는 수집 중). 좌표는 [경도, 위도].",
+    "zoneId": "Z-SEED-BUSANJIN",
+    "name": "시험 권역(부산진구 일대)",
+    "box": { "minLng": 129.02, "minLat": 35.14, "maxLng": 129.08, "maxLat": 35.19 },
+    "inside": { "label": "서면역 부근", "lat": 35.1578, "lng": 129.0597 },
+    "outside": { "label": "해운대해수욕장 부근", "lat": 35.1587, "lng": 129.1604 },
+    "extraZones": [
+      {
+        "_comment": "2호점 목포 MFC(2026-11-22, 시뮬레이터 R-39 — 사용자 \"목포 MFC 만들어줘\"). 목포 시내(상동·하당동·옥암동·용해동·산정동·석현동)를 덮는 사각형 시험 권역. 남악(무안)은 뺌. 센터는 mfc 쪽(center-master)이 따로 등록.",
+        "zoneId": "Z-SEED-MOKPO",
+        "mfcId": "MFC-MOKPO-01",
+        "name": "시험 권역(목포 시내)",
+        "box": { "minLng": 126.36, "minLat": 34.77, "maxLng": 126.455, "maxLat": 34.85 },
+        "inside": { "label": "목포 평화광장 부근", "lat": 34.7985, "lng": 126.4334 },
+        "outside": { "label": "무안국제공항 부근", "lat": 34.9914, "lng": 126.3828 }
+      },
+      {
+        "_comment": "3호점 세종 MFC(2026-11-23 — 사용자 \"이 평면도대로 세종 MFC 1개 더 만들어줘\"). 행정중심복합도시 신도심(어진·도담·아름·종촌·고운·한솔·나성·보람·대평·새롬·다정동)을 덮는 사각형 시험 권역. 조치원읍은 뺌.",
+        "zoneId": "Z-SEED-SEJONG",
+        "mfcId": "MFC-SEJ-01",
+        "name": "시험 권역(세종 신도심)",
+        "box": { "minLng": 127.23, "minLat": 36.46, "maxLng": 127.32, "maxLat": 36.54 },
+        "inside": { "label": "정부세종청사 부근", "lat": 36.5040, "lng": 127.2630 },
+        "outside": { "label": "조치원읍 부근", "lat": 36.6010, "lng": 127.2980 }
+      },
+      {
+        "_comment": "4호점 춘천 MFC(2026-11-24 — 사용자 \"mfc 하나 더 만들자\"). 춘천 시내(효자·석사·퇴계·후평·온의·근화·소양·약사동)를 덮는 사각형 시험 권역. 소양강댐·가평 쪽은 뺌.",
+        "zoneId": "Z-SEED-CHUNCHEON",
+        "mfcId": "MFC-CHC-01",
+        "name": "시험 권역(춘천 시내)",
+        "box": { "minLng": 127.69, "minLat": 37.84, "maxLng": 127.78, "maxLat": 37.91 },
+        "inside": { "label": "춘천시청 부근", "lat": 37.8813, "lng": 127.7298 },
+        "outside": { "label": "소양강댐 부근", "lat": 37.9456, "lng": 127.8143 }
+      },
+      {
+        "_comment": "5호점 부산남구 MFC(2026-11-24 — 사용자 \"mfc 하나 더 만들자\"). 남구(대연·용호·감만·우암·문현 동쪽) 사각형 시험 권역. 부산진 권역(동쪽 끝 129.08)과 겹치지 않게 129.081 부터. 해운대·수영은 뺌.",
+        "zoneId": "Z-SEED-BUSANNAMGU",
+        "mfcId": "MFC-BNG-01",
+        "name": "시험 권역(부산 남구)",
+        "box": { "minLng": 129.081, "minLat": 35.10, "maxLng": 129.13, "maxLat": 35.15 },
+        "inside": { "label": "경성대 부근", "lat": 35.1378, "lng": 129.1003 },
+        "outside": { "label": "해운대 부근", "lat": 35.1630, "lng": 129.1630 }
+      }
+    ]
+  },
+  "products": [
+    {
+      "key": "SEED-001", "barcode": "2990000000019", "categoryId": "t01-c02",
+      "name": "[시험] 국산콩 두부 300g", "unitType": "E", "unitsPerSku": 1, "weightG": 320, "storageType": "CHILLED",
+      "price": 1900, "color": "#F2E8CF",
+      "description": "시험용 합성 상품입니다. 국산콩으로 만든 부침용 두부.",
+      "storageGuide": "0~10℃ 냉장 보관", "notices": ["원산지: 시험 데이터", "내용량: 300g"]
+    },
+    {
+      "key": "SEED-002", "barcode": "2990000000026", "categoryId": "t01-c01",
+      "name": "[시험] 친환경 애호박 1개", "unitType": "E", "unitsPerSku": 1, "weightG": 300, "storageType": "CHILLED",
+      "price": 1500, "color": "#8DB580",
+      "description": "시험용 합성 상품입니다. 볶음·찌개용 애호박.",
+      "storageGuide": "냉장 보관", "notices": ["원산지: 시험 데이터"]
+    },
+    {
+      "key": "SEED-003", "barcode": "2990000000033", "categoryId": "t02-c01",
+      "name": "[시험] 소고기 미역국 500g", "unitType": "E", "unitsPerSku": 1, "weightG": 520, "storageType": "CHILLED",
+      "price": 4900, "color": "#6B4E3D",
+      "description": "시험용 합성 상품입니다. 데우기만 하면 되는 미역국.",
+      "storageGuide": "0~10℃ 냉장 보관, 개봉 후 바로 드세요", "notices": ["원산지: 시험 데이터", "내용량: 500g"]
+    },
+    {
+      "key": "SEED-004", "barcode": "2990000000040", "categoryId": "t02-c02",
+      "name": "[시험] 차돌 된장찌개 밀키트 2인분", "unitType": "E", "unitsPerSku": 1, "weightG": 750, "storageType": "CHILLED",
+      "price": 8900, "color": "#C08B4F",
+      "description": "시험용 합성 상품입니다. 재료가 손질된 2인분 밀키트.",
+      "storageGuide": "0~10℃ 냉장 보관", "notices": ["원산지: 시험 데이터", "내용량: 2인분"]
+    },
+    {
+      "key": "SEED-005", "barcode": "2990000000057", "categoryId": "t02-c02",
+      "name": "[시험] 고기 왕만두 1kg", "unitType": "E", "unitsPerSku": 1, "weightG": 1020, "storageType": "FROZEN",
+      "price": 7900, "color": "#E4D6C3",
+      "description": "시험용 합성 상품입니다. 찌거나 구워 먹는 냉동 만두.",
+      "storageGuide": "-18℃ 이하 냉동 보관", "notices": ["원산지: 시험 데이터", "내용량: 1kg"]
+    },
+    {
+      "key": "SEED-006", "barcode": "2990000000064", "categoryId": "t03-c01",
+      "name": "[시험] 3겹 화장지 30롤", "unitType": "B", "unitsPerSku": 30, "weightG": 4200, "storageType": "AMBIENT",
+      "price": 12900, "color": "#9FB8D9",
+      "description": "시험용 합성 상품입니다. 3겹 롤 화장지 30롤 묶음.",
+      "storageGuide": "직사광선을 피해 실온 보관", "notices": ["제조국: 시험 데이터"],
+      "_comment": "구성 낱개 30 이라 구매 상한(같은 기초상품 10개)을 1개만 담아도 넘는다 — 상한 거절 시험용으로 남긴다"
+    },
+    {
+      "key": "SEED-007", "barcode": "2990000000071", "categoryId": "t03-c01",
+      "name": "[시험] 3겹 화장지 6롤", "unitType": "B", "unitsPerSku": 6, "weightG": 840, "storageType": "AMBIENT",
+      "price": 4900, "color": "#B7CBE6",
+      "description": "시험용 합성 상품입니다. 3겹 롤 화장지 6롤 묶음(구매 상한 안에서 담을 수 있는 묶음).",
+      "storageGuide": "직사광선을 피해 실온 보관", "notices": ["제조국: 시험 데이터"]
+    }
+  ]
+}

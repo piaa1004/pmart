@@ -1,0 +1,41 @@
+# product-content-service 고유 설정(모든 프로필). 환경별 값은 product-content-service-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 옮긴 원본: pmart-backend services/.../application.yml (2026-11-02)
+spring:
+  servlet:
+    multipart:
+      max-file-size: 300MB # seed-v1 묶음(이미지 포함). 이미지 1장 상한은 ContentRules.MAX_IMAGE_BYTES
+      max-request-size: 300MB
+  # 이벤트 소비(Spring Cloud Stream, ADR-0035): 함수(빈) 이름 → 토픽. 그룹·재시도·DLQ({토픽}.DLT)·커밋은 common-messaging 기본값.
+  # 함수를 더하거나 빼면 코드(PmartEventConsumer 빈)와 함께 바꾼다 — 빠지면 기동이 멈춘다. 바꾸면 재시작한다
+  cloud:
+    function:
+      definition: approvalEvents;productEvents;reviewEvents
+    stream:
+      bindings:
+        approvalEvents-in-0:
+          destination: platform.approval.v1
+        productEvents-in-0:
+          destination: commerce.product.v1
+        reviewEvents-in-0: # 리뷰 별점 사본(2026-11-19 — rating-summary). 새 그룹은 처음부터 읽어 기존 리뷰도 채운다
+          destination: commerce.review.v1
+server:
+  port: 8102
+pmart:
+  messaging:
+    domain: commerce
+  content:
+    # "N개 남음" 임계값(정책값, 2026-11-25 사용자 "10개 이하" — BR-100 R7): 0 < 가용 ≤ 이 값이면 옵션 availability LOW·lowStockQty. 없으면 LOW 안 씀
+    low-stock-threshold: 10
+    # 1회 최대 낱개 수(같은 상품 모든 옵션 합, 2026-11-25 BR-101 R2) — product-service.yml purchase-limit-units 와 같은 값(바꾸면 둘 다)
+    purchase-limit-units: 10
+  security:
+    # 계약 security: [] 작업(비회원 둘러보기, 게시본만). 기본 목록을 덮어쓰므로 actuator·error 도 다시 적는다. 세 경로 모두 GET 하나뿐이라 경로 단위 허용이 계약과 일치.
+    permit-paths:
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /error
+      - /api/v1/product-contents
+      - /api/v1/product-contents/*
+      - /api/v1/product-contents/*/rating-summary # 평점 집계(2026-11-19, 0.2.1 — 비회원도)
+      - /api/v1/content-images/*

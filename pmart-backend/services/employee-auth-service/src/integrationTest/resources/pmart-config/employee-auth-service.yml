@@ -1,0 +1,130 @@
+# employee-auth-service 고유 설정(모든 프로필). 환경별 값은 employee-auth-service-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 직원 로그인(Keycloak 기밀 클라이언트 — 인가 코드 + PKCE)·PMart 직원 토큰 발급자·직원 역할·권한 센터 정본(ADR-0056).
+# 구독 platform.employee.v1(hr-service 직원 사건)·platform.approval.v1(권한 승인 GRANT), 발행 SubjectBlocked(platform.subject-block.v1 — 직원 정지·퇴사 즉시 차단)·
+# GrantApplied(platform.auth.v1)·ApplicationReceiptRecorded(platform.approval-receipt.v1).
+server:
+  port: 8511
+spring:
+  # 이벤트 소비(Spring Cloud Stream, ADR-0035): 함수(빈) 이름 → 토픽. 그룹·재시도·DLQ·커밋은 common-messaging 기본값. 바꾸면 재시작
+  cloud:
+    function:
+      definition: employeeEvents;approvalEvents
+    stream:
+      bindings:
+        employeeEvents-in-0:
+          destination: platform.employee.v1
+        # 직원 권한 승인 ApprovalDecided(type GRANT, ADR-0056 5-4) — 다른 승인 종류는 버린다
+        approvalEvents-in-0:
+          destination: platform.approval.v1
+pmart:
+  messaging:
+    domain: platform # 발행 토픽 platform.subject-block.v1
+  web:
+    # Keycloak 백채널 로그아웃(ADR-0061)은 Keycloak 이 OIDC 규약대로 보내는 요청이라 Idempotency-Key·X-Source-System 이 없다(계약에도 없음).
+    # 중복은 멱등(이미 끝난 세션은 그대로)
+    excluded-paths:
+      - /api/v1/internal/keycloak-logouts
+  security:
+    # 자기 토큰(로그아웃·현재 세션)과 관리 경로는 발급자 표로 검증한다. 공개키·시험 교환은 /internal(게이트웨이 비노출).
+    permit-paths:
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /error
+      - /api/v1/internal/jwks
+      # 계약 security: [] 작업(로그인 시작·콜백·티켓 교환·갱신). 경로마다 메서드가 하나뿐이라 경로 단위 허용이 계약과 일치
+      - /api/v1/employee-auth/logins
+      - /api/v1/employee-auth/logins/callback
+      - /api/v1/employee-auth/tokens
+      - /api/v1/employee-auth/tokens/refresh
+      - /api/v1/employee-auth/tokens/refresh/* # 쿠키 갱신(ADR-0059) — 토큰 없음, CSRF·소유권은 서비스가 본다
+  employee-auth:
+    # 수치는 보안 설정값(ADR-0056 결정 2·14): access 15분, 세션 최대 = 근무 12시간, 티켓 60초, 로그인 시도 10분
+    access-token-ttl: PT15M
+    session-max-age: PT12H
+    ticket-ttl: PT60S
+    login-attempt-ttl: PT10M
+    # 직원 역할 목록(ADR-0056 결정 4·D3). 이 밖의 역할은 저장하지 않는다
+    roles:
+      - OPERATOR_ADMIN
+      - HR_ADMIN
+      - CENTER_MASTER_APPROVER
+      - CS_AGENT
+      - CDC_SUPERVISOR # 칠곡 DC 등 CDC 센터 관리자(2026-11-25 cdc R-16, 사용자 "그대로 진행해") — 센터 지정
+      - CDC_WORKER # CDC 작업자(FC·분배·검품·상차·지게차) — 센터 지정
+      - DISPLAY_APPROVER
+      - INVENTORY_APPROVER
+      - MARKETING # 기간 할인·쿠폰 행사 만들기·승인(ADR-0082, 사용자 2026-11-20 "새 역할 MARKETING")
+      - MD
+      - MFC_SUPERVISOR
+      - MFC_WORKER
+      - PRICE_APPROVER
+      - PRODUCT_APPROVER
+      - RIDER_OPS # 라이더 운영(계정 제한·제한 검토·배차 조회·취소·전달 실패 확정 — 사용자 2026-11-15)
+      - SERVICEABILITY_APPROVER
+    # 역할 목록 API(GET /api/v1/employee-auth/roles, BR-57 — 인사팀 백오피스 "요청 권한 역할")의 표시 이름·센터 지정. 순서는 위 roles 순서.
+    # 맵이 아니라 목록인 것은 Spring 맵 키가 대괄호 없이는 '_' 를 지우기 때문. 없는 역할은 이름 = 코드, center-scoped = false
+    # center-scoped: 권한 센터를 함께 골라야 하는 역할. hr-service 가 권한 요청 때 이 값으로 센터 규칙을 검사한다(2026-11-17 HR-2 —
+    # 센터 지정 역할은 센터 1개 이상, 아닌 역할은 센터 없음, 내부 조회 GET /api/v1/internal/roles). 승인 반영의 중복 권한 판정도 이 값을 쓴다
+    role-info:
+      - { code: OPERATOR_ADMIN, name: 운영 관리자 }
+      - { code: HR_ADMIN, name: 인사 관리자 }
+      - { code: CENTER_MASTER_APPROVER, name: 센터 기준정보 승인자 }
+      - { code: CS_AGENT, name: 고객센터 상담원 }
+      - { code: CDC_SUPERVISOR, name: CDC 센터 관리자, center-scoped: true }
+      - { code: CDC_WORKER, name: CDC 작업자, center-scoped: true }
+      - { code: DISPLAY_APPROVER, name: 전시 승인자 }
+      - { code: INVENTORY_APPROVER, name: 재고 승인자 }
+      - { code: MARKETING, name: 마케팅(행사·쿠폰) }
+      - { code: MD, name: MD(상품 담당) }
+      - { code: MFC_SUPERVISOR, name: 센터 관리자, center-scoped: true }
+      - { code: MFC_WORKER, name: 센터 작업자, center-scoped: true }
+      - { code: PRICE_APPROVER, name: 가격 승인자 }
+      - { code: PRODUCT_APPROVER, name: 상품 승인자 }
+      - { code: RIDER_OPS, name: 라이더 운영 }
+      - { code: SERVICEABILITY_APPROVER, name: 배송 권역 승인자 }
+    apps:
+      # PDA 앱(mfc_app) — 딥링크로 복귀. 무활동 한도 = 근무 길이 12시간(ADR-0089, 2026-11-25 사용자 "무활동한도를 근무 길이로 맞춰줘" —
+      # 전에는 ADR-0056 결정 14 ③ 30분이라 점심 뒤 매번 다시 로그인). 근무(교대) 종료 시각 자동 로그아웃·로그아웃 때 Keycloak 세션 끝내기는 그대로
+      mfc:
+        return-uris: ['pmart-mfc://login']
+        session-idle: PT12H
+      # 백오피스(웹) — 복귀 주소는 환경별 파일. SSO(2026-11-12 사용자 결정): Keycloak 세션을 남겨 새 탭은 비밀번호 없이(Keycloak 세션
+      # 무활동 12시간 = Realm 값 그대로), 로그아웃 응답의 idpLogoutUri 로 Keycloak 세션도 끝낸다 → <출처>/login 으로 돌아옴
+      backoffice:
+        session-idle: PT12H
+        sso: true
+        post-logout-path: /login
+        # refresh token 을 세션별 HttpOnly 쿠키로 + Signed Double-Submit CSRF(ADR-0059). 클라이언트 web/core 가 쿠키 방식으로 바뀐 뒤 켠다
+        # (켜면 pmart.employee-auth.refresh-cookie.csrf-key 가 필요 — LAN 은 Vault)
+        refresh-cookie: false
+      # 인사팀 백오피스(별도 웹 앱, 2026-11-13 사용자 결정 "SSO 켬") — 백오피스와 같은 값. 같은 브라우저면 한 번 로그인으로 둘 다,
+      # 어느 쪽에서 로그아웃해도 Keycloak 세션이 끝난다(다른 앱의 PMart 세션 토큰은 그 앱이 지운다)
+      hr-backoffice:
+        session-idle: PT12H
+        sso: true
+        post-logout-path: /login
+        # refresh token 을 세션별 HttpOnly 쿠키로 + Signed Double-Submit CSRF(ADR-0059). 클라이언트 web/core 가 쿠키 방식으로 바뀐 뒤 켠다
+        # (켜면 pmart.employee-auth.refresh-cookie.csrf-key 가 필요 — LAN 은 Vault)
+        refresh-cookie: false
+      # MFC 백오피스(별도 웹 앱, 2026-11-15 사용자 "백오피스 mfc는 떼어내고") — 인사팀 앱과 같은 값(SSO 켬). 쓰는 사람 MFC_SUPERVISOR
+      mfc-backoffice:
+        session-idle: PT12H
+        sso: true
+        post-logout-path: /login
+        refresh-cookie: false
+      # 라이더 백오피스(별도 웹 앱, 2026-11-17 사용자 "라이더 백오피스 새로 만들어야 할 것 같아서" — 관제 포함 예정) — 다른 백오피스와 같은 값(SSO 켬). 쓰는 사람 RIDER_OPS
+      rider-backoffice:
+        session-idle: PT12H
+        sso: true
+        post-logout-path: /login
+        refresh-cookie: false
+      # DC 백오피스(별도 웹 앱, 2026-11-25 사용자 "Dc 백오피스 만들어줘 … sso로 클릭해서 이동") — 다른 백오피스와 같은 값(SSO 켬). 쓰는 사람 CDC_SUPERVISOR·OPERATOR_ADMIN
+      cdc-backoffice:
+        session-idle: PT12H
+        sso: true
+        post-logout-path: /login
+        refresh-cookie: false
+    keycloak:
+      client-id: employee-auth-service
+      timeout: PT5S

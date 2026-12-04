@@ -1,0 +1,30 @@
+# delivery-tracking-service 고유 설정(모든 프로필). 환경별 값은 delivery-tracking-service-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 옮긴 원본: pmart-backend services/.../application.yml (2026-11-02)
+server:
+  port: 8406
+pmart:
+  messaging:
+    domain: delivery
+  tracking:
+    # 위치 끊김·보존(사용자 결정 2026-11-14 — "배달 중 3분", "보존기간은 30일")
+    stale-after: PT3M
+    stale-check-interval: PT30S
+    retention: P30D
+    purge-interval: PT1H
+    watch-max-age: PT5H # 배정 뒤 5시간 지나면 위치 감시 끝(사용자 결정 2026-11-14)
+    # 실시간 구독(TR-3 SSE, 0.5.0) HEARTBEAT — 게이트웨이 response-timeout(10s, 읽기 사이 최대 간격)보다 짧게. 기본 15초면 조용한 구독이 게이트웨이에서 끊긴다
+    stream-heartbeat: PT5S
+    # TR-4 곧 도착(2026-11-19 — 사용자 300m). 운영값은 pmart-config(PC 1)
+    approach-distance-m: 300
+    approach-check-interval: PT1S
+    approach-check-initial-delay: PT1S
+spring:
+  # 이벤트 소비(Spring Cloud Stream, ADR-0035): 함수(빈) 이름 → 토픽. 함수를 더하거나 빼면 코드(PmartEventConsumer 빈)와 함께 바꾼다 — 빠지면 기동이 멈춘다
+  # 처음 켜기 전 소비 그룹 시작 위치 2026-11-10T00:30Z(dispatch·execution 과 같은 기준 — kickoff §6)
+  cloud:
+    function:
+      definition: deliveryEvents
+    stream:
+      bindings:
+        deliveryEvents-in-0: # dispatch 배정·배정 변경·픽업 전 취소, execution 완료·실패 → 진행 중 배송(위치 끊김 감지 RiderWatch)
+          destination: delivery.delivery.v1

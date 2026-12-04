@@ -1,0 +1,972 @@
+openapi: 3.1.0
+info:
+  title: auth-service
+  version: 0.12.0
+  description: |
+    0.12.0(2026-11-26, CU-6 고객 최근 활동일 — 2026-11-23 사용자 "추천대로": lastActiveAt = max(마지막 로그인·토큰 갱신, 마지막 주문)): 내부
+      `GET /internal/customers/activities?accountIds=`(1~200) — 계정마다 `lastLoginAt`(소셜 로그인 완료)·`lastTokenRefreshAt`(세션 갱신 중 가장 최근, 폐기된 세션 포함).
+      마지막 주문은 order `GET /orders/metrics/customer-summaries` 의 lastOrderAt — 셋 중 가장 늦은 값을 bff 가 lastActiveAt 으로 쓴다. 상태 변경 없음.
+    0.11.1(2026-11-21 BR-79 — 사용자 "(가)·네이버 1번 서버 변경으로"): `POST /auth/naver-token-exchanges` LOGIN 에서도, 그 네이버 계정(id_token sub)으로 **가입을 마친 계정이 없으면**
+    (처음이거나 약관 동의·휴대폰 확인에서 나간 가입) 교환 뒤 네이버 앱 연결을 끊는다 — 가입을 끝내지 않고 나가면 다음 네이버 로그인에서 동의를 다시 받는다. 가입을 마친 회원은 끊지 않는다.
+    끊기·조회 실패는 교환을 막지 않는다. 요청·응답 모양은 그대로.
+    0.11.0(2026-11-20 BR-74 — 사용자 "(A)+(C)"): `POST /auth/naver-token-exchanges` 본문 `purpose`(LOGIN 기본·WITHDRAWAL). WITHDRAWAL(탈퇴 재인증)이면 서버가 교환 뒤
+    네이버 앱 연결을 끊는다(다음 네이버 로그인에서 정보 제공 동의를 다시 받음). LOGIN 은 설정 `naver.unlink-after-exchange`(LAN 시험용, 기본 꺼짐)가 켜졌을 때만 끊는다.
+    끊기 실패는 교환을 막지 않는다. 네이버 사용자 ID(sub)는 앱마다 고정이라 끊었다 다시 이어도 같은 계정으로 로그인한다(실기기 확인 대상).
+    0.10.1(2026-11-20 BR-70 — 사용자 "추천대로"): `POST /auth/naver-token-exchanges` 응답에 선택 `profileImageUrl` — 교환 직후 서버가 네이버 access token 으로
+    프로필 API(`/v1/nid/me`)를 한 번 불러 `profile_image` 를 https·`*.pstatic.net` 일 때만 준다(프로필 호출 실패는 교환 실패가 아님 — 빠질 뿐). access/refresh token 은 여전히 저장·응답하지 않는다.
+    0.10.0(2026-11-20 BR-69 — 사용자 "응 해줘", ADR-0078): `POST /auth/naver-token-exchanges` — 네이버는 client secret 없는 토큰 교환을 거절해 서버가 대신 교환하고 id_token 만 돌려준다.
+    0.9.0(2026-11-20, ADR-0077 고객 탈퇴): 내부 `POST /internal/customers/{accountId}/reauthentications`(customer 가 탈퇴 접수·철회 전 재인증 확인 — 로그인과 같은 ID 토큰 검증 +
+    그 제공자 계정이 이 accountId 에 연결됐는지). `CustomerWithdrawalCompleted` 구독 — 세션 끊기·소셜 연결 지움·계정 WITHDRAWN(로그인 403 ACCOUNT_NOT_AVAILABLE 아님 —
+    연결이 없으니 같은 소셜은 새 가입), 식별값 해시는 회원 테이블과 분리된 `withdrawn_social_identifier` 에 5년(만료 파기).
+    0.8.0(2026-11-20 — 사용자 "네이버 프로필 넣어줘야지"): 로그인 본문 세 곳(`social-logins`·`completions`·`identity-verifications/…/confirmations`)에 선택 `profileImageUrl`.
+    네이버 ID 토큰에는 프로필 사진이 없어(ADR-0071 — 서버는 access token 을 쓰지 않는다) 앱이 네이버 프로필 API 로 받은 사진 주소를 넘긴다. **NAVER 이고 ID 토큰에 사진이 없을 때만**,
+    https·호스트 `*.pstatic.net`·1000자 이하일 때만 쓰고(customer-service 가 같은 호스트 목록으로 받아 사본을 둔다) 아니면 조용히 무시(로그인은 그대로). 카카오는 ID 토큰 `picture`(사진 동의 때) 그대로.
+    0.7.0(2026-11-20 — 네이버 로그인이 동의 뒤 멈춤, 사용자 "그렇게 고쳐주고 배포해줘"): 네이버 콜백 중계가 302 대신 **"앱으로 돌아가기" 페이지(200 text/html)**.
+    네이버는 동의 뒤 스크립트로 콜백에 보내는데, 그 이동에 이어진 302 → 앱 주소(`com.pmart.customer://…`)는 Chrome 이 사용자 동작이 없다며 앱을 열지 않았다
+    (LAN 2026-11-20 09:19 — 콜백 302 는 나갔으나 앱 수신 화면이 뜨지 않고 네이버 일반 오류). 페이지는 같은 앱 주소로 한 번 넘겨 보고, 안 되면 버튼(사용자가 누름 → Chrome 이 앱을 연다).
+    0.6.0(2026-11-20, ADR-0074 — 고객 BR-64, 사용자 "가입하자마자 휴대폰 확인·한 번호 한 계정·기존 계정 안내·탈퇴 1달", 기존 회원 "(가) 다음 로그인 때"):
+    로그인 상태 `AUTH_IDENTITY`(nextAction `VERIFY_IDENTITY`) — 필수 동의 다음, 회원 토큰 전에 휴대폰 확인(OCTOMO, 고객이 대표번호로 숫자를 보냄).
+    `POST /auth/social-logins/{id}/identity-verifications`(번호 → 보낼 숫자) · `…/{verificationId}/confirmations`(확인 → AUTH_MEMBER·토큰, 아직이면 진행 상태).
+    그 번호가 다른 계정에 있으면 409 IDENTITY_ALREADY_REGISTERED(details provider·joinedAt·emailMasked), 탈퇴 30일 안이면 409 IDENTITY_REJOIN_BLOCKED(details rejoinAvailableAt).
+    스위치 `pmart.auth.customer.require-identity`(앱 반영 뒤 켬) — 꺼져 있으면 예전과 같다.
+    0.5.0(2026-11-19, 고객 앱 BR-66 — 사용자 "라이더 쪽 콜백중계도 해줘"): 네이버 로그인 콜백 중계 `GET /auth/oauth-callbacks/naver/customer`·`…/rider`.
+    네이버는 콘솔에 등록한 웹 주소로만 인가 코드를 돌려주는데 우리는 도메인이 없어, 받은 쿼리를 **바꾸지 않고** 고정된 앱 주소로 302 한다
+    (고객 `com.pmart.customer://oauth/naver`, 라이더 `com.pmart.rider://oauth/naver`). 서버는 코드를 토큰으로 바꾸지 않고 저장·기록하지 않는다(교환은 앱이 PKCE 로).
+    0.4.0(2026-11-19, ADR-0071 — 사용자 "고객 구글 로그인 흐름처럼 카카오랑 네이버도"): `POST /auth/social-logins` 가 provider **KAKAO·NAVER** 도 받는다 —
+    Google 과 같은 방식(앱이 받은 OpenID Connect ID 토큰을 providerToken 으로, 서버는 제공자 공개키로 iss·aud·만료·서명 검증, 비밀값 없음).
+    카카오 aud = 앱이 카카오 SDK 초기화에 쓴 앱 키(콘솔에서 OpenID Connect 활성화), 네이버 aud = 애플리케이션 Client ID(scope openid). APPLE 은 501 UNSUPPORTED_ACTION.
+    그 제공자의 허용 클라이언트 ID 설정이 없으면 422 CONFIG_REQUIRED. 계정은 (제공자, 제공자 사용자 ID)로 따로 — 같은 이메일이어도 합치지 않는다.
+    고객 소셜 로그인(Google ID 토큰 검증, ADR-0019·0055)·인증 상태(AUTH_GUEST→PENDING→(CONSENT)→MEMBER, AUTH_UNKNOWN, AUTH_RESTRICTED 15분 5회→10분), 
+    토큰/세션, 유효 RoleGrant·Delegation(교집합, 원권한보다 넓게 불가)·긴급권한, 행위 시점 검증, 보안 기록 90일의 정본. (docs/architecture/service-map.md §8)
+    비정본: 권한 부여 승인 흐름(approval BO-01/02), 고객 프로필·동의(customer).
+    발행: CustomerAuthenticated, GrantApplied, DelegationStarted/Ended. 구독: ApprovalDecided(BO-01/02), CustomerWithdrawalCompleted(세션·소셜 연결 삭제).
+    운영자(직원) 로그인·계정 관리(/auth/operator-logins·/auth/password-changes·/operator-accounts)는 2026-11-13 없앴다 — 직원 토큰은
+    employee-auth-service(ADR-0056 7단계). 아래 /internal 권한 경로(grant·행위 시점 검증)는 구현 전(501)이고 정본은 employee-auth-service 로 옮긴다.
+    제공자 계정 인증 성공과 회원 생성·구매 자격은 다른 사실이다. 쿠키/CSRF 방식은 [팀 확인 필요].
+    0.2.0(2026-11-17, CU-1·BR-20): 필수 약관 동의 단계(AUTH_CONSENT) — 필요한 동의는 customer-service 가 현행 버전으로 판단하고, 토큰이 없는
+    고객은 동의를 completions 본문(providerToken + consents)으로 보낸다. auth 가 customer 내부 경로로 넘긴 뒤 토큰을 준다.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - { name: logins, description: 소셜 로그인·원인증 결과 조회 }
+  - { name: tokens, description: 토큰 갱신·로그아웃·세션 }
+  - { name: internal, description: "행위 시점 검증·grant 반영/조회 (서비스 간, 토큰 없음 — ADR-0026)" }
+  - { name: dev, description: "[LAN 시험 전용] 개발용 고객 토큰(0.3.0 — MFC 시뮬레이터 R-21, 설정을 켠 환경에만 경로가 생긴다)" }
+  - { name: keys, description: "JWKS 공개키 — 사용자 토큰 검증용 (클러스터 내부 전용, ADR-0011·0026)" }
+
+paths:
+  /internal/dev-customer-tokens:
+    post:
+      tags: [dev]
+      summary: '[LAN 시험 전용] 허용 목록의 기존 고객 토큰 (0.3.0 — MFC 시뮬레이터 R-21 실제 주문 넣기)'
+      description: |
+        2026-11-19 사용자 "응 먼저 회신남기고 제안대로해줘". `pmart.auth.dev-customer-token.enabled=true` 일 때만 경로가 생긴다(운영 설정에는 없다 → 404).
+        게이트웨이에 없다 — LAN 포트로 직접(직원 `employee-auth /internal/dev-token-exchange` 와 같은 방식). 새 계정을 만들지 않고
+        **허용 목록(`pmart.auth.dev-customer-token.allowed-accounts`)의 기존 고객**에만 잇는다 — 목록 밖 403 `DEV_CUSTOMER_NOT_ALLOWED`,
+        auth 에 없는 계정 404 `ACCOUNT_NOT_FOUND`, ACTIVE 가 아니면 403 `ACCOUNT_NOT_AVAILABLE`.
+        Idempotency-Key 는 공통 규칙상 받지만 기록하지 않는다(부를 때마다 새 토큰). 짧은 세션(설정 ttl, 기본 15분)을 열고 access token 만 준다(refresh 없음 — 다시 받는다). 세션 행이 발급 기록이다(계정·기기·X-Source-System·시각). 토큰은 로그 금지.
+      operationId: issueDevCustomerToken
+      security: []
+      x-added-in: '2026-11-19'
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountId]
+              properties:
+                accountId: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: 발급
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accountId, accessToken, accessTokenExpiresAt, sessionId]
+                properties:
+                  accountId: { type: string }
+                  accessToken: { type: string, description: 'typ=CUSTOMER — 로그 금지' }
+                  accessTokenExpiresAt: { type: string, format: date-time }
+                  sessionId: { type: string }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /auth/guest-sessions:
+    post:
+      tags: [logins]
+      summary: 비회원 세션 시작 (비회원 장바구니용 토큰, typ=GUEST)
+      description: |
+        기기마다 새 비회원 주체(GST-…)와 토큰 쌍을 발급한다. 개인정보를 받지 않는다. 갱신은 POST /auth/tokens(같은 X-Device-Id),
+        종료는 POST /auth/logouts. 비회원 토큰은 장바구니처럼 비회원을 허용한 API 에서만 쓰인다(그 밖은 403).
+        토큰을 잃으면 새 세션을 시작한다(이전 비회원 장바구니는 되찾지 않는다). 로그인 후 이관은 cart 병합(X-Guest-Token).
+        같은 Idempotency-Key 재전송은 같은 비회원 주체로 새 토큰을 준다.
+      operationId: startGuestSession
+      security: []
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        '201':
+          description: 발급
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guestId, tokens]
+                properties:
+                  guestId: { type: string, description: 비회원 주체(토큰 sub) }
+                  tokens: { $ref: '#/components/schemas/TokenPair' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /auth/naver-token-exchanges:
+    post:
+      tags: [logins]
+      summary: '네이버 인가 코드 → ID 토큰 교환 (0.10.0, BR-69 — 서버가 client secret 으로 대신 교환)'
+      description: |
+        네이버 토큰 엔드포인트는 client secret 없는 요청을 받지 않는다(token_endpoint_auth_methods_supported = client_secret_post, 2026-11-20 확인 —
+        ADR-0071 의 "앱이 secret 없이 PKCE 로 교환" 전제가 네이버에서는 맞지 않음, ADR-0078). 앱은 인가 요청(PKCE S256)까지만 하고 받은 코드를
+        여기로 보낸다. 서버가 설정의 Client ID·Secret 과 앱의 `codeVerifier`·`redirectUri` 로 `https://nid.naver.com/oauth2/token` 에 교환해
+        **id_token 만** 돌려준다(access/refresh token 은 버린다 — 0.10.1 부터 access token 은 버리기 전에 프로필 API 에 한 번 써 선택 `profileImageUrl` 을 함께 준다). 앱은 그 id_token 을 지금처럼 `providerToken` 으로 쓴다(로그인·동의·휴대폰 확인·재인증).
+        - `redirectUri` 는 설정의 이 앱 콜백 주소(/api/v1/auth/oauth-callbacks/naver/customer)와 같아야 한다(아니면 400 VALIDATION_FAILED).
+        - 같은 Idempotency-Key 재전송(응답 유실)은 처음 받은 결과를 그대로 준다 — 코드를 두 번 교환하지 않는다(네이버가 두 번째를 거절).
+        - 네이버 거절(invalid_grant 등) 401 PROVIDER_REJECTED, 네이버 응답 없음·5xx 503 PROVIDER_UNAVAILABLE, Client Secret 미설정 422 CONFIG_REQUIRED.
+        - 이 API 는 계정·세션을 만들지 않는다. 코드·verifier·토큰·secret 은 로그 금지.
+      operationId: exchangeNaverCode
+      security: []
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [authorizationCode, codeVerifier, redirectUri]
+              properties:
+                authorizationCode: { type: string, maxLength: 512 }
+                codeVerifier: { type: string, minLength: 43, maxLength: 128, description: PKCE code_verifier(인가 요청의 S256 challenge 원본) }
+                redirectUri: { type: string, maxLength: 300, description: 인가 요청에 쓴 redirect_uri 그대로 }
+                state: { type: string, maxLength: 200, description: '(선택) 인가 요청 state — 네이버 토큰 요청에 함께 보낸다' }
+                purpose: { type: string, enum: [LOGIN, WITHDRAWAL], default: LOGIN, description: '(0.11.0, BR-74) WITHDRAWAL = 탈퇴 재인증 — 교환 뒤 네이버 앱 연결을 끊는다. LOGIN 은 가입을 마친 계정이 없을 때(0.11.1 BR-79) 또는 설정 unlink-after-exchange(LAN 시험용)일 때만 끊는다' }
+      responses:
+        '200':
+          description: 교환됨
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [idToken]
+                properties:
+                  idToken: { type: string, description: 네이버 OIDC id_token. 로그 금지 }
+                  profileImageUrl:
+                    type: string
+                    maxLength: 1000
+                    description: 네이버 프로필 API profile_image, https·*.pstatic.net 만, 없을 수 있음 — 앱은 로그인 본문 profileImageUrl(0.8.0)로 그대로 보낸다. 로그 금지
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '401':
+          description: PROVIDER_REJECTED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: CONFIG_REQUIRED (Client Secret 미설정)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503':
+          description: PROVIDER_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /auth/social-logins:
+    post:
+      tags: [logins]
+      summary: 소셜 로그인 (제공자 토큰 검증 → 내부 계정 연결/생성 → 상태 판정)
+      description: |
+        같은 Idempotency-Key 재전송은 원인증 결과를 반환하며 같은 제공자 응답으로 새 계정을 반복 생성하지 않는다. 동일 이메일만으로 계정을 병합하지 않는다.
+        필수 동의(0.2.0, 서버 설정 require-consent 가 켜졌을 때 — LAN 은 고객 앱 반영 전까지 꺼짐): 신규 가입이거나, 기존 회원이 필수 약관의 현행 버전에 동의하지 않았으면(약관 버전이 바뀐 뒤 첫 로그인 포함) state=AUTH_CONSENT,
+        토큰 없음, `requiredConsents`(반드시 동의)·`optionalConsents`(골라도 되는 항목)를 준다. 고객이 동의 화면에서 고른 뒤
+        POST /auth/social-logins/{authRequestId}/completions 로 보내면 AUTH_MEMBER 와 토큰을 준다. 동의 판단에 customer-service 가 응답하지 않으면
+        503 DEPENDENCY_UNAVAILABLE(실패 횟수 미가산, 다시 시도).
+        사용자 취소·제공자 장애는 실패 횟수에서 제외한다.
+      operationId: socialLogin
+      security: []
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, providerToken]
+              properties:
+                provider: { $ref: '#/components/schemas/Provider' }
+                providerToken: { type: string, description: "제공자 OpenID Connect ID 토큰(JWT). GOOGLE: aud = 고객용 웹 클라이언트 ID(serverClientId). KAKAO(0.4.0): aud = 카카오 SDK 앱 키. NAVER(0.4.0): aud = 네이버 Client ID. 인가 코드·access token 은 받지 않는다(ADR-0055·0071). 로그 금지" }
+                profileImageUrl: { type: string, maxLength: 1000, x-added-in: '2026-11-20', description: '(0.8.0) NAVER 만 — 앱이 네이버 프로필 API(profile_image)로 받은 사진 주소. https·*.pstatic.net 만, 아니면 무시. ID 토큰에 사진이 있으면 그것을 쓴다. 로그 금지' }
+                purpose: { type: string, enum: [GENERAL, CHECKOUT], default: GENERAL, description: 'CHECKOUT이면 장바구니 병합 확인 흐름으로 복귀 — 서버 응답은 GENERAL 과 같고(CART_MERGE_CONFIRM 을 보내지 않음, 0.2.1), 병합 확인은 앱이 한다' }
+      responses:
+        '200':
+          description: 인증 결과 (state별 nextAction 참조. AUTH_MEMBER일 때만 tokens 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '401':
+          description: PROVIDER_REJECTED (제공자 검증 명확 실패. 실패 횟수 가산)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '403':
+          description: |
+            ACCOUNT_NOT_AVAILABLE — 제공자 인증은 맞지만 연결된 PMart 계정으로 로그인할 수 없음(내부 제한·탈퇴 완료). 토큰을 주지 않는다.
+            구매만 막히는 상태(ACCOUNT_NOT_PURCHASABLE, 탈퇴 대기 등)는 로그인은 되고 주문 단계에서 따로 판정한다(BR-27).
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '501':
+          description: UNSUPPORTED_ACTION — 아직 지원하지 않는 제공자(지금은 GOOGLE 만). 결과 불명이 아니라 확정 거절
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '423':
+          description: AUTH_RESTRICTED (15분 내 5회 실패 → 10분 제한. retryAfterSeconds 포함)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/RestrictedError' }
+        '503':
+          description: PROVIDER_UNAVAILABLE / DEPENDENCY_UNAVAILABLE(동의 확인 불가) / UNKNOWN_RESULT (GET /auth/social-logins/{authRequestId}로 해소. 실패 횟수 미가산)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /auth/social-logins/{authRequestId}:
+    get:
+      tags: [logins]
+      summary: 원인증 결과 조회 (AUTH_UNKNOWN 해소. 같은 기기만)
+      operationId: getSocialLogin
+      security: []
+      parameters:
+        - { name: authRequestId, in: path, required: true, schema: { type: string } }
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /auth/social-logins/{authRequestId}/identity-verifications:
+    post:
+      tags: [logins]
+      summary: 휴대폰 확인 시작 (AUTH_IDENTITY, 0.6.0 — ADR-0074)
+      description: |
+        AUTH_IDENTITY 를 받은 같은 기기가 번호를 보낸다. 응답의 `text`(숫자 6자리)를 `sendTo` 로 **고객이 직접 문자로** 보낸 뒤 confirmations 를 부른다(우리는 문자를 보내지 않음 — MO).
+        `providerToken` 은 로그인한 그 소셜 계정의 ID 토큰(다시 검증해 본인 확인 — 만료되면 401, 새로 받아 다시). `phone` 은 010 11자리(하이픈·공백은 뗀다).
+        그 번호가 다른 계정에 있는지는 **문자가 확인된 뒤에만** 알려 준다. 같은 Idempotency-Key 는 같은 결과. 하루 시작 횟수를 넘으면 429.
+      operationId: startSocialLoginIdentityVerification
+      security: []
+      parameters:
+        - { name: authRequestId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [providerToken, phone]
+              properties:
+                providerToken: { type: string, description: "로그인한 그 계정의 ID 토큰. 로그 금지" }
+                phone: { type: string, maxLength: 20, description: "휴대폰 번호(010 11자리). 로그 금지" }
+      responses:
+        '201':
+          description: 보낼 문자
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdentityVerificationStart' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '401':
+          description: PROVIDER_REJECTED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '403':
+          description: FORBIDDEN(다른 기기·다른 소셜 계정) / ACCOUNT_NOT_AVAILABLE
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE(AUTH_IDENTITY 아님) / IDENTITY_ALREADY_VERIFIED / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+        '429':
+          description: TOO_MANY_VERIFICATIONS — 하루 시작 횟수 초과
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /auth/social-logins/{authRequestId}/identity-verifications/{verificationId}/confirmations:
+    post:
+      tags: [logins]
+      summary: 휴대폰 확인 → 회원 토큰 (AUTH_IDENTITY → AUTH_MEMBER, 0.6.0 — ADR-0074)
+      description: |
+        고객이 "보냈어요"를 누를 때만 부른다(조회마다 OCTOMO 월 한도). 결과:
+        - 문자가 확인되고 번호가 비어 있음 → 200 AUTH_MEMBER·토큰(가입 완료, CustomerAuthenticated). 확인된 번호는 프로필 휴대폰 번호(주문 연락처 기본값)가 된다.
+        - 아직 문자가 없음 → 200 AUTH_IDENTITY·`identityVerification`(PENDING·남은 횟수 — 잠시 뒤 다시) / 횟수 다 씀 FAILED·시간 지남 EXPIRED(새로 시작).
+        - 그 번호로 가입한 다른 계정 → 409 **IDENTITY_ALREADY_REGISTERED**, details: field `provider`(GOOGLE·KAKAO·NAVER), `joinedAt`(가입 시각), `emailMasked`(예 a***@k***, 없으면 빠짐).
+          앱은 "이 번호로 가입한 계정이 있어요 — {provider}로 로그인해 주세요". 이번에 새로 만든 계정은 버린다(그 소셜 계정으로 다시 로그인하면 다시 가입 단계).
+        - 탈퇴로 풀린 번호(30일 안) → 409 **IDENTITY_REJOIN_BLOCKED**, details: field `rejoinAvailableAt`. 새로 만든 계정은 버린다.
+        같은 Idempotency-Key 재전송(응답 유실)은 새 토큰을 준다.
+      operationId: confirmSocialLoginIdentityVerification
+      security: []
+      parameters:
+        - { name: authRequestId, in: path, required: true, schema: { type: string } }
+        - { name: verificationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [providerToken]
+              properties:
+                providerToken: { type: string, description: "로그인한 그 계정의 ID 토큰. 로그 금지" }
+                profileImageUrl: { type: string, maxLength: 1000, x-added-in: '2026-11-20', description: '(0.8.0) NAVER 만 — 앱이 네이버 프로필 API(profile_image)로 받은 사진 주소. https·*.pstatic.net 만, 아니면 무시. ID 토큰에 사진이 있으면 그것을 쓴다. 로그 금지' }
+      responses:
+        '200':
+          description: AUTH_MEMBER·토큰 또는 AUTH_IDENTITY·진행 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '401':
+          description: PROVIDER_REJECTED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '403':
+          description: FORBIDDEN / ACCOUNT_NOT_AVAILABLE
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: IDENTITY_ALREADY_REGISTERED / IDENTITY_REJOIN_BLOCKED(details 위) / INVALID_STATE
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /auth/social-logins/{authRequestId}/completions:
+    post:
+      tags: [logins]
+      summary: 필수 동의 완료 후 인증 완료 (AUTH_CONSENT → AUTH_MEMBER, CustomerAuthenticated 발행)
+      description: |
+        AUTH_CONSENT 응답을 받은 같은 기기가 동의 화면에서 고른 값을 보낸다(0.2.0, BR-20 — 토큰이 없으므로 customer `/me/consent-changes` 가 아니라 여기).
+        - `providerToken`: 로그인 때 보낸 것과 같은 계정의 Google ID 토큰(같은 것을 다시 보내도 되고 새로 받아도 된다 — 만료되면 401 이니 새로 받는다).
+          auth 가 다시 검증해 로그인한 그 계정인지 확인하고, Google 프로필은 동의를 받은 뒤에만 customer-service 로 넘긴다(동의 전에는 저장하지 않는다).
+        - `consents`: `requiredConsents` 의 항목은 모두 agreed=true 로, `optionalConsents` 의 항목은 고객이 고른 값(true/false)으로.
+          항목 문자열 `TYPE:version` 을 `consentType`·`version` 으로 나눠 보낸다.
+        auth 가 customer-service 에 동의를 기록한 뒤 필수 항목이 다 찼으면 AUTH_MEMBER·토큰. 같은 Idempotency-Key 재전송(응답 유실)은 새 토큰을 준다.
+        고객이 동의하지 않고 나가면 아무것도 보내지 않는다 — 신규 가입은 계정이 회원이 되지 않은 채 남고, 다음 로그인 때 다시 묻는다.
+      operationId: completeSocialLogin
+      security: []
+      parameters:
+        - { name: authRequestId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [providerToken, consents]
+              properties:
+                providerToken: { type: string, description: "로그인한 그 계정의 Google ID 토큰(검증·프로필 전달용). 로그 금지" }
+                profileImageUrl: { type: string, maxLength: 1000, x-added-in: '2026-11-20', description: '(0.8.0) NAVER 만 — 앱이 네이버 프로필 API(profile_image)로 받은 사진 주소. https·*.pstatic.net 만, 아니면 무시. ID 토큰에 사진이 있으면 그것을 쓴다. 로그 금지' }
+                consents:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [consentType, version, agreed]
+                    properties:
+                      consentType: { type: string, maxLength: 40, description: "customer-service ConsentType(예 TERMS_OF_SERVICE)" }
+                      version: { type: string, maxLength: 32 }
+                      agreed: { type: boolean }
+      responses:
+        '200':
+          description: AUTH_MEMBER·토큰
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '401':
+          description: PROVIDER_REJECTED (Google ID 토큰 검증 실패·만료 — 새로 받아 다시)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '403':
+          description: FORBIDDEN(다른 기기·로그인한 계정과 다른 Google 계정) / ACCOUNT_NOT_AVAILABLE
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE (AUTH_CONSENT 아님 — 이미 다른 키로 완료 등) / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: |
+            REQUIRED_CONSENT_MISSING(필수 항목이 빠졌거나 agreed=false — details 에 빠진 항목) /
+            CONSENT_VERSION_OUTDATED(그 사이 약관 버전이 바뀜 — 로그인을 처음부터 다시)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '423':
+          description: AUTH_RESTRICTED (이 기기가 제한 중)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/RestrictedError' }
+        '503':
+          description: PROVIDER_UNAVAILABLE / DEPENDENCY_UNAVAILABLE(customer-service) / UNKNOWN_RESULT — 같은 Idempotency-Key 로 다시
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /auth/oauth-callbacks/naver/customer:
+    get:
+      tags: [oauth-callbacks]
+      summary: '네이버 로그인 콜백 중계 — customer 앱으로 돌아가기 페이지 (0.5.0, 0.7.0 페이지)'
+      description: |
+        네이버 콘솔 Callback URL 에 이 주소를 넣는다. 받은 쿼리 문자열(code·state 또는 error·error_description)을 **그대로** 붙인 `com.pmart.customer://oauth/naver?<같은 쿼리>` 로
+        넘기는 HTML 페이지(0.7.0 — 전에는 302): 열리면 한 번 넘겨 보고, "PMart 앱으로 돌아가기" 버튼(같은 주소). 넘길 곳은 고정(쿼리로 목적지를 받지 않는다 — 열린 리다이렉트 없음).
+        코드를 쓰거나 저장·로그하지 않는다. 응답 `Cache-Control: no-store`·`Referrer-Policy: no-referrer`·CSP(스크립트는 고정 해시 하나). 쿼리가 4096자를 넘으면 400.
+      operationId: naverCallbackCustomer
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string }, description: '인가 코드(그대로 넘김, 로그 금지)' }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+        - { name: error_description, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: '앱으로 돌아가기 페이지 — 링크 = com.pmart.customer://oauth/naver?<받은 쿼리 그대로>(HTML 속성 이스케이프만)'
+          content:
+            text/html:
+              schema: { type: string }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /auth/oauth-callbacks/naver/rider:
+    get:
+      tags: [oauth-callbacks]
+      summary: '네이버 로그인 콜백 중계 — rider 앱으로 돌아가기 페이지 (0.5.0, 0.7.0 페이지)'
+      description: |
+        네이버 콘솔 Callback URL 에 이 주소를 넣는다. 받은 쿼리 문자열(code·state 또는 error·error_description)을 **그대로** 붙인 `com.pmart.rider://oauth/naver?<같은 쿼리>` 로
+        넘기는 HTML 페이지(0.7.0 — 전에는 302): 열리면 한 번 넘겨 보고, "PMart 앱으로 돌아가기" 버튼(같은 주소). 넘길 곳은 고정(쿼리로 목적지를 받지 않는다 — 열린 리다이렉트 없음).
+        코드를 쓰거나 저장·로그하지 않는다. 응답 `Cache-Control: no-store`·`Referrer-Policy: no-referrer`·CSP(스크립트는 고정 해시 하나). 쿼리가 4096자를 넘으면 400.
+      operationId: naverCallbackRider
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string }, description: '인가 코드(그대로 넘김, 로그 금지)' }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+        - { name: error_description, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: '앱으로 돌아가기 페이지 — 링크 = com.pmart.rider://oauth/naver?<받은 쿼리 그대로>(HTML 속성 이스케이프만)'
+          content:
+            text/html:
+              schema: { type: string }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /auth/tokens:
+    post:
+      tags: [tokens]
+      summary: 토큰 갱신 (refresh token 회전. 재사용 감지 시 세션 폐기)
+      operationId: refreshTokens
+      security: []
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401':
+          description: TOKEN_INVALID / TOKEN_REUSED (세션 폐기됨, 재로그인)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /auth/logouts:
+    post:
+      tags: [tokens]
+      summary: 로그아웃 (세션 종료. 주문·결제는 취소하지 않음, 이관하지 않은 비회원 목록만 복원 대상)
+      operationId: logout
+      x-pmart-user-types: [CUSTOMER, GUEST, OPERATOR]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                allDevices: { type: boolean, default: false }
+      responses:
+        '204': { description: 종료됨 (이미 종료여도 멱등 성공) }
+
+  /auth/sessions/current:
+    get:
+      tags: [tokens]
+      summary: 현재 세션·신원·유효 역할 조회 (토큰 claim의 원천)
+      operationId: getCurrentSession
+      x-pmart-user-types: [CUSTOMER, GUEST, OPERATOR]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401':
+          description: TOKEN_INVALID / SESSION_EXPIRED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  # ---------- keys (JWKS — 사용자 토큰 검증, ADR-0011). /internal 아래라 게이트웨이로 노출되지 않는다 ----------
+  /internal/customers/activities:
+    get:
+      tags: [internal]
+      summary: '[bff→auth] 고객 마지막 로그인·토큰 갱신 시각 (0.12.0, CU-6)'
+      description: |
+        `accountIds`(쉼표, 1~200, 중복 한 번)마다 한 줄(요청 순서). auth 에 없는 계정은 두 값 null. 로그인 = 소셜 로그인 완료 시각(customer_account.last_login_at),
+        토큰 갱신 = 그 고객 세션(폐기된 것 포함)의 마지막 갱신 시각. 비회원 세션은 세지 않는다. 읽기만, 로그 없음(계정 ID 목록도 남기지 않음).
+      operationId: getCustomerActivities
+      parameters:
+        - { name: accountIds, in: query, required: true, schema: { type: string, maxLength: 12000 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [accountId]
+                      properties:
+                        accountId: { type: string }
+                        lastLoginAt: { type: [string, 'null'], format: date-time }
+                        lastTokenRefreshAt: { type: [string, 'null'], format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/customers/{accountId}/reauthentications:
+    post:
+      tags: [internal]
+      summary: '[customer→auth] 고객 재인증 확인 (탈퇴 접수·철회, 0.9.0 — ADR-0077)'
+      description: |
+        로그인과 같은 ID 토큰 검증(서명·iss·aud·exp, 제공자별 허용 aud)을 하고, 그 제공자 계정(provider + sub)이 이 accountId 에 연결된 소셜 계정인지 본다.
+        상태를 바꾸지 않는다(세션·토큰을 만들지 않음). 결과: 맞으면 200 `{verified: true, provider}`, 토큰 거절 401 PROVIDER_REJECTED,
+        다른 계정의 소셜이거나 연결 없음 403 REAUTHENTICATION_MISMATCH, 제공자 키 조회 실패 503. 토큰·sub 는 로그 금지.
+      operationId: verifyCustomerReauthentication
+      parameters:
+        - { name: accountId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, providerToken]
+              properties:
+                provider: { type: string, enum: [GOOGLE, KAKAO, NAVER, APPLE] }
+                providerToken: { type: string }
+      responses:
+        '200':
+          description: 재인증 확인됨
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verified, provider]
+                properties:
+                  verified: { type: boolean, description: '늘 true(확인 실패는 401·403)' }
+                  provider: { type: string }
+        '401':
+          description: PROVIDER_REJECTED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '403':
+          description: REAUTHENTICATION_MISMATCH
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/jwks:
+    get:
+      tags: [keys]
+      summary: "[전 서비스·게이트웨이→auth] 토큰 검증 공개키 (JWK Set, RFC 7517)"
+      description: |
+        활성 서명키와 교체 중인 이전 키의 공개키를 모두 싣는다. 검증 측은 토큰 헤더 kid 로 키를 고른다.
+        리소스 서버 설정 spring.security.oauth2.resourceserver.jwt.jwk-set-uri 가 이 주소를 가리킨다.
+      operationId: getJwks
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JwkSet' }
+
+  # ---------- internal (서비스 간, 토큰 없음 — ADR-0026) ----------
+  /internal/authorizations:
+    post:
+      tags: [internal]
+      summary: '[전 서비스→auth] 행위 시점 검증 authorize(actor, action, target, centerScope)'
+      description: |
+        변경 명령마다 호출한다. 역할·센터 범위·대행 기간(Delegation 교집합)·대상 소유권·자기승인 분리를 검증하고 결정을 보안 기록(90일)에 남긴다.
+        상태를 바꾸지 않지만 결정은 decisionId로 보존되어 감사·재조회가 가능하다. DENY는 200으로 응답하며 호출 서비스가 403 FORBIDDEN으로 변환한다.
+        조회성 API에서는 호출하지 않아도 된다(게이트웨이 토큰 검증으로 충분).
+      operationId: authorize
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthorizationRequest' }
+      responses:
+        '200':
+          description: 결정 (ALLOW / DENY)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationDecision' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '503':
+          description: DEPENDENCY_UNAVAILABLE (판정 불가. 호출자는 허용으로 해석하지 않는다)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/authorizations/{decisionId}:
+    get:
+      tags: [internal]
+      summary: '[audit/bff→auth] 행위 검증 결정 재조회'
+      operationId: getAuthorizationDecision
+      parameters:
+        - { name: decisionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationDecision' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/grant-applications:
+    post:
+      tags: [internal]
+      summary: '[approval→auth] 권한 grant·위임·긴급권한 반영 (BO-01/02 승인 결과 참조)'
+      description: |
+        승인 단위(approvalId)와 요청 범위가 일치해야 한다. 위임은 원권한보다 넓을 수 없다(DELEGATION_EXCEEDS_GRANTOR). 반영 시 GrantApplied(수신 확인 Receipt) 발행.
+      operationId: applyGrant
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GrantApplicationRequest' }
+      responses:
+        '202': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: APPROVAL_REQUIRED / APPROVAL_SCOPE_MISMATCH / DELEGATION_EXCEEDS_GRANTOR / PRINCIPAL_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/grant-applications/{requestId}:
+    get:
+      tags: [internal]
+      summary: grant 반영 결과 조회
+      operationId: getGrantApplication
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  status: { $ref: '_common.yaml#/components/schemas/CommandStatus' }
+                  grantId: { type: string }
+                  approvalId: { type: string }
+                  appliedAt: { type: string, format: date-time }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/principals/{principalId}/grants:
+    get:
+      tags: [internal]
+      summary: '[approval/bff→auth] 유효 grant·위임 목록 (교집합 계산 전 원본)'
+      operationId: listGrants
+      parameters:
+        - { name: principalId, in: path, required: true, schema: { type: string } }
+        - { name: at, in: query, description: 기준 시각. 생략 시 현재, schema: { type: string, format: date-time } }
+        - { name: includeExpired, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  principalId: { type: string }
+                  grants: { type: array, items: { $ref: '#/components/schemas/Grant' } }
+                  delegations: { type: array, items: { $ref: '#/components/schemas/Delegation' } }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+components:
+  schemas:
+    JwkSet:
+      type: object
+      required: [keys]
+      description: RFC 7517 JWK Set. 공개키만(RSA n/e, kid, alg=RS256, use=sig).
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    Provider:
+      type: string
+      enum: [KAKAO, NAVER, APPLE, GOOGLE]
+    AuthState:
+      type: string
+      description: AUTH_GUEST 비회원 · AUTH_PENDING 제공자 인증 중 · AUTH_CONSENT 필수 동의 대기 · AUTH_IDENTITY 휴대폰 확인 대기(0.6.0) · AUTH_MEMBER 이용 가능 · AUTH_RESTRICTED 내부 제한 · AUTH_UNKNOWN 원인증 결과 확인 중
+      enum: [AUTH_GUEST, AUTH_PENDING, AUTH_CONSENT, AUTH_IDENTITY, AUTH_MEMBER, AUTH_RESTRICTED, AUTH_UNKNOWN]
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, accessTokenExpiresAt]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+        sessionId: { type: string }
+    AuthResult:
+      type: object
+      required: [authRequestId, state]
+      properties:
+        authRequestId: { type: string }
+        state: { $ref: '#/components/schemas/AuthState' }
+        accountId: { type: [string, 'null'], description: 내부 계정. AUTH_MEMBER/AUTH_CONSENT일 때 }
+        newAccount: { type: boolean, description: '가입 — 이번 인증으로 계정이 생성됨, 또는 전에 동의 단계에서 나가 아직 회원이 된 적 없는 계정(0.2.0). AUTH_CONSENT 이면서 false 면 기존 회원의 재동의' }
+        tokens: { $ref: '#/components/schemas/TokenPair' }
+        requiredConsents:
+          type: array
+          items: { type: string }
+          description: 'AUTH_CONSENT일 때 반드시 동의할 항목 `TYPE:version`(예 `TERMS_OF_SERVICE:2026-11-17`, 0.2.0 형식 확정 — BR-20)'
+        optionalConsents:
+          type: array
+          items: { type: string }
+          description: 'AUTH_CONSENT일 때 함께 보여 줄 선택 항목 `TYPE:version`(예 `MARKETING:2026-11-17`). 고르지 않아도 된다(0.2.0)'
+        nextAction:
+          type: string
+          enum: [NONE, COMPLETE_CONSENT, VERIFY_IDENTITY, QUERY_RESULT, RETRY_AFTER, CART_MERGE_CONFIRM]
+          description: |
+            VERIFY_IDENTITY(0.6.0) — AUTH_IDENTITY: 휴대폰 확인 화면 → `identity-verifications`.
+            (0.2.1, 2026-11-19 — 클라이언트 BR-50) **CART_MERGE_CONFIRM 은 서버가 보내지 않는다** — 로그인 요청에 비회원 정보가 없어 서버는 비회원 장바구니가 있는지 모른다.
+            purpose=CHECKOUT 로그인이 끝나면(NONE — 동의가 필요하면 동의를 마친 뒤) **앱이** 로그인 전에 쓰던 비회원 장바구니에 품목이 있는지 보고, 있으면 고객 확인을 받아
+            cart-service `POST /carts/{회원 cartId}/merges` 를 부른다. 값은 하위 호환으로 남겨 둔다.
+        retryAfterSeconds: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        identityVerification: { $ref: '#/components/schemas/IdentityVerificationStatus' }
+    IdentityVerificationStart:
+      type: object
+      x-added-in: '2026-11-20'
+      required: [verificationId, sendTo, text, expiresAt, phoneMasked]
+      properties:
+        verificationId: { type: string }
+        sendTo: { type: string, description: '고객이 문자를 보낼 번호(OCTOMO 대표번호, 예 1666-3538)' }
+        text: { type: string, description: '보낼 숫자 6자리(바꾸면 확인되지 않는다)' }
+        expiresAt: { type: string, format: date-time }
+        phoneMasked: { type: string }
+        maxAttempts: { type: integer }
+    IdentityVerificationStatus:
+      type: object
+      x-added-in: '2026-11-20'
+      description: '(0.6.0) 확인을 눌렀는데 아직 끝나지 않았을 때(AUTH_IDENTITY) — 진행 상태'
+      required: [verificationId, state, remainingAttempts, expiresAt]
+      properties:
+        verificationId: { type: string }
+        state: { type: string, enum: [PENDING, FAILED, EXPIRED], description: 'PENDING 아직 문자가 확인되지 않음(남은 횟수 안에서 다시 확인) · FAILED 횟수를 다 씀 · EXPIRED 시간이 지남 — 둘 다 새로 시작' }
+        failureReason: { type: [string, 'null'] }
+        remainingAttempts: { type: integer, minimum: 0 }
+        expiresAt: { type: string, format: date-time }
+    RestrictedError:
+      allOf:
+        - $ref: '_common.yaml#/components/schemas/ErrorResponse'
+        - type: object
+          properties:
+            retryAfterSeconds: { type: integer }
+            restrictedUntil: { type: string, format: date-time }
+    Session:
+      type: object
+      properties:
+        sessionId: { type: string }
+        principalId: { type: string }
+        principalType: { type: string, enum: [CUSTOMER, RIDER, OPERATOR, SERVICE, GUEST] }
+        accountId: { type: string }
+        roles: { type: array, items: { type: string } }
+        centerScope: { type: array, items: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        activeDelegationIds: { type: array, items: { type: string } }
+        issuedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    AuthorizationRequest:
+      type: object
+      required: [actor, action, target]
+      properties:
+        actor:
+          type: object
+          required: [principalId]
+          properties:
+            principalId: { type: string }
+            sessionId: { type: string }
+            onBehalfOf: { type: string, description: 대행(Delegation) 사용 시 원권한자 }
+        action:
+          type: string
+          maxLength: 64
+          description: 행위 코드. 예 ORDER_CANCEL · PRICE_APPLY · INVENTORY_ADJUST
+        target:
+          type: object
+          required: [type]
+          properties:
+            type:
+              type: string
+              description: 대상 종류. 예 ORDER · PRODUCT · APPROVAL
+            id: { type: string }
+            ownerPrincipalId: { type: string, description: 대상 소유권 검증용 }
+            requesterPrincipalId: { type: string, description: 자기승인 분리 검증용 (승인 대상의 발의자) }
+        centerScope: { type: array, items: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        at: { type: string, format: date-time, description: 행위 시점. 생략 시 현재 }
+    AuthorizationDecision:
+      type: object
+      required: [decisionId, decision]
+      properties:
+        decisionId: { type: string }
+        decision: { type: string, enum: [ALLOW, DENY] }
+        reasons:
+          type: array
+          description: DENY 사유 코드
+          items: { type: string, enum: [NO_ROLE, OUT_OF_CENTER_SCOPE, DELEGATION_EXPIRED, DELEGATION_SCOPE_EXCEEDED, NOT_OWNER, SELF_APPROVAL, PRINCIPAL_RESTRICTED, SESSION_INVALID] }
+        effectiveGrantIds: { type: array, items: { type: string } }
+        delegationId: { type: [string, 'null'] }
+        decidedAt: { type: string, format: date-time }
+        recordId: { type: string, description: 보안 기록 ID (90일 보존) }
+    Grant:
+      type: object
+      properties:
+        grantId: { type: string }
+        principalId: { type: string }
+        role: { type: string }
+        centerScope: { type: array, items: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        actions: { type: array, items: { type: string } }
+        kind: { type: string, enum: [ROLE_GRANT, EMERGENCY] }
+        approvalId: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: [string, 'null'], format: date-time }
+        state: { type: string, enum: [ACTIVE, SCHEDULED, EXPIRED, REVOKED] }
+    Delegation:
+      type: object
+      description: 유효 권한 = 위임자 grant ∩ 위임 범위. 원권한보다 넓게 불가.
+      properties:
+        delegationId: { type: string }
+        grantorPrincipalId: { type: string }
+        delegatePrincipalId: { type: string }
+        grantIds: { type: array, items: { type: string } }
+        centerScope: { type: array, items: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        actions: { type: array, items: { type: string } }
+        approvalId: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: string, format: date-time }
+        state: { type: string, enum: [ACTIVE, SCHEDULED, ENDED] }
+    GrantApplicationRequest:
+      type: object
+      required: [approvalId, kind, principalId]
+      properties:
+        approvalId: { type: string }
+        changeRequestId: { type: string }
+        kind: { type: string, enum: [ROLE_GRANT, ROLE_REVOKE, DELEGATION_START, DELEGATION_END, EMERGENCY_GRANT] }
+        principalId: { type: string }
+        role: { type: string }
+        centerScope: { type: array, items: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        actions: { type: array, items: { type: string } }
+        grantorPrincipalId: { type: string, description: DELEGATION_*일 때 위임자 }
+        targetGrantId: { type: string, description: ROLE_REVOKE / DELEGATION_END 대상 }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: [string, 'null'], format: date-time }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'

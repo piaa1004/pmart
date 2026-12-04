@@ -1,0 +1,2485 @@
+openapi: 3.1.0
+info:
+  title: delivery-execution-service
+  version: 0.43.2
+  description: |
+    배송 수행 상태(배정→가게 도착→픽업 완료(인계 확정 후)→고객 도착→전달 완료 / 실패 / 중단 / 회수 중→점포 반납), 전달 증빙(대면/비대면 사진 필수), 상태 정정, 도움요청, 회수 수행, 수행료 근거·정산 상태, 라이더 배송 이력의 정본. (docs/architecture/service-map.md §7)
+    0.38.0(2026-11-23, 라이더 백오피스 "운영 통계" — 사용자 "필요한 기능 … 특히 2번이랑 4번"): `GET /delivery-metrics` 배송 품질·효율(날짜·센터·라이더별 배정·완료·실패·취소·지연·픽업 대기·배송 소요)과 사고(도움요청 종류별 건수·처리 시간).
+    0.37.0(2026-11-23, RS-7 — 사용자 "센터를 고르면 그 해당 센터에 해당하는 라이더 정보"): 추가 배달료 신청 `GET /surcharge-requests`·수행료 조정 대기 `GET /rider-earnings/adjustment-queue` 에 mfcId(그 배송의 센터). 권한은 그대로.
+    0.36.0(2026-11-22, ADR-0085 — 사용자 "배송 D28767701 이렇게 주문번호 재사용하는데 구분 가게 앞에 D"): 화면 배송 번호 deliveryNumber 가 D + 주문번호(두 번째 배송부터 -순번). 찾기 orderNumber 는 그대로 숫자 8자리 — 화면이 D·-순번을 떼고 보낸다.
+    0.35.0(2026-11-21, 라이더 백오피스 라이더 상세 "도움요청" 구역 — 사용자 "응"): 직원 도움요청 목록 `GET /delivery-help-requests` 에 state=ALL(모든 상태)·sort(OLDEST 기본·NEWEST). 기본값은 그대로(OPEN·오래된 것 먼저).
+    0.2.0(2026-11-13, PR #8 H2 — 픽업한 배송은 전달 완료까지 진행 중): 배정 사건 구독 → 가게 도착 → 픽업 완료(모든 포장 PackageHandedOver, DE-1) → 고객 도착 → 증빙 사진 올리기 → 전달 완료(DeliveryCompleted). 상태 조회·내 배송.
+    0.3.0(2026-11-13, 사용자 결정): 전달 실패 = 라이더 등록(FAILURE_REPORTED — 아직 진행 중) → 운영자 확정(FAILED, DeliveryFailed — 배송 종료, 이어지는 회수 배차는 새 배송) 또는 반려(원래 상태로). 도움요청 = 이 서비스에 기록 + DeliveryIncidentRaised(case-service 가 받아 지원센터 사건으로 — 구현 전, caseId 는 그때부터). 수행료 = 수락 당시 금액(dispatch DeliveryAssigned.fee) → 완료 5시간 뒤 확정·지급 예정일 3영업일, 실패·취소는 산정 불가(calculable false). 회수·정정은 아직 501.
+    0.4.0(2026-11-15, 백오피스 고객센터·라이더 운영 — 요청서 service-requests/delivery-backoffice-staff-apis.md BOD-1·4·5): 직원 배송 찾기(GET /deliveries — 주문 ID·라이더·상태, 전달 실패 대기는 state=FAILURE_REPORTED), 도움요청 대기 목록(GET /delivery-help-requests), 도움요청 처리함 닫기(…/resolutions — 지원센터 사건함(case R-4)이 생기면 그 사건이 정본). 역할 RIDER_OPS 를 운영자 조회·결정에 더함.
+    0.14.0(2026-11-17, 라이더 앱 요청 §13 — 사용자 "실패 등록이 대화도 열기"): 전달 실패 등록이 같은 ID 의 도움요청(DELIVERY_FAILURE 대화)을 함께 연다(응답 resultId). 라이더 전달 재개 요청 `POST …/failures/resume-requests` — 실패 기록 resumeRequestedAt·대화 메시지, 직원 배송 목록·조회에 표시.
+    0.13.0(2026-11-17, 산정 불가 수행료 조정 — 사용자 결정 "라이더 운영·관리자", "귀책에 따라 지급/미지급, 지급이면 거리별 금액", "바로 확정·조정일 + 3영업일"): `GET /rider-earnings/adjustment-queue`·`POST /rider-earnings/{earningId}/adjustments`. RiderEarningRecorded 에 `adjustment`(결과만). 라이더 탈퇴의 EARNING_ADJUSTMENT_PENDING 은 조정 전 산정 불가 전부.
+    0.11.0(2026-11-17, 라이더 앱 기록 화면 — 원문 §8.1): **내 운행시간** `GET /riders/me/operating-time`(사용자 결정 "배차 수락하고 전달완료까지", 겹치면 한 번, 날짜별). 배송 조회·내 배달 내역에 `orderNumber`·`mfcName`(배정 때 dispatch 가 실어 줌). 고객 연락 방법에 PHONE_CALL·SMS(고객 전화번호 그대로 — 안심번호 없음).
+    0.10.1(2026-11-17, DD-3 맞춤): 배송 조회에 `claimId`·`returnLines`(받을 줄·수량 — 라이더에게 회수 품목). ReturnPickedUp·ReturnDelivered lines 에 claim 이 실은 claimLineId·sku 를 그대로.
+    0.10.0(2026-11-17, CL-1 배송 쪽 — 사용자 결정 "바로 배차·일반 표(고객 집 → MFC)·실패마다 알림, 다시 시도는 반품 쪽·고객 사정 실패도 수락 당시 금액"): **고객 반품 회수 수행**. 회수 배송(type RETURN, purpose CLAIM_RETURN — DeliveryCreated claimId·returnLines): 배정 → 전달지(= 회수지, 고객 집 — 받기 전에도) → 사진·받음(`returns/pickups`, lines = claim 요청 줄) → MFC 반납(`returns/store-deliveries`, ReturnDelivered claimId, 수행료 수락 당시 금액). 받기 전 실패 등록 → 확정이면 FAILED + `ReturnPickupFailed`(customerReason·contactAttempts 횟수 — 다시 보낼지는 claim). 일반 배송 단계는 409.
+    0.5.0(2026-11-16, DD-2 오배송 회수 — 사용자 "추천대로"): 회수 배송(type RETURN, purpose MISDELIVERY_RECOVERY — dispatch 가 case MisdeliveryConfirmed 로 만든다)의 수행.
+      배정(ASSIGNED) → 회수지에서 회수품 사진 올리기 → 회수(`returns/pickups` → RETURN_PICKED_UP, ReturnPickedUp) → MFC 도착 = 반납(`returns/store-deliveries` → RETURNED_TO_STORE, ReturnDelivered, 수행료).
+      MFC 점원 수령 확인(mfc-inbound)이 생기기 전까지는 MFC 도착을 반납으로 본다. 회수 배송에서 일반 배송 단계(가게 도착·픽업·고객 도착·전달 완료·실패 등록)는 409, 전달지(drop-info)는 409 NO_CUSTOMER_DROP(원래 고객 정보를 열지 않는다).
+      회수 라이더가 찾아갈 곳: 좌표는 dispatch `GET /deliveries/{id}/dispatch` 의 recovery.pickup, 원래 배송의 완료 증빙(놓은 곳·사진 참조)은 이 서비스 `GET /deliveries/{id}` 의 recoveryOrigin. 고객 반품 회수(CLAIM_RETURN)는 아직 없다.
+      ADR-0065(2026-11-16, 고객 잘못 다시 배송 purpose MISDELIVERY_REDELIVERY): 배정 → 잘못 둔 곳에서 사진 → `returns/pickups`(PICKED_UP, ReturnPickedUp purpose) → 고객 도착 → 사진 → 전달 완료(DeliveryCompleted purpose — lines 는 원래 배송 줄, order 는 수량을 다시 세지 않음). 가게 도착·MFC 픽업·반납 단계는 쓰지 않는다. 전달지는 실제 집 주소 + 주문 당시 수령인·연락처·출입. 원래 배송 사진 보기도 된다.
+      같은 날(사용자 "원래 고객의 전화는 회수 라이더에게 보여야 해", "사진보기 기능 넣어"): 원래 고객 전화번호 `GET /deliveries/{id}/recovery-contact`(회수 라이더 — 전화만, 주소는 주지 않는다), 증빙 사진 보기 `GET /deliveries/{id}/evidence-photos/{photoRef}`(원본 이미지 — 배정 라이더·회수 라이더·운영자).
+    배정(dispatch), 인계 fence·재고(mfc), 주문 완료 판단(order), 환불(claim/payment), 위치(tracking)는 소유하지 않는다.
+    시간 경과 자동완료 없음 [확정]. 주류 전달은 PG 인증 통합이므로 현장 신분증 절차 없음 [확정]. GPS·버튼만으로 픽업 확정 금지(PackageHandedOver 근거 필요).
+    완료 후 사고 신고는 기존 완료를 유지하고 사건을 별도로 올린다. 지급 실행은 외부 회계.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - { name: execution, description: 라이더 상태 전이 (라이더 앱) }
+  - { name: returns, description: 회수 수행 }
+  - { name: me, description: 라이더 본인 이력·수행료 }
+  - { name: internal, description: 운영자 정정 (승인 필요) }
+  - { name: staff, description: 직원(백오피스 고객센터·라이더 운영) 목록·처리 (0.4.0) }
+  - { name: return-handovers, description: MFC 반납 인증번호 — 센터 직원 화면 (0.28.0) }
+
+paths:
+  /deliveries/{deliveryId}:
+    get:
+      tags: [execution]
+      summary: 배송 수행 상태 조회 (라이더·점원·운영자)
+      description: 배정 라이더 본인, 그 센터 운영자·OPERATOR_ADMIN·CS_AGENT·RIDER_OPS(0.4.0), 서비스. 볼 수 없으면 404.
+      operationId: getDeliveryExecution
+      x-pmart-user-types: [RIDER, OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryExecution' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /deliveries/{deliveryId}/drop-info:
+    get:
+      tags: [execution]
+      summary: 라이더용 전달지 (픽업 뒤 ~ 전달 완료 전, 배정 라이더 본인 — 클라이언트 BR-24)
+      description: |
+        주소·상세주소·우편번호·수령인·**고객 전화번호**(안심번호 아님 — 사용자 결정 2026-11-14)·출입 방법·출입 메모·배송 요청사항·지도 핀. 원천은 order 주문 당시 사본(O-5) — 이 서비스는 저장·로그하지 않는다(매번 order 에서 읽음, `Cache-Control: no-store`).
+        열리는 때: 상태 PICKED_UP·ARRIVED_AT_CUSTOMER·FAILURE_REPORTED(아직 진행 중). 그 전(픽업 전)·뒤(전달 완료·실패 확정·취소)는 409 DROP_INFO_CLOSED. 배정 라이더가 아니면 404(있는지 알리지 않음).
+        주문 당시 사본이 없는 주문(2026-11-02 이전)은 404 DROP_INFO_NOT_FOUND. order 를 못 부르면 503.
+        오배송 회수 배송(purpose MISDELIVERY_RECOVERY, 0.5.0)은 409 NO_CUSTOMER_DROP — 원래 고객 주소는 열지 않는다. 원래 고객 전화번호는 `recovery-contact` 로.
+        고객 반품 회수(CLAIM_RETURN, 0.10.0 — 2026-11-17)는 회수지 = 고객 집이라 **배정(ASSIGNED)·실패 등록(FAILURE_REPORTED) 동안** 연다(받은 뒤 RETURN_PICKED_UP 부터 409).
+      x-added-in: '2026-11-14'
+      operationId: getDeliveryDropInfo
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DropInfo' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /deliveries/{deliveryId}/drop-location:
+    get:
+      tags: [staff-drop]
+      summary: (0.24.0) 직원용 전달지 — 진행 중 배송의 정확한 주소·좌표 (라이더 백오피스 관제)
+      description: |
+        2026-11-18 라이더 백오피스 요청(관제 상세 칸·지도 전달지 핀) — 사용자 "정확한 주소", 개인정보는 **사유 없이 + 열람 기록**.
+        RIDER_OPS·OPERATOR_ADMIN 만(관제와 같은 범위 — ADR-0068), 그 밖 403. 열리는 때: 배정 ~ 전달 전(ASSIGNED·ARRIVED_AT_STORE·PICKED_UP·ARRIVED_AT_CUSTOMER·
+        FAILURE_REPORTED), 고객 반품 회수는 회수지(고객 집)가 ASSIGNED·FAILURE_REPORTED 동안. 그 밖 409 DROP_LOCATION_CLOSED.
+        오배송 회수·전달 실패 반납은 고객 전달지가 없어 409 NO_CUSTOMER_DROP. 오배송 다시 배송은 상담원이 기록한 실제 집(좌표 없음).
+        **주소·좌표만** — 수령인·전화·출입 방법·출입 메모·요청사항은 주지 않는다. 응답을 주기 전에 audit-service 개인정보 열람 기록(fields ADDRESS·LOCATION,
+        purpose 고정 문구 — 직원 입력 없음)을 남기고, 기록이 안 되면 503 으로 주소를 주지 않는다. 같은 직원·같은 배송은 10분 안 다시 열람이 기록 하나(같은 멱등 키).
+        `Cache-Control: no-store`, 로그에 주소 없음. 주문 당시 사본이 없으면 404 DROP_INFO_NOT_FOUND, order 장애 503.
+      x-added-in: '2026-11-18'
+      operationId: getDeliveryDropLocationForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliveryId, kind, roadAddress, detailAddress, piiAccessLogId]
+                properties:
+                  deliveryId: { type: string }
+                  kind: { type: string, enum: [DELIVERY_DROP, RETURN_PICKUP, REDELIVERY_DROP], description: '전달지 / 고객 반품 회수지(고객 집) / 오배송 다시 배송 실제 집' }
+                  roadAddress: { type: string }
+                  detailAddress: { type: string }
+                  postalCode: { type: [string, 'null'] }
+                  lat: { type: [number, 'null'], description: '정확한 좌표 — 주문 사본 핀, 없으면 배차가 주소로 지오코딩한 좌표(0.25.1)' }
+                  lng: { type: [number, 'null'] }
+                  coordinateSource: { type: [string, 'null'], enum: [ORDER_PIN, ADDRESS_GEOCODE, null], x-added-in: '2026-11-18' }
+                  piiAccessLogId: { type: string, description: audit-service 열람 기록 ID }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /deliveries/{deliveryId}/store-arrivals:
+    post:
+      tags: [execution]
+      summary: 가게 도착 (ASSIGNED → ARRIVED_AT_STORE)
+      operationId: reportStoreArrival
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/pickups:
+    post:
+      tags: [execution]
+      summary: 픽업 완료 (ARRIVED_AT_STORE → PICKED_UP; 인계 확정 handoverIds 필수)
+      description: |
+        mfc-fulfillment의 CommitPackageHandover로 발급된 handoverId(=PackageHandedOver)가 배송의 모든 포장에 대해 확인되어야 한다.
+        미확인 포장이 있으면 422 HANDOVER_NOT_CONFIRMED. QR 스캔·GPS·버튼만으로 픽업 처리하지 않는다(ADR-0006).
+      operationId: reportPickup
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TransitionRequest'
+                - type: object
+                  required: [handoverIds]
+                  properties:
+                    handoverIds: { type: array, minItems: 1, items: { type: string } }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: HANDOVER_NOT_CONFIRMED (일부 포장 인계 미확정) / HANDOVER_RIDER_MISMATCH
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /deliveries/{deliveryId}/customer-arrivals:
+    post:
+      tags: [execution]
+      summary: 고객 도착 (PICKED_UP → ARRIVED_AT_CUSTOMER)
+      operationId: reportCustomerArrival
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/evidence-photos:
+    post:
+      tags: [execution]
+      summary: 전달 증빙 사진 올리기 (전달 완료 전, 배정 라이더 본인)
+      description: |
+        원문 §6.2 — 사진 업로드 성공 → 전달 완료. 별도 파일 서비스가 없어 이 서비스가 비공개 S3 호환 저장소(ADR-0016)에 둔다.
+        JPEG·PNG·WEBP(파일 앞부분으로 판정), 10MB 이하. 고객 도착(ARRIVED_AT_CUSTOMER) 또는 픽업 완료(PICKED_UP) 상태에서만.
+        회수 배송(RETURN, 0.5.0)은 배정(ASSIGNED)·회수(RETURN_PICKED_UP) 상태 — 회수품을 받은 곳에서 찍어 returns/pickups evidenceRefs 에 넣는다.
+        돌려준 photoRef 를 전달 완료 evidence.photoRefs 에 넣는다. 사진에 다른 고객·신분증·출입 비밀번호가 보이지 않게 찍는 것은 라이더 앱 안내.
+      operationId: uploadEvidencePhoto
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: 저장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvidencePhoto' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: PHOTO_INVALID (형식·크기)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /deliveries/{deliveryId}/staff-evidence-photos:
+    post:
+      tags: [staff]
+      summary: (0.22.0) 직원 근거 사진 올리기 — 상태 정정 근거 (RIDER_OPS·OPERATOR_ADMIN)
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 라이더 백오피스 요청 #6(사용자 "응 전부 진행해"). 라이더 증빙 사진과 같은 저장소·같은 규칙(JPEG·PNG·WEBP, 10MB, 같은 키 재전송 = 같은 사진).
+        상태와 상관없이 올린다. 돌려준 photoRef 를 `POST /deliveries/{id}/status-corrections` 의 `evidenceRefs` 에 넣는다(그 배송의 사진만 받는다).
+        보기는 `GET /deliveries/{id}/evidence-photos/{photoRef}`(직원 범위 그대로). 라이더의 전달 완료 증빙에는 쓸 수 없다(라이더 본인 사진만).
+      operationId: uploadStaffEvidencePhoto
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: 저장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvidencePhoto' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '422':
+          description: PHOTO_INVALID (형식·크기)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /deliveries/{deliveryId}/completions:
+    post:
+      tags: [execution]
+      summary: 전달 완료 (ARRIVED_AT_CUSTOMER → COMPLETED; 증빙 사진 필수)
+      description: |
+        대면(FACE)·비대면(CONTACTLESS) 모두 사진 업로드 성공 후에만 완료 가능. 업로드 실패 시 재시도 또는 지원센터 대체 증빙(substituteEvidenceCaseId).
+        시간 경과 자동완료는 없다. 주류 포함 배송도 현장 신분증 절차 없음(PG 인증 통합).
+        완료 시 DeliveryCompleted(배송 단위, 증빙 참조) 발행 → order 완료 집계·review 자격·claim 기한 기산.
+      operationId: reportCompletion
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompletionRequest' }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: EVIDENCE_REQUIRED (사진 참조 없음·업로드 미완료) / EVIDENCE_INVALID
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /deliveries/{deliveryId}/failures:
+    post:
+      tags: [execution]
+      summary: 전달 실패 (고객 부재·주소 오류·연락 두절 등; 자동 환불 없음)
+      description: |
+        실패 후 처리(고객 연락·보관·회수)는 case-service 판단. 재배송은 교환 승인 건만.
+        **지원센터 대화(0.14.0, 2026-11-17 라이더 앱 요청 §13 — 사용자 "실패 등록이 대화도 열기")**: 등록하면 같은 ID(= Idempotency-Key)의 도움요청(category DELIVERY_FAILURE)이 함께 열린다 —
+        응답 `resultId` 가 그 도움요청 ID, 대화는 `…/help-requests/{resultId}/messages`. 앱은 도움요청을 따로 보내지 않는다(사건함에도 한 건). 고객과 다시 연락되면 `…/failures/resume-requests`.
+        **고객 반품 회수(CLAIM_RETURN, 0.10.0 — 2026-11-17 사용자 "실패마다 알림, 다시 시도는 반품 쪽")**: 고객에게서 받기 전(ASSIGNED)에만 — 같은 증빙 규칙(사진 + 고객 사유면 연락 2회).
+        지원센터·관리자가 확정(`failure-decisions` CONFIRM)하면 FAILED + `ReturnPickupFailed`(DeliveryFailed 아님 — 상품은 고객에게 그대로). 수행료: 고객 사유(부재·연락 두절·주소 오류·거부)면 수락 당시 금액(사용자 "수락 당시 금액 지급"), 그 밖은 산정 불가(지원센터 조정). 받은 뒤 문제는 도움요청.
+      operationId: reportFailure
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TransitionRequest'
+                - type: object
+                  required: [reason, evidenceRefs]
+                  properties:
+                    reason: { type: string, enum: [CUSTOMER_ABSENT, ADDRESS_ERROR, UNREACHABLE, REFUSED, DAMAGED, RIDER_INCIDENT, OTHER] }
+                    detail: { type: string, maxLength: 500 }
+                    evidenceRefs: { type: array, minItems: 1, items: { type: string }, description: 이 배송에 같은 라이더가 올린 사진 photoRef(POST …/evidence-photos) }
+                    goodsLocation: { type: string, enum: [WITH_RIDER, RETURNED_TO_STORE, LEFT_AT_DOOR, UNKNOWN] }
+                    contactAttempts:
+                      type: array
+                      description: 고객 연락 기록. 고객 사유(CUSTOMER_ABSENT·UNREACHABLE·ADDRESS_ERROR·REFUSED)는 2회 이상 필수(원문 §9.2 "연락 시도 2회 이상")
+                      items:
+                        type: object
+                        required: [attemptedAt, result]
+                        properties:
+                          attemptedAt: { type: string, format: date-time }
+                          method: { type: string, enum: [SAFE_NUMBER_CALL, APP_MESSAGE, PHONE_CALL, SMS], description: 'PHONE_CALL·SMS(0.11.0, 2026-11-17) — 고객 전화번호 그대로 걸기·문자(안심번호 없음 — 사용자 2026-11-14)' }
+                          result: { type: string, enum: [ANSWERED, NO_ANSWER, FAILED] }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: EVIDENCE_REQUIRED(사진 없음·남의 사진) / CONTACT_ATTEMPTS_REQUIRED(고객 사유인데 연락 2회 미만)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /deliveries/{deliveryId}/failures/resume-requests:
+    post:
+      tags: [execution]
+      summary: 전달 재개 요청 — 전달 불가를 알린 뒤 고객과 다시 연락됨 (0.14.0)
+      x-added-in: '2026-11-17'
+      description: |
+        라이더 앱 요청 §13-3(사용자 결정 2026-11-17 "실패 등록이 대화도 열기" — 재개 요청을 구조화된 값으로). 배정 라이더 본인, FAILURE_REPORTED 일 때만(아니면 409).
+        라이더가 직접 되돌리지 않는다 — 지원센터가 `failure-decisions` REJECT 해야 원래 단계로 돌아간다. 요청 시각을 실패 기록(`failure.resumeRequestedAt`)에 남겨
+        운영자 전달 실패 대기 목록(`GET /deliveries?state=FAILURE_REPORTED` 의 `resumeRequestedAt`)·배송 조회에 보이고, 연결된 대화에 라이더 메시지("[전달 재개 요청] …" + note)를 남긴다.
+        이미 요청했으면 그대로(처음 시각). 결과는 `GET /deliveries/{id}` 상태로 확인.
+      operationId: requestFailureResume
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 300, description: 라이더 메모(선택 — 대화에 함께 남는다) }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/failure-reversals:
+    post:
+      tags: [failure-reversals]
+      summary: (0.32.0) 전달 실패 확정 되돌리기 — 잘못 누른 확정을 짧은 시간 안에 (라이더 운영·관리자)
+      x-added-in: '2026-11-19'
+      description: |
+        2026-11-19 사용자 "확정 되돌리기 기능 만들기"(LAN 28767701-1 — 반려하려다 직접 확정이 눌림). RIDER_OPS·OPERATOR_ADMIN(그 밖 403), 사유 2~300자.
+        되돌리는 조건(아니면 409 FAILURE_NOT_REVERSIBLE, detail 에 까닭):
+        - 지금 FAILED 이고 실패 결정이 CONFIRM, 일반·재발송 배송(회수·반납 배송 아님), 확정 뒤 `pmart.execution.failure-reversal-window`(기본 30분) 안
+        - 상품이 라이더 손(custody RIDER) — 매장으로 돌아갔으면 이어 전달할 수 없다
+        - 반납 배송(failure.returnDeliveryId)이 있으면 아직 받기 전(UNASSIGNED·ASSIGNED) — 받았거나 반납했으면 안 됨
+        - 실패로 만든 수행료가 아직 확정 전(ESTIMATED·PENDING_CONFIRMATION)이고 지원센터 조정이 없음 — 그 수행료 줄은 지운다(완료하면 새로 생김)
+        - **사고·파손(RIDER_INCIDENT·DAMAGED — 새 상품 재발송이 걸리는 사유)은 거절**(사용자 2026-11-19 "사고·파손은 막기" — 재발송이 확정과 함께 끝까지 가서 되돌리면 두 번 받는다).
+          예외: 관리자(OPERATOR_ADMIN)가 재발송 출고를 MFC·주문 쪽에서 멈춘 뒤 `reshipmentStopped: true` 로 확인할 때만(그 밖 역할 403).
+        결과: 배송은 실패 등록 전 상태(보통 PICKED_UP·ARRIVED_AT_CUSTOMER)로, 실패 기록은 decision REJECT + reversedAt·reversedBy·reversalReason(라이더 앱은 반려처럼 전달을 이어감).
+        사건 `DeliveryFailureReverted`(delivery.delivery.v1) → dispatch(원래 배송 다시 열고 반납 배송 취소), tracking(진행 단계 되돌림·위치 감시 다시),
+        order-orchestration(사고·파손 재발송 사가 — 작업 시작 전이면 취소, PC 1), order(배송 연결 되돌림, PC 1), notification(재발송 안내를 받은 고객에게 정정).
+        조치 이력(delivery-staff-actions)에 FAILURE_REVERSED. 같은 Idempotency-Key 는 같은 결과.
+      operationId: reverseDeliveryFailure
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 2, maxLength: 300, description: '되돌리는 까닭(예 반려하려다 확정을 잘못 누름). 개인정보 금지' }
+                reshipmentStopped: { type: boolean, default: false, description: '사고·파손 확정일 때 — 재발송 출고를 이미 멈췄음을 관리자가 확인(아니면 409)' }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/failure-decisions:
+    post:
+      tags: [execution]
+      summary: 전달 실패 확정·반려 (운영자 — 지원센터 화면 전까지 백오피스 권한자)
+      description: |
+        **(0.32.2, 2026-11-19 사용자 "라이더 백오피스만")**: 라이더 운영(RIDER_OPS)·관리자(OPERATOR_ADMIN)만 — 상담원(CS_AGENT, 통합 백오피스)·센터 관리자(MFC_SUPERVISOR, MFC 백오피스)는 403(보기만). 아래 옛 권한 설명보다 이 줄이 앞선다.
+        FAILURE_REPORTED 배송만. CONFIRM → FAILED + DeliveryFailed(배송 종료 — dispatch 는 CLOSED, 라이더 진행 중 수에서 빠짐). 이어지는 회수 배차는 새 배송.
+        **0.18.0(2026-11-17 사용자 "다른 라이더에게 보낼 수 있게")**: `returnBy OTHER_RIDER` — 원래 라이더가 더 갈 수 없을 때(사고 등) 근처 다른 라이더가 회수. 라이더가 실패 등록을 못 했으면 RIDER_OPS·OPERATOR_ADMIN 이 `reason` 을 넣어 PICKED_UP·ARRIVED_AT_CUSTOMER 배송을 바로 확정한다.
+        **2026-11-17(사용자 결정)**: custody RIDER(상품이 라이더 손)면 dispatch 가 반납 배송(type RETURN, purpose FAILED_DELIVERY_RETURN)을 만들어 **같은 라이더에게 제안 없이 바로 배정**한다(배송 조회 `failure.returnDeliveryId`, 내 배송 목록에 새 배송). 반납 배송은 받음 없이 배정(ASSIGNED)에서 바로 `returns/store-deliveries`(MFC 반납).
+        수행료: 고객 사유(CUSTOMER_ABSENT·UNREACHABLE·ADDRESS_ERROR·REFUSED)면 실패한 배송 = 수락 당시 금액, 반납 배송 = 일반 표(고객 집 → MFC) 따로. 그 밖 사유는 둘 다 산정 불가 → 지원센터 조정(`/rider-earnings/{id}/adjustments`). custody STORE 면 라이더 할 일 없음(배송 FAILED 로 끝).
+        **0.23.0(2026-11-18 사용자 "사고나면 재배송해야지. 음식이 어떤 상태일줄 알고" — 수행료 "이동시점까지의 거리" → "원래 금액을 거리 비율로", "파손도 재배송")**:
+        사유 RIDER_INCIDENT 면 실패한 배송 수행료 = 수락 당시 금액 × min(1, MFC → 사고 지점 도로 거리 ÷ 수락 당시 MFC → 고객 거리)(원 미만 버림, 바로 확정 대기 — dispatch `incident-distance`,
+        사고 지점 = 실패 등록 시각의 라이더 위치, 없으면 픽업 뒤 마지막 위치). 거리를 잴 수 없으면 산정 불가(지원센터 조정). DAMAGED 는 그대로 산정 불가.
+        RIDER_INCIDENT·DAMAGED 로 확정된 일반·재발송 배송은 order-orchestration 이 DeliveryFailed 로 **새 상품 재발송**(고객 비용 0원)을 시작한다 — 상품은 지금처럼 반납.
+        REJECT → 실패 등록 전 상태로 되돌린다(라이더가 전달을 계속). 관리자만 — 그 센터의 MFC_SUPERVISOR·OPERATOR_ADMIN·CS_AGENT(0.3.1, 같은 센터 작업자는 403)·RIDER_OPS(0.4.0).
+      operationId: decideFailure
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [CONFIRM, REJECT] }
+                note: { type: string, maxLength: 500 }
+                returnBy:
+                  type: string
+                  enum: [SAME_RIDER, OTHER_RIDER]
+                  x-added-in: '2026-11-17'
+                  description: '(0.18.0) custody RIDER 일 때 상품을 MFC 로 가져갈 사람 — 기본 SAME_RIDER(같은 라이더 바로 배정). OTHER_RIDER(사용자 2026-11-17 "다른 라이더에게 보낼 수 있게") = 근처 다른 라이더에게 회수 제안(회수지 = 원래 라이더의 마지막 위치, 받음 사진 → MFC 반납, 수행료는 그 라이더에게 일반 표). custody STORE 면 무시'
+                reason:
+                  type: string
+                  enum: [CUSTOMER_ABSENT, ADDRESS_ERROR, UNREACHABLE, REFUSED, DAMAGED, RIDER_INCIDENT, OTHER]
+                  x-added-in: '2026-11-17'
+                  description: '(0.18.0) **지원센터가 직접 실패 처리**할 때만 — 라이더가 실패 등록을 못 하는 경우(사고 등). 배송이 PICKED_UP·ARRIVED_AT_CUSTOMER 이고 RIDER_OPS·OPERATOR_ADMIN 이면 등록 없이 바로 CONFIRM(상품 위치 = 라이더). 실패 등록된 배송에는 보내지 않는다(라이더 사유가 정본)'
+                custody: { type: string, enum: [RIDER, STORE], description: 확정 때 상품이 있는 곳(없으면 라이더 등록 goodsLocation 으로 — RETURNED_TO_STORE 면 STORE, 그 밖 RIDER) }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/help-requests:
+    get:
+      tags: [execution]
+      summary: 배송별 도움요청 목록 (0.7.0 — 라이더 앱 요청 §10)
+      x-added-in: '2026-11-16'
+      description: |
+        라이더는 이 배송에서 **본인이 보낸** 도움요청만(앱을 다시 켜도 보낸 요청이 남게 — pmart-clients 라이더 앱 요청 §10), 직원은 도움요청 조회와 같은 범위(그 센터 운영자·OPERATOR_ADMIN·CS_AGENT·RIDER_OPS).
+        오래된 것부터. 항목은 단건 조회와 같은 모양(라이더에게 resolvedBy·resolutionNote 는 null). 볼 수 없는 배송이면 404.
+      operationId: listHelpRequests
+      x-pmart-user-types: [RIDER, OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/HelpRequest' } }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+    post:
+      tags: [execution]
+      summary: 도움요청 (→ case-service 지원센터)
+      description: |
+        이 서비스에 기록하고 DeliveryIncidentRaised(type HELP_REQUEST, category·단계·내용)를 낸다 — case-service 가 받아 지원센터 사건을 만든다(구현 전, 2026-11-13 사용자 결정 1번).
+        사건 번호(caseId)는 case-service 가 생긴 뒤 연결된다(지금은 비어 있음). 배정 라이더 본인, 배정~실패 등록 단계에서.
+      operationId: createHelpRequest
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category]
+              properties:
+                category: { $ref: '#/components/schemas/HelpCategory' }
+                detail: { type: string, maxLength: 500 }
+                evidenceRefs: { type: array, maxItems: 10, items: { type: string } }
+      responses:
+        '202':
+          description: 접수 (resultId = 도움요청 ID — requestId 와 같다. 사건 번호는 조회의 caseId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/help-requests/{requestId}:
+    get:
+      tags: [execution]
+      summary: 도움요청 상태 조회
+      description: |
+        요청한 라이더 본인, 그 센터 운영자·OPERATOR_ADMIN·CS_AGENT·RIDER_OPS(0.4.0). 볼 수 없으면 404.
+        state 는 OPEN → 직원이 처리함으로 닫으면 RESOLVED(0.4.0, 사건함 전까지). IN_PROGRESS 는 사건함이 생긴 뒤.
+        detail·evidenceRefs(0.4.0)는 단건에서만 준다. resolvedBy·resolutionNote 는 직원에게만(라이더에게는 null).
+      operationId: getHelpRequest
+      x-pmart-user-types: [RIDER, OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpRequest' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /deliveries/{deliveryId}/help-requests/{requestId}/messages:
+    get:
+      tags: [execution]
+      summary: 도움요청 대화 — 라이더 ↔ 지원센터 상담원 메시지 목록 (0.6.0)
+      x-added-in: '2026-11-16'
+      description: |
+        도움요청 한 건(= 사건함 RIDER_HELP 한 건)에 딸린 메시지(pmart-clients 라이더 앱 요청 §11-3, 2026-11-16 사용자 "라이더랑 얘기가 되어야").
+        볼 수 있는 사람은 도움요청 조회와 같다(요청한 라이더 본인, 그 센터 운영자·OPERATOR_ADMIN·CS_AGENT·RIDER_OPS — 아니면 404).
+        오래된 것부터. `after` = 마지막으로 받은 seq — 그보다 뒤 메시지만(앱 4초 확인용). 한 번에 200개까지.
+        senderType RIDER·SUPPORT. 상담원 ID(senderId)는 직원에게만(라이더에게는 null — "지원센터"로 보인다).
+      operationId: listHelpRequestMessages
+      x-pmart-user-types: [RIDER, OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64, minimum: 0 }, description: 이 seq 뒤 메시지만 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/HelpMessage' } }
+                  helpState: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED], description: 도움요청 상태(RESOLVED 면 더 쓸 수 없다) }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+    post:
+      tags: [execution]
+      summary: 도움요청 대화 — 메시지 보내기 (라이더 본인 / 지원센터 상담원, 0.6.0)
+      x-added-in: '2026-11-16'
+      description: |
+        **(0.32.1, 2026-11-19)**: 닫힌(RESOLVED) 도움요청이라도, 배송이 아직 FAILURE_REPORTED 이고 그 전달 불가가 연 대화에 **라이더**가 쓰면 409 대신
+        도움요청을 다시 연다(OPEN, 처리 기록 지움) + 사건 `HelpRequestReopened`(case 가 접수 건을 다시 연다 — PC 2). 재개 요청(`failures/resume-requests`)도 같다.
+        라이더: 도움요청을 보낸 본인만. photoRefs 는 이 배송에 본인이 올린 증빙 사진(`POST …/evidence-photos`)만(아니면 422 PHOTO_NOT_FOUND).
+        직원(0.8.0 DE-2 — 접수 건 규칙): **지원센터 RIDER_OPS·OPERATOR_ADMIN 만**. 접수 건이 관리자 팀(ORDER_OPS)으로 넘어가면 OPERATOR_ADMIN 만. CS_AGENT 는 보기만, 센터 관리자(MFC_SUPERVISOR)는 답장 없음(403). 직원은 사진을 붙이지 않는다.
+        처리된(RESOLVED) 도움요청에는 쓸 수 없다 — 409 HELP_REQUEST_CLOSED(사건함에서 다시 열면 OPEN 으로 돌아와 다시 쓸 수 있다).
+        같은 Idempotency-Key·같은 본문 재전송은 같은 메시지. 내용은 로그에 남기지 않는다(개인정보를 적지 않도록 화면에서 안내).
+      operationId: postHelpRequestMessage
+      x-pmart-user-types: [RIDER, OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+                photoRefs: { type: array, maxItems: 5, items: { type: string } }
+      responses:
+        '201':
+          description: 보냄
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpMessage' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: HELP_REQUEST_CLOSED / IDEMPOTENCY_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: PHOTO_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /deliveries/{deliveryId}/help-requests/{requestId}/messages/{messageId}/maskings:
+    post:
+      tags: [staff]
+      summary: 도움요청 대화 메시지 가림 (관리자 — 0.8.0 DE-2)
+      x-added-in: '2026-11-17'
+      description: |
+        대화에 고객 전화번호·출입 비밀번호 같은 것이 적혔을 때 OPERATOR_ADMIN 이 사유(2~500자)와 함께 가린다(case 메모 가림과 같게, ADR-0062).
+        글을 DB 에서 지우고(body null) 누가·언제·왜는 남긴다 — 라이더에게도 가려져 보인다(masked true). 사진 참조는 그대로. 이미 가렸으면 그대로 200.
+        그 밖 직원·라이더 403, 볼 수 없는 도움요청·없는 메시지 404. 사유는 로그에 남기지 않는다.
+      operationId: maskHelpRequestMessage
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 2, maxLength: 500 }
+      responses:
+        '200':
+          description: 가림(또는 이미 가려 있음)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpMessage' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /deliveries/{deliveryId}/help-requests/{requestId}/resolutions:
+    post:
+      tags: [staff]
+      summary: 도움요청 처리함으로 닫기 (0.4.0 — 지원센터 사건함 전까지, BOD-4)
+      x-added-in: '2026-11-15'
+      description: |
+        **(0.32.2, 2026-11-19 사용자 "라이더 백오피스만")**: 라이더 운영(RIDER_OPS)·관리자(OPERATOR_ADMIN)만 — 상담원(CS_AGENT, 통합 백오피스)·센터 관리자(MFC_SUPERVISOR, MFC 백오피스)는 403(보기만). 아래 옛 권한 설명보다 이 줄이 앞선다.
+        **(0.32.1, 2026-11-19 라이더 앱 요청 — 사용자 "연락불가 도움요청을 지원센터가 처리해버리면 반려 요청도 대화도 안 됨")**: 배송이 FAILURE_REPORTED 이고 이 도움요청이
+        그 전달 불가가 연 대화면 409 `FAILURE_DECISION_PENDING` — 먼저 실패를 확정·반려(`failure-decisions`)해야 닫힌다.
+        지원센터 사건함(case R-4)이 없는 동안 직원이 도움요청을 처리했다고 닫는다 — OPEN·IN_PROGRESS → RESOLVED. 이미 RESOLVED 면 409 INVALID_STATE(같은 키·같은 본문 재전송은 같은 결과).
+        **0.5.1(2026-11-16, DE-CASE)**: 사건함이 이 도움요청으로 사건을 열면(`CaseOpened` RIDER_HELP·DELIVERY_INCIDENT) 도움요청에 `caseId`·IN_PROGRESS, 사건을 닫으면(`CaseClosed`) RESOLVED(resolvedBy `case:<caseId>`, 메모 = 결과), 다시 열면(`CaseReopened`) IN_PROGRESS.
+        사건이 붙은 도움요청은 여기서 닫지 않는다 — **409 HELP_REQUEST_HAS_CASE**(사건함에서 닫기). 사건이 없는 예전 도움요청만 이 경로로 닫는다.
+        권한은 전달 실패 결정과 같다: 그 센터 MFC_SUPERVISOR, OPERATOR_ADMIN, CS_AGENT, RIDER_OPS(아니면 403, 없는 도움요청은 404).
+        배송 상태·버전은 바꾸지 않고 사건도 내지 않는다(받는 쪽이 없다 — 라이더 앱은 조회로 본다). note 에는 개인정보를 적지 않는다(로그에 남기지 않음).
+      operationId: resolveHelpRequest
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HelpResolution' }
+      responses:
+        '200':
+          description: 닫힌 도움요청
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HelpRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/returns/pickups:
+    post:
+      tags: [returns]
+      summary: 회수 고객 수거 (type RETURN; → ReturnPickedUp)
+      description: |
+        0.5.0(2026-11-16) — 오배송 회수(MISDELIVERY_RECOVERY). ASSIGNED → RETURN_PICKED_UP. evidenceRefs = 이 배송에 같은 라이더가 올린 사진 참조(1장 이상, 아니면 422 EVIDENCE_REQUIRED).
+        items 는 쓰지 않는다(빈 배열) — 사건 lines 는 오배송 회수면 원래 배송이 전달한 줄·수량, **고객 반품 회수(CLAIM_RETURN, 0.10.0 — 2026-11-17)면 claim 이 회수 요청한 줄·수량**(DeliveryCreated returnLines). ReturnPickedUp 에 claimId.
+      operationId: reportReturnPickup
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TransitionRequest'
+                - type: object
+                  required: [items, evidenceRefs]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          claimLineId: { type: string }
+                          qty: { type: integer, minimum: 0 }
+                    evidenceRefs: { type: array, minItems: 1, items: { type: string } }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /deliveries/{deliveryId}/returns/store-deliveries:
+    post:
+      tags: [returns]
+      summary: 회수품 점포 반납 (→ ReturnDelivered; 점원 수령 확인은 mfc-inbound)
+      description: |
+        0.5.0(2026-11-16) — RETURN_PICKED_UP → RETURNED_TO_STORE(배송 끝, 수행료 = 수락 당시 금액 → 확정 대기). 0.15.0: 전달 실패 반납(FAILED_DELIVERY_RETURN)은 배정(ASSIGNED)에서 바로(받음 없음 — returns/pickups 409), 앞 실패가 고객 사유가 아니면 수행료 산정 불가(지원센터 조정). 사용자 "추천대로"(2026-11-16): mfc-inbound 점원 수령 확인이 생기기 전까지 MFC 도착을 반납으로 본다.
+        evidenceRefs(있으면 이 배송에 올린 사진)·receivedByStaffRef 는 선택.
+        **0.28.0(2026-11-18 사용자 "직원이나 어딘가에 뜨는 인증코드(번호)를 입력해야 전달완료가 되도록", "여기서 구현하고 바로 PR")**: `handoverCode` = 그 센터 직원 화면
+        (`GET /return-handovers?mfcId=`)에 뜨는 숫자 4자리 반납 인증번호. 라이더 응답에는 번호를 넣지 않는다. 회수·반납 배송마다 하나, 반납이 끝날 때까지 유효(시간 제한 없음).
+        틀리면 422 `RETURN_HANDOVER_CODE_MISMATCH`(상태 그대로, details 에 field attemptsLeft·reason 남은 횟수), 5번 틀리면 잠김 422 `RETURN_HANDOVER_LOCKED`(맞는 번호도 거절 —
+        직원이 `POST /return-handovers/{deliveryId}/code-reissues` 로 새 번호를 내면 풀림). 번호를 주지 않으면: 설정 `pmart.execution.return-handover.required`
+        가 true 면 422 `RETURN_HANDOVER_CODE_REQUIRED`, false(기본 — 라이더 앱이 번호 입력을 내보낼 때까지)면 지금처럼 반납. 번호는 로그·사건에 남기지 않는다.
+      operationId: reportReturnStoreDelivery
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TransitionRequest'
+                - type: object
+                  properties:
+                    evidenceRefs: { type: array, items: { type: string } }
+                    receivedByStaffRef: { type: string, description: 점원 확인 참조(있으면) }
+                    handoverCode: { type: string, pattern: '^[0-9]{4}$', description: (0.28.0) MFC 직원 화면의 반납 인증번호 }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: RETURN_HANDOVER_CODE_MISMATCH · RETURN_HANDOVER_LOCKED · RETURN_HANDOVER_CODE_REQUIRED (0.28.0)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /riders/me/deliveries:
+    get:
+      tags: [me]
+      summary: 내 배송 이력·오늘 내역 (진행 중 포함)
+      operationId: listMyDeliveries
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date, description: Asia/Seoul } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ExecutionState' } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/DeliveryExecution' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+
+  /riders/me/earnings:
+    get:
+      tags: [me]
+      summary: 수행료·정산 조회 (요율표 버전·할증·보상·공제; 요율 미등록=산정 불가)
+      operationId: listMyEarnings
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: settlementState, in: query, schema: { $ref: '#/components/schemas/SettlementState' } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Earning' } }
+                  totals:
+                    type: object
+                    properties:
+                      estimated: { $ref: '_common.yaml#/components/schemas/Money' }
+                      confirmed: { $ref: '_common.yaml#/components/schemas/Money' }
+                      paid: { $ref: '_common.yaml#/components/schemas/Money' }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+
+  /deliveries/{deliveryId}/receipt-confirmations:
+    post:
+      tags: [execution]
+      summary: (0.20.0) 고객이 "받았어요" — 고객 수령 확인으로 전달 완료 (주문한 고객 본인)
+      x-added-in: '2026-11-17'
+      description: |
+        사용자 2026-11-17 **"도착예정 시간보다 20분이 지나면 고객에게 음식을 받았는지 물어보고 고객이 전달완료를 눌러주면 라이더앱에도 반영"** — 묻는 것은
+        delivery-tracking `DeliveryReceiptCheckRequested` → notification 고객 알림. 고객이 누르면 PICKED_UP·ARRIVED_AT_CUSTOMER 배송을 COMPLETED
+        (method CUSTOMER_CONFIRMED, 이력 actor CUSTOMER, 사진 없음) + DeliveryCompleted(인계 줄) + 라이더 수행료(수락 당시 금액 — 고객이 받았으니 정상). 라이더 앱은 배송 조회에서
+        COMPLETED 를 본다. 남의 주문 404, 실패 등록 중·이미 끝남 409. 같은 키 재전송은 같은 결과.
+      operationId: confirmDeliveryReceipt
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /deliveries/{deliveryId}/surcharge-requests:
+    post:
+      tags: [execution]
+      summary: (0.19.0) 엘리베이터 고장 추가 배달료 신청 (배정 라이더 — 전달 완료 뒤)
+      x-added-in: '2026-11-17'
+      description: |
+        원문 §9.2 "보상배차(추가보상) — 지원센터에 사유·사진 등록, 승인자·실제 수행·추가 금액·지급일 기록, 엘리베이터 고장 15층부터 5층 단위로 500원". 사용자 2026-11-17
+        **"다른 사유로 추가금을 주진 않음"** — 엘리베이터 고장만. 금액은 서버가 층으로 정한다: 15~19층 500원, 20~24층 1,000원 … (15층 아래 422 FLOOR_BELOW_SURCHARGE).
+        이 배송을 전달 완료한 라이더 본인, 이 배송에 올린 사진 1장 이상(엘리베이터 고장 — 아니면 422 EVIDENCE_REQUIRED). 수행료가 지급 중·지급됨·산정 불가면 409 EARNING_NOT_OPEN.
+        배송마다 하나(이미 신청·승인됐으면 409 SURCHARGE_ALREADY_REQUESTED). 지원센터가 승인하면 그 수행료 합계에 더해진다(보상 칸).
+      operationId: requestSurcharge
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [floor, evidenceRefs]
+              properties:
+                floor: { type: integer, minimum: 1, maximum: 200, description: 걸어 올라간 층 }
+                evidenceRefs: { type: array, minItems: 1, maxItems: 5, items: { type: string } }
+      responses:
+        '201':
+          description: 신청됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SurchargeRequest' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: FLOOR_BELOW_SURCHARGE / EVIDENCE_REQUIRED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /surcharge-requests:
+    get:
+      tags: [staff]
+      summary: (0.19.0) 추가 배달료 신청 목록 — 오래된 것 먼저 (RIDER_OPS·OPERATOR_ADMIN·CS_AGENT 보기)
+      x-added-in: '2026-11-17'
+      operationId: listSurchargeRequests
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [REQUESTED, APPROVED, REJECTED] }, description: '(0.22.2, 2026-11-18) 비우면 **모든 상태**(최근 신청부터) — 라이더 백오피스 "전체" 탭. 상태를 주면 그 상태만(오래된 것부터). 예전에는 비우면 REQUESTED 였다' }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 }, x-added-in: '2026-11-23', description: '(0.37.0, RS-7 — 라이더 백오피스 센터 고르기) 그 배송의 센터(execution_delivery.mfcId)가 이 센터인 것만. 권한은 그대로(보기 거르기)' }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SurchargeRequest' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /surcharge-requests/{requestId}/decisions:
+    post:
+      tags: [staff]
+      summary: (0.19.0) 추가 배달료 승인·반려 (RIDER_OPS·OPERATOR_ADMIN)
+      x-added-in: '2026-11-17'
+      description: |
+        APPROVE → 그 수행료 합계에 금액을 더하고(보상 칸) RiderEarningRecorded(바뀐 합계) — 지급일은 그 수행료 그대로. REJECT 는 메모 필수. 한 번만(아니면 409 NOT_DECIDABLE).
+        그사이 수행료가 지급 중·지급됨이면 409 EARNING_NOT_OPEN. 승인한 사람·시각이 남는다(원문 "승인자·추가 금액·지급일 기록").
+      operationId: decideSurchargeRequest
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                note: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: 반영
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SurchargeRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /delivery-metrics:
+    get:
+      tags: [staff]
+      summary: (0.38.0) 배송 품질·효율·사고 통계 — 날짜·센터·라이더별
+      x-added-in: '2026-11-23'
+      description: |
+        라이더 백오피스 "운영 통계"·라이더 상세 "성과"(2026-11-23 사용자 요청). 고객 배송(FORWARD·RESHIPMENT)만, 날짜 = 배정 시각(assigned_at)의 Asia/Seoul 날짜(배정된 적 없는 배송은 빠짐).
+        rows 는 (date, mfcId, riderId) 묶음 — 화면이 날짜별·센터별·라이더별로 더한다(평균은 *Count 로 가중해 다시 낸다).
+        - assigned: 그 묶음에 배정된 배송. completed·failed(전달 실패 확정)·cancelled: 지금 상태 기준(진행 중은 셋 다 아님).
+        - late: 전달 완료가 약속(promisedAt — dispatch 배정 사건 사본, 2026-11-21 부터) 뒤. judged: 약속이 있고 실제 전달 시각이 있는 완료(고객 수령 확인·자동 완료는 전달 시각이 실제가 아니라 뺀다 — 정시 배송률과 같은 규칙). 지연율 = late / judged.
+        - pickupWait*: 가게 도착(ARRIVED_AT_STORE 첫 기록) → 픽업 완료. delivery*: 픽업 완료 → 전달 완료(실제 전달 시각만). *Seconds 는 평균 초, *Count 는 평균에 든 건수(없으면 0·null).
+        incidents: 같은 기간·조건 배송의 도움요청(배송 실패 대화 DELIVERY_FAILURE 포함) 종류별 — 건수, 끝난 건수, 평균 처리 초(접수 → 끝남).
+        from·to 날짜(포함, 기본 최근 7일, 최대 31일). riderId 를 주면 그 라이더만(라이더 상세). OPERATOR_ADMIN·RIDER_OPS·CS_AGENT 는 모든 센터, 그 밖 운영자는 mfcId(그 센터 권한) 필수.
+      operationId: getDeliveryMetrics
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, rows, incidents]
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, mfcId, riderId, assigned, completed, failed, cancelled, late, judged, pickupWaitCount, deliveryCount]
+                      properties:
+                        date: { type: string, format: date }
+                        mfcId: { type: string }
+                        riderId: { type: string }
+                        assigned: { type: integer }
+                        completed: { type: integer }
+                        failed: { type: integer }
+                        cancelled: { type: integer }
+                        late: { type: integer }
+                        judged: { type: integer }
+                        pickupWaitSeconds: { type: [integer, 'null'] }
+                        pickupWaitCount: { type: integer }
+                        deliverySeconds: { type: [integer, 'null'] }
+                        deliveryCount: { type: integer }
+                  incidents:
+                    type: array
+                    items:
+                      type: object
+                      required: [category, count, resolved]
+                      properties:
+                        category: { $ref: '#/components/schemas/HelpCategory' }
+                        count: { type: integer }
+                        resolved: { type: integer }
+                        resolveSeconds: { type: [integer, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /delivery-stats:
+    get:
+      tags: [staff]
+      summary: (0.21.0) 라이더 백오피스 대시보드 — 배송 수 (직원 — 배송 찾기와 같은 범위)
+      x-added-in: '2026-11-17'
+      description: |
+        2026-11-17 사용자 "대시보드에 필요한 것만 더해". 지금 스냅샷 — 진행 중 상태별 수(배정 전 ~ 실패 등록·회수 중), 오늘(Asia/Seoul) 완료·실패,
+        열린 도움요청, 수행료 조정 대기, 추가 배달료 신청 대기. mfcId 를 주면 그 센터만(센터 직원은 필수 — `GET /deliveries` 와 같은 범위).
+      operationId: getDeliveryStatsForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [inProgress, completedToday, failedToday, openHelpRequests, adjustmentPending, surchargeRequested, asOf]
+                properties:
+                  inProgress:
+                    type: object
+                    description: 끝나지 않은 배송의 상태별 수(0 인 상태도 키가 있다)
+                    additionalProperties: { type: integer }
+                  completedToday: { type: integer, description: '오늘 끝난 배송(COMPLETED·RETURNED_TO_STORE)' }
+                  failedToday: { type: integer }
+                  openHelpRequests: { type: integer, description: 'OPEN·IN_PROGRESS 도움요청' }
+                  adjustmentPending: { type: integer, description: '조정 전 산정 불가 수행료(/rider-earnings/adjustment-queue 와 같은 조건 — 센터 무관)' }
+                  surchargeRequested: { type: integer, description: '처리 전 추가 배달료 신청(센터 무관)' }
+                  asOf: { type: string, format: date-time }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-earnings:
+    get:
+      tags: [staff]
+      summary: (2026-11-17 라이더 백오피스) 직원용 라이더 수행료 내역 — 라이더 한 명 (RIDER_OPS·OPERATOR_ADMIN·CS_AGENT 보기)
+      x-added-in: '2026-11-17'
+      description: |
+        `/riders/me/earnings` 와 같은 값·같은 모양을 직원이 라이더 ID 로 본다(라이더 찾기 상세). 수행일(Asia/Seoul) 기간, 합계는 산정 가능한 것만. 그 밖 직원 403.
+      operationId: listRiderEarningsForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: settlementState, in: query, schema: { $ref: '#/components/schemas/SettlementState' } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Earning' } }
+                  totals:
+                    type: object
+                    properties:
+                      estimated: { $ref: '_common.yaml#/components/schemas/Money' }
+                      confirmed: { $ref: '_common.yaml#/components/schemas/Money' }
+                      paid: { $ref: '_common.yaml#/components/schemas/Money' }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-operating-time:
+    get:
+      tags: [staff]
+      summary: (2026-11-17 라이더 백오피스) 직원용 라이더 운행시간 — 날짜별 (RIDER_OPS·OPERATOR_ADMIN·CS_AGENT 보기)
+      x-added-in: '2026-11-17'
+      description: '`/riders/me/operating-time` 과 같은 규칙(배차 수락 ~ 전달 완료, 겹치면 한 번, 최대 31일)을 직원이 라이더 ID 로 본다. 그 밖 직원 403.'
+      operationId: getRiderOperatingTimeForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatingTime' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /riders/me/operating-time:
+    get:
+      tags: [me]
+      summary: 내 운행시간 — 날짜별 (배차 수락 ~ 전달 완료, 0.11.0)
+      x-added-in: '2026-11-17'
+      description: |
+        원문 §8.1 "오늘배달내역 … 운행시간". 사용자 결정(2026-11-17) **"운행시간은 배차 수락하고 전달완료까지의 시간"** — 내가 끝낸 배송(전달 완료, 회수는 MFC 반납)마다 [수락 시각, 완료 시각].
+        여러 건을 함께 들고 있던 시간(알뜰배달 묶음 등)은 **한 번만** 센다. 실패·취소·배정 해제된 배송은 넣지 않는다. 날짜는 Asia/Seoul 자정으로 나눈다.
+        from 기본 오늘, to 기본 from, 최대 31일(넘으면 400). 이번 주 합계는 앱이 주 시작~끝으로 부른다.
+      operationId: getMyOperatingTime
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatingTime' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /deliveries/counts:
+    get:
+      tags: [staff]
+      summary: (0.33.0) 직원 배송 목록 상태별 수 — 웹 숫자 띠 (DE-7)
+      x-added-in: '2026-11-19'
+      description: |
+        요청서 DE-7(백오피스 웹). 직원 `GET /deliveries` 와 같은 거르기(state 제외)로 ExecutionState 별 수 — **모든 상태를 0 까지 빠짐없이**, 계약 순서대로.
+        정확한 수라 capped 는 늘 false(모양은 case StatusCounts 와 같다). 권한도 목록과 같다(모든 센터 직원, 센터 직원은 mfcId).
+      operationId: countDeliveriesForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: orderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: orderNumber, in: query, schema: { type: string, pattern: '^[0-9]{8}$' } }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: type, in: query, schema: { type: string, enum: [FORWARD, RETURN, RESHIPMENT] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts, asOf]
+                properties:
+                  counts:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, count, capped]
+                      properties:
+                        key: { type: string, description: ExecutionState 값 }
+                        count: { type: integer, format: int64 }
+                        capped: { type: boolean }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /deliveries:
+    get:
+      tags: [staff]
+      summary: 직원용 배송 찾기 (0.4.0 — 주문 ID·라이더·상태, BOD-5)
+      x-added-in: '2026-11-15'
+      description: |
+        백오피스 고객센터·라이더 운영이 주문 조회 뒤 배송을 찾거나(orderId), 라이더의 배송을 보거나(riderId), 전달 실패 확정 대기(state=FAILURE_REPORTED, sort=OLDEST)를 본다.
+        이 서비스는 배송이 생길 때(DeliveryCreated)부터 모든 배송을 갖는다 — 배정 전은 UNASSIGNED. 배차 상세(시도·제안)는 dispatch `GET /deliveries/{deliveryId}/dispatch`.
+        권한: OPERATOR_ADMIN·CS_AGENT·RIDER_OPS 는 모든 센터. 그 밖 센터 직원은 mfcId 를 주어야 하고 그 센터에 권한이 있어야 한다(아니면 403). 라이더·고객 403.
+        목록에는 개인정보가 없다(ID·상태·시각만). 정렬은 배송이 생긴 시각(NEWEST 기본, OLDEST = 대기 큐).
+      operationId: searchDeliveriesForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: orderId, in: query, schema: { type: string, maxLength: 64 }, description: 주문 ID 완전 일치 }
+        - { name: orderNumber, in: query, schema: { type: string, pattern: '^[0-9]{8}$' }, description: '(2026-11-17 라이더 백오피스) 화면용 주문번호 8자리 완전 일치 — 배정 사건이 실어 준 값이라 배정 전 배송은 없다', x-added-in: '2026-11-17' }
+        - name: deliveryIds
+          in: query
+          x-added-in: '2026-11-19'
+          description: '(0.31.0, 라이더 백오피스 — 화면 번호 묶음 조회, ADR-0070) 쉼표로 이은 배송 ID 최대 50개. 주면 그 배송만(없는 ID 는 빠짐, 권한 밖 센터도 빠짐), size 는 개수에 맞춘다. 51개 넘으면 400'
+          schema: { type: string, maxLength: 4000 }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 }, description: 배정 라이더 완전 일치 }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/ExecutionState' } }
+        - { name: type, in: query, schema: { type: string, enum: [FORWARD, RETURN, RESHIPMENT] } }
+        - { name: sort, in: query, schema: { type: string, enum: [NEWEST, OLDEST], default: NEWEST } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/StaffDeliverySummary' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-earnings/adjustment-queue:
+    get:
+      tags: [staff]
+      summary: 산정 불가 수행료 조정 대기 (0.13.0 — 오래된 것 먼저)
+      x-added-in: '2026-11-17'
+      description: |
+        실패 확정·운영자 배차 취소·수락 금액 모름 등으로 "지원센터 조정"이 필요한 수행료(산정 불가, 아직 조정·지급 전). 라이더 운영(RIDER_OPS)·관리자(OPERATOR_ADMIN)·상담원(CS_AGENT, 보기만). 그 밖 403.
+        riderId 로 한 라이더만. cursor = 건너뛸 수.
+      operationId: listEarningAdjustmentQueue
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 }, x-added-in: '2026-11-23', description: '(0.37.0, RS-7 — 라이더 백오피스 센터 고르기) 그 배송의 센터(execution_delivery.mfcId)가 이 센터인 것만. 권한은 그대로(보기 거르기)' }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Earning' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-earnings/{earningId}/adjustments:
+    post:
+      tags: [staff]
+      summary: 산정 불가 수행료 조정 — 귀책으로 지급/미지급 (0.13.0)
+      x-added-in: '2026-11-17'
+      description: |
+        사용자 결정(2026-11-17): **라이더 운영·관리자**가 **귀책**(RIDER·CUSTOMER·STORE·PMART)과 사유(2~300자)만 고른다.
+        **라이더 귀책 → 미지급**(ADJUSTED), **그 밖 → 거리별로 측정된 금액 = 수락 당시 금액**(dispatch 가 수락 때 일반 표로 매긴 값)을 **바로 확정**(CONFIRMED),
+        지급 예정일 = 조정한 날(Asia/Seoul) + 3영업일. 수락 금액을 모르면 409 FEE_UNKNOWN. 이미 조정·산정된 수행료는 409 NOT_ADJUSTABLE(조정은 한 번).
+        사유는 직원만 본다 — 라이더에게는 결과만(RiderEarningRecorded `adjustment` → 라이더 알림함, 수행료 `note`).
+      operationId: adjustRiderEarning
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: earningId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fault, reason]
+              properties:
+                fault: { $ref: '#/components/schemas/EarningFault' }
+                reason: { type: string, minLength: 2, maxLength: 300 }
+      responses:
+        '200':
+          description: 조정됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EarningAdjustmentResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /delivery-help-requests:
+    get:
+      tags: [staff]
+      summary: 도움요청 대기 목록 (0.4.0 — 오래된 것 먼저, BOD-4)
+      x-added-in: '2026-11-15'
+      description: |
+        지원센터 사건함(case-service R-4)이 아직 없어서 라이더 도움요청의 처리 상태를 이 서비스가 갖는다. 사건함이 생기면 그 사건이 정본이 되고 이 목록·닫기는 정리한다.
+        경로가 `/help-requests` 가 아닌 이유: 게이트웨이에서 `/api/v1/help-requests/**` 는 case-service 로 간다.
+        권한: OPERATOR_ADMIN·CS_AGENT·RIDER_OPS 는 모든 센터. 그 밖 센터 직원은 mfcId 를 주어야 하고 그 센터에 권한이 있어야 한다(아니면 403).
+        목록에는 라이더가 쓴 내용(detail)을 넣지 않는다 — 단건 조회에서만. 전달 실패(사진·연락 기록이 붙은 실패 등록)는 도움요청이 아니라 `GET /deliveries?state=FAILURE_REPORTED`.
+        from·to 는 접수 시각(from 포함·to 미포함).
+      operationId: listHelpRequestsForStaff
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED, ALL], default: OPEN }, description: "ALL(0.35.0) = 모든 상태" }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/HelpCategory' } }
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: sort, in: query, x-added-in: '2026-11-21', schema: { type: string, enum: [OLDEST, NEWEST], default: OLDEST }, description: '(0.35.0) 접수 시각 순 — NEWEST = 최근 접수 먼저(라이더 상세 기록)' }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/StaffHelpRequestSummary' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /delivery-staff-actions:
+    get:
+      tags: [staff-actions]
+      summary: "(2026-11-18) 직원 조치 이력 — 상태 정정·전달 실패 결정·수행료 조정·추가 배달료 결정 (관리자)"
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 사용자 "이미 기록된 조치를 모아 보기" — 라이더 백오피스가 서비스마다 부르고 시각순으로 합친다. OPERATOR_ADMIN 만(그 밖 403).
+        이 서비스에 이미 남은 기록만: 상태 정정(delivery_status_correction), 전달 실패 확정·반려(배송 failure 기록의 결정자), 수행료 조정(earning_adjustment), 추가 배달료 결정(surcharge_request). 기간 기본 최근 7일(from·to, 최대 31일), 최근 것 먼저, cursor = 건너뛸 수.
+      operationId: listDeliveryStaffActions
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: operatorId, in: query, schema: { type: string, maxLength: 64 }, description: 조치한 직원 }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: deliveryId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, actorId, action]
+                      properties:
+                        at: { type: string, format: date-time }
+                        actorId: { type: string, description: 조치한 직원(운영자 ID) }
+                        action: { type: string, description: 조치 종류 코드 }
+                        riderId: { type: [string, 'null'] }
+                        deliveryId: { type: [string, 'null'] }
+                        detail: { type: [string, 'null'], description: '결과·값(예 NORMAL→SUSPENDED). 사유는 직원이 쓴 글 그대로(개인정보 금지 규칙)' }
+                        reason: { type: [string, 'null'] }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /return-handovers:
+    get:
+      tags: [return-handovers]
+      summary: (0.28.0) MFC 반납 기다리는 회수·반납 배송과 인증번호 — 그 센터 직원
+      x-added-in: '2026-11-18'
+      description: |
+        그 센터 운영자(작업자 포함 — PDA·센터 관리자 웹)·OPERATOR_ADMIN·RIDER_OPS·CS_AGENT. 센터 직원은 mfcId 필수(그 센터 권한).
+        대상 = 회수품을 받아 MFC 로 오는 중(RETURN_PICKED_UP) 또는 전달 실패 반납(배정 상태). 번호가 없으면 이때 만든다. 라이더 이름은 rider 요약으로(riderId).
+      operationId: listReturnHandovers
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ReturnHandover' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /return-handovers/{deliveryId}/code-reissues:
+    post:
+      tags: [return-handovers]
+      summary: (0.28.0) 반납 인증번호 새로 내기 — 잠김 풀기
+      x-added-in: '2026-11-18'
+      description: 새 4자리 번호, 틀린 횟수 0, 잠김 풀림(앞 번호는 더 안 맞음). 볼 수 있는 직원과 같음. 반납을 기다리는 배송이 아니면 409.
+      operationId: reissueReturnHandoverCode
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '200':
+          description: 새 번호
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnHandover' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /rider-payouts:
+    get:
+      tags: [rider-payouts]
+      summary: (0.29.0) 지급 묶음 — 라이더 × 지급 예정일 (관리자·라이더 운영)
+      x-added-in: '2026-11-18'
+      description: |
+        2026-11-18 사용자 "결과 받는 창구 + 수동 표시". 지급 실행은 외부 회계 — 묶음 = 한 라이더의 같은 지급 예정일 확정 수행료(CONFIRMED·PAYING·PAID·PAYMENT_FAILED).
+        OPERATOR_ADMIN·RIDER_OPS 조회(그 밖 403). payoutDate 기본 = 오늘(Asia/Seoul). state 는 묶음 안 수행료 상태(섞이면 MIXED).
+      operationId: listRiderPayouts
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: payoutDate, in: query, schema: { type: string, format: date } }
+        - { name: from, in: query, x-added-in: "2026-11-24", description: "(0.42.0) 기간 — 지급 예정일 from~to(포함, 최대 31일, payoutDate 가 없을 때). 하나만 주면 그날", schema: { type: string, format: date } }
+        - { name: to, in: query, x-added-in: "2026-11-24", schema: { type: string, format: date } }
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: state, in: query, schema: { type: string, enum: [CONFIRMED, PAYING, PAID, PAYMENT_FAILED] } }
+        - { name: escalated, in: query, x-added-in: "2026-11-24", description: "(0.43.0) true 면 날짜와 상관없이 자동 넘김 상한(기본 2번 — 0.43.2)을 다 써 직원이 직접 지급해야 하는 묶음만(지급 예정일 순, 최대 200)", schema: { type: boolean } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RiderPayout' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-payout-rollovers:
+    get:
+      tags: [rider-payouts]
+      summary: (0.42.0) 지급 실패 넘김 기록 (관리자·라이더 운영)
+      x-added-in: '2026-11-24'
+      description: |
+        2026-11-24 사용자 "실패한 지급을 다음 지급일로 자동으로 넘겨". 지급 결과 FAILED 가 표시되면 그 묶음의 실패 줄(수행료·보상금)이 같은 트랜잭션에서 다음 지급일
+        (오늘과 원래 지급일 중 늦은 날의 다음 영업일)로 넘어가 CONFIRMED 가 된다(이미 PAYMENT_FAILED 로 남은 묶음도 1분 주기로 같게). (0.43.0) 넘김은 줄마다 상한(`pmart.execution.payout-max-rollovers`, 기본 2 — 0.43.2 2026-11-25 사용자 "2로 바꾸고": 원래 지급 + 넘김 2번 = 지급 시도 3번, 처음 2026-11-24 "3번 안에는 반드시 줘야해")까지 —
+        상한째 넘김은 `finalAttempt` true(마지막 자동 시도), 그 뒤 또 실패한 줄은 넘기지 않고 PAYMENT_FAILED 로 남아 묶음 `escalated` true(직원 직접 지급 — 관리자 PAID 표시).
+        (0.43.1, DE-10) 상한을 다 쓴 줄이 남으면 `RiderPayoutEscalated` — (0.43.2) 그 묶음에서 상한을 새로 다 쓴 줄이 생길 때마다 한 번(같은 줄로 다시 내지 않음)(직원 알림용 — 금액·넘김 횟수·실패 사유).
+        그 묶음에서 뺀 오배송 차감은 되돌려 새 묶음에서 다시 뺀다. 최근 순 200건, riderId 로 거르기. failureReason 은 직원만.
+      operationId: listRiderPayoutRollovers
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [rolloverId, riderId, fromDate, toDate, lineCount, total, rolledAt]
+                      properties:
+                        rolloverId: { type: string }
+                        riderId: { type: string }
+                        fromDate: { type: string, format: date, description: 실패한 지급일 }
+                        toDate: { type: string, format: date, description: 다시 지급할 날 }
+                        lineCount: { type: integer }
+                        total: { type: integer }
+                        failureReason: { type: [string, 'null'], description: 실패 표시 사유(결과 기록) }
+                        rolledAt: { type: string, format: date-time }
+                        rollCount: { type: integer, x-added-in: "2026-11-24", description: "(0.43.0) 이 넘김 뒤 넘어간 줄의 가장 큰 넘김 횟수" }
+                        finalAttempt: { type: boolean, x-added-in: "2026-11-24", description: "(0.43.0) 상한째 넘김 — 이 날 또 실패하면 더 넘기지 않고 직원이 직접 지급" }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /rider-payouts/{riderId}/{payoutDate}/results:
+    post:
+      tags: [rider-payouts]
+      summary: (0.29.0) 지급 결과 표시 — 관리자 수동 (외부 회계 연동 전)
+      x-added-in: '2026-11-18'
+      description: |
+        OPERATOR_ADMIN 만. 묶음 안 아직 지급 안 된 수행료(CONFIRMED·PAYING·PAYMENT_FAILED)를 한꺼번에: PAYING(지급중 — CONFIRMED·PAYMENT_FAILED 에서), PAID(지급 완료),
+        FAILED → PAYMENT_FAILED(지급중·확정에서, failureReason 필수). 이미 PAID 인 줄은 그대로. 지급 예정일이 오늘(Asia/Seoul)보다 뒤면 PAYING·PAID 는 422 PAYOUT_NOT_DUE.
+        바꿀 줄이 없으면 409. 줄마다 RiderEarningRecorded(status) — 라이더 알림함은 PAID·PAYMENT_FAILED 를 묶음마다 한 번 알린다(금액·사유 없음).
+        같은 직원 + Idempotency-Key 는 같은 결과. 조치 이력(delivery-staff-actions)에 PAYOUT_<결과>.
+      operationId: recordRiderPayoutResult
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - { name: payoutDate, in: path, required: true, schema: { type: string, format: date } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: { type: string, enum: [PAYING, PAID, FAILED] }
+                reference: { type: string, maxLength: 100, description: 회계 처리 번호(있으면) }
+                failureReason: { type: string, maxLength: 300, description: 'FAILED 일 때 필수. 계좌번호 등 개인정보를 적지 않는다' }
+      responses:
+        '200':
+          description: 바뀐 묶음
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderPayout' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: PAYOUT_NOT_DUE
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/rider-payouts/{riderId}/{payoutDate}/results:
+    post:
+      tags: [rider-payouts]
+      summary: (0.29.0) 외부 회계 지급 결과 받기 (서비스 토큰)
+      x-added-in: '2026-11-18'
+      description: 위 관리자 수동 표시와 같은 규칙, 서비스 토큰(회계 어댑터)만. 게이트웨이에 내지 않는다.
+      operationId: recordRiderPayoutResultInternal
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+        - { name: payoutDate, in: path, required: true, schema: { type: string, format: date } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: { type: string, enum: [PAYING, PAID, FAILED] }
+                reference: { type: string, maxLength: 100, description: 회계 처리 번호(있으면) }
+                failureReason: { type: string, maxLength: 300, description: 'FAILED 일 때 필수. 계좌번호 등 개인정보를 적지 않는다' }
+      responses:
+        '200':
+          description: 바뀐 묶음
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderPayout' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /rider-compensations:
+    post:
+      tags: [compensations]
+      summary: (0.30.0) 이의 인정 보상금 — 원래 수행료와 따로 한 줄 (라이더 운영·관리자)
+      x-added-in: '2026-11-19'
+      description: |
+        2026-11-19 사용자 "보상금 한 줄 따로"(원문 §7.1 "이후 보상·조정은 별도 기록"). 원래 수행료는 그대로 두고, 인정된 수행료 이의(rider ACCEPTED·EARNING)에
+        묶인 보상금 한 줄 — 이의 하나에 한 번(409 COMPENSATION_EXISTS). 배송·라이더는 이의에서 가져온다. 금액 1~100,000원, 사유 1~300자(라이더도 봄 — 개인정보 금지).
+        바로 확정(CONFIRMED), 지급 예정일 = 오늘(Asia/Seoul) + 3영업일 → 그날 지급 묶음(`/rider-payouts`)에 함께 들어간다. 이의가 인정 상태가 아니면 422 APPEAL_NOT_ACCEPTED,
+        rider 를 못 부르면 503. RIDER_OPS·OPERATOR_ADMIN(그 밖 403). 조치 이력 COMPENSATION_RECORDED.
+      operationId: recordRiderCompensation
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appealId, amount, reason]
+              properties:
+                appealId: { type: string, maxLength: 64 }
+                amount: { type: integer, minimum: 1, maximum: 100000 }
+                reason: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        '200':
+          description: 기록됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderCompensation' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: APPEAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+    get:
+      tags: [compensations]
+      summary: (0.30.0) 보상금 목록 (라이더 운영·관리자)
+      x-added-in: '2026-11-19'
+      operationId: listRiderCompensations
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: deliveryId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: appealId, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 최근 순 200건
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RiderCompensation' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /riders/me/compensations:
+    get:
+      tags: [compensations]
+      summary: (0.30.0) 내 보상금 — 정산 내역에 함께 (라이더 본인)
+      x-added-in: '2026-11-19'
+      description: 최근 순 200건. 지급 상태는 수행료와 같은 SettlementState(CONFIRMED·PAYING·PAID·PAYMENT_FAILED). recordedBy 는 비운다.
+      operationId: listMyCompensations
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RiderCompensation' } }
+
+  /rider-deductions:
+    get:
+      tags: [deductions]
+      summary: (0.41.0) 오배송 정산 차감 목록 (라이더 운영·관리자·상담원 보기)
+      x-added-in: '2026-11-24'
+      description: |
+        ADR-0086(사용자 결정 2026-11-24 — DE-9). 라이더 귀책 오배송의 회수 배송이 상품을 못 가져오고 끝나면(dispatch `DeliveryCancelledBeforePickup` — 하루 포기
+        RECOVERY_ABANDONED 든 운영자 취소든, 2026-11-24 사용자) 그 오배송 배송의 라이더에게 차감 예정이 생긴다. 오배송된 배송 하나당 한 번. 금액 = order 결제 금액 − 배달비(`approvedAmount − deliveryTip`, 봉투값 포함·쿠폰 뒤).
+        이의 기간 5일(PENDING_OBJECTION) → 이의(OBJECTED) → 지원센터 받아들임(CANCELLED)·거절(CONFIRMED), 이의 없이 기한이 지나도 CONFIRMED.
+        확정된 차감은 다음 지급 묶음에서 빼고 모자라면 다음 묶음으로(상한 없음, `remaining` = 남은 금액). 최근 순 200건.
+        `riderId` 를 주면 `remainingTotal`(그 라이더의 확정·남은 차감 합 + 아직 확정 전 금액은 `pendingTotal`). RIDER_OPS·OPERATOR_ADMIN·CS_AGENT(그 밖 403).
+      operationId: listRiderDeductions
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: riderId, in: query, schema: { type: string, maxLength: 64 } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/RiderDeductionState' } }
+        - { name: caseId, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDeductionList' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+    post:
+      tags: [deductions]
+      summary: (0.43.0) 직원이 직접 만드는 차감 (라이더 운영·관리자)
+      x-added-in: '2026-11-24'
+      description: |
+        2026-11-24 사용자 "직접 차감하는 API도 만들자" — 자동 차감이 생기지 않은 경우(차감 배포 전에 접힌 회수 등)를 위해. 배송(`deliveryId` — 그 배송에 배정됐던 라이더에게)과
+        오배송 사건 번호(`caseId`), 사유(2~300자, 라이더도 본다 — 개인정보 금지)를 받는다. 금액을 비우면 자동 차감과 같은 규칙(order 결제 금액 − 배달비),
+        주면 1원 ~ 그 금액(넘으면 422 AMOUNT_EXCEEDS_ORDER). 그 뒤는 자동 차감과 같다 — PENDING_OBJECTION(이의 5일) + `RiderDeductionScheduled`(source MANUAL).
+        배송 하나·사건 하나당 한 번(이미 있으면 409 DEDUCTION_EXISTS — 취소된 것 포함). 배송 없음 404, 라이더 없는 배송 422 NO_RIDER, order 장애 503.
+        (0.43.2) 배송은 전달 완료(COMPLETED)여야 한다 — 그 밖 422 DELIVERY_NOT_COMPLETED. 같은 직원 + Idempotency-Key 는 같은 결과. RIDER_OPS·OPERATOR_ADMIN(그 밖 403). 조치 이력 DEDUCTION_CREATED.
+      operationId: createRiderDeduction
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryId, caseId, reason]
+              properties:
+                deliveryId: { type: string, maxLength: 64, description: 오배송된(차감 원인) 배송 }
+                caseId: { type: string, minLength: 1, maxLength: 64, description: 지원센터 오배송 사건 }
+                amount: { type: integer, minimum: 1, description: 비우면 결제 금액 − 배달비 }
+                reason: { type: string, minLength: 2, maxLength: 300 }
+      responses:
+        '201':
+          description: 만들어짐
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDeduction' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: AMOUNT_EXCEEDS_ORDER / NO_RIDER / (0.43.2) DELIVERY_NOT_COMPLETED — 전달 완료된 배송만(오배송 = 전달했는데 잘못 준 것)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /rider-deductions/{deductionId}/decisions:
+    post:
+      tags: [deductions]
+      summary: (0.41.0) 차감 이의 결정 — 받아들임(차감 취소)·거절(확정) (라이더 운영·관리자)
+      x-added-in: '2026-11-24'
+      description: |
+        OBJECTED 인 차감만(아니면 409 NOT_DECIDABLE — 이의 전 차감은 결정하지 않는다). ACCEPT → CANCELLED(remaining 0, `RiderDeductionCancelled`),
+        REJECT → CONFIRMED(`RiderDeductionConfirmed`). 메모 2~500자 — 라이더도 본다(개인정보 금지). 같은 키 재시도는 같은 결과.
+        RIDER_OPS·OPERATOR_ADMIN(그 밖 403). 조치 이력 DEDUCTION_DECIDED.
+      operationId: decideRiderDeduction
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deductionId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, note]
+              properties:
+                decision: { type: string, enum: [ACCEPT, REJECT] }
+                note: { type: string, minLength: 2, maxLength: 500 }
+      responses:
+        '200':
+          description: 결정됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDeduction' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /riders/me/deductions:
+    get:
+      tags: [deductions]
+      summary: (0.41.0) 내 정산 차감 (라이더 본인)
+      x-added-in: '2026-11-24'
+      description: 최근 순 200건 + `remainingTotal`(앞으로 정산에서 뺄 확정 금액)·`pendingTotal`(이의 기간·이의 중 금액). decision.decidedBy 는 비운다.
+      operationId: listMyDeductions
+      x-pmart-user-types: [RIDER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDeductionList' }
+
+  /riders/me/deductions/{deductionId}/objections:
+    post:
+      tags: [deductions]
+      summary: (0.41.0) 차감 이의 (라이더 본인, 5일 안)
+      x-added-in: '2026-11-24'
+      description: |
+        PENDING_OBJECTION 이고 기한(objectionDeadline) 전일 때만 — OBJECTED(그 밖 409 OBJECTION_CLOSED). 내 차감이 아니면 404. 메모 2~500자(지원센터가 본다).
+        한 번만. 같은 키 재시도는 같은 결과.
+      operationId: objectMyDeduction
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deductionId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, minLength: 2, maxLength: 500 }
+      responses:
+        '200':
+          description: 이의 접수
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDeduction' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/riders/{riderId}/withdrawal-blockers:
+    get:
+      tags: [internal]
+      summary: '[rider→execution] 라이더 탈퇴를 막는 것 (0.12.0)'
+      x-added-in: '2026-11-17'
+      description: |
+        rider-service 탈퇴 신청(라이더 앱 요청 §17, 사용자 결정 2026-11-17)이 부른다. ACTIVE_DELIVERY(끝나지 않은 배정 — 배정~실패 등록·회수 중),
+        UNCONFIRMED_EARNING(산정 가능·확정 전 ESTIMATED·PENDING_CONFIRMATION — 확정 뒤는 막지 않는다), EARNING_ADJUSTMENT_PENDING(산정 불가·조정 전),
+        OPEN_HELP_REQUEST(도움요청 OPEN·IN_PROGRESS). 없는 라이더·막는 것 없음은 빈 목록(200). 토큰 없음(/internal).
+      operationId: getRiderWithdrawalBlockers
+      parameters:
+        - { name: riderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [riderId, blockers]
+                properties:
+                  riderId: { type: string }
+                  blockers: { type: array, items: { type: string, enum: [ACTIVE_DELIVERY, UNCONFIRMED_EARNING, EARNING_ADJUSTMENT_PENDING, OPEN_HELP_REQUEST] } }
+  /deliveries/{deliveryId}/status-corrections:
+    post:
+      tags: [staff]
+      summary: (0.17.0) 운영자 상태 정정 — 라이더가 단계를 잘못 눌렀을 때 (RIDER_OPS·OPERATOR_ADMIN)
+      x-added-in: '2026-11-17'
+      description: |
+        원문 §9.3 "배달 상태 잘못 변경 → 실제 수행 확인 → 관리자 정정", §6.4 "관리자 정정 시 확인 근거·처리자·시각 기록". 사용자 2026-11-17 **"라이더 운영 관리자가 승인"** —
+        정정하는 라이더 운영(RIDER_OPS)·관리자(OPERATOR_ADMIN)가 곧 승인자(따로 승인 번호 없음, 그 밖 403). 사유 2~500자 필수, 근거 사진(evidenceRefs)은 선택.
+        **바꿀 수 있는 것만**(그 밖 422 CORRECTION_NOT_ALLOWED): 픽업 전 ASSIGNED ↔ ARRIVED_AT_STORE, 픽업 뒤 PICKED_UP ↔ ARRIVED_AT_CUSTOMER. 픽업 자체·완료·실패·취소는
+        정정으로 바꾸지 않는다(픽업은 포장 인계 사실, 완료는 증빙·자동 완료, 실패는 failure-decisions). 일반·재발송 배송만.
+        정정은 새 사실 기록 — 이력에 OPERATOR 로 남고(이전 이력은 그대로), `DeliveryStatusCorrected`(from·to·operatorId·basis) → tracking 진행 단계도 맞춘다.
+      operationId: correctDeliveryStatus
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetState, reason]
+              properties:
+                targetState: { type: string, enum: [ASSIGNED, ARRIVED_AT_STORE, PICKED_UP, ARRIVED_AT_CUSTOMER] }
+                reason: { type: string, minLength: 2, maxLength: 500 }
+                evidenceRefs: { type: array, maxItems: 10, items: { type: string, maxLength: 128 }, description: '(0.22.0) 이 배송의 사진만 — 직원은 staff-evidence-photos 로 올린다. 아니면 422 PHOTO_NOT_FOUND' }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: CORRECTION_NOT_ALLOWED(바꿀 수 없는 단계)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/deliveries/{deliveryId}/status-corrections:
+    post:
+      tags: [internal]
+      deprecated: true
+      summary: "[사용 안 함] 운영자 상태 정정 — 0.17.0 `/deliveries/{id}/status-corrections`(직원 토큰)로"
+      description: |
+        2026-11-17: 만들지 않는다 — 직원 토큰 경로(`POST /deliveries/{deliveryId}/status-corrections`)가 대신한다(승인은 정정하는 라이더 운영 관리자 — 사용자). 계속 501.
+        정정은 새 사실 기록이며 기존 이력을 삭제하지 않는다. COMPLETED를 되돌리는 정정은 허용하지 않고 사고 사건(DeliveryIncidentRaised)으로 처리한다.
+        픽업 정정은 handoverIds 근거가 있어야 한다.
+      operationId: createStatusCorrection
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetState, reason, approvalRef, evidenceRefs]
+              properties:
+                targetState: { $ref: '#/components/schemas/ExecutionState' }
+                reason: { type: string, maxLength: 500 }
+                approvalRef: { type: string }
+                evidenceRefs: { type: array, minItems: 1, items: { type: string } }
+                handoverIds: { type: array, items: { type: string } }
+                occurredAt: { type: string, format: date-time, description: 실제 발생 시각 }
+      responses:
+        '202': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: APPROVAL_REQUIRED / EVIDENCE_REQUIRED / UNSUPPORTED_ACTION (COMPLETED 되돌리기)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/deliveries/{deliveryId}/status-corrections/{requestId}:
+    get:
+      tags: [internal]
+      summary: 상태 정정 결과 조회
+      operationId: getStatusCorrection
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  state: { type: string, enum: [ACCEPTED, APPLIED, REJECTED] }
+                  fromState: { $ref: '#/components/schemas/ExecutionState' }
+                  toState: { $ref: '#/components/schemas/ExecutionState' }
+                  operatorId: { type: string }
+                  approvalRef: { type: string }
+                  appliedAt: { type: string, format: date-time }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /deliveries/{deliveryId}/recovery-contact:
+    get:
+      tags: [returns]
+      summary: 회수지 연락처 — 오배송 회수는 전화만, 고객 반품 회수는 주소까지 (회수 라이더 본인)
+      description: |
+        **2026-11-17 통합(사용자 "라이더 입장에서는 MFC 로 이동하는 배달 하나")**: 회수 배송(type RETURN) 두 목적 모두 이 하나로 — 라이더 앱은 purpose 로 문구만 바꾸고 같은 회수 화면을 쓴다.
+        고객 반품 회수(CLAIM_RETURN)는 회수지가 그 고객 집이라 `receiverName`·`roadAddress`·`detailAddress`·`entranceMethod`·`entranceNote` 도 준다(주소가 있으면 보이면 된다). 열리는 때에 FAILURE_REPORTED(받기 전 실패 등록 중)도 더함.
+        2026-11-16 사용자 "원래 고객의 전화는 회수 라이더에게 보여야 해". 회수 배송(purpose MISDELIVERY_RECOVERY)에 배정된 라이더 본인만(아니면 404 — 있는지 알리지 않음, 직원 토큰 403).
+        열리는 때: ASSIGNED·RETURN_PICKED_UP(회수 진행 중). 반납 뒤·취소는 409 RECOVERY_CONTACT_CLOSED, 회수 배송이 아니면 409 NOT_RECOVERY.
+        **전화번호만** 준다(원래 고객 주소·출입 정보는 주지 않는다). 원천은 order 주문 당시 사본(O-5) — 저장·로그하지 않는다(`Cache-Control: no-store`). 사본 없음 404 DROP_INFO_NOT_FOUND, order 장애 503.
+      x-added-in: '2026-11-16'
+      operationId: getRecoveryContact
+      x-pmart-user-types: [RIDER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryContact' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /deliveries/{deliveryId}/evidence-photos/{photoRef}:
+    get:
+      tags: [execution]
+      summary: 증빙 사진 보기 (원본 이미지)
+      description: |
+        2026-11-16 사용자 "사진보기 기능 넣어". 이 배송에 올린 사진(photoRef)의 원본 이미지. 비공개 저장소에서 읽어 그대로 돌려준다(`Cache-Control: no-store, private` — 앱·브라우저가 남기지 않게).
+        볼 수 있는 사람: 이 배송에 배정된 라이더(지금 배정), **이 배송을 회수하는 라이더**(이 배송이 원래 배송인 오배송 회수에 배정 — ASSIGNED·RETURN_PICKED_UP 동안), 그 센터 운영자·OPERATOR_ADMIN·CS_AGENT·RIDER_OPS.
+        **고객(0.9.0, 2026-11-17 사용자 "본인 배송 완료 사진 공개")**: 본인 주문의 배송이 전달 완료(COMPLETED)된 뒤 **전달 완료 증빙 사진만**(`GET …/delivery-proof` 의 photoRefs). 실패 등록·회수 사진은 안 됨.
+        그 밖·없는 사진·다른 배송의 사진은 404(있는지 알리지 않음). 저장소 미설정·장애 503.
+      x-added-in: '2026-11-16'
+      operationId: getEvidencePhoto
+      x-pmart-user-types: [RIDER, OPERATOR, CUSTOMER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+        - { name: photoRef, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 사진 원본(올린 형식 그대로)
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /deliveries/{deliveryId}/delivery-proof:
+    get:
+      tags: [execution]
+      summary: 고객용 전달 완료 증빙 — 놓은 곳·사진 (0.9.0)
+      x-added-in: '2026-11-17'
+      description: |
+        2026-11-17 사용자 결정 "본인 배송 완료 사진 공개" — 오배송·미수령을 고객이 확인하게. **본인 주문의 배송**(order 내부 조회 accountId = 토큰 sub)이
+        **전달 완료(COMPLETED)** 된 뒤만. 놓은 곳(placement·placementDetail)·사진 참조·완료 시각. 라이더 ID·위치·전화는 없다(라이더 통화 없음 — 문의로 상담원이 연락).
+        사진은 `GET …/evidence-photos/{photoRef}`(고객은 이 photoRefs 만). 남의·없는 배송 404, 아직 완료 전 409 DELIVERY_NOT_COMPLETED, 고객이 아니면 403.
+      operationId: getDeliveryProof
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliveryId, photoRefs]
+                properties:
+                  deliveryId: { type: string }
+                  orderId: { type: string }
+                  completedAt: { type: [string, 'null'], format: date-time }
+                  placement: { type: [string, 'null'], description: 놓은 곳 코드(라이더가 고른 값) }
+                  placementDetail: { type: [string, 'null'], description: 놓은 곳 설명(라이더가 쓴 글) }
+                  photoRefs: { type: array, items: { type: string } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+components:
+  schemas:
+    RiderCompensation:
+      type: object
+      x-added-in: '2026-11-19'
+      required: [compensationId, appealId, deliveryId, riderId, amount, reason, settlementState, payoutDate, recordedAt]
+      properties:
+        compensationId: { type: string }
+        appealId: { type: string }
+        deliveryId: { type: string }
+        riderId: { type: string }
+        amount: { type: integer }
+        reason: { type: string }
+        settlementState: { $ref: '#/components/schemas/SettlementState' }
+        payoutDate: { type: string, format: date }
+        recordedBy: { type: [string, 'null'], description: 운영자 ID(직원 화면만) }
+        recordedAt: { type: string, format: date-time }
+    RiderPayout:
+      type: object
+      x-added-in: '2026-11-18'
+      required: [riderId, payoutDate, count, total, state]
+      properties:
+        riderId: { type: string }
+        payoutDate: { type: string, format: date }
+        count: { type: integer, description: 묶음 안 수행료 수(보상금 포함 — 2026-11-19) }
+        total: { type: integer, description: 합계(원, 보상금 포함) }
+        compensationCount: { type: integer, description: (2026-11-19) 그중 보상금 수 }
+        deductionTotal: { type: integer, description: "(0.41.0) 이 묶음에서 뺀 오배송 차감 합 — 지급 중·지급됨이 되면서 정해진다(그 전은 0)" }
+        expectedDeduction: { type: integer, description: "(0.41.0) 아직 빼지 않은 묶음이면 지금 빼게 될 금액(확정 차감 남은 금액을 앞 묶음부터 나눈 값)" }
+        netTotal: { type: integer, description: "(0.41.0) 지급할 금액 = total − deductionTotal − expectedDeduction" }
+        rolledTo: { type: [string, "null"], format: date, description: "(0.42.0) 실패 표시 응답에서만 — 실패 줄이 넘어간 다음 지급일" }
+        rolledInCount: { type: integer, description: "(0.42.0) 이 묶음 안 지급 실패로 넘어온 줄 수" }
+        rollCount: { type: integer, x-added-in: "2026-11-24", description: "(0.43.0) 묶음 안 줄의 가장 큰 넘김 횟수(0 = 넘어온 줄 없음)" }
+        finalAttempt: { type: boolean, x-added-in: "2026-11-24", description: "(0.43.0) 상한째 넘어온 줄이 있음 — 이번이 마지막 자동 시도" }
+        escalated: { type: boolean, x-added-in: "2026-11-24", description: "(0.43.0) 상한을 다 쓰고 또 실패해 넘기지 않은 줄이 있음 — 직원이 직접 지급(관리자 PAID 표시)" }
+        state: { type: string, enum: [CONFIRMED, PAYING, PAID, PAYMENT_FAILED, MIXED] }
+        lastResult:
+          type: [object, 'null']
+          properties:
+            result: { type: string, enum: [PAYING, PAID, FAILED] }
+            reference: { type: [string, 'null'] }
+            failureReason: { type: [string, 'null'] }
+            recordedBy: { type: string, description: 운영자 ID 또는 서비스 }
+            recordedAt: { type: string, format: date-time }
+    RiderDeductionState:
+      type: string
+      x-added-in: '2026-11-24'
+      enum: [PENDING_OBJECTION, OBJECTED, CONFIRMED, CANCELLED]
+      description: 'PENDING_OBJECTION 이의 기간(5일) · OBJECTED 이의 중 · CONFIRMED 확정(정산에서 뺌) · CANCELLED 이의 인정으로 취소'
+    RiderDeduction:
+      type: object
+      x-added-in: '2026-11-24'
+      required: [deductionId, caseId, deliveryId, orderId, riderId, amount, remaining, state, objectionDeadline, createdAt]
+      properties:
+        deductionId: { type: string }
+        caseId: { type: string, description: 오배송 사건 }
+        deliveryId: { type: string, description: 오배송된(원래) 배송 }
+        deliveryNumber: { type: [string, 'null'], description: '화면 번호(ADR-0085)' }
+        recoveryDeliveryId: { type: [string, 'null'], description: 포기된 회수 배송 }
+        orderId: { type: string }
+        riderId: { type: string }
+        amount: { type: integer, minimum: 1, description: '차감 금액(원) = 결제 금액 − 배달비(직원이 직접 만들면 그 금액 이하로 정한 값)' }
+        source: { type: string, enum: [MISDELIVERY_RECOVERY, MANUAL], x-added-in: '2026-11-24', description: '(0.43.0) 회수 포기 자동 차감 · 직원 직접 차감' }
+        reason: { type: [string, 'null'], x-added-in: '2026-11-24', description: '(0.43.0) 직접 차감 사유(라이더도 본다)' }
+        createdBy: { type: [string, 'null'], x-added-in: '2026-11-24', description: '(0.43.0) 직접 차감한 운영자 ID(직원 화면만)' }
+        remaining: { type: integer, minimum: 0, description: 아직 정산에서 빼지 않은 금액(취소면 0) }
+        state: { $ref: '#/components/schemas/RiderDeductionState' }
+        objectionDeadline: { type: string, format: date-time }
+        objection:
+          type: [object, 'null']
+          properties:
+            note: { type: string }
+            objectedAt: { type: string, format: date-time }
+        decision:
+          type: [object, 'null']
+          properties:
+            result: { type: string, enum: [ACCEPT, REJECT] }
+            note: { type: string }
+            decidedBy: { type: [string, 'null'], description: 운영자 ID(직원 화면만) }
+            decidedAt: { type: string, format: date-time }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        applications:
+          type: array
+          description: 정산에서 뺀 기록(지급 예정일마다)
+          items:
+            type: object
+            required: [payoutDate, amount]
+            properties:
+              payoutDate: { type: string, format: date }
+              amount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    RiderDeductionList:
+      type: object
+      x-added-in: '2026-11-24'
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RiderDeduction' } }
+        remainingTotal: { type: [integer, 'null'], description: '확정되어 앞으로 뺄 금액 합(라이더 하나일 때만 — 직원 목록은 riderId 를 줄 때)' }
+        pendingTotal: { type: [integer, 'null'], description: 이의 기간·이의 중 금액 합(확정 전) }
+    ReturnHandover:
+      type: object
+      x-added-in: '2026-11-18'
+      required: [deliveryId, state, code, failedAttempts, locked, issuedAt]
+      properties:
+        deliveryId: { type: string }
+        deliveryNumber: { type: [string, 'null'], description: '화면 번호(ADR-0085 — D74939255, 두 번째 배송부터 D74939255-2)' }
+        purpose: { type: [string, 'null'], description: CLAIM_RETURN · MISDELIVERY_RECOVERY · FAILED_DELIVERY_RETURN }
+        state: { type: string }
+        riderId: { type: [string, 'null'] }
+        code: { type: string, description: 반납 인증번호 4자리 — 라이더에게 불러 주거나 보여 준다 }
+        failedAttempts: { type: integer }
+        locked: { type: boolean, description: 5번 틀려 잠김 — 새로 내기로 풀린다 }
+        issuedAt: { type: string, format: date-time }
+    DropInfo:
+      type: object
+      x-added-in: '2026-11-14'
+      description: 라이더용 전달지(order 주문 당시 사본 O-5). 개인정보 — 앱도 화면 밖에 남기지 않는다(전달 완료 뒤 지움)
+      required: [deliveryId, roadAddress, detailAddress, receiverName, receiverPhone]
+      properties:
+        deliveryId: { type: string }
+        roadAddress: { type: string }
+        detailAddress: { type: string }
+        postalCode: { type: [string, 'null'] }
+        receiverName: { type: string }
+        receiverPhone: { type: string, description: 고객 전화번호(안심번호 아님 — 사용자 결정 2026-11-14) }
+        entranceMethod: { type: [string, 'null'], enum: [FREE, PASSWORD, CALL, OTHER, null], description: 'FREE 자유 출입, PASSWORD 공동현관 비밀번호, CALL 호출, OTHER 기타' }
+        entranceNote: { type: [string, 'null'], description: 출입 메모(비밀번호일 수 있다) }
+        deliveryNote: { type: [string, 'null'], description: 배송 요청사항 }
+        lat: { type: [number, 'null'], description: '지도 핀. (0.25.1, 2026-11-18) 주문 사본에 핀이 없으면 배차가 도로명주소로 지오코딩한 정확 좌표 — coordinateSource' }
+        lng: { type: [number, 'null'] }
+        coordinateSource: { type: [string, 'null'], enum: [ORDER_PIN, ADDRESS_GEOCODE, null], x-added-in: '2026-11-18', description: '(0.25.1) 좌표 출처 — 고객이 찍은 핀 / 주소 지오코딩(배차 좌표). 둘 다 없으면 null' }
+    HelpCategory:
+      type: string
+      description: 원문 §5.4 도움요청 버튼(점포 대기 STORE_WAITING·상태 정정 STATUS_CORRECTION 은 0.3.0 에 더함). 배차취소는 dispatch 배차 취소 API. DELIVERY_FAILURE(0.14.0)는 실패 등록이 여는 대화 — 도움요청 만들기로는 400
+      enum: [CUSTOMER_UNREACHABLE, ADDRESS_ISSUE, GOODS_ISSUE, PHOTO_UPLOAD_FAILED, ACCIDENT, APP_ERROR, STORE_WAITING, STATUS_CORRECTION, OTHER, DELIVERY_FAILURE]
+    HelpResolution:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        note: { type: string, maxLength: 300, description: 처리 메모(선택, 개인정보 금지) }
+    HelpMessage:
+      type: object
+      x-added-in: '2026-11-16'
+      required: [messageId, seq, senderType, body, createdAt]
+      properties:
+        messageId: { type: string }
+        seq: { type: integer, format: int64, description: 대화 안 순번(오름차순) — 다음 조회의 after }
+        senderType: { type: string, enum: [RIDER, SUPPORT] }
+        senderId: { type: [string, 'null'], description: 보낸 사람 ID — 직원에게만(라이더에게 상담원 ID 는 null) }
+        body: { type: [string, 'null'], description: '내용 — 관리자가 가렸으면 null(0.8.0)' }
+        masked: { type: boolean, description: '관리자가 가림(0.8.0 DE-2) — 라이더에게도 보인다', x-added-in: '2026-11-17' }
+        maskedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-17' }
+        maskedBy: { type: [string, 'null'], description: 가린 관리자 — 직원에게만, x-added-in: '2026-11-17' }
+        maskReason: { type: [string, 'null'], description: 가린 사유 — 직원에게만, x-added-in: '2026-11-17' }
+        photoRefs: { type: array, items: { type: string }, description: '사진 보기 GET /deliveries/{id}/evidence-photos/{photoRef}' }
+        createdAt: { type: string, format: date-time }
+    HelpRequest:
+      type: object
+      properties:
+        requestId: { type: string }
+        deliveryId: { type: string }
+        incidentId: { type: string, description: 'DeliveryIncidentRaised.incidentId = <deliveryId>:<requestId>' }
+        caseId: { type: [string, 'null'], description: 지원센터 사건 번호 — case-service 가 사건을 만든 뒤 }
+        state: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED] }
+        category: { type: string }
+        stage: { $ref: '#/components/schemas/ExecutionState' }
+        detail: { type: [string, 'null'], description: 라이더가 쓴 내용(0.4.0 — 단건에서만) }
+        evidenceRefs: { type: array, items: { type: string }, description: 0.4.0 }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, 'null'], format: date-time, description: 0.4.0 }
+        resolvedBy: { type: [string, 'null'], description: "닫은 직원 ID(직원에게만, 0.4.0). 서버 자동 완료는 system:delivery-ended — 라이더에게도 보인다(0.39.0, 배송 끝·배송에서 빠짐)" }
+        resolutionNote: { type: [string, 'null'], description: "처리 메모(직원에게만, 0.4.0). 서버 자동 완료면 라이더에게도(0.39.0 — 배송이 끝나 자동 완료·배송에서 빠져 자동 완료)" }
+        lastRiderMessageAt: { type: [string, 'null'], format: date-time, description: '대화의 라이더 마지막 메시지 시각 — 직원에게만(0.8.0 DE-2, 직원별 읽음은 화면이 기억)', x-added-in: '2026-11-17' }
+        lastSupportMessageAt: { type: [string, 'null'], format: date-time, description: '지원센터 마지막 메시지 시각 — 직원에게만(0.8.0 DE-2)', x-added-in: '2026-11-17' }
+    StaffHelpRequestSummary:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        incidentId: { type: string }
+        requestId: { type: string }
+        deliveryId: { type: string }
+        orderId: { type: [string, 'null'] }
+        mfcId: { type: [string, 'null'] }
+        riderId: { type: string }
+        category: { type: string }
+        stage: { $ref: '#/components/schemas/ExecutionState' }
+        state: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED] }
+        caseId: { type: [string, 'null'] }
+        photoCount: { type: integer, description: 붙인 증빙 참조 수 }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, 'null'], format: date-time }
+    StaffDeliverySummary:
+      type: object
+      x-added-in: '2026-11-15'
+      properties:
+        purpose: { type: [string, 'null'], x-added-in: '2026-11-19', description: '배송 목적(회수·다시 배송 등 — CLAIM_RETURN·MISDELIVERY_RECOVERY·FAILED_DELIVERY_RETURN …), 일반 배송 null' }
+        deliveryNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(ADR-0085, 2026-11-22) D + 화면용 주문번호, 같은 주문의 두 번째 배송부터 -순번 — 예 D74939255·D74939255-2. 그 전 설명: 화면 배송 번호 = 화면용 주문번호-순번(예 74939255-1 — 같은 주문의 몇 번째 배송, ADR-0070). 주문번호·순번을 모르면 null' }
+        orderNumber: { type: [string, 'null'], description: '(2026-11-18 라이더 백오피스 요청 #5) 화면용 주문번호 8자리 — 배정 사건이 실어 준 값(배정 전 null)', x-added-in: '2026-11-18' }
+        deliveryId: { type: string }
+        version: { type: integer }
+        type: { type: string, enum: [FORWARD, RETURN, RESHIPMENT] }
+        orderId: { type: [string, 'null'] }
+        mfcId: { type: [string, 'null'] }
+        riderId: { type: [string, 'null'], description: 지금 배정 라이더(배정 전·해제 뒤 null) }
+        state: { $ref: '#/components/schemas/ExecutionState' }
+        assignedAt: { type: [string, 'null'], format: date-time }
+        pickedUpAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        resumeRequestedAt: { type: [string, 'null'], format: date-time, description: '전달 실패 대기 중 라이더가 전달 재개를 요청한 시각(0.14.0) — 반려 판단', x-added-in: '2026-11-17' }
+        firstAssignedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-21', description: '(0.34.0 — 라이더 백오피스 대시보드) 첫 배정 시각(재배정 전, 배정 이력의 가장 이른 시각). assignedAt 은 지금 배정' }
+        arrivedAtStoreAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-21', description: '(0.34.0) 가게 도착(ARRIVED_AT_STORE)을 처음 기록한 시각 — 누르지 않고 픽업했으면 null' }
+        arrivedAtCustomerAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-21', description: '(0.34.0) 고객 도착(ARRIVED_AT_CUSTOMER)을 처음 기록한 시각' }
+        promisedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-11-21', description: '(0.34.0) 고객 약속 끝 — dispatch promisedAt 과 같은 뜻(한집·알뜰 확정 + 50분, 예약은 시간대 끝). 배정 사건(DeliveryAssigned.promisedAt)에서 받음 — 이 배포 전 배정·배정 전은 null' }
+        completionMethod:
+          type: [string, 'null']
+          enum: [FACE, CONTACTLESS, CUSTOMER_CONFIRMED, AUTO_COMPLETED, null]
+          x-added-in: '2026-11-21'
+          description: '(0.34.0) 전달 완료 방법(Evidence.method 와 같은 값) — COMPLETED 일 때만. CUSTOMER_CONFIRMED·AUTO_COMPLETED 는 완료 시각이 실제 전달 시각이 아니다'
+    ExecutionState:
+      type: string
+      description: |
+        UNASSIGNED = 배송은 생겼지만 배정 전(또는 픽업 전 배차 취소로 다시 배차 대기, 0.2.0).
+        FAILURE_REPORTED = 라이더가 전달 실패를 등록, 운영자 확정 전(아직 진행 중 — 0.3.0). FAILED = 운영자가 확정(배송 종료).
+      enum: [UNASSIGNED, ASSIGNED, ARRIVED_AT_STORE, PICKED_UP, ARRIVED_AT_CUSTOMER, FAILURE_REPORTED, COMPLETED, FAILED, SUSPENDED, RETURN_IN_PROGRESS, RETURN_PICKED_UP, RETURNED_TO_STORE, CANCELLED]
+    SettlementState:
+      type: string
+      description: 지급 실행은 외부 회계. PAID는 회계 결과 반영
+      enum: [ESTIMATED, PENDING_CONFIRMATION, CONFIRMED, PAYING, PAID, PAYMENT_FAILED, ADJUSTED]
+    TransitionRequest:
+      type: object
+      properties:
+        occurredAt: { type: string, format: date-time, description: 단말 시각(참고). 정본 시각은 서버 수신 }
+        location:
+          type: object
+          description: 참고용 좌표. 상태 확정 근거로 쓰지 않는다
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            accuracyM: { type: number }
+        note: { type: string, maxLength: 300 }
+    CompletionRequest:
+      allOf:
+        - $ref: '#/components/schemas/TransitionRequest'
+        - type: object
+          required: [method, evidence]
+          properties:
+            method: { type: string, enum: [FACE, CONTACTLESS] }
+            evidence:
+              type: object
+              required: [photoRefs, takenAt]
+              properties:
+                photoRefs: { type: array, minItems: 1, items: { type: string }, description: 이 배송에 올린 증빙 사진 photoRef(POST …/evidence-photos, 같은 라이더) }
+                takenAt: { type: string, format: date-time }
+                placement: { type: string, enum: [HANDED_TO_CUSTOMER, FRONT_DOOR, SECURITY_OFFICE, DELIVERY_BOX, OTHER], description: 보관 장소 }
+                placementDetail: { type: string, maxLength: 200 }
+                substituteEvidenceCaseId: { type: string, description: 업로드 불가 시 지원센터 대체 증빙 사건 }
+    EvidencePhoto:
+      type: object
+      required: [photoRef, contentType, sizeBytes, uploadedAt]
+      properties:
+        photoRef: { type: string }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: integer }
+        uploadedAt: { type: string, format: date-time }
+    Evidence:
+      type: object
+      properties:
+        evidenceRef: { type: string }
+        method:
+          type: string
+          enum: [FACE, CONTACTLESS, CUSTOMER_CONFIRMED, AUTO_COMPLETED]
+          description: |
+            (0.22.1, 2026-11-18 — 라이더 백오피스 요청 #7) 전달 완료 방법. FACE 대면·CONTACTLESS 비대면(라이더가 사진과 함께 완료),
+            CUSTOMER_CONFIRMED 고객이 "받았어요"로 완료(사진 없음 — 이력 actor CUSTOMER), AUTO_COMPLETED 픽업 5시간 뒤 서버 자동 완료(사진 없음 — 이력 actor SYSTEM_EVENT, 수행료 산정 불가).
+            사진 없는 두 방법은 `photoRefs` 가 빈 배열이다.
+        photoRefs: { type: array, items: { type: string } }
+        takenAt: { type: string, format: date-time }
+        placement: { type: string }
+        substituteEvidenceCaseId: { type: string }
+    StatusHistoryEntry:
+      type: object
+      properties:
+        state: { $ref: '#/components/schemas/ExecutionState' }
+        occurredAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        actor: { type: string, enum: [RIDER, SYSTEM_EVENT, OPERATOR, CUSTOMER], description: 'CUSTOMER(0.20.0) = 고객 수령 확인, SYSTEM_EVENT 에 자동 완료(5시간)' }
+        sourceRef: { type: string, description: handoverId / correction requestId / case }
+    DeliveryExecution:
+      type: object
+      properties:
+        deliveryNumber: { type: [string, 'null'], x-added-in: '2026-11-18', description: '(ADR-0085, 2026-11-22) D + 화면용 주문번호, 같은 주문의 두 번째 배송부터 -순번 — 예 D74939255·D74939255-2. 그 전 설명: 화면 배송 번호 = 화면용 주문번호-순번(예 74939255-1 — 같은 주문의 몇 번째 배송, ADR-0070). 주문번호·순번을 모르면 null' }
+        orderSummary:
+          type: object
+          x-added-in: '2026-11-16'
+          description: '라이더에게 보일 주문 요약(라이더 앱 요청 §1 — 사용자 결정 2026-11-16 "수락 전부터 전부"): 품목·수량·줄 금액·상품 합계·배송 요청사항. order 에서 조회 때 읽는다(저장 안 함), 못 읽으면 없음. 고객 이름·연락처·주소는 drop-info(픽업 뒤)'
+          properties:
+            orderNumber: { type: [string, 'null'], description: '화면용 주문번호(숫자 8자리 — order)', x-added-in: '2026-11-16' }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  orderLineId: { type: string, description: '주문 줄(order 0.11.1 — 2026-11-17)', x-added-in: '2026-11-17' }
+                  name: { type: string }
+                  optionLabel: { type: [string, 'null'] }
+                  qty: { type: integer }
+                  lineAmount: { type: integer }
+            itemAmount: { type: integer }
+            deliveryNote: { type: [string, 'null'] }
+        deliveryId: { type: string }
+        version: { type: integer }
+        type: { type: string, enum: [FORWARD, RETURN, RESHIPMENT] }
+        orderId: { type: string }
+        riderId: { type: string }
+        mfcId: { type: string }
+        state: { $ref: '#/components/schemas/ExecutionState' }
+        handoverIds: { type: array, items: { type: string } }
+        packageIds: { type: array, items: { type: string }, description: '이 배송이 넘겨받을 포장 전부 — 출고 포장 목록(MFC ShipmentReady·PackingFinished) ∪ 인계 기록 포장(재포장 새 ID 포함). 밀봉 전이면 인계 기록만, 회수·반납 배송은 출고가 없어 인계 기록만. (2026-11-18 DE-4 — 예전에는 인계 기록만이라 첫 인계 전에는 비었다)' }
+        evidence: { $ref: '#/components/schemas/Evidence' }
+        failure:
+          type: object
+          properties:
+            reason: { type: string }
+            detail: { type: string }
+            goodsLocation: { type: string }
+            caseId: { type: string }
+            photoRefs: { type: array, items: { type: string } }
+            contactAttempts: { type: integer, description: 기록된 고객 연락 횟수 }
+            reportedAt: { type: string, format: date-time }
+            decision: { type: string, enum: [CONFIRM, REJECT], description: 운영자 결정(없으면 확정 전) }
+            decidedBy: { type: string }
+            decidedAt: { type: string, format: date-time }
+            custody: { type: string, enum: [RIDER, STORE] }
+            helpRequestId: { type: string, description: '함께 열린 지원센터 대화(도움요청) ID(0.14.0) — 이 배포 전 실패 등록은 없음', x-added-in: '2026-11-17' }
+            resumeRequestedAt: { type: string, format: date-time, description: '라이더 전달 재개 요청 시각(0.14.0)', x-added-in: '2026-11-17' }
+            returnDeliveryId: { type: [string, 'null'], description: '(0.15.0) 확정 뒤 상품이 라이더 손(custody RIDER)이면 같은 라이더에게 바로 배정된 반납 배송(purpose FAILED_DELIVERY_RETURN) — 만들어지기 전·STORE 면 null', x-added-in: '2026-11-17' }
+            returnBy: { type: [string, 'null'], enum: [SAME_RIDER, OTHER_RIDER, null], x-added-in: '2026-11-19', description: '(0.31.1, 라이더 앱 요청) 상품이 라이더 손일 때 MFC 반납할 사람 — SAME_RIDER 면 returnDeliveryId 가 이 라이더에게 배정된 반납 배송, OTHER_RIDER 면 다른 라이더가 받으러 오는 배송(원래 라이더는 그 배송을 열 수 없음 — 404, 앱은 "받으러 오는 라이더에게 넘겨 주세요"). 확정 전·STORE 면 null' }
+        incidents:
+          type: array
+          description: 이 배송의 도움요청(0.3.0)
+          items: { type: object, properties: { incidentId: { type: string }, category: { type: string }, raisedAt: { type: string, format: date-time } } }
+        history: { type: array, items: { $ref: '#/components/schemas/StatusHistoryEntry' } }
+        earning: { $ref: '#/components/schemas/Earning' }
+        assignedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+        purpose: { type: string, enum: [DELIVERY, CLAIM_RETURN, MISDELIVERY_RECOVERY, MISDELIVERY_RESHIPMENT, MISDELIVERY_REDELIVERY, FAILED_DELIVERY_RETURN], description: '0.5.0 — RETURN 의 목적. MISDELIVERY_RESHIPMENT(2026-11-16) = 오배송 재발송 배송(type RESHIPMENT — 수행은 일반 배송과 같다). MISDELIVERY_REDELIVERY(ADR-0065) = 고객 잘못 다시 배송 — 배정 → 잘못 둔 곳에서 사진·받음(returns/pickups → PICKED_UP) → 고객 도착 → 전달 완료(가게 도착·MFC 픽업 409, 전달지 = 실제 집 + 주문 당시 수령인·연락처)' }
+        returnPickupRequired: { type: [boolean, 'null'], x-added-in: '2026-11-17', description: '(0.18.0) 회수 배송(RETURN)에서 "받음"(returns/pickups) 단계가 있는지 — 반품 회수·오배송 회수·다른 라이더의 전달 실패 반납 true, 같은 라이더의 전달 실패 반납 false(바로 MFC 반납). RETURN 이 아니면 null' }
+        caseId: { type: string, description: 'MISDELIVERY_RECOVERY — 오배송 확인 사건' }
+        claimId: { type: string, description: 'CLAIM_RETURN(0.10.1, 2026-11-17) — 고객 반품 클레임', x-added-in: '2026-11-17' }
+        orderNumber: { type: [string, 'null'], description: '화면용 주문번호(0.11.0 — 배정 때 받은 값, 내 배달 내역 목록용). 이 배포 전 배정은 null', x-added-in: '2026-11-17' }
+        mfcName: { type: [string, 'null'], description: '픽업지 지점 이름(0.11.0 — 배정 때 받은 값, 원문 §8.1 배달현황 "픽업지 마트 이름")', x-added-in: '2026-11-17' }
+        mfcPhone: { type: [string, 'null'], description: '픽업 지점 전화(center-master profile — 배정 때 받은 값, 2026-11-17 라이더 "가게 전화"). 없으면 null', x-added-in: '2026-11-17' }
+        bundleId: { type: [string, 'null'], x-added-in: '2026-11-23', description: '(0.40.0, 라이더 앱 요청) 알뜰 묶음 ID — 배정 때 dispatch DeliveryAssigned 값 그대로. 묶음 아니면 null' }
+        stopSequence: { type: [integer, 'null'], minimum: 1, x-added-in: '2026-11-23', description: '(0.40.0) 묶음 안 고객 전달 순서(1부터) — DeliveryAssigned 값 그대로. 묶음 아니면 null' }
+        returnLines:
+          type: array
+          x-added-in: '2026-11-17'
+          description: 'CLAIM_RETURN(0.10.1 — DD-3 "회수 라이더에게 회수 품목이 보여야") — 고객에게 받을 줄·수량. 상품 이름은 각 줄의 name·optionLabel(2026-11-17 — 서버가 주문 요약의 같은 orderLineId 에서 채움)'
+          items: { $ref: '#/components/schemas/ReturnLine' }
+        originDeliveryId: { type: string, description: 'MISDELIVERY_RECOVERY — 오배송된 원래 배송' }
+        recoveryOrigin:
+          type: object
+          description: 'MISDELIVERY_RECOVERY — 원래 배송의 완료 증빙(회수 라이더가 놓인 곳을 찾도록). 배정 라이더·운영자에게만'
+          properties:
+            placement: { type: string }
+            placementDetail: { type: string }
+            photoRefs: { type: array, items: { type: string } }
+            takenAt: { type: string, format: date-time }
+            completedAt: { type: string, format: date-time }
+    ReturnLine:
+      type: object
+      x-added-in: '2026-11-17'
+      description: 고객 반품 회수 줄(0.10.1)
+      required: [orderLineId, qty]
+      properties:
+        orderLineId: { type: string }
+        qty: { type: integer, minimum: 1 }
+        claimLineId: { type: [string, 'null'] }
+        sku: { type: [string, 'null'] }
+        name: { type: [string, 'null'], description: '상품명(2026-11-17 — 라이더 앱 "이름이 짝지어지지 않음"): 배송 조회 때 order 주문 요약의 같은 orderLineId 에서. 못 읽으면 null', x-added-in: '2026-11-17' }
+        optionLabel: { type: [string, 'null'], x-added-in: '2026-11-17' }
+    SurchargeRequest:
+      type: object
+      x-added-in: '2026-11-17'
+      required: [requestId, deliveryId, riderId, reason, floor, amount, state, requestedAt]
+      properties:
+        requestId: { type: string }
+        deliveryId: { type: string }
+        riderId: { type: string }
+        reason: { type: string, enum: [ELEVATOR_OUT_OF_ORDER] }
+        floor: { type: integer }
+        amount: { type: integer, description: 서버가 층으로 정한 금액(원) }
+        evidenceRefs: { type: array, items: { type: string } }
+        state: { type: string, enum: [REQUESTED, APPROVED, REJECTED] }
+        requestedAt: { type: string, format: date-time }
+        decidedBy: { type: [string, 'null'], description: 직원에게만 }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionNote: { type: [string, 'null'] }
+    OperatingTime:
+      type: object
+      x-added-in: '2026-11-17'
+      description: 내 운행시간(0.11.0) — 배차 수락 ~ 전달 완료, 겹치면 한 번
+      required: [from, to, totalSeconds, days]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        totalSeconds: { type: integer, format: int64 }
+        connectedSeconds:
+          type: [integer, 'null']
+          format: int64
+          x-added-in: '2026-11-18'
+          description: |
+            (직원용만, 2026-11-18 — 사용자 "접속 시간 따로 더함") 접속 시간 = 운행(ON_DUTY)을 켜 둔 시간 합(rider 운행 구간). 운행시간(totalSeconds — 수락 ~ 완료)과 다르다.
+            rider 를 못 부르면 null. 라이더 본인 조회(/riders/me/operating-time)에는 없음.
+        waitingSeconds:
+          type: [integer, 'null']
+          format: int64
+          x-added-in: '2026-11-18'
+          description: (직원용만) 대기 시간 = 운행 중 + 신규배차 켬 + 맡은 배송 0건인 시간 합(사용자 2026-11-18). 배송을 맡은 동안 = 배정 ~ 끝(완료·실패·취소, 진행 중이면 지금).
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/OperatingTimeDay' }
+    OperatingTimeDay:
+      type: object
+      x-added-in: '2026-11-17'
+      required: [date, seconds]
+      properties:
+        date: { type: string, format: date, description: Asia/Seoul 날짜 }
+        seconds: { type: integer, format: int64 }
+        connectedSeconds: { type: [integer, 'null'], format: int64, x-added-in: '2026-11-18', description: (직원용만) 그날 접속 시간 }
+        waitingSeconds: { type: [integer, 'null'], format: int64, x-added-in: '2026-11-18', description: (직원용만) 그날 대기 시간 }
+    EarningFault:
+      type: string
+      x-added-in: '2026-11-17'
+      description: 산정 불가 수행료 조정의 귀책(0.13.0) — RIDER 면 미지급, 그 밖은 수락 당시 금액 지급
+      enum: [RIDER, CUSTOMER, STORE, PMART]
+    EarningAdjustmentResult:
+      type: object
+      x-added-in: '2026-11-17'
+      required: [adjustmentId, decision, fault, earning]
+      properties:
+        adjustmentId: { type: string }
+        decision: { type: string, enum: [PAY, NO_PAY] }
+        fault: { $ref: '#/components/schemas/EarningFault' }
+        earning: { $ref: '#/components/schemas/Earning' }
+    Earning:
+      type: object
+      properties:
+        earningId: { type: string }
+        deliveryId: { type: string }
+        riderId: { type: string }
+        calculable: { type: boolean, description: false면 요율표 미등록 등으로 산정 불가 }
+        rateTableVersion: { type: integer }
+        basis:
+          type: object
+          properties:
+            vehicleType: { type: string }
+            distanceBandKm: { type: string }
+            cancelStage: { type: string, description: 취소 시점별 기준 }
+        baseFee: { $ref: '_common.yaml#/components/schemas/Money' }
+        surcharge: { $ref: '_common.yaml#/components/schemas/Money', description: 할증 }
+        compensation: { $ref: '_common.yaml#/components/schemas/Money', description: 보상 }
+        deduction: { $ref: '_common.yaml#/components/schemas/Money', description: 공제 }
+        total: { $ref: '_common.yaml#/components/schemas/Money' }
+        settlementState: { $ref: '#/components/schemas/SettlementState' }
+        adjustmentRef: { type: string }
+        recordedAt: { type: string, format: date-time }
+        confirmAt: { type: string, format: date-time, description: 수익 확정 시각 — 전달 완료 + 5시간(원문 §7.2, 0.3.0) }
+        payoutDate: { type: string, format: date, description: 지급 예정일 — 수행일(Asia/Seoul) + 3영업일(주말·법정공휴일 제외 — 사용자 결정 2026-11-13). 실제 지급은 외부 회계 }
+        rolledFrom: { type: [string, "null"], format: date, x-added-in: "2026-11-24", description: "(0.42.0) 지급 실패로 넘어온 경우 원래(마지막으로 실패한) 지급일" }
+        rolledAt: { type: [string, "null"], format: date-time, x-added-in: "2026-11-24", description: "(0.42.0) 넘긴 시각" }
+        note: { type: string, description: 산정 불가 사유 등(calculable false 면 지원센터 조정 필요) }
+    RecoveryContact:
+      type: object
+      x-added-in: '2026-11-16'
+      description: 회수 라이더용 회수지 연락처 — 오배송 회수는 원래 고객 전화만, 고객 반품 회수는 주소·출입까지(2026-11-17). 개인정보 — 앱도 화면 밖에 남기지 않는다
+      required: [deliveryId, receiverPhone]
+      properties:
+        deliveryId: { type: string, description: 회수 배송 }
+        purpose: { type: string, enum: [MISDELIVERY_RECOVERY, CLAIM_RETURN], x-added-in: '2026-11-17' }
+        originDeliveryId: { type: [string, 'null'], description: 원래 배송(오배송된 배송 / 반품한 주문의 배송 — 모르면 null) }
+        receiverPhone: { type: string, description: 고객 전화번호(안심번호 아님) }
+        receiverName: { type: [string, 'null'], description: 'CLAIM_RETURN 만 — 받는 분(주문 당시)', x-added-in: '2026-11-17' }
+        roadAddress: { type: [string, 'null'], description: 'CLAIM_RETURN 만 — 회수지(고객 집) 도로명주소', x-added-in: '2026-11-17' }
+        detailAddress: { type: [string, 'null'], description: 'CLAIM_RETURN 만', x-added-in: '2026-11-17' }
+        entranceMethod: { type: [string, 'null'], description: 'CLAIM_RETURN 만 — 출입 방법', x-added-in: '2026-11-17' }
+        entranceNote: { type: [string, 'null'], description: 'CLAIM_RETURN 만 — 출입 메모', x-added-in: '2026-11-17' }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'
