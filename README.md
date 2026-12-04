@@ -102,7 +102,8 @@
 
 ## 📦 MFC 앱
 
-센터 작업자가 손에 드는 **스캐너 단말(PDA)** 용 앱입니다. 화면이 "어디로 가서 무엇을 몇 개" 집을지 알려 주고, 작업자는 **선반과 상품 바코드를 찍어** 맞는지 확인합니다.
+센터 작업자가 손에 드는 **스캐너 단말(PDA)** 용 앱입니다.<br>
+화면이 **어디서 무엇을 몇 개** 집을지 알려 주면, 작업자는 **바코드를 찍어** 확인합니다.
 
 - 📤 **출고** — 주문 상품 집기 → 포장 → 라이더에게 넘기기
 - 📥 **입고** — DC 에서 온 박스 찍기 → 검수 → 선반에 넣기
@@ -193,8 +194,9 @@ npm run dev -w web/backoffice        # 가짜 서버(MSW)로 실행
 ```
 
 > [!NOTE]
-> 다른 웹은 `-w` 뒤 이름만 바꾸면 됩니다 — `web/mfc-backoffice`, `web/cdc-backoffice`, `web/rider-backoffice`, `web/hr-backoffice`.<br>
-> 코드를 새로 받은 뒤 화면이 안 맞으면 서버 API 코드를 다시 만들어 보세요. 자세한 방법: [앱](apps/README.md) · [웹](web/README.md)
+> 다른 웹은 `-w` 뒤 이름만 바꾸면 됩니다.<br>
+> `web/mfc-backoffice` · `web/cdc-backoffice` · `web/rider-backoffice` · `web/hr-backoffice`<br>
+> 화면이 안 맞으면 서버 API 코드를 다시 만들어 보세요 — [앱](apps/README.md) · [웹](web/README.md)
 
 ## 📂 폴더 구성
 
