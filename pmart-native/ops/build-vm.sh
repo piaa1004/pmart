@@ -2,7 +2,7 @@
 # 빌드 VM(GCP 기본 c3-highcpu-22 Spot · 디스크 100GB, Ubuntu 24.04) — 쓸 때만 만들고 끝나면 지운다(2026-12-02 사용자 "빌드 위치는 별도 빌드 VM").
 # 개발자 PC(Windows Git Bash)에서 돌린다. 절차는 인수인계서 2026-12-02 §9-2 를 스크립트로 옮긴 것. 이미지는 docker.io/piaa73(사용자 본인 계정)
 # 사용: ops/build-vm.sh create     VM 만들기  ※ 비용 — 사용자가 정해서
-#       ops/build-vm.sh upload     pmart-native·pmart-backend(.config-repo 포함)·pmart-clients·시뮬레이터 3개를 tar 로 올리고 빌드 .env 를 만든다
+#       ops/build-vm.sh upload     한 저장소(piaa1004/pmart — .git·pmart-native·pmart-backend·pmart-config·pmart-clients·시뮬레이터 3개)를 tar 로 올리고 빌드 .env 를 만든다
 #       ops/build-vm.sh login      Docker Hub 로그인 — 토큰은 PC 의 ~/.pmart-cloud/dockerhub-token/pmart-token.txt(PMART_DH_TOKEN_FILE)에서 stdin 으로(화면·파일에 남기지 않는다)
 #       ops/build-vm.sh run [앱 …]  sync-runtime → setup-workspace → build-all → web-build → sim-build 를 nohup 으로(VM 에서 계속 돈다)
 #                                  앱을 주면 그것만 다시 빌드 — 예: ops/build-vm.sh run api-gateway web (piaa73 에 53+4개가 이미 있다)
@@ -26,11 +26,12 @@ case "${1:-}" in
       --metadata-from-file=startup-script="$s"
     rm -f "$s"; echo "IP $(IP) — 몇 분 뒤(Docker 설치) ops/build-vm.sh upload";;
   upload)
-    dirs="pmart-native pmart-backend pmart-clients"; for s in pmart-mfc-simulation pmart-rider-simulation pmart-cdc-simulation; do [ -d "$PROJ/$s" ] && dirs="$dirs $s"; done
+    # 한 저장소(2026-12-04): 빌드 스크립트가 저장소 루트의 .git 에서 고정 커밋을 꺼낸다 — .git 을 같이 올린다
+    dirs=".git .gitignore pmart-native pmart-backend pmart-config pmart-clients"; for s in pmart-mfc-simulation pmart-rider-simulation pmart-cdc-simulation; do [ -d "$PROJ/$s" ] && dirs="$dirs $s"; done
     upload "$(IP)" $dirs
     # 고정 판 = PC 의 runtime/versions.env(BACKEND_SHA·CONFIG_SHA). 다른 판이면 BACKEND_REF=·CONFIG_REF= 를 주고 upload
     . "$N/runtime/versions.env"; br="${BACKEND_REF:-$BACKEND_SHA}"; cr="${CONFIG_REF:-$CONFIG_SHA}"
-    sshv "$(IP)" "printf 'BACKEND_DIR=/home/$SSH_USER/pmart/pmart-backend\nBACKEND_REF=$br\nCONFIG_REF=$cr\nIMAGE_REGISTRY=docker.io/$DH_USER\n' > ~/pmart/pmart-native/.env && cat ~/pmart/pmart-native/.env";;
+    sshv "$(IP)" "printf 'BACKEND_REF=$br\nCONFIG_REF=$cr\nIMAGE_REGISTRY=docker.io/$DH_USER\n' > ~/pmart/pmart-native/.env && cat ~/pmart/pmart-native/.env";;
   login) [ -s "$DH_TOKEN_FILE" ] || { echo "토큰 파일 없음: $DH_TOKEN_FILE"; exit 1; }
     tr -d '\r\n ' < "$DH_TOKEN_FILE" | sshv "$(IP)" "docker login -u $DH_USER --password-stdin";;
   run)

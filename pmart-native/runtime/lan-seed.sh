@@ -42,9 +42,10 @@ json.dump(t, open(out, "w", encoding="utf-8"), ensure_ascii=False)
 print(f"재고 고정본: LAN SKU {len(to_local)} → 로컬 SKU, 줄 {len(t['stock'])}")
 EOF
   # 백엔드 LAN 확인 스크립트(deploy/lan/checks/*_e2e.py 등) — 업무 흐름 시험용. 고정 커밋 판(백엔드 clone 이 있을 때)
-  if [ -n "${BACKEND_DIR:-}" ] && git -C "$BACKEND_DIR" cat-file -e "$BACKEND_SHA" 2>/dev/null; then
-    for f in $(git -C "$BACKEND_DIR" ls-tree --name-only "$BACKEND_SHA" deploy/lan/checks/ | grep -E '\.py$' | grep -v staff_auth.py); do
-      git -C "$BACKEND_DIR" show "$BACKEND_SHA:$f" > "$S/$f"
+  if BT=$(src_tree "$BACKEND_DIR" "$BACKEND_SHA" 2>/dev/null) && [ -n "$BT" ]; then   # 한 저장소(2026-12-04) — common.sh src_tree
+    BTOP=$(src_top "$BACKEND_DIR")
+    for f in $(git -C "$BTOP" ls-tree --name-only "$BT" deploy/lan/checks/ | grep -E '\.py$' | grep -v staff_auth.py); do
+      git -C "$BTOP" show "$BT:$f" > "$S/$f"
     done
   fi
   touch "$S/.ready"

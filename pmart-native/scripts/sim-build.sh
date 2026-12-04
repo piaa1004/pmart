@@ -6,11 +6,11 @@
 PROJ=$(cd "$W/.." && pwd)
 for s in ${@:-mfc cdc rider}; do
   src="$PROJ/pmart-$s-simulation"
-  [ -d "$src/.git" ] || { echo "없다: $src"; exit 1; }
-  ref=$(git -C "$src" rev-parse --short=7 HEAD) || exit 1
-  [ -z "$(git -C "$src" status --porcelain)" ] || echo "참고: $src 에 커밋하지 않은 변경 — 이미지에는 HEAD($ref)만 들어간다"
+  stop=$(src_top "$src" 2>/dev/null) || { echo "없다(git 저장소 안이 아님): $src"; exit 1; }
+  full=$(src_commit "$src" HEAD) || exit 1; ref=${full:0:7}   # 그 폴더를 마지막으로 바꾼 커밋(한 저장소, 2026-12-04)
+  [ -z "$(src_dirty "$src")" ] || echo "참고: $src 에 커밋하지 않은 변경 — 이미지에는 HEAD($ref)만 들어간다"
   ctx="$W/out/sim-build/$s"; rm -rf "$ctx"; mkdir -p "$ctx/src"
-  git -C "$src" archive HEAD | tar -x -C "$ctx/src"
+  git -C "$stop" archive "$(src_tree "$src" "$full")" | tar -x -C "$ctx/src"
   cp "$W/simulators/Dockerfile" "$W/simulators/entrypoint.sh" "$ctx/"
   img="$IMAGE_REGISTRY/pmart-native-sim-$s:$ref"
   t0=$(date +%s)

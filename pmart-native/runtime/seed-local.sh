@@ -16,7 +16,8 @@ SEED_DIR="${PMART_SEED_DIR:-$(cd "$W/.." && pwd)/pmart-seed}"
 O="$W/out/seed"; rm -rf "$O"; mkdir -p "$O/deploy/lan/seed"
 seed_file() { # <데이터 폴더 안 경로> <백엔드 안 경로> <놓을 곳>
   if [ -f "$SEED_DIR/$1" ]; then cp "$SEED_DIR/$1" "$3"
-  else git -C "${BACKEND_DIR:?pmart-seed 폴더도 .env 의 BACKEND_DIR 도 없다}" show "$BACKEND_SHA:$2" > "$3"; fi
+  else local bt; bt=$(src_tree "$BACKEND_DIR" "$BACKEND_SHA") || { echo "pmart-seed 폴더에도 저장소(pmart-backend)에도 없다: $1" >&2; return 1; }
+    git -C "$(src_top "$BACKEND_DIR")" show "$bt:$2" > "$3"; fi
 }
 seed_file test-minimal/Seed.java deploy/lan/seed/Seed.java "$O/deploy/lan/seed/Seed.java"
 seed_file test-minimal/seed-data.json deploy/lan/seed/seed-data.json "$O/deploy/lan/seed/seed-data.json"
