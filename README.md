@@ -206,12 +206,15 @@ tools/      서버 API 코드 생성 도구
 docs/       설계 · 앱별 화면 규칙 · 백엔드 요청
 ```
 
-## 📚 더 읽을거리
+## 📑 설계 · 개발 기록
 
-- [클라이언트 설계](docs/architecture/client-architecture.md) — 앱 · 웹 구조와 서버 연동 방식
-- [앱별 화면과 규칙](docs/apps/)
-- [단계 계획](docs/roadmap.md)
-- [백엔드에 보낸 요청](docs/backend-requests.md)
+| 문서 | 볼 수 있는 것 |
+|---|---|
+| [클라이언트 설계](docs/architecture/client-architecture.md) | 앱 · 웹 구조와 서버 연동 방식 |
+| [앱별 화면 설계](docs/apps/) | 앱마다 화면 흐름과 지켜야 할 규칙 |
+| [결정 기록(ADR)](docs/adr/) | 앱 구성 · 기술 선택의 이유 |
+| [개발 로드맵](docs/roadmap.md) | 어떤 순서로 만들었는지 |
+| [백엔드 협업 요청서](docs/backend-requests.md) | 앱에 필요한 API 를 백엔드 팀과 주고받은 기록 |
 
 ## 👥 팀
 
