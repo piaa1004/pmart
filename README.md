@@ -12,7 +12,7 @@
 
 <br>
 
-<img src="docs/images/readme/rider-hero.gif" width="800" alt="라이더 관제 화면과 라이더 앱">
+<img src="docs/images/readme/rider-hero.webp" width="800" alt="라이더 관제 화면과 라이더 앱">
 
 </div>
 
@@ -51,7 +51,7 @@ MOCK 으로 혼자 돌거나, 게이트웨이에 붙어 실제 PDA 배차 요청
 
 <br>
 
-<img src="docs/images/readme/rider-flow.gif" width="720" alt="라이더 앱 QR 픽업, 고객 앱 실시간 위치, 배달 완료">
+<img src="docs/images/readme/rider-flow.webp" width="720" alt="라이더 앱 QR 픽업, 고객 앱 실시간 위치, 배달 완료">
 
 </div>
 
