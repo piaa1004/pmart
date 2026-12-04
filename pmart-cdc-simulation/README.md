@@ -1,0 +1,96 @@
+<div align="center">
+
+<sub><a href="https://github.com/code-and-pick">PMart</a> · 가상 현장 시뮬레이터</sub>
+
+# 🏭 PMart DC Simulation
+
+**8,600평 중앙 물류센터를 3D 로 짓고, MFC 로 보낼 상품을 피킹 · 상차합니다**
+
+<a href="https://github.com/code-and-pick"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="https://github.com/code-and-pick/pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="https://github.com/code-and-pick/pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="https://github.com/code-and-pick/pmart-mfc-simulation"><img src="https://img.shields.io/badge/MFC_%EC%8B%9C%EB%AE%AC%EB%A0%88%EC%9D%B4%ED%84%B0-2B3150?style=for-the-badge&logo=threedotjs&logoColor=white" alt="MFC 시뮬레이터"></a> <a href="https://github.com/code-and-pick/pmart-rider-simulation"><img src="https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EB%8D%94_%EC%8B%9C%EB%AE%AC%EB%A0%88%EC%9D%B4%ED%84%B0-2B3150?style=for-the-badge&logo=kakaotalk&logoColor=white" alt="라이더 시뮬레이터"></a>
+
+<img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
+
+<br>
+
+<img src="docs/images/readme/cdc-hero.webp" width="820" alt="칠곡 DC 3D 가상 현장과 DC 작업자 PDA">
+
+</div>
+
+<br>
+
+<p align="center"><img src="docs/images/readme/flow.png" width="820" alt="DC 출고·상차 흐름"></p>
+
+## 🎬 동작 화면
+
+<div align="center">
+
+**실제 DC 작업자 PDA 로 박스를 찍으면 3D 현장에 바로 반영**
+
+<img src="docs/images/readme/cdc-sync.webp" width="760" alt="DC 작업자 PDA 박스 스캔과 DC 시뮬레이터">
+
+</div>
+
+## 🏢 어떤 센터인가요
+
+경북 칠곡에 둔 **8,600평짜리 중앙 물류센터**(가상)입니다.<br>
+실제 퀵커머스 물류센터의 현장 후기와 기사 사진을 참고해서 층 구성과 설비를 맞췄습니다.
+
+| 층 | 보관 상품 | 작업 방식 |
+|---|---|---|
+| **5층** 상온 + 냉동 | 무거운 상온 상품과 냉동식품 | 냉동은 **불빛이 담을 칸을 알려 주는 선반(DPS)**<br>상자는 **자동 분류기(휠소터)** 가 MFC 별로 나눔 |
+| **6층** 냉장 | 야채 · 유제품 | 작업자가 지역별 바구니에 **나눠 담기(분배)**<br>**불빛 라인(DAS)** 에서 MFC 별 상자에 넣기 |
+| **7층** 생활용품 | 휴지 · 세제 같은 비식품 | **로봇 창고(오토스토어)** 가 상품통을 작업자 앞까지 가져옴<br>작업자는 걸어 다니지 않고 **제자리에서 꺼내 담기만** 함 |
+
+- 📦 **보관 용량** 520만 개
+- 🚚 **층마다 트럭 도크**가 있어 롤테이너(바퀴 달린 철제 카트)를 바로 싣습니다
+- 🗺️ **공급 대상** MFC 5곳 — 부산 2곳 · 목포 · 세종 · 춘천
+
+## 🚀 실행해 보기
+
+Node.js 가 있으면 서버 없이 바로 띄울 수 있습니다.
+
+```bash
+npm install
+npm run dev        # 브라우저에서 http://localhost:5182
+```
+
+| 명령 | 하는 일 |
+|---|---|
+| `npm test` | 테스트 실행 |
+| `npm run typecheck` | 타입 검사 |
+| `npm run build` | 배포용 빌드 (`dist/`) |
+| `PMART_GATEWAY=http://<서버>:8080 npm run dev` | 실제 PMart 서버에 붙여서 실행 |
+
+## ⚙️ 두 가지 모드
+
+| | 🧪 혼자 돌리기 (기본) | 🔌 실제 서버에 붙이기 |
+|---|---|---|
+| **서버** | 필요 없음 — 브라우저 안에서 서버를 흉내 | PMart 백엔드 (게이트웨이 · DC 서비스) |
+| **MFC 요청** | 시뮬레이터가 직접 만듦 | 실제 MFC 가 보낸 요청을 처리 |
+| **언제 쓰나** | 화면 구경 · 개발 | 서버가 제대로 동작하는지 확인 |
+
+## 🖥️ 화면 구성
+
+<p align="center"><img src="docs/images/readme/screen.png" width="820" alt="DC 시뮬레이터 화면 구성 — 시계·배속, 층 선택, 운영 조건, 3D 현장, 작업 상태판, 작업자·칸 클릭"></p>
+
+[MFC 시뮬레이터](https://github.com/code-and-pick/pmart-mfc-simulation)와 같은 틀에, 라이더 대신 **트럭과 기사**가 나옵니다.
+
+## 📂 코드 구조
+
+```
+src/domain/    업무 규칙 · 센터 도면 · 바코드
+src/backend/   서버와 대화하는 부분 (mock: 서버 흉내 / http: 실제 서버)
+src/sim/       시뮬레이션 엔진 — 시계 · 작업자 · 이동 경로
+src/render/    3D 화면 (react-three-fiber)
+src/ui/        패널 · PDA 화면 · 상태판
+server/        개발 서버 플러그인 (시험 계정 로그인)
+test/          테스트 (Vitest)
+```
+
+## 📑 설계 · 개발 기록
+
+| 문서 | 볼 수 있는 것 |
+|---|---|
+| [센터 설계](docs/design/cdc-design.md) | 층 배치 · 설비 · 작업 방식을 실제 자료로 정한 근거 |
+| [백엔드 협업 요청서](docs/backend-requests.md) | 서버에 필요한 것들 |
+| [작업 일지](docs/worklog/) | 날마다 무엇을 만들고 어떻게 검증했는지 |
