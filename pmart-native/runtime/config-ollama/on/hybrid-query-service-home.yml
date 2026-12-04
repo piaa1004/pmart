@@ -1,0 +1,23 @@
+# Colab Ollama(qwen3-embedding:0.6b + qwen3:4b, ngrok) 를 쓸 때만 config-server 가 읽는다(runtime/.env PMART_OLLAMA=on — colab/README.md).
+# 2026-12-03 사용자 RAG 계획(Colab 무료 T4 + Ollama + ngrok). 값은 LAN(pmart-config/<앱>-lan.yml)과 같게, 주소만 ${PMART_OLLAMA_URL}(앱 환경변수 — gen-apps.sh),
+# 시간은 Colab·ngrok 왕복을 생각해 늘림. config-home 밖에 두는 까닭: config-home/<앱>-*.yml 은 이미지 태그 해시에 들어간다(실행 때 판정이라 다시 빌드는 필요 없다).
+pmart:
+  search:
+    semantic:
+      enabled: true
+      ollama-base-url: ${PMART_OLLAMA_URL}
+      embedding-model: qwen3-embedding:0.6b
+      embedding-num-ctx: 2048
+      query-instruction: "Instruct: Given a shopper's search query in a Korean online grocery store, retrieve products that match it\nQuery: "
+      similarity: 0.52
+      knn-boost: 3
+      knn-k: 20
+      query-timeout: PT3S # LAN 1.5s — ngrok 왕복(넘으면 키워드 검색만)
+      keep-alive: 24h
+  rag-query:
+    generation:
+      enabled: true
+      ollama-base-url: ${PMART_OLLAMA_URL}
+      think: true # LAN 과 같음
+      at-es-exit: true
+      timeout: 120s # LAN 75s — Colab 실측 think 1건 45초

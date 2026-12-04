@@ -1,0 +1,62 @@
+# <앱> <profile...>  — 정본. gen-apps.sh 가 apps.yml 을 만든다. "-" = profile 없음(항상 뜬다).
+# 묶는 기준: 동기 호출(REST) 대상은 같은 profile 에(CLAUDE.md "동기 호출 의존"). 이벤트 구독자는 빠져도 토픽에 남는다.
+# 공통(항상): netns·postgres·kafka·connect·connector-registrar·config-server(infra.yml) + auth-service(아래)
+# 여러 profile 을 함께 켜도 겹치는 서비스는 한 번만 뜬다: COMPOSE_PROFILES=checkout,search ./up.sh up -d
+# 로컬 환경에서 띄우지 않음: eureka-server(Native 미지원·Docker DNS 대신 netns)
+# mail 묶음(2026-11-30 사용자 "a로"): mail-provisioner + 메일 서버·웹메일(infra.yml) — 직원 계정 발급(hr-service)이 LAN 과 같게 끝까지 간다. 평소엔 끈다
+# 인프라(Keycloak 포함)는 묶음과 상관없이 기본으로 켠다 — up.sh(2026-11-29). 여기 적는 것은 앱 묶음뿐
+# 2026-11-27 첫 판 — pmart-native-check(11-06) profile 표를 현재 50개 앱에 맞춤. 첫 실행에서 모두 UP 인지 다시 확인한다.
+auth-service                     -
+api-gateway                      setup shop checkout delivery mfc cdc backoffice search ai all
+center-master-service            setup shop checkout delivery mfc cdc backoffice all
+approval-service                 setup backoffice all
+backoffice-bff                   setup backoffice all
+product-service                  setup shop checkout delivery search all
+product-content-service          setup shop checkout delivery search all
+pricing-service                  setup shop checkout delivery all
+promotion-service                setup shop checkout delivery all
+storefront-service               setup shop checkout delivery all
+delivery-serviceability-service  setup shop checkout delivery all
+mfc-inventory-service            setup shop checkout delivery mfc all
+mfc-inbound-service              setup mfc all
+cdc-inventory-service            setup mfc cdc all
+customer-service                 shop checkout delivery all
+cart-service                     shop checkout delivery all
+review-service                   shop checkout delivery all
+order-service                    checkout delivery all
+order-orchestration-service      checkout delivery all
+payment-service                  checkout delivery all
+claim-service                    checkout delivery all
+audit-service                    checkout delivery backoffice all
+notification-service             checkout delivery all
+fulfillment-routing-service      checkout delivery all
+mfc-fulfillment-service          checkout delivery mfc all
+mfc-capacity-service             checkout delivery mfc all
+delivery-capacity-service        checkout delivery all
+rider-auth-service               delivery all
+rider-service                    delivery all
+delivery-dispatch-service        delivery all
+delivery-execution-service       delivery all
+delivery-tracking-service        delivery all
+employee-auth-service            mfc cdc backoffice ai all
+hr-service                       mfc cdc backoffice all
+mfc-location-service             mfc all
+mfc-quality-service              mfc all
+cdc-location-service             cdc all
+cdc-inbound-service              cdc all
+cdc-outbound-service             cdc all
+cdc-quality-service              cdc all
+fleet-service                    cdc all
+transport-planning-service       cdc all
+transport-execution-service      cdc all
+case-service                     backoffice all
+# 2026-12-01 RAG·검색 사본: 게이트웨이가 상품 검색·자동완성·필터·카테고리 이미지·최근 검색어·고객 주문 목록을 hybrid-query 로 보낸다(pmart-config db24632)
+# → hybrid-query 는 상품을 보는 묶음 모두에, 그 색인 사본(sku-availability·search-categories·order-search)을 채우는 search-service 도 함께
+search-service                   shop checkout delivery search all
+hybrid-query-service             shop checkout delivery search ai all
+embedding-service                ai all
+chunking-service                 ai all
+integration-service              ai all
+ai-assistant-service             ai all
+customer-assistant-service       ai all
+mail-provisioner                 mail all

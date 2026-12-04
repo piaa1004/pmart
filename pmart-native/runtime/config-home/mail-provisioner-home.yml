@@ -1,0 +1,7 @@
+# mail-provisioner — 로컬 환경 home 프로필(2026-11-30). LAN 과 같게 메일 서버(docker-mailserver) 설정 볼륨의 계정 파일에 쓴다.
+# 메일 서버와 같은 볼륨(mail-config → /tmp/docker-mailserver)을 붙인다(gen-apps.sh). 같은 netns 라 SMTP 는 localhost.
+pmart:
+  mail-provisioner:
+    accounts-file: /tmp/docker-mailserver/postfix-accounts.cf
+    smtp-host: localhost
+    smtp-port: 25

@@ -1,0 +1,33 @@
+# 빌드 PC 설정·키 — 커밋하지 않는다
+.env
+runtime/.env
+# 생성물
+runtime/pmart-config/
+runtime/apps.yml
+runtime/monitoring/targets-apps.yml
+logs/
+out/
+# 비밀 — 저장소 밖에 두지만 실수로 들어와도 커밋되지 않게(2026-11-30 launcher/ 을 저장소에 넣으면서)
+.pmart-vault/
+.pmart-tls/
+*.key
+*.pem
+unseal-keys
+unseal-keys-url
+root-token
+native-secrets-url
+native-secrets-pass
+*token*.txt
+toss-*-key
+kakao-*-key
+kakao-*-key.txt
+octomo-api-key.txt
+*firebase-adminsdk*.json
+fcm-service-account.json
+rag-db-*-password
+rag-docs-*
+es-search-*-password
+*.enc
+# 백엔드 파일 사본(launcher/ 이 찾는다) — 정본은 백엔드 deploy/vault/native-secrets.sh
+launcher/native-secrets.sh
+__pycache__/

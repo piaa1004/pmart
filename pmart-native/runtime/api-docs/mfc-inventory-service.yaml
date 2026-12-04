@@ -1,0 +1,3639 @@
+openapi: 3.1.0
+info:
+  title: mfc-inventory-service
+  version: 0.55.0
+  description: |
+    0.55.0(2026-12-01, 지시서 1011 §4.2 C-3): `GET /internal/availability-current-exports` — 판매 가능 값을 **지금 다시 계산한 값**(발행기와 같은 계산, 발행·사건 없음)과 취급 설정 행 유무(ON·OFF·NONE). 대조 도구가 지금 원천 → 마지막 발행(availability-exports) → ES 3단계로 비교한다.
+    0.54.0(2026-11-30, 상품 검색 최신성 — 지시서 §7.4): 사건 `SkuAvailabilityCheckpoint` — 판매 가능 발행기가 주기마다 센터별 확인 신호(값이 안 바뀌어도). API 변화 없음.
+    0.53.0(2026-11-30, IV-11 — 상품 검색 ES First, 사용자 "PC 3한테 요청하지말고 너가 바로 해"·"추천대로"): 사건 `SkuAvailabilityChanged`(센터×SKU 판매 가능 수량 — 30초마다 계산해 바뀐 것만)와 내보내기 `GET /internal/availability-exports?mfcId=&after=&size=`(마지막으로 낸 값, 백필용).
+    MFC 재고 수량의 **단일 쓰기 주체**. (docs/architecture/service-map.md §5, ADR-0002)
+    정본: Balance(센터·위치·SKU·LOT·품질상태·업무상태·수량·버전), LedgerEntry, ReservationPart, MoveAllocation(물량 M·공간 V), commitId 원장.
+    비정본: 작업·포장·인계 fence(mfc-fulfillment), 수령 사실(mfc-inbound), 품질 판정(mfc-quality), 위치 마스터(mfc-location), 취소 판단(order-orchestration).
+
+    수량 기호와 불변식
+    - H(On-hand 현물), Q(격리), E(판매가능 실물 = H − Q − 미검수), R(예약), A(가용)
+    - **0 ≤ R ≤ E ≤ H, A = E − R**
+    - TIN(수령): H+q (E 제외, 검수 후 E+q). 인계 확정: H−q, E−q, R−q 를 **한 사건**으로 전기.
+    - 격리: Q+q, E−q, 영향 ReservationPart → BLOCKED. 회수품 인수: H+q, Q+q. 폐기: 승인 잔량 내 H−q, Q−q.
+    모든 변경은 commitId를 갖는다. 호출자는 자체 사본으로 성공을 판단하지 않고 commitId/requestId 조회로 확정한다.
+    가용 조회 실패는 0이 아니라 503 DEPENDENCY_UNAVAILABLE 이다.
+
+    0.20.0(2026-11-17, LOT 라벨 — 클라이언트 mfc-app 요청 L1~L6, 사용자 "추천대로"): LOT 라벨(QR) 값 `LOT:{lotId}` — LOT 하나 = 값 하나, 재출력해도 같다.
+      LOT 기준은 그대로(SKU·제조사 LOT 원문·소비기한·제조일 — 납입일로 나누지 않음, 라벨에 표시만). 박스 상품은 박스 SKU(unitType B, unitsPerSku 입수) —
+      라벨 1장 = 그 SKU 1단위. 조회 `GET /mfcs/{mfcId}/lot-labels/{lotId}`(인쇄·해석)·`GET /mfcs/{mfcId}/lot-labels?sku=|locationCode=`(재출력 찾기).
+    0.21.0(2026-11-17, LOT 바코드 GS1-128 — 요청 IV-4, 사용자 결정): LOT 마다 짧은 **LOT 번호 `lotNo`**(20자 이하, 전체 유일 — `L`+만든 날 YYMMDD+일련,
+      기존 LOT 은 한 번 채움). 라벨 바코드는 **GS1-128** `(01)` GTIN-14(상품 바코드 앞에 0) + `(17)` 소비기한 YYMMDD(없으면 생략) + `(10)` lotNo —
+      `LotLabel.gs1`. 찍은 값으로 LOT 찾기 `GET /mfcs/{mfcId}/lot-resolutions?code=`(GS1 원문·괄호 꼴, 예전 QR `LOT:{lotId}` 도).
+      `lotNo` 를 라벨·재고 상세(`CenterStock.lots`)·피킹 계획(`PickPlan.parts`)·실사 계수표(`CountSession.sheet`)에 싣는다.
+    0.22.0(2026-11-17, 본사 승인 번호 실제 확인 — 요청 AP-1, 사용자 Q-11 "추천대로"): 실사 조정 승인·재고 정정에 본사 승인 기준(손실 10만 원·한 SKU 20개 — 설정).
+      기준 이상이면 approval-service 승인 번호를 집행 전 한 번 쓴다(`/internal/approval-ref-uses`), 아래면 센터 관리자만 — 정정 `approvalRef` 선택.
+      품질 반영(`/internal/quality-postings`)의 approvalRef 는 mfc-quality 내부 승인이라 확인하지 않는다(mfc-quality 가 확인).
+    0.23.0(2026-11-17, PDA 재고 확인·작업자 오늘 업무 내역 — 요청 IV-2·F-7): `CenterStock.productName·barcodes`, `GET /internal/work-activities`(실사 계수 —
+      mfc-capacity 가 모은다), 실사 계수 시각 기록(V22).
+    0.24.0(2026-11-17, 출하 가능 수량 — 요청 IV-1 높음, 사용자 "재고가 없으면 주문서 화면으로 가면 안 된다"): `Availability.shippableAvailable`(예약과 같은
+      소비기한 적격 LOT 의 E − R, 지난 LOT 제외, 판정 불가 null)·query `deliveryDate`. `available` 은 그대로(하위 호환).
+    0.25.0(2026-11-17, PDA 품질검사 기준 — mfc-app BR-52 R18): SKU 사본(`/internal/skus`)에 `minRemainingDays`(실제 적용 최소 잔여일 — 상품 보장, 없으면 보관 유형 기본값).
+    0.26.0(2026-11-18, 센터 관리자 웹 목록 — 요청 MB-1): `GET /mfcs/{mfcId}/count-sessions`(실사 목록), `GET /mfcs/{mfcId}/stock-units`(상품 코드 없이 센터 재고).
+    0.27.0(2026-11-19, 상품 취급 — 사용자 결정 2026-11-19 R7·R8): 본사 단종(commerce.product.v1 `ProductSaleStateChanged` state DISCONTINUED)이면 모든 센터 취급 OFF(이력·SkuHandlingChanged, 주체 product-service), 단종인 동안 켜기 409 `SKU_DISCONTINUED`. 일시 품절(TEMP_OUT)은 취급을 건드리지 않음. `SkuHandling.saleState`·`offReason`(CENTER·DISCONTINUED, 정한 적 없으면 null)·`introducedAt`(SkuIssued 시각). 목록 `undecided`(정한 적 없는 것만 — 단종 제외)·`introducedSince`·응답 `totalCount`(배너 숫자).
+    0.28.0(2026-11-19, 센터별 품절 상품 수 — 요청 IV-5, 백오피스 대시보드 D5): `GET /stock-summaries?mfcId=` — 센터마다 취급(ON) 상품 수·그중 가용(A = E − R) ≤ 0 인 상품 수. 안전재고(Q-13) 없이 "품절"로 센다(사용자 결정 2026-11-18).
+    0.29.0(2026-11-19, 출하대기 랙 — 요청 F-12·시뮬레이터 R-20·PDA BR-52 R20): 작업 실행 `executionType: STAGE` — fromLocation(포장 PACKING 또는 다른 출하대기 랙)의 NORMAL·PACKED → toLocation(구역 DISPATCH_STAGING)의 PACKED, 위치만(H·E·R·예약 불변, 예약 줄 없음). 인계 전기는 지금처럼 locationCode 의 PACKED 에서.
+    0.30.0(2026-11-19, ADR-0070 화면 번호 — LOT 은 LOT 번호로): `GET /mfcs/{mfcId}/lot-numbers?lotIds=` — LOT ID 여러 개 → LOT 번호·SKU·상품명·소비기한(품질·입고·이동 응답의 lotId 를 화면에서 바꿔 보이려고).
+    0.32.0(2026-11-19, 결품 사유 변질 — 품질 사고 MB-2): `/internal/shortage-reports` reason 에 SPOILED(변질) — DAMAGED 와 같이 그 위치·LOT 을 격리하고 같은 SKU 적격 LOT 으로 재확보. 0.31.0 은 열린 PR #249 몫.
+    0.31.0(2026-11-19, 품질 사고 고객 영향 — MB-2 2차 R6.): `GET /internal/lot-orders?mfcId=&lotIds=` — 그 LOT 을 집품·포장·인계한 주문 줄(예약 조각 기준). mfc-quality 가 사고의 영향 주문을 센다.
+      권한(MB-3, PC 3 결정): 위치·LOT 정정(`stock-corrections`)은 그 센터 MFC_SUPERVISOR 만, 상품 취급 변경(`sku-handlings` 단건·일괄)은 그 센터의 MFC_SUPERVISOR 또는 MD(아니면 403). 조회는 그대로.
+    0.33.0(2026-11-20, 시뮬레이터 R-15·R-16 — 칸 단위 재고·SKU 여러 개): `GET /mfcs/{mfcId}/stock-units` 에 거르기 `locationPrefix`(위치 코드 앞부분)·`zone`·`temperatureZone`
+      (이 서비스의 위치 사본 — MfcLocationStateChanged 로 받은 것, 사본에 없는 위치는 이 둘로 거르면 빠진다), 항목 `zone`·`temperatureZone`, 응답 `asOf`(모두 추가만 — 하위 호환).
+      `GET /mfcs/{mfcId}/stocks?sku=A&sku=B…`(1~100) — `CenterStock` 배열. 기존 `/mfcs/{mfcId}/stock?sku=` 응답 모양은 그대로(생성 클라이언트가 단건으로 쓴다).
+    0.34.0(2026-11-20, 클라이언트 BR-52 R14·R19-6·R19-7 — 사용자 결정 "관리자가 계획·서버 잠금"): 실사 계획 `POST /mfcs/{mfcId}/count-plans`(MFC_SUPERVISOR, 칸마다 실사 하나 —
+      mfc-location COUNT_LOCKED 없이 이 서비스가 그 칸을 잠금, 실사가 끝나거나 취소되면 저절로 풀림)·`GET …/count-plans/{planId}`·`POST …/count-plans/{planId}/cancellation`,
+      실사 취소 `POST …/count-sessions/{sessionId}/cancellation`(상태 CANCELLED 추가), 계수 `unexpectedLines[]`(계수표 밖 상품 — 바코드/SKU·소비기한·수량)와 `CountSession.unresolvedLines`,
+      실사 예외 `POST …/count-sessions/{sessionId}/exceptions`(LOCATION_INACCESSIBLE·DAMAGE_FOUND)와 `CountSession.exceptions`·`planId`, mfc-capacity 용 `GET /internal/count-work?mfcId=`(줄 일).
+    0.35.0(2026-11-20, 클라이언트 BR-52 R19-7 후속 — 사용자 결정 "만들어. 꼭 해당 작업자에게 배정되지 않아도 돼"): 예외로 멈춘 실사 다시 시작
+      `POST /mfcs/{mfcId}/count-sessions/{sessionId}/resumption`(MFC_SUPERVISOR — 열린 예외를 해결로 표시, 실사는 다시 `/internal/count-work` 후보, 누구든 받는다·재계수는 첫 계수자 제외 그대로,
+      칸 잠금은 계속). `CountSession.exceptions[]` 에 `resolvedBy`·`resolvedAt`·`resolutionNote`, 계획 칸별 `openExceptionCount`(추가만 — 하위 호환).
+      같은 0.35.0(2026-11-20, 요청 IV-6·사용자 결정 2026-11-20 "격리품은 격리 구역으로, 이동·보충·적치 예외는 PICK 결품처럼"):
+      ① 격리 이동 — 작업 실행 `executionType: QUARANTINE_MOVE`: fromLocation 의 QUARANTINED(UNSTOWED 먼저, 그다음 STORED) → toLocation(구역 QUARANTINE·ACTIVE·온도대 = 상품 보관 유형)의
+      QUARANTINED·STORED, 위치만(H·Q·E 불변). 추천 `GET /internal/placement-suggestions?purpose=QUARANTINE`(격리 구역 칸, 위치 코드 순).
+      ② 품질 반영이 옮겨진 격리품을 따라간다 — RELEASE·DISPOSE 줄의 위치·업무 상태에 격리 수량이 모자라면 같은 LOT 의 **격리 구역** 칸 QUARANTINED 에서 나머지를 뺀다
+      (mfc-quality 는 처음 기록한 위치를 그대로 보내도 된다). 선반·피킹 밖(격리·수령·반품 구역)에서 RELEASE 하면 NORMAL·**UNSTOWED**(적치 뒤 판매) — 선반 칸은 전과 같다.
+      ③ 이동·보충 예외 `POST /internal/move-allocations/{moveId}/exceptions`(아직 집지 않은 몫: 이동 수량 −q·MOVE 보류 −q, SHORT·BLOCKED = 출발 칸 분실 조사 보류,
+      DAMAGED·SPOILED = 출발 칸 격리 — E 순변화 없음), 예약 없는 재고 예외 `POST /internal/stock-exceptions`(입고 적치 — 위치·SKU·LOT·업무 상태의 NORMAL 에 같은 규칙,
+      STORED 면 PICK 결품처럼 E−q·넘는 예약 BLOCKED(QUALITY_HOLD·사유)·재확보, UNSTOWED 분실 보류는 E 변화 없음). 같은 reportId 는 한 번.
+    0.36.0(2026-11-20, 설명만 — 모양 변화 없음): 예약의 위치 배정(`…/location-allocations`)이 실사로 잠긴 칸(계획 잠금·mfc-location COUNT_LOCKED)을 고르지 않는다 —
+      그 칸에서 집으면 409 LOCATION_CLOSED 였다. 남은 칸으로 모자라면 전과 같이 unallocatedQty. 이미 배정된 몫·재확보 규칙은 그대로.
+    0.37.0(2026-11-20, 사용자 결정 2026-11-20 "수령장 분실 조사 보류는 센터 관리자 재고 정정으로"): 정정 `POST /mfcs/{mfcId}/stock-corrections` 에
+      `holdResolutions[]` — 적치 전(NORMAL·UNSTOWED, 수령·반품 구역) 분실 조사 보류를 찾음(foundQty — 보류만 풀어 다시 적치할 수 있게, E 변화 없음)·
+      못 찾음(lostQty — 단위 −q, H−q 손실 처리)으로 나눠 그 단위의 열린 보류를 모두 해소한다(found + lost = 열린 보류 합, 아니면 409 HOLD_QTY_MISMATCH,
+      보류 없으면 409 NO_OPEN_HOLD). `lines` 는 이제 선택(둘 중 하나 이상). 권한·승인 번호는 정정과 같다(MFC_SUPERVISOR, AP-1 — kind CORRECTION,
+      SKU 수량 = 정정 qty + found + lost, 손실 = lost). 선반(STORED) 보류는 전처럼 실사가 푼다. 반영하면 `StockHoldResolved`(mfc.inventory.v1 —
+      mfc-inbound 가 찾은 양을 적치 작업으로), lost 가 있으면 `StockAdjusted`(reason LOSS_WRITE_OFF).
+    0.38.0(2026-11-20, 센터 관리자 웹 — 열린 분실 조사 보류 목록): `GET /mfcs/{mfcId}/stock-holds` — 위치·SKU·LOT·업무 상태마다 열린 분실 조사 보류
+      (PICK 결품·이동·적치 현장 예외 SHORT·BLOCKED — 이동 배정의 MOVE 보류는 아님) 합 `heldQty`·단위 수량·`resolution`(CORRECTION = 적치 전 → 정정
+      `holdResolutions[]` 한 줄, COUNT = 선반 → 순환 실사)·보류를 만든 보고(`sources[]` reportId·kind·reason·qty·heldAt). 조회만(추가 — 하위 호환).
+    0.39.0(2026-11-20, 사용자 결정 "품질 사고를 열면 그 LOT 출고를 막는다 — 격리가 아니라 판매 보류", IV-09 범위 불명 보류): mfc-quality 용
+      `POST /internal/lot-sale-holds`(걸기)·`POST /internal/lot-sale-holds/releases`(풀기). 그 센터·LOT 의 정상 재고(선반 STORED·적치 전 UNSTOWED)를 판매 보류 —
+      E 에서 빼고 집품·이동·적치를 막는다(격리 아님). 넘는 예약은 격리와 같이 BLOCKED(QUALITY_HOLD)·다른 LOT 재확보·ReservationBlocked. 보류 중 새로 생긴 같은 LOT 도
+      주기적으로 막는다. 실물을 격리(quality-postings QUARANTINE)하면 그만큼 판매 보류가 줄어든다. 판매 보류는 분실 조사 보류 목록(`stock-holds`)·실사·정정 대상이 아니다.
+    0.40.0(2026-11-20, 사용자 결정 "실사는 다음 작업 순서에 넣지 않고 계획 때 담당자 지정 — 그 사람에게 맨 먼저"): 실사 계획 `POST /mfcs/{mfcId}/count-plans` 에 `assigneeId`(선택 — 작업자 ID),
+      `CountPlan.assigneeId`, `/internal/count-work` 항목 `assigneeId`(지정 없으면 null). mfc-capacity 가 그 사람에게 다른 새 작업보다 먼저 주고, 다른 사람에게는 주지 않는다
+      (재계수에서 담당자가 첫 계수자라 셀 수 없으면 누구나). 추가만 — 하위 호환.
+    0.41.0(2026-11-20, MFC 시뮬레이터 R-29 2단계 — ADR-0079 관리자 부분 종료): `shortfall-releases` 사유 `PARTIAL_CLOSE_CANCELLED` — 센터 관리자가 피킹 잔량을 끝내면
+      결품과 같은 사가가 부른다. 그 줄의 이행부족(BLOCKED)을 먼저, 모자라면 **아직 집지 않은 확정·점유 예약**(qty − picked)을 해제(R−q, A+q, H·E 그대로 — IV-08 피킹 전 취소, 확정 단위 RELEASE).
+      집은 양은 건드리지 않는다. 합보다 많으면 409 INVALID_STATE. 기존 사유 OUT_OF_STOCK_CANCELLED 는 그대로(BLOCKED 만).
+    0.42.0(2026-11-20, 사용자 결정 "관리자 권한으로 재고실사 시작, 20칸, 추천대로"): 실사 계획에 **순환 실사** — `locationCodes` 없이 `rotationSize`(1~200, 없으면 20)를
+      주면 서버가 칸을 고른다: 선반·피킹 구역 ACTIVE 칸 중 열린 실사·진행 중 재고 이동이 없는 칸을 **마지막으로 실사를 끝낸(MATCHED·ADJUSTED) 지 오래된 순**(한 번도 안 한 칸 먼저,
+      같으면 위치 코드 순). 칸이 모자라면 있는 만큼, 하나도 없으면 422 NO_COUNT_LOCATIONS. `locationCodes` 와 `rotationSize` 를 같이 주면 400. 자동 시작은 없다(관리자가 시작 —
+      시간대는 mfc-capacity 0.33.0 count-windows). `locationCodes` 는 이제 선택(둘 중 하나) — 예전 요청은 그대로.
+    0.43.0(2026-11-20, 실사 발견품 조사 — BR-52 R19-6 남은 것, 사용자 "그대로 진행해"): 실사를 승인할 때 마지막 계수의 `unresolvedLines`(목록 밖·SKU·LOT 을 못 정한 물건)가
+      `/mfcs/{mfcId}/count-found-items` 조사 건이 된다 — **장부는 늘리지 않는다**(IV-09·IV-11). 센터 관리자가 결론(EXISTING_LOT·SOURCE_RECOVERED·DISPOSED)을 기록 — 실제 처리는 정정·이동·원사건 복구 등 기존 경로. 추가 경로만.
+    0.44.1(2026-11-21, R-30 후속 — 남은 한계 해소): 일반 선반(카테고리 칸·기타 칸)의 상품 용량도 보충재고 칸처럼 **그 칸 모든 상품(지금 + 들어올 예정)의 부피·무게 합**으로 센다 — 이동 배정·적치 추천·기본 보충 목표가 같은 계산. 다른 상품이 없는 칸은 전과 같다. 계약 모양은 그대로.
+    0.44.2(2026-11-23, R-39 목포 재고 — 버그 수정): 적치·복귀 칸 추천(`placement-suggestions`, mfc-inbound 적치 작업 `suggestedPlacements`·`suggestedToLocations`)의 **기타 칸 후보를 상품 보관 유형과 같은 온도대만** 본다. 전에는 온도대를 안 봐 냉장 LOT 에 코드 순 앞의 상온 기타 칸을 추천했고 적치가 TEMPERATURE_ZONE_MISMATCH 로 거절됐다. 보관 유형을 모르는 상품은 기타 칸을 추천하지 않는다(적치도 CONFIG_REQUIRED). 계약 모양은 그대로.
+    0.45.0(2026-11-23, MFC 시뮬레이터 R-40 — 사용자 결정 "진짜 고회전 상품(주문율 높은 상품 top20)은 거기[F 구역]에 적치", "최근 7일 주문 줄 수"·"하루 한 번"·"다음 적치부터만"): 센터마다 확정·인계된 예약의 최근 7일 주문 줄 수로 상위 20 **상온** 상품을 하루 한 번 다시 매긴다. 적치·복귀 칸 추천(`placement-suggestions`, mfc-inbound 적치 작업 추천)은 이 상품에 **F 구역 고회전 칸**(위치 highTurnover·구역 글자 F, 예 A-F1-…)을 먼저 내놓는다 — 그 상품이 이미 있는 F 칸 → 다른 F 칸 → 안 들어가면 예전 순서. 고회전 칸은 한 상품 한 자리 예외라 다른 칸 재고는 그대로 둔다(옮기지 않음). 순위 밖 상품에는 고회전 칸을 내놓지 않는다(예전 그대로). 계약 모양은 그대로.
+    0.44.0(2026-11-21, 보충재고 칸 — MFC 시뮬레이터 R-30, 사용자 결정 2026-11-20 "선반칸이 가득차면 남는 건 입고 창고에"·2026-11-21 "기본 규칙 + 관리자 수정"·"보충재고 피킹은 모자랄 때만"): mfc-location 0.9.0 위치 속성 `reserveStock` 사본.
+      ① 보충재고 칸은 한 상품 한 자리·나눠 두기(SKU_ALREADY_SHELVED·SKU_SPLIT_NOT_ALLOWED)에서 빠지고(고회전처럼), 기타 칸이 아니다 — 출하 부적격 LOT 은 못 둔다(LOT_NOT_SHIPPABLE), 기타 칸 추천·회수 예외에 안 나온다, 출하 부적격 알림 대상이다(`unshippable-lots` `onMiscShelf` false).
+      ② 보충재고 칸 용량은 그 칸 모든 상품(지금 + 들어올 예정)의 부피·무게 합으로 — 크기를 모르는 다른 상품은 합계에서 뺀다.
+      ③ 적치·복귀 추천 순서: 그 상품이 있는 일반 칸 → 기타 칸 → 그 온도대 보충재고 칸(그 상품이 있는 칸 먼저). `placement-suggestions` 응답에 `placements[{locationCode, qty}]`·`unplacedQty`(나눠 넣기 — 추가만).
+      ④ 피킹 위치 배정은 일반 칸 먼저, 모자란 양만 보충재고 칸.
+      ⑤ 자동 보충: 기준은 선반·피킹 칸 어디나(보충재고 칸·선반 밖은 422 REPLENISH_ONLY_HIGH_TURNOVER — 이름은 예전 그대로). 기준 없는 일반 선반은 보충재고에 그 상품이 있으면 **칸 용량의 25% 이하일 때 칸 용량까지** 보충재고 칸에서 채운다(관리자 기준이 우선, 일반 선반이 한 번도 없던 상품은 skipped NO_HOME_SHELF). 일반 선반으로의 보충은 보충재고 칸에서만.
+    0.46.0(2026-11-24, 재고 실시간 스트림 — PC 1 요청·사용자 결정 2026-11-24 "실시간 재고 차감 취소 시 증감이 바로바로 백오피스에 반영 되어야 해"): `GET /stock-stream?mfcId=…`(SSE, 직원) — 재고 수량이 바뀌는 확정 단위(commitId)마다 커밋 뒤 `stock-changed` 하나(바뀐 뒤 H·Q·E·R·A·version, 위치 단위 증감·보류 증감, 원인 = commitType), 가용이 0 경계를 넘으면 `summary-changed`, 접속 직후 `ready`, 다시 읽어야 하면 `resync`, 5초마다 주석 줄 heartbeat. `Last-Event-ID` 이어 받기(1시간). 추가 경로만.
+    0.47.0(2026-11-25, 곧 품절 — 통합 백오피스 요청 2026-11-25-backend-low-stock-count LS-1~3, 사용자 결정 "하루 판매량 기준"): 곧 품절 = 취급 ON 상품 중 **0 < A ≤ SS**, SS = d × safetyDays — d·정책은 mfc-inbound 발주 수량 추천과 같은 값(inbound 가 `PUT /internal/mfcs/{mfcId}/low-stock-basis` 로 넣는다, 1시간마다). `GET /stock-summaries` 줄에 `lowStockSkuCount`·`lowStockUnknownSkuCount`(d 를 못 정해 세지 못한 상품, 0 으로 채우지 않음)·`lowStockBasis`, 목록 `GET /stock-summaries/{mfcId}/skus?kind=LOW_STOCK|SOLD_OUT|LOW_STOCK_UNKNOWN`, 스트림 `summary-changed` 가 SS 경계에서도. 추가 칸·경로만.
+    0.48.0(2026-11-25, 재고 이력 조회 — 사용자 "재고 이력 조회 만들어"): `GET /mfcs/{mfcId}/stock-ledger?sku=` — 그 SKU 의 수량을 바꾼 확정 단위(commitId)를 최신순으로, 원인(cause)·시각·출처(sourceSystem·sourceRef)·위치·LOT 별 증감, 그 확정 단위 뒤 센터 합계(H·Q·E·R·A). lotId·locationCode·cause·from·to 거르기, 커서. 추가 경로만.
+    0.49.0(2026-11-25, 재고 이력에 주문·처리한 사람 — MFC 백오피스 요청 2026-11-25-backend-stock-ledger-order-actor, LOT 추적): `StockLedgerCommit.orderId`(예약에 딸린 확정 — 예약·풀림·만료·결품·취소 복귀·인계·PICK·PACK)·`actorOperatorId`(작업 실행이면 작업자, 직원이 직접 부른 정정·조정이면 그 직원 — 시스템·서비스면 null), 거르기 `orderId=`. 작업 실행 요청에 선택 칸 `performedBy`(fulfillment·inbound 가 작업자를 싣는다). 추가 칸만.
+    0.50.0(2026-11-25, 재고·LOT 운영자 검색 준비 — MFC 백오피스 요청 2026-11-25-backend-inventory-search, 사용자 "웹 검색도 고객앱 참조해서 엘라스틱서치로"·"지난 LOT 도 넣어", 사용자 결정: 색인은 search-service 쪽·지난 LOT 1년): 사건 `MfcLotStockChanged`(토픽 mfc.lot-stock.v1 — LOT 하나의 지금 모습, H·Q·E·칸이 바뀔 때마다)와 재발행 `POST /internal/lot-stock-republications?mfcId=`. 검색 경로는 search-service(PC 1 — 요청서 `service-requests/search-service.md` SR-MFC-1). 추가만.
+    0.52.0(2026-11-26, 요청 IV-8 — 사용자 "구현해"·"전부 여기서"): 수령 확정 `ConfirmReceiptRequest.fromCdc`(선택) — 있으면(CDC 이관 TRF 입고) 같은 트랜잭션에서
+      `MfcReceiptPosted.v1`(토픽 mfc.inventory.v1, aggregate Receipt = receiptId — 같은 receiptId 는 처음 한 번만) 발행. 줄 lot = 수령 줄 `sourceLotRef`(CDC 출발 LOT 그대로),
+      postingId = commitId. fromCdc 가 없는 수령(센터 발주·LAN 시험 입고·회수품 반입)은 사건 없음. 수령 수량 정정 기능이 아직 없어 `ReceiptCorrectionPosted` 는 내지 않는다.
+    0.51.0(2026-11-26, 마감세일 — 요청 IV-9, ADR-0090 B2, 사용자 "추천대로"): 예약 줄 `lotConstraint.lotId` 지원 — 그 줄은 그 LOT 의 적격 가용에서만 잡고(다른 LOT 을 섞지 않음),
+      모자라면 422 INSUFFICIENT_STOCK(details reason `NO_ELIGIBLE_LOT;…;lotId=<LOT>`). LOT 지정 줄은 `orderLineId` 필수(같은 줄·SKU 한 번). 지정 줄을 먼저 배정하고, 같은 SKU 일반 줄은 남은 것에서
+      FEFO — **일반 줄은 마감 LOT 을 피하지 않는다**(PC 3 결정). 피킹 지시·위치 배정은 예전처럼 조각의 LOT 칸만, 결품·막힘·품질 보류 뒤 재확보도 지정 줄은 그 LOT 안에서만(없으면 이행부족 그대로).
+      `minShelfLifeDays` 는 아직 400. LOT 가용 `GET /internal/lot-availability?mfcId=&sku=&lotId=`(promotion·pricing — "N개 남음"). 추가만.
+servers:
+  - url: https://__PMART_PUBLIC_HOST__:8443/api/v1
+security:
+  - bearerAuth: []
+tags:
+  - { name: reservations, description: 예약 ReservationPart (HELD→CONFIRMED/RELEASED/EXPIRED/BLOCKED) }
+  - { name: counts, description: 순환 실사·차이 조정(IV-11) }
+  - { name: lot-labels, description: 'LOT 라벨(QR) 인쇄·재출력·해석 (0.20.0)' }
+  - { name: postings, description: 수량 전기 명령 (수령·작업·인계·품질·조정) }
+  - { name: queries, description: 가용·스냅샷·원결과 조회 }
+  - { name: sku-handlings, description: 센터 SKU 취급 ON·OFF (운영자 — 자기 센터) }
+  - { name: skus, description: 상품 SKU 투영 조회 }
+  - { name: stock-stream, description: '재고 실시간 스트림 SSE (0.46.0)' }
+  - { name: moves, description: '재고 위치 이동 — 이동 배정·집어 올리기·내려놓기(IV-03, 0.12.0)' }
+
+paths:
+  /internal/reservations:
+    post:
+      tags: [reservations]
+      summary: '[orchestration→inventory] ReserveInventory — 결제 직전 재고 예약 (all-or-nothing)'
+      description: |
+        행별 요청량 ≤ A 를 검증하고 동일 SKU는 합산한다. 한 행이라도 부족하면 전체 거절(INSUFFICIENT_STOCK, 부족 행 details 포함).
+        TTL 기본 10분 `[Q-04]`. 만료 시 InventoryHoldExpired 발행, R−q.
+
+        슬라이스 4 구현(2026-10-30): 원장은 센터·SKU 한 행(LOT·위치·품질 차원 없음). 예약 SKU 행을 SKU 오름차순으로 잠가(`FOR UPDATE`)
+        직렬화하므로 마지막 수량 경합에서 총 성공량 ≤ A 다. 거절은 기록하지 않으므로 같은 키 재요청은 다시 판정한다.
+        - INSUFFICIENT_STOCK details: `field` = sku, `reason` = `requestedQty=<합산 요청량>;availableQty=<A>`
+        - SKU_NOT_HANDLED details: `field` = sku, `reason` = `HANDLING_OFF`
+        - (0.51.0, IV-9 마감세일) `lotConstraint.lotId` — 그 줄은 그 LOT 의 적격 가용(예약과 같은 소비기한 판정 — 할인으로 품질 제한을 풀지 않음)에서만 잡는다.
+          모자라거나 그 센터·SKU 에 없는 LOT 이면 422 INSUFFICIENT_STOCK, details `reason` = `NO_ELIGIBLE_LOT;orderLineId=…;requestedQty=…;eligibleQty=…;lotId=<LOT>`.
+          LOT 지정 줄은 `orderLineId` 필수(없거나 같은 줄·SKU 가 겹치면 400). 같은 주문의 같은 SKU 일반 줄은 지정 줄 다음에 남은 LOT 에서 FEFO(마감 LOT 을 피하지 않음).
+          지정 줄은 결품·막힘 뒤 재확보도 그 LOT 안에서만. `lotConstraint.minShelfLifeDays` 는 아직 400 VALIDATION_FAILED.
+      operationId: reserveInventory
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReserveInventoryRequest' }
+      responses:
+        '201':
+          description: 예약 생성 (resultId = reservationId, status APPLIED)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: INSUFFICIENT_STOCK (details에 부족 sku·requestedQty·availableQty) / SKU_NOT_HANDLED(센터 취급 OFF) / CONFIG_REQUIRED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/reservations/{reservationId}:
+    get:
+      tags: [reservations]
+      summary: 예약 조회 (상태·행별 HELD/CONFIRMED 수량·만료 시각)
+      operationId: getReservation
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/reservations/{reservationId}/pick-plan:
+    get:
+      tags: [reservations]
+      summary: '[fulfillment→inventory] 피킹 지시 — 예약 조각(LOT)별 남은 집품량과 선반 위치 후보 (IV-07, 0.5.0)'
+      description: |
+        조각마다 계획(qty)·집품(pickedQty)·포장(packedQty)과, 그 LOT 의 NORMAL·STORED 단위가 있는 위치(코드 순, 위치별 수량)를 준다.
+        위치 수량은 그 LOT 의 선반 잔량이며 이 예약 몫만이 아니다(같은 LOT 을 다른 주문도 잡을 수 있다). 지시는 참고이고, 실제 집품은 CommitTaskExecution PICK 이 판정한다.
+      operationId: getPickPlan
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PickPlan' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/reservations/{reservationId}/location-allocations:
+    post:
+      tags: [reservations]
+      summary: '[fulfillment→inventory] 예약의 위치 배정 — 피킹 시작 때 LOT 예약을 선반 위치로 나눈다 (IV-05·WK-10 위치 세분화, 0.11.0)'
+      description: |
+        확정(CONFIRMED) 예약의 조각마다 아직 배정 안 된 남은 집품량을 그 LOT 의 선반(NORMAL·STORED) 위치에 나눠 적는다. 수량을 새로 빼지 않는다(R 불변) — 같은 예약을 어느 칸 몫인지 나눌 뿐.
+        위치 가용 = 선반 잔량 − 조사 보류 − 다른 조각의 남은 배정. 고르는 규칙(Q-08 전 임시): 한 칸에서 다 집을 수 있으면 그런 칸 중 가용이 가장 적은 칸(같으면 코드 순), 없으면 가용 많은 칸부터.
+        실사로 잠긴 칸(계획 잠금·mfc-location COUNT_LOCKED)은 고르지 않는다(0.36.0 — 그 칸 집품은 409 LOCATION_CLOSED). 이미 배정된 몫은 잠겨도 그대로 둔다.
+        가용이 모자라면 배정할 수 있는 만큼만 하고 나머지는 unallocatedQty(오류 아님 — 피킹 때 결품 보고).
+        이미 배정된 양은 다시 배정하지 않으므로 다시 불러도 같은 결과(멱등). 예약이 CONFIRMED 가 아니면 409.
+      operationId: allocateReservationLocations
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '200':
+          description: 배정 결과(이 예약의 지금 배정 전체)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PickPlan' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+  /mfcs/{mfcId}/unshippable-lots:
+    get:
+      tags: [moves]
+      summary: 출하 부적격 LOT 회수 목록 (0.13.0)
+      description: |
+        2026-11-08 사용자 결정: 같은 상품의 여러 LOT 이 한 칸에 섞여도 되지만, 출하 기준(상품 소비기한 보장, 없으면 보관 유형 최소 잔여일 — 오늘 기준)을
+        못 맞추는 LOT 은 빨리 거둔다. 선반·피킹 칸의 정상·적치 재고 중 오늘 부적격인 LOT 과 그 칸·수량. onMiscShelf = 이미 기타 칸(카테고리 없음)에 있음.
+        센터 관리자는 이 목록으로 기타 칸으로 이동을 지시한다(카테고리 칸으로는 이동 배정이 409 LOT_NOT_SHIPPABLE). 그 센터 운영자. 기준이 없는 상품은 빼고 보여 주지 않는다.
+      operationId: listUnshippableLots
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+      responses:
+        '200':
+          description: OK (소비기한 빠른 순, 최대 500)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sku: { type: string }
+                        lotId: { type: string }
+                        expiryDate: { type: [string, 'null'], format: date }
+                        manufactureDate: { type: [string, 'null'], format: date }
+                        locationCode: { type: string }
+                        locationCategoryId: { type: [string, 'null'] }
+                        onMiscShelf: { type: boolean }
+                        qty: { type: integer }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /internal/placement-suggestions:
+    get:
+      tags: [moves]
+      summary: 적치·복귀 칸 추천 (0.14.1, #59)
+      description: |
+        2026-11-08 사용자 결정 #59: 취소품 복귀(MOVE)도 입고 적치와 같은 진열 규칙을 건다. 이 조회는 규칙을 통과하는 칸을 추천한다 —
+        ① 그 상품이 이미 있는 칸(고회전·보충재고 제외) ② 기타 칸(카테고리 없음, 보충재고 아님, 위치 코드 순) ③ (0.44.0) 그 온도대의 보충재고 칸(그 상품이 있는 칸 먼저).
+        출하 부적격 LOT 은 카테고리 칸·보충재고 칸이 빠지므로 기타 칸만 나온다. `locationCodes` 는 전량이 들어가는 칸만, 통과하는 칸이 없으면 빈 목록.
+        (0.44.0, R-30) `placements` = 같은 순서로 칸마다 들어가는 만큼 나눠 넣기(일반 칸은 한 곳만 — 한 상품 한 자리), 다 못 넣으면 `unplacedQty` > 0 — 그 양은 입고칸에 두고 작업을 열어 둔다(예외 보고 대상 아님). purpose QUARANTINE 이면 빈 목록·0.
+        서비스 토큰(mfc-fulfillment 복귀 작업 지시, mfc-inbound 적치 작업 단건).
+      operationId: suggestPlacement
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, required: true, schema: { type: string } }
+        - { name: lotId, in: query, required: true, schema: { type: string } }
+        - { name: qty, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 10, default: 3 } }
+        - name: purpose
+          in: query
+          description: '(0.35.0, IV-6) PLACEMENT(기본) = 진열 규칙 칸. QUARANTINE = 격리품 놓을 칸 — 구역 QUARANTINE·ACTIVE·온도대 = 상품 보관 유형(위치 코드 순, 보관 유형 모르면 빈 목록)'
+          schema: { type: string, enum: [PLACEMENT, QUARANTINE], default: PLACEMENT }
+      responses:
+        '200':
+          description: 추천 칸(앞이 우선)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  locationCodes: { type: array, items: { type: string } }
+                  placements:
+                    type: array
+                    description: '(0.44.0, R-30) 나눠 넣기 — 칸마다 넣을 양, 앞이 우선'
+                    items: { $ref: '#/components/schemas/PlacementShare' }
+                  unplacedQty: { type: integer, minimum: 0, description: '(0.44.0) placements 로 다 못 넣은 양' }
+  /mfcs/{mfcId}/replenishment-policies:
+    get:
+      tags: [moves]
+      summary: 자동 선반 보충 기준 목록 (IV-04, 0.14.0)
+      operationId: listReplenishmentPolicies
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ReplenishmentPolicy' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+    put:
+      tags: [moves]
+      summary: 자동 선반 보충 기준 등록·변경 — 센터 관리자 (IV-04, 0.14.0)
+      description: |
+        2026-11-08 사용자 결정: 보충은 **시스템이 만든다**(재배치는 센터 관리자). 기준값(Q-07)은 센터 관리자가 칸·상품별로 등록한다 — 등록이 없는 칸은 보충하지 않는다(수동 보충 요청 없음).
+        (0.44.0, R-30 사용자 결정 2026-11-21) 선반·피킹 칸 어디나 — 보충재고 칸·선반 밖 칸은 422 REPLENISH_ONLY_HIGH_TURNOVER(이름은 0.43.0 까지의 "고회전 선반만" 그대로). min ≤ target, 단위 > 0.
+        기준이 없는 일반 선반은 보충재고 칸에 그 상품이 있으면 기본 규칙(칸 용량의 25% 이하 → 칸 용량까지, 단위 1)으로 보충한다 — 여기 넣은 값이 우선. 일반 선반으로의 보충은 보충재고 칸에서만 가져온다.
+      operationId: putReplenishmentPolicy
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locationCode, sku, minQty, targetQty, unitQty]
+              properties:
+                locationCode: { type: string }
+                sku: { type: string }
+                minQty: { type: integer, minimum: 0 }
+                targetQty: { type: integer, minimum: 0 }
+                unitQty: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: 등록됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReplenishmentPolicy' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+    delete:
+      tags: [moves]
+      summary: 자동 선반 보충 기준 삭제 — 센터 관리자 (0.14.0)
+      operationId: deleteReplenishmentPolicy
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: locationCode, in: query, required: true, schema: { type: string } }
+        - { name: sku, in: query, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '204': { description: 삭제됨(없어도) }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /internal/replenishment-evaluations:
+    post:
+      tags: [moves]
+      summary: '[inbound→inventory] 자동 선반 보충 점검 — 필요한 보충 이동을 만들고 진행 중 보충 이동을 돌려준다 (IV-04, 0.14.0)'
+      description: |
+        기준마다: 현재량 C(그 칸 정상·적치 − 보류)가 min 이하이면 지시량 = floor(min(target − C − 진행 중 U, 출발 이동 가능 S, 도착 남은 공간 V) ÷ 단위) × 단위.
+        출발은 같은 상품의 다른 선반·피킹 칸에서 **소비기한 빠른 출하 가능 LOT 부터**, 이동 가능 = 집을 수 있는 양이고 LOT 가용 A 까지(이동 중은 판매 가능에서 빠짐 —
+        예약이 많아 A 가 모자라면 **재고가 확보될 때까지 보충하지 않는다**, 사용자 결정). 만든 이동은 일반 이동 배정(kind REPLENISH)과 같은 규칙으로 검사한다.
+        기준마다 따로 처리(한 기준의 거절이 다른 기준을 막지 않는다). 응답 = 지금 진행 중인 보충 이동 전부(inbound 가 이동 지시로 남긴다 — 다시 불러도 같다).
+        상품 크기·칸 치수가 없으면 그 기준은 건너뛴다(skipped 에 이유).
+      operationId: evaluateReplenishment
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mfcId: { type: [string, 'null'], description: 없으면 모든 센터 }
+      responses:
+        '200':
+          description: 점검 결과
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: integer }
+                  moves: { type: array, items: { $ref: '#/components/schemas/MoveAllocation' } }
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mfcId: { type: string }
+                        locationCode: { type: string }
+                        sku: { type: string }
+                        reason: { type: string }
+  /internal/move-allocations:
+    post:
+      tags: [moves]
+      summary: '[inbound→inventory] 재고 이동 배정 — 출발 물량·도착 공간을 함께 잡는다 (IV-03, 0.12.0)'
+      description: |
+        2026-11-08 사용자 결정. 두 단계 이동(출발 칸 → 카트 → 도착 칸)의 시작. 옮길 수 있는 양 = 출발 칸의 **집을 수 있는 양**(NORMAL·STORED − 보류 − 다른 주문 칸 배정)이고
+        그 LOT 의 가용(A) 까지 — 이동 배정분은 판매 가능(E)에서 빠진다(IV-03, 출발 칸에 MOVE 보류). 도착 칸: 선반·피킹, ACTIVE, 온도대 = 상품 보관 유형,
+        **칸에 여러 상품 가능 — 카테고리 칸은 그 카테고리(하위 포함) 상품만**(409 CATEGORY_MISMATCH, 상품 카테고리를 모르면 SKU_CATEGORY_UNKNOWN), 카테고리 없는 칸 = 기타(아무 상품).
+        출하 부적격 LOT 은 카테고리 칸에 못 둔다(409 LOT_NOT_SHIPPABLE). **같은 상품은 한 자리**(고회전 선반 제외 — 다른 칸에 이미 있으면 409 SKU_ALREADY_SHELVED,
+        출발 칸에 남는 양이 있으면 409 SKU_SPLIT_NOT_ALLOWED), 용량(칸 치수 ÷ 상품 크기, 들어올 예정 포함 — 넘으면 409 LOCATION_CAPACITY_EXCEEDED, 칸 치수 없으면 422 CONFIG_REQUIRED).
+        상품 크기는 SKU 투영의 상품 실물 치수(0.18.0, ProductVersionPublished.skus[].dimensions — 어느 방향으로도 칸에 안 들어가면 용량 0, 무게를 알면 칸 최대 하중도 본다)가 우선이고,
+        치수 미등록 SKU 는 설정 `pmart.inventory.dummy-sku-size` 가 켜진 환경(LAN·시험)에서만 더미(소·중·대)로 계산한다(꺼져 있으면 422 CONFIG_REQUIRED). 같은 moveId 는 한 번(같은 내용이면 지금 상태).
+        출발·도착이 실사 잠금이면 409.
+      operationId: createMoveAllocation
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [moveId, mfcId, sku, lotId, fromLocation, toLocation, qty]
+              properties:
+                moveId: { type: string, maxLength: 64 }
+                mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+                sku: { type: string }
+                lotId: { type: string }
+                fromLocation: { type: string }
+                toLocation: { type: string }
+                qty: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: 배정됨(또는 같은 moveId 의 지금 상태)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoveAllocation' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+  /internal/move-allocations/{moveId}:
+    get:
+      tags: [moves]
+      summary: 재고 이동 배정 조회 (0.12.0)
+      operationId: getMoveAllocation
+      parameters:
+        - { name: moveId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoveAllocation' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+  /internal/move-allocations/{moveId}/pickups:
+    post:
+      tags: [moves]
+      summary: 집어 올리기 — 출발 칸 → 카트 (0.12.0)
+      description: |
+        출발 칸 NORMAL·STORED −q, 카트 NORMAL·MOVING +q, MOVE 보류 −q(E 변화 없음 — 이미 배정 때 뺐다). 카트 = 구역 CART·ACTIVE 위치, 한 이동은 한 카트(다른 카트 409 CART_MISMATCH).
+        남은 배정량 초과 409 MOVE_QTY_EXCEEDED. 같은 executionId 는 한 번.
+      operationId: pickUpMove
+      parameters:
+        - { name: moveId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [executionId, cartLocation, qty]
+              properties:
+                executionId: { type: string, maxLength: 128 }
+                cartLocation: { type: string }
+                qty: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: 반영됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoveAllocation' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+  /internal/move-allocations/{moveId}/drops:
+    post:
+      tags: [moves]
+      summary: 내려놓기 — 카트 → 도착 칸(취소 뒤에는 출발 칸으로도) (0.12.0)
+      description: |
+        카트 NORMAL·MOVING −q, 칸 NORMAL·STORED +q(E +q). 도착 칸은 배정의 도착 칸, 취소된 이동은 출발 칸도 허용(카트에 남은 물건을 되돌림).
+        카트 위 양 초과 409 MOVE_QTY_EXCEEDED. 모두 내려놓으면 COMPLETED. 같은 executionId 는 한 번.
+      operationId: dropMove
+      parameters:
+        - { name: moveId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [executionId, toLocation, qty]
+              properties:
+                executionId: { type: string, maxLength: 128 }
+                toLocation: { type: string }
+                qty: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: 반영됨
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoveAllocation' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+  /internal/move-allocations/{moveId}/cancellations:
+    post:
+      tags: [moves]
+      summary: 이동 취소 — 아직 집지 않은 몫만 푼다 (0.12.0)
+      description: |
+        집지 않은 양의 MOVE 보류를 풀어 E 를 되돌리고 배정 수량을 집은 양으로 줄인다. 카트에 남은 물건은 실제로 내려놓아야(도착 칸 또는 출발 칸) 끝난다 —
+        다 내려놓았으면 바로 CANCELLED, 아니면 CANCEL_PENDING. 이미 끝난 이동은 지금 상태.
+      operationId: cancelMove
+      parameters:
+        - { name: moveId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '200':
+          description: 취소됨(또는 카트 정리 대기)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoveAllocation' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+  /internal/move-allocations/{moveId}/exceptions:
+    post:
+      tags: [moves]
+      summary: '[inbound→inventory] 이동·보충 현장 예외 — 아직 집지 않은 몫을 분실 조사 보류·격리로 (0.35.0)'
+      description: |
+        사용자 결정 2026-11-20 "이동·보충·적치 예외는 PICK 결품처럼". 진행 중(ACTIVE) 이동의 **아직 집지 않은 양** 안에서만(넘으면 409 MOVE_QTY_EXCEEDED).
+        이동 수량 −q·MOVE 보류 −q 하고 출발 칸 NORMAL·STORED 에 — SHORT·BLOCKED: 분실 조사 보류(stock_hold, 실사가 해소), DAMAGED·SPOILED: QUARANTINED·STORED(격리 — mfc-quality 해제·폐기).
+        E 순변화 없음(이동 배정 때 이미 뺐다) — 예약은 건드리지 않는다. 남은 수량을 다 내려놓았으면 COMPLETED, 아무것도 안 집었고 0 이 되면 CANCELLED.
+        같은 reportId 는 한 번(같은 결과, 다른 내용 409 IDEMPOTENCY_CONFLICT).
+      operationId: reportMoveException
+      parameters:
+        - { name: moveId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportId, reason, qty]
+              properties:
+                reportId: { type: string, maxLength: 128, description: '보고 ID(mfc-inbound 예외 ID). 한 번만 반영' }
+                reason: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED] }
+                qty: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: 반영 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockExceptionResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+  /internal/stock-exceptions:
+    post:
+      tags: [postings]
+      summary: '[inbound→inventory] 예약 없는 재고의 현장 예외 — 분실 조사 보류·격리 (0.35.0)'
+      description: |
+        사용자 결정 2026-11-20. 입고 적치 등 예약과 묶이지 않은 재고(위치·SKU·LOT·업무 상태 STORED/UNSTOWED 의 NORMAL)에 PICK 결품과 같은 효과 —
+        SHORT·BLOCKED = 분실 조사 보류(STORED 면 E−q, UNSTOWED 는 E 밖이라 변화 없음 — 그 양은 적치·이동 못 함), DAMAGED·SPOILED = QUARANTINED(같은 업무 상태, STORED 면 E−q).
+        E 가 줄어 그 LOT 의 R 을 넘으면 품질 격리와 같은 규칙으로 넘는 양만 예약 조각 BLOCKED(사유 = reason) → 같은 SKU 적격 LOT 재확보 → 남은 것만 ReservationBlocked.
+        위치 잔량(보류 제외) 부족 422 INSUFFICIENT_STOCK. 같은 reportId 는 한 번.
+      operationId: reportStockException
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportId, mfcId, sku, lotId, locationCode, reason, qty]
+              properties:
+                reportId: { type: string, maxLength: 128 }
+                mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+                sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+                lotId: { type: string }
+                locationCode: { type: string }
+                workState: { type: string, enum: [STORED, UNSTOWED], default: STORED }
+                reason: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED] }
+                qty: { type: integer, minimum: 1 }
+                sourceRef: { type: string, maxLength: 128, description: '원 작업(예: 입고 작업 ID) — 기록용' }
+      responses:
+        '201':
+          description: 반영 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockExceptionResult' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: INSUFFICIENT_STOCK
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+  /internal/reservations/{reservationId}/shortfall-releases:
+    post:
+      tags: [reservations]
+      summary: '[orchestration→inventory] 이행부족(BLOCKED) 해제 — 결품 수량을 주문에서 취소했을 때 (IV-09 2부, 0.6.0)'
+      description: |
+        ADR-0045. 그 주문 줄의 BLOCKED 조각을 qty 만큼 RELEASED 로(현물·R 변화 없음 — BLOCKED 는 R 이 아니라 D). BLOCKED 합보다 많으면 409 INVALID_STATE.
+        (0.41.0, ADR-0079) 사유 `PARTIAL_CLOSE_CANCELLED`(센터 관리자 부분 종료) = BLOCKED 먼저, 모자라면 그 줄의 아직 집지 않은 HELD·CONFIRMED 예약(qty − picked)을 해제 —
+        R−q·A+q(현물·판매가능 실물 그대로, 확정 단위 RELEASE). BLOCKED + 집지 않은 예약 합보다 많으면 409 INVALID_STATE.
+        같은 Idempotency-Key·같은 본문은 재생.
+      operationId: releaseShortfall
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderLineId, qty, reason]
+              properties:
+                orderLineId: { type: string }
+                qty: { type: integer, minimum: 1 }
+                reason: { type: string, enum: [OUT_OF_STOCK_CANCELLED, PARTIAL_CLOSE_CANCELLED] }
+      responses:
+        '200':
+          description: 해제됨 (appliedQty)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/reservations/{reservationId}/cancel-returns:
+    post:
+      tags: [reservations]
+      summary: '[fulfillment→inventory] 집품 뒤 취소 — 집품·포장분 판매 제외(취소 복귀 대기), 나머지 예약·이행부족 해제 (IV-08, 0.7.0)'
+      description: |
+        ADR-0046. 피킹이 시작된 주문의 작업 중지(취소 선확정) 때 fulfillment 가 부른다. returns 는 이 예약의 **집품했지만 포장 안 한 양(PICKED)과
+        포장한 양(PACKED)을 위치별로 전부** 적어야 한다(조각별 합이 집품·포장량과 다르면 409 RETURN_MISMATCH — 실물을 빠뜨리지 않게).
+        - 단위: 그 위치의 NORMAL·PICKED/PACKED → NORMAL·CANCEL_RETURN_PENDING(E−q, H 그대로). 선반 복귀·적격 확인은 MOVE 실행에서(E+q).
+        - 예약: 모든 HELD·CONFIRMED 조각 R−q(집지 않은 양 포함), BLOCKED(이행부족)까지 조각 전부 RELEASED, 예약 RELEASED(사유 reason).
+        - 이미 RELEASED/EXPIRED 면 변화 없는 성공. 같은 Idempotency-Key·같은 본문은 재생.
+      operationId: cancelReturn
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, returns]
+              properties:
+                reason: { type: string, maxLength: 32, description: '예 CANCEL_AFTER_PICK' }
+                returns:
+                  type: array
+                  items:
+                    type: object
+                    required: [orderLineId, sku, lotId, locationCode, workState, qty]
+                    properties:
+                      orderLineId: { type: string }
+                      sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+                      lotId: { type: string }
+                      locationCode: { type: string }
+                      workState: { type: string, enum: [PICKED, PACKED] }
+                      qty: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: 반영됨 (appliedQty = 해제한 R)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/reservations/{reservationId}/confirmations:
+    post:
+      tags: [reservations]
+      summary: '[orchestration→inventory] 예약 확정 (PG 승인 후, HELD→CONFIRMED, TTL 해제)'
+      description: |
+        이미 CONFIRMED 면 변경 없이 성공(appliedQty 0). EXPIRED/RELEASED 는 409 INVALID_STATE. orderId 가 예약과 다르면 409 INVALID_STATE.
+        만료 시각이 지났어도 만료 작업이 아직 EXPIRED 로 바꾸기 전(HELD, 수량 점유 중)이면 확정한다.
+        X-Expected-Version 은 상태가 바뀔 때만 비교한다.
+        (0.11.1, 2026-11-08 사용자 결정) 결제 중 격리·실사 손실로 보류(BLOCKED)되어 다른 LOT 으로도 다시 잡지 못한 몫이 남아 있으면 409 RESERVATION_SHORT —
+        가용 재고가 없는 주문은 확정하지 않는다(사가는 RESERVATION_LOST 로 결제를 보상 취소한다).
+      operationId: confirmReservation
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: string }
+                paymentAttemptId: { type: string }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409':
+          description: INVALID_STATE (EXPIRED/RELEASED/BLOCKED 예약) / VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/reservations/{reservationId}/releases:
+    post:
+      tags: [reservations]
+      summary: '[orchestration→inventory] 예약 해제 (보상·취소; 피킹 후는 CANCEL_RETURN_PENDING 경유)'
+      description: |
+        피킹 전: R−q, A+q 즉시. 피킹 후(PICKED/PACKED 업무상태): E−q, R−q 후 CANCEL_RETURN_PENDING,
+        복귀·적격 확인(CommitTaskExecution MOVE)으로만 E/A+q. 검증 없이 판매가능 복구 금지.
+        부분 해제는 lines 지정. lines 생략 시 전량.
+
+        슬라이스 4 구현: 피킹 업무상태가 아직 없어 모든 해제는 R−q 즉시. 부분 해제는 지원하지 않는다 — lines 가 예약 전량과 다르면
+        422 PARTIAL_RELEASE_NOT_SUPPORTED. 이미 RELEASED/EXPIRED 면 변경 없이 성공(appliedQty 0).
+        X-Expected-Version 은 상태가 바뀔 때만 비교한다.
+      operationId: releaseReservation
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [SAGA_COMPENSATION, CANCEL_BEFORE_PICK, CANCEL_AFTER_PICK, SHORTAGE, PAYMENT_FAILED, EXPIRED_MANUAL] }
+                sourceRef: { type: string, description: stopRequestId / claimId / sagaId }
+                lines:
+                  type: array
+                  items: { $ref: '#/components/schemas/SkuQtyLine' }
+      responses:
+        '200': { $ref: '_common.yaml#/components/responses/Accepted' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: PARTIAL_RELEASE_NOT_SUPPORTED (lines 가 예약 전량과 다름)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/reservations/{reservationId}/promised-date-changes:
+    post:
+      tags: [reservations]
+      summary: "[orchestration S4→inventory] 예약 시간 변경 — 배송 약속일 바꾸기(잡힌 LOT 소비기한 재검사)"
+      x-added-in: '2026-11-16'
+      description: |
+        S4 예약 시간 변경으로 배송 날짜가 바뀔 때(OMS §4 — "변경 시 … LOT 기한을 검증", "예약 시 적격이나 새 출고일에 미달 → 시간 변경 실패·기존 유효 예약 유지").
+        예약을 잠근 뒤 지금 잡힌 LOT 조각(HELD·CONFIRMED)이 **새 약속일 기준으로도 적격**(소비기한 − 약속일 ≥ 최소 잔여일, 제조일 기준)일 때만 약속일을 바꾼다.
+        하나라도 미달이면 422 LOT_EXPIRY_NOT_MET(details: field = sku, reason = lotId) — 예약은 그대로(다른 LOT 로 다시 잡지 않는다). 같은 날짜면 그대로 성공.
+        활성(HELD·CONFIRMED)이 아니면 409 INVALID_STATE. 같은 Idempotency-Key 재전송은 같은 결과.
+      operationId: changeReservationPromisedDate
+      parameters:
+        - { name: reservationId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, promisedDate]
+              properties:
+                orderId: { type: string }
+                promisedDate: { type: string, format: date, description: 새 배송 약속일(Asia/Seoul) }
+      responses:
+        '200':
+          description: APPLIED (resultId = reservationId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: LOT_EXPIRY_NOT_MET
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/receipts:
+    post:
+      tags: [postings]
+      summary: '[inbound→inventory] ConfirmReceipt — TIN 전기 (H+q; 정상분만 검수 후 E+)'
+      description: |
+        receiptId·departureId 유일성으로 중복 계상 방지. normalQty는 PENDING_INSPECTION으로 H+q,
+        quarantinedQty는 Q+q, pendingQty는 미판정 보류. MfcReceiptPosted 발행 → cdc-inventory가 같은 receiptId로 Transit 대사.
+
+        재고 모델 v2(ADR-0040, 0.2.0): 줄마다 수령 위치(toLocationCode, 필수)에 UNSTOWED 로 넣는다 — normalQty·pendingQty 는
+        PENDING_INSPECTION(H+q), quarantinedQty 는 QUARANTINED(H+q·Q+q). **E 는 검수(INSPECT)·적치(PUTAWAY) 뒤에만 는다.**
+        줄의 LOT: sourceLotRef 나 expiryDate 가 있으면 같은 SKU·표기·기한의 추적 LOT, 둘 다 없으면 수령마다 추적 미확인 LOT.
+        inventory 가 발급한 lotId 는 GET /internal/receipts/{receiptId} 로 조회한다(검수·적치 명령에 쓴다).
+        같은 receiptId·같은 내용은 처음 commitId 를 그대로 돌려주고(이중 계상 없음, Idempotency-Key 가 달라도), 다른 내용이면 409
+        RECEIPT_ALREADY_POSTED. 수량 합이 0 이면 400. MfcReceiptPosted 는 아직 발행하지 않는다(TRF 경로 구현 시).
+        수령 위치는 mfc-location 투영(MfcLocationStateChanged)으로 검사한다: 미등록 422 LOCATION_NOT_REGISTERED(전파 지연이면 재시도),
+        ACTIVE 아님 409 LOCATION_CLOSED, 수령·회수 구역(RECEIVING·RETURN) 아님 409 LOCATION_ZONE_MISMATCH.
+      operationId: confirmReceipt
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmReceiptRequest' }
+      responses:
+        '201':
+          description: TIN COMMITTED (resultId = commitId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409':
+          description: IDEMPOTENCY_CONFLICT / RECEIPT_ALREADY_POSTED (같은 receiptId 다른 본문)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+
+  /internal/receipts/{receiptId}:
+    get:
+      tags: [postings]
+      summary: '[inbound→inventory] 수령 결과 — 줄별 inventory lotId·수령 위치·수량'
+      operationId: getReceipt
+      parameters:
+        - { name: receiptId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReceiptResult' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/task-executions:
+    post:
+      tags: [postings]
+      summary: '[inbound/fulfillment→inventory] CommitTaskExecution — 검수·적치·피킹·패킹·이동 결과 반영'
+      description: |
+        INSPECT: PENDING_INSPECTION→NORMAL(E+q) 또는 QUARANTINED(Q+q). PUTAWAY: UNSTOWED→STORED, 위치 변경, V 소비.
+        PICK: STORED→PICKED, 위치 변경. PACK: PICKED→PACKED(장바구니 → 패킹대면 위치도). MOVE: 위치 이동(취소 복귀 포함, CANCEL_RETURN_PENDING→STORED 시 E/A+q).
+        appliedQty < 요청량이면 PARTIAL_APPLIED.
+
+        PICK·PACK(IV-07, 0.5.0): reservationId·lines[].orderLineId 필수. 예약이 CONFIRMED 이고 그 줄·LOT 의 CONFIRMED 조각에 남은 양
+        (PICK: qty − pickedQty, PACK: pickedQty − packedQty)이 있어야 한다 — 예약에 없는 LOT 은 422 LOT_MISMATCH, 남은 양 초과는
+        422 PICK_QTY_EXCEEDED. PICK 은 fromLocation(선반)의 NORMAL·STORED → toLocation(등록·ACTIVE·구역 **CART(장바구니)** 또는
+        PACKING, 아니면 409 LOCATION_ZONE_MISMATCH — 0.19.0, 장바구니 허용)의 NORMAL·PICKED. PACK 은 fromLocation(집품 도착지 —
+        장바구니 또는 포장 위치)의 PICKED → toLocation(없으면 fromLocation)의 PACKED, 이 최종 위치는 등록·ACTIVE·구역 PACKING
+        이어야 한다(장바구니 안에서 PACKED 금지, 아니면 409 LOCATION_ZONE_MISMATCH — 0.19.0). H/E/R/A 총량 불변(위치·업무 상태만).
+        피킹·포장 시작으로 출고 차감하지 않는다(인계 IV-08). MOVE 는 아직 501.
+
+        구현(ADR-0040, 0.2.0): INSPECT(fromLocation 의 PENDING_INSPECTION/UNSTOWED → resultQuality/UNSTOWED)와
+        PUTAWAY(fromLocation 의 NORMAL/UNSTOWED → toLocation 의 NORMAL/STORED, 이때 E+q). executionId 필수 — 같은 executionId 는
+        요청 ID 가 달라도 한 번(다른 내용이면 409 EXECUTION_ALREADY_POSTED). lines[].lotId 는 inventory lotId.
+        위치 잔량이 모자라면 422 INSUFFICIENT_STOCK.
+        MOVE(0.7.0, ADR-0046) 는 지금 **취소 복귀**만: fromLocation 의 NORMAL·CANCEL_RETURN_PENDING → toLocation(선반·피킹, 온도대 = SKU 보관 유형)의
+        NORMAL·STORED(E+q). resultQuality QUARANTINED 면 복귀 중 이상품 — toLocation 의 QUARANTINED·STORED(Q+q). 일반 선반 이동은 아직 없다.
+        QUARANTINE_MOVE(0.35.0, IV-6): 격리품을 격리 구역으로 — fromLocation 의 QUARANTINED(UNSTOWED 먼저, 그다음 STORED) → toLocation 의 QUARANTINED·STORED.
+        도착은 등록·ACTIVE·구역 QUARANTINE·온도대 = 상품 보관 유형(아니면 409 LOCATION_ZONE_MISMATCH·TEMPERATURE_ZONE_MISMATCH, 보관 유형 모르면 422 CONFIG_REQUIRED). H·Q·E 불변.
+        위치 검사(mfc-location 투영): 출발 위치가 실사 잠금이면 409 LOCATION_CLOSED. PUTAWAY 목적지는 등록·ACTIVE·구역 STORAGE/PICKING·
+        온도대 = SKU 보관 유형 — 아니면 422 LOCATION_NOT_REGISTERED / 409 LOCATION_CLOSED·LOCATION_ZONE_MISMATCH·TEMPERATURE_ZONE_MISMATCH,
+        보관 유형을 모르면 422 CONFIG_REQUIRED.
+      operationId: commitTaskExecution
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitTaskExecutionRequest' }
+      responses:
+        '201':
+          description: 반영 결과 (resultId = commitId, appliedQty)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '409':
+          description: VERSION_CONFLICT / INVALID_STATE (업무상태 전이 불가) / LOCATION_CLOSED / SPACE_EXCEEDED(V 부족)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: INSUFFICIENT_STOCK (피킹 위치 잔량 부족) / PARTIAL_APPLIED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/package-handovers:
+    post:
+      tags: [postings]
+      summary: '[fulfillment→inventory] CommitPackageHandover — 인계 전기 H−q, E−q, R−q 한 사건'
+      description: |
+        handoverAuthorizationId + fenceVersion 으로 fence 정합을 검증한다(ADR-0006). 같은 packageId 재전송은 기존 commitId 반환.
+        성공 시 PackageHandedOverPosted 발행(commitId로 fulfillment의 PackageHandedOver와 연결).
+        구현(0.8.0, 2026-11-08, ADR-0047): 포장 위치(locationCode)의 NORMAL·PACKED 단위 −q(H−q, E−q, A 불변) + 줄·LOT 의 확정 조각 R−q
+        (`handed_qty` +q, 다 넘긴 조각 CONSUMED, 현물 점유 조각이 없으면 예약 CONSUMED) 한 확정 단위. 같은 packageId 는 요청 ID 가 달라도 한 번 —
+        같은 handoverAuthorizationId·fenceVersion 이면 처음 commitId(201 재생), 다르면 409 FENCE_VERSION_MISMATCH. 예약이 CONFIRMED 가 아니면 409
+        INVALID_STATE, 줄·LOT 의 (포장 − 인계)보다 많으면 409 HANDOVER_QTY_EXCEEDED, 위치에 PACKED 가 모자라면 422 INSUFFICIENT_STOCK.
+      operationId: commitPackageHandover
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommitPackageHandoverRequest' }
+      responses:
+        '201':
+          description: 인계 전기 완료 (resultId = commitId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '409':
+          description: INVALID_STATE (예약 BLOCKED/RELEASED) / FENCE_VERSION_MISMATCH / VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '422':
+          description: INSUFFICIENT_STOCK (PACKED 잔량 < 인계량)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/shortage-reports:
+    post:
+      tags: [postings]
+      summary: '[fulfillment→inventory] 피킹 결품·파손 보고 — 판매 제외·예약 BLOCKED·같은 SKU 적격 LOT 재확보 (IV-09, 0.6.0)'
+      description: |
+        IV-09·ADR-0042 결정 1·ADR-0044. 같은 reportId 는 한 번만 반영(같은 결과 재생, 다른 내용이면 409 IDEMPOTENCY_CONFLICT).
+        1. 판매 제외: DAMAGED(파손)·SPOILED(변질, 0.32.0) 는 실제 있는 이상품 — 그 위치·LOT 의 NORMAL·STORED → QUARANTINED(Q+q, E−q). SHORT·BLOCKED 는 실물을 찾지 못함 —
+           격리 현물을 만들지 않고 **분실 조사 보류**(stock_hold, E−q, H·단위 행 그대로)로 둔다. 확인된 실제 손실은 실사(IV-11)에서.
+           위치 잔량(보류 제외)이 모자라면 422 INSUFFICIENT_STOCK.
+        2. 예약: 그 주문 줄·LOT 의 CONFIRMED 조각 중 아직 집지 않은 양에서 q 만큼 R−q. 남은 양보다 많으면 422 PICK_QTY_EXCEEDED.
+        3. 재확보: 같은 SKU 의 적격 LOT(소비기한 보장·보관 유형 최소 잔여일·배송 약속일, FEFO)에서 신규 가용(A=E−R) 안으로 다시 잡는다 —
+           확정 조각(CONFIRMED)으로 R+r. 다른 주문의 예약은 건드리지 않는다. 다른 SKU 로는 바꾸지 않는다.
+        4. 못 잡은 양 u = q − r 는 BLOCKED 조각(이행부족 D)으로 남기고 ReservationBlocked(mfc.inventory.v1) 발행.
+      operationId: reportShortage
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShortageReportRequest' }
+      responses:
+        '201':
+          description: 반영 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShortageReportResult' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: INSUFFICIENT_STOCK / PICK_QTY_EXCEEDED / LOT_MISMATCH / LINE_NOT_IN_RESERVATION
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/quality-postings:
+    post:
+      tags: [postings]
+      summary: '[quality→inventory] 격리/해제/폐기 반영 (approvalRef 필수)'
+      description: |
+        QUARANTINE: Q+q, E−q, 영향 ReservationPart→BLOCKED, ReservationBlocked(영향 orderId 포함) 발행.
+        RELEASE: Q−q, E+q. DISPOSE: 승인 잔량 내 H−q, Q−q. 승인 잔량 초과는 APPROVAL_REQUIRED.
+        구현(0.9.0, 2026-11-08): 줄마다 sku·lotId·locationCode·qty 필수, workState STORED(기본)/UNSTOWED — 그 위치·LOT·업무 상태의 단위 행.
+        QUARANTINE = NORMAL → QUARANTINED(E 는 STORED 일 때만 −q). LOT 의 R 이 남은 E 를 넘으면 넘는 양만 그 LOT 의 아직 집지 않은
+        HELD·CONFIRMED 조각을 **나중에 잡은 예약부터** 줄여 BLOCKED 조각(사유 QUALITY_HOLD) + ReservationBlocked. 자동 재배분 없음(MFC Q-13).
+        RELEASE = QUARANTINED → NORMAL(같은 업무 상태 — UNSTOWED 는 적치 뒤 판매). DISPOSE = QUARANTINED −q(승인 잔량은 mfc-quality 가 지킴).
+        집품·포장분(PICKED/PACKED)은 결품·파손 보고(shortage-reports)로. 같은 Idempotency-Key 는 같은 결과. 부족 422 INSUFFICIENT_STOCK.
+        (0.35.0, IV-6) RELEASE·DISPOSE 는 옮겨진 격리품을 따라간다: 줄의 위치·업무 상태에 QUARANTINED 가 모자라면 같은 LOT 의 격리 구역(QUARANTINE) 칸에서 나머지를 뺀다.
+        RELEASE 가 선반·피킹 밖(격리·수령·반품 구역) 칸에서 일어나면 결과는 NORMAL·UNSTOWED(E 변화 없음 — mfc-inbound 적치 작업 뒤 판매).
+      operationId: postQualityDecision
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QualityPostingRequest' }
+      responses:
+        '201':
+          description: 반영 결과 (resultId = commitId, appliedQty)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: APPROVAL_REQUIRED (승인 잔량 초과·승인 참조 없음) / INSUFFICIENT_STOCK
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/lot-sale-holds:
+    post:
+      tags: [postings]
+      summary: '[quality→inventory] 품질 사고 LOT 판매 보류 걸기 (0.39.0)'
+      description: |
+        그 센터(mfcId)·LOT 의 정상 재고 — 선반·피킹 칸 NORMAL·STORED 와 적치 전 NORMAL·UNSTOWED — 를 아직 보류되지 않은 만큼 판매 보류한다(IV-09 "범위 불명 보류").
+        격리(Q)가 아니다: STORED 는 E−q(판매 가능에서 빠짐), UNSTOWED 는 E 변화 없이 적치만 막는다. 보류분은 집품·이동·적치할 수 없다.
+        LOT 의 예약 R 이 남은 E 를 넘으면 넘는 양을 격리와 같은 규칙으로 BLOCKED(사유 QUALITY_HOLD) → 같은 SKU 다른 적격 LOT 으로 재확보 → 남은 것만 ReservationBlocked.
+        이미 집품·포장한 것(PICKED·PACKED)은 건드리지 않는다. 보류가 걸린 동안 새로 생긴 같은 LOT 정상 재고는 주기 작업(`pmart.inventory.lot-hold-sweep-interval`, 기본 1분)이 막는다.
+        같은 (mfcId, lotId, sourceRef) 는 한 번 — 다시 불러도 같은 결과, 이미 푼 sourceRef 는 되살리지 않는다(state RELEASED). 재고가 없는 LOT 도 걸어 둘 수 있다(들어오면 막음).
+        실물을 격리(quality-postings QUARANTINE)하면 그 위치의 판매 보류가 격리한 만큼 줄고, 실사 손실로 실물이 보류보다 적어지면 없는 만큼 줄어든다.
+      operationId: placeLotSaleHold
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LotSaleHoldRequest' }
+      responses:
+        '200':
+          description: 지금 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LotSaleHold' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '404':
+          description: LOT_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/lot-sale-holds/releases:
+    post:
+      tags: [postings]
+      summary: '[quality→inventory] 품질 사고 LOT 판매 보류 풀기 (0.39.0)'
+      description: |
+        이 sourceRef 의 보류를 끝낸다. 그 센터·LOT 에 걸린 다른 sourceRef(다른 사고)가 없으면 남은 판매 보류를 모두 풀어 E 로 돌린다 — 기다리던 BLOCKED 예약은
+        보류분 자동 재확보가 다시 잡는다. 이미 풀었거나 건 적이 없어도 성공(state RELEASED).
+      operationId: releaseLotSaleHold
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LotSaleHoldRequest' }
+      responses:
+        '200':
+          description: 지금 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LotSaleHold' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '404':
+          description: LOT_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /internal/adjustments:
+    post:
+      tags: [postings]
+      summary: '[backoffice/실사→inventory] 재고 조정 집행 CNT/ADJ (approvalRef 필수)'
+      description: 실사 수량(CNT) 또는 차이 조정(ADJ). 승인된 수량 범위 내에서만 집행하며 InventoryAdjustmentPosted를 발행해 approval 실행 축을 갱신한다.
+      operationId: postAdjustment
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdjustmentRequest' }
+      responses:
+        '201':
+          description: 조정 반영 (resultId = commitId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: APPROVAL_REQUIRED / INVARIANT_VIOLATION (0≤R≤E≤H 위반)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/availability:
+    get:
+      tags: [queries]
+      summary: '[cart/commerce→inventory] 가용 수량 A = E − R (센터·SKU)'
+      description: 조회 사본이며 성공을 확정하지 않는다. 산출 실패·미설정 시 0을 반환하지 않고 503으로 응답한다.
+      operationId: getAvailability
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: sku
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 100
+            items: { $ref: '_common.yaml#/components/schemas/Sku' }
+        - name: deliveryDate
+          in: query
+          required: false
+          description: '(0.24.0, IV-1) 출하 가능 판정 기준일 = 배송 약속일(Asia/Seoul). 없으면 오늘 — 예약 주문은 약속일을 주면 예약과 같게 판정'
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mfcId: { type: string }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Availability' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/availability-exports:
+    get:
+      tags: [queries]
+      summary: '[search→inventory] 판매 가능 수량 내보내기 — 마지막으로 발행한 값(IV-11 백필)'
+      description: |
+        `SkuAvailabilityChanged` 로 마지막으로 낸 센터×SKU 값(같은 버전). SKU 오름차순 키 커서(`after` 다음부터), 쪽 크기 기본 100·최대 500.
+        발행기가 아직 한 번도 돌지 않은 센터는 빈 목록. 값을 다시 계산하지 않는다(이벤트와 같은 값을 준다).
+      x-added-in: '2026-11-30'
+      operationId: exportAvailability
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: after, in: query, required: false, schema: { type: string } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, items]
+                properties:
+                  mfcId: { type: string }
+                  nextCursor: { type: [string, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, availableQty, handlingEnabled, version, changedAt]
+                      properties:
+                        sku: { type: string }
+                        productId: { type: [string, 'null'] }
+                        availableQty: { type: integer }
+                        shippableAvailableQty: { type: [integer, 'null'] }
+                        handlingEnabled: { type: boolean }
+                        version: { type: integer }
+                        changedAt: { type: string, format: date-time }
+
+  /internal/availability-current-exports:
+    get:
+      tags: [queries]
+      summary: '[대조 도구→inventory] 판매 가능 지금 값 — 발행기와 같은 계산을 지금 한 값(발행하지 않음, 0.55.0)'
+      description: |
+        지시서 1011 §4.2 C-3. `availability-exports` 는 마지막으로 발행한 값이라 지금 원천과 다를 수 있다. 이것은 sku_projection 의 SKU 를
+        키 커서로 넘기며 발행기(AvailabilityPublisher)와 같은 계산(StockQueryService.availability)을 지금 하고, 그 센터·SKU 의 취급 설정 행이
+        있는지(handlingRow: ON·OFF·NONE — 행 없음은 OFF 와 다르다)를 함께 준다. 아무것도 쓰거나 발행하지 않는다. 출하 가능 수량을 모르면
+        null(0 으로 바꾸지 않는다).
+      x-added-in: '2026-12-01'
+      operationId: exportCurrentAvailability
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: after, in: query, required: false, schema: { type: string } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, computedAt, items]
+                properties:
+                  mfcId: { type: string }
+                  computedAt: { type: string, format: date-time }
+                  nextCursor: { type: [string, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, availableQty, handlingEnabled, handlingRow]
+                      properties:
+                        sku: { type: string }
+                        productId: { type: [string, 'null'] }
+                        availableQty: { type: integer }
+                        shippableAvailableQty: { type: [integer, 'null'] }
+                        handlingEnabled: { type: boolean }
+                        handlingRow: { type: string, enum: ['ON', 'OFF', 'NONE'], description: 취급 설정 행 — NONE 은 행이 없음(OFF 와 다름) }
+
+  /internal/lot-availability:
+    get:
+      tags: [queries]
+      summary: '[promotion/pricing→inventory] LOT 가용 — 마감세일 "N개 남음" (0.51.0, IV-9)'
+      description: |
+        그 센터·SKU 의 LOT 마다 가용 A = E − R 과 출하 가능 몫(예약과 같은 소비기한 적격 판정 — 상품 보장 잔여일, 없으면 보관 유형 최소 잔여일, 제조 후 경과일,
+        기준일 deliveryDate). 적격이면 shippableAvailable = available, 아니면 0(지난 LOT·잔여일 미달 — 할인으로 품질 제한을 풀지 않음). 최소 잔여일 미설정으로 판정할 수 없으면
+        null(예약은 CONFIG_REQUIRED) — 0 이나 available 로 바꾸지 않는다. 그 센터·SKU 에 없는 LOT 은 found=false·0. 요청 순서대로.
+        **일반(정가) 주문도 FEFO 로 이 LOT 을 잡으므로** 이 값은 마감 판매가 아니어도 줄어든다 — "N개 남음" = min(오퍼 남은 수량, shippableAvailable).
+        조회 사본이며 예약 성공을 확정하지 않는다.
+      operationId: getLotAvailability
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+        - name: lotId
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: string }
+        - name: deliveryDate
+          in: query
+          required: false
+          description: 출하 가능 판정 기준일 = 배송 약속일(Asia/Seoul). 없으면 오늘
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, sku, items]
+                properties:
+                  mfcId: { type: string }
+                  sku: { type: string }
+                  deliveryDate: { type: string, format: date }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/LotAvailability' }
+
+  /internal/snapshots:
+    get:
+      tags: [queries]
+      summary: '[SCM/replenishment→inventory] 센터 재고 스냅샷 (H/Q/E/R/A, 위치·LOT·품질상태별)'
+      description: '구현(0.10.0, 2026-11-08): 0 초과 단위 행(위치·SKU·LOT·품질·업무 상태)과 LOT 소비기한, SKU·LOT·위치 순 키셋 페이지(cursor = 앞 페이지 마지막 키). reservedQty 는 비움 — 예약은 LOT 단위라 위치 줄에 나누지 않는다(LOT 합계는 GET /mfcs/{mfcId}/stock).'
+      operationId: getSnapshot
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, schema: { type: string } }
+        - { name: locationCode, in: query, schema: { type: string }, description: '0.10.0 — 한 위치만(mfc-location 위치 폐지 전 잔량 확인)' }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+                  items: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/commits/{commitId}:
+    get:
+      tags: [queries]
+      summary: 원결과 조회 — commitId로 전기 내역 확인
+      operationId: getCommit
+      parameters:
+        - { name: commitId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commit' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/requests/{requestId}:
+    get:
+      tags: [queries]
+      summary: 원결과 조회 — requestId(=Idempotency-Key)로 inventory_apply_status 확인 (UNKNOWN_RESULT 해소)
+      description: |
+        호출 서비스(X-Source-System = 토큰 주체)의 요청만 찾는다. 전기(commit)를 만든 요청은 APPLIED + commitId.
+        기록됐지만 수량 변화가 없던 요청(이미 확정·해제된 예약 등)은 APPLIED, commitId null.
+        거절(4xx)로 끝난 요청은 기록되지 않으므로 404 — 반영되지 않았다는 뜻이다(같은 키로 다시 보내면 다시 판정).
+      operationId: getRequestResult
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string }
+                  applyStatus: { $ref: '#/components/schemas/InventoryApplyStatus' }
+                  commitId: { type: [string, 'null'] }
+                  appliedQty: { type: integer }
+                  rejectReason: { type: string }
+                  occurredAt: { type: string, format: date-time }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /mfcs/{mfcId}/lot-labels/{lotId}:
+    get:
+      tags: [lot-labels]
+      summary: '[운영자] LOT 라벨 인쇄 정보·라벨 값 해석 (0.20.0)'
+      description: |
+        라벨 바코드는 GS1-128 `gs1`(0.21.0, IV-4) — PDA 는 찍은 값의 `(10)` LOT 번호를 피킹 지시 `picks[].lotNo` 와 바로 대조할 수 있다(이 조회 없이).
+        예전 QR 값 `LOT:{lotId}`(`labelValue`)도 그대로 준다 — 이미 붙인 라벨 해석용.
+        이 조회는 인쇄 정보(상품명·소비기한·제조일·납입일 등)와 그 센터 보유량을 준다 — 입고 품질검사 뒤 라벨 출력, 재출력, 찍은 라벨의 유통기한·품질 확인에.
+        그 센터 운영자. LOT 자체가 없으면 404 LOT_NOT_FOUND. 그 센터에 보유가 없어도(다 나갔어도) LOT 정보는 준다(onHand 0).
+        붙일 장수는 이 조회가 아니라 그때의 수량 — 품질검사 합격 수량(낱개 SKU 는 낱개마다, 박스 SKU 는 박스마다 — 모두 SKU 단위 수량).
+        제조사·공급사는 MFC 에 없어 싣지 않는다.
+      operationId: getLotLabel
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: lotId, in: path, required: true, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LotLabel' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /mfcs/{mfcId}/lot-numbers:
+    get:
+      tags: [lot-labels]
+      summary: LOT 번호 일괄 조회 (0.30.0, ADR-0070)
+      description: |
+        화면이 시스템 LOT ID(LOT-…) 대신 **LOT 번호**(`lotNo`, 예 L261107000497)를 보이려고 — 품질 판정·사고·입고·이동 응답은 lotId 만 준다.
+        그 센터 운영자. `lotIds` 반복 1~200(같은 값은 한 번). LOT 은 센터와 무관한 정본이라 그 센터 보유와 상관없이 답한다. 모르는 ID 는 빠진다.
+      operationId: getLotNumbers
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: lotIds
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 200
+            items: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [lotId]
+                      properties:
+                        lotId: { type: string }
+                        lotNo: { type: [string, 'null'] }
+                        sku: { type: string }
+                        productName: { type: [string, 'null'] }
+                        expiryDate: { type: [string, 'null'], format: date }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /mfcs/{mfcId}/lot-labels:
+    get:
+      tags: [lot-labels]
+      summary: '[운영자] 재출력할 LOT 찾기 — SKU 또는 위치로 (0.20.0)'
+      description: |
+        라벨이 훼손돼 값을 모를 때. `sku` 나 `locationCode` 중 하나 이상(없으면 400). 그 센터에 지금 보유가 있는(H > 0) LOT 만, 소비기한 이른 순
+        (없으면 뒤), 최대 100건. locationCode 를 주면 그 위치에 있는 LOT 만이고 `qtyAtLocation` 을 채운다. 재출력은 물류 실적이 아니라 기록하지 않는다.
+      operationId: listLotLabels
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+        - { name: locationCode, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/LotLabel' } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /mfcs/{mfcId}/lot-resolutions:
+    get:
+      tags: [lot-labels]
+      summary: '[운영자] 찍은 LOT 바코드로 LOT 찾기 — GS1-128 (0.21.0, IV-4)'
+      description: |
+        `code` = 스캐너 원문(앞 `]C1` 심볼 식별자 허용, 가변 길이 뒤 그룹 구분자 GS)이나 괄호 꼴 `(01)…(17)…(10)…`, 또는 예전 QR `LOT:{lotId}`.
+        GS1 은 `(10)` LOT 번호로 LOT 을 찾고, `(01)` 이 있으면 그 LOT SKU 의 상품 바코드(GTIN-14 로 맞춤) 중 하나와 같아야, `(17)` 이 있으면 LOT 소비기한과
+        같아야 한다(아니면 422 `GS1_MISMATCH` — 다른 상품·다른 LOT 의 라벨). AI 는 01·10·11·15·17·21 만 읽는다. 응답은 라벨 단건과 같다(그 센터 보유 포함).
+        입고 검수·이동·실사 화면에서 찍은 LOT 을 지시 lotId 와 대조할 때. 피킹은 `picks[].lotNo` 로 바로 대조해도 된다. 그 센터 운영자.
+      operationId: resolveLot
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: code, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 120 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LotLabel' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '422':
+          description: GS1_MISMATCH — (01) 상품·(17) 소비기한이 그 LOT 과 다르다
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /mfcs/{mfcId}/stock:
+    get:
+      tags: [queries]
+      summary: '[운영자] 센터 재고 상세 — SKU 의 LOT 별 요약(H/Q/E/R·소비기한)과 위치·상태별 단위 행'
+      description: '그 센터 운영자(역할 무관 — MFC_WORKER 도, IV-2 Q1). 읽기만. (0.23.0) 상품명·바코드.'
+      operationId: getCenterStock
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CenterStock' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /mfcs/{mfcId}/stocks:
+    get:
+      tags: [queries]
+      summary: '[운영자] 센터 재고 상세 여러 SKU 한 번에 (0.33.0, 시뮬레이터 R-16)'
+      description: |
+        `GET /mfcs/{mfcId}/stock?sku=` 를 SKU 여러 개로 — `sku` 반복 1~100(넘으면 400, 같은 값은 한 번). 항목은 요청 순서대로 `CenterStock` 하나씩,
+        재고가 없거나 모르는 SKU 도 빈 `lots`·`units` 로 준다. 권한은 `/stock` 과 같다(그 센터 운영자, 역할 무관). 읽기만.
+        단건 `/stock` 의 응답 모양은 바꾸지 않는다(생성 클라이언트가 단건 객체로 쓴다).
+      operationId: getCenterStocks
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: sku
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { $ref: '_common.yaml#/components/schemas/Sku' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, asOf, items]
+                properties:
+                  mfcId: { type: string }
+                  asOf: { type: string, format: date-time, description: 읽은 시각 }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CenterStock' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /mfcs/{mfcId}/stock-units:
+    get:
+      tags: [queries]
+      summary: '[운영자] 센터 재고 목록 — 상품 코드 없이 위치·상품·LOT·품질로 (0.26.0, MB-1)'
+      description: |
+        센터 관리자 웹 재고 > 센터 재고("지금은 상품 코드를 알아야만 본다"). 그 센터 운영자(역할 무관 — `/stock` 과 같다). 수량 > 0 인 단위 행
+        (위치·SKU·LOT·품질 상태·업무 상태)만, 거르기는 모두 선택: `sku`·`locationCode`(정확히)·`lotId`·`qualityState`·`workState`.
+        위치 → SKU → LOT 순, 커서 = 응답 `nextCursor`(불투명 값 — 그대로 다시 보낸다), size ≤ 200. 상품명·LOT 번호·소비기한 사본을 같이 준다.
+        LOT 요약(H/Q/E/R)은 상품별 `GET /mfcs/{mfcId}/stock?sku=`(여러 상품은 `GET /mfcs/{mfcId}/stocks`).
+        (0.33.0, 시뮬레이터 R-15 — 칸 단위 재고) `locationPrefix` = 위치 코드가 이 값으로 시작하는 것(예 `C-B1-01`), `zone`·`temperatureZone` = 이 서비스가
+        mfc-location 사건(MfcLocationStateChanged)으로 받아 둔 위치 사본 기준 — 사본에 없는 위치의 행은 이 둘로 거르면 빠지고, 항목의 `zone`·`temperatureZone` 은 null.
+        `asOf` = 이 응답을 읽은 시각(같은 순간의 센터 전체 사진은 아니다 — 쪽마다 따로 읽는다). 센터 전체를 그리려면 거르기 없이 `nextCursor` 가 null 일 때까지.
+      operationId: listStockUnits
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+        - { name: locationCode, in: query, required: false, schema: { type: string, maxLength: 64 } }
+        - { name: lotId, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: qualityState, in: query, required: false, schema: { $ref: '#/components/schemas/QualityState' } }
+        - { name: workState, in: query, required: false, schema: { $ref: '#/components/schemas/WorkState' } }
+        - { name: locationPrefix, in: query, required: false, description: '(0.33.0) 위치 코드 앞부분(대소문자 구분)', schema: { type: string, maxLength: 64 } }
+        - { name: zone, in: query, required: false, description: '(0.33.0) 위치 구역(mfc-location ZoneKind 값 — 예 STORAGE·PICKING·PACKING·CART·DISPATCH_STAGING)', schema: { type: string, maxLength: 20 } }
+        - { name: temperatureZone, in: query, required: false, description: '(0.33.0) 위치 온도대(예 AMBIENT·CHILLED·FROZEN)', schema: { type: string, maxLength: 10 } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  asOf: { type: string, format: date-time, description: '(0.33.0) 이 쪽을 읽은 시각' }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [locationCode, sku, lotId, qualityState, workState, qty]
+                      properties:
+                        locationCode: { type: string }
+                        sku: { type: string }
+                        productName: { type: [string, 'null'] }
+                        lotId: { type: string }
+                        lotNo: { type: [string, 'null'] }
+                        expiryDate: { type: [string, 'null'], format: date }
+                        qualityState: { $ref: '#/components/schemas/QualityState' }
+                        workState: { $ref: '#/components/schemas/WorkState' }
+                        qty: { type: integer }
+                        zone: { type: [string, 'null'], description: '(0.33.0) 위치 사본의 구역 — 사본에 없으면 null' }
+                        temperatureZone: { type: [string, 'null'], description: '(0.33.0) 위치 사본의 온도대 — 사본에 없으면 null' }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /mfcs/{mfcId}/stock-ledger:
+    get:
+      tags: [queries]
+      summary: '[운영자] 재고 이력 — SKU 하나의 수량 변화를 확정 단위별로 (0.48.0)'
+      x-added-in: '2026-11-25'
+      description: |
+        원장(`stock_commit`·`stock_ledger_entry` — 지우거나 고치지 않는다)에서 그 SKU 의 수량을 바꾼 확정 단위(commitId)를 **최신순**으로. 수량 변화가 없는 확정(예약 확정 CONFIRM 등)은 나오지 않는다.
+        - 줄 하나 = 확정 단위 하나: `cause`(commitType — TIN 수령·TASK_EXECUTION 검수·적치·피킹 등 작업 실행·RESERVE·RELEASE·EXPIRE·HANDOVER·QUALITY_*·ADJUSTMENT·COUNT_ADJ·CORRECTION·MOVE_*·SHORTAGE·CANCEL_RETURN 등 — 목록 밖 값이 올 수 있다, 화면은 코드 그대로),
+          `sourceSystem`·`sourceRef`(receiptId·taskId·packageId·reservationId 등 — 화면이 원 문서로 잇는 열쇠), `delta`(이 SKU 의 H·Q·E·R 합 증감), `entries[]`(위치·LOT·상태별 줄), `after`(이 확정 단위 **뒤** 센터 합계 H·Q·E·R·A).
+        - `after` 는 지금 센터 합계에서 그 뒤 확정 단위들의 증감을 거슬러 뺀 값이다(같은 SKU 의 원장 순서 = 줄 번호).
+        - 거르기(모두 선택): `lotId`·`locationCode`(그 LOT·칸 줄이 있는 확정 단위만 — `entries` 는 그 SKU 의 줄 전부), `cause`(여러 번), `from`·`to`(발생 시각, to 포함 안 함).
+        - 권한: 그 센터 운영자(역할 무관 — `/stock-units` 와 같다). size ≤ 100, 커서 = 응답 `nextCursor`(불투명 값).
+        - 작업자 ID 는 원장에 없다 — 작업 실행이면 `sourceRef`(taskId)로 그 서비스(mfc-fulfillment·mfc-inbound) 작업 기록을 본다.
+      operationId: listStockLedger
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sku, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+        - { name: lotId, in: query, required: false, schema: { type: string } }
+        - { name: locationCode, in: query, required: false, schema: { type: string } }
+        - name: cause
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 20, items: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: orderId, in: query, required: false, x-added-in: '2026-11-25', schema: { type: string }, description: '(0.49.0) 그 주문에 딸린 확정 단위만' }
+      responses:
+        '200':
+          description: OK (최신순)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, sku, current, items, asOf]
+                properties:
+                  mfcId: { type: string }
+                  sku: { type: string }
+                  productName: { type: [string, 'null'] }
+                  current: { $ref: '#/components/schemas/StockLedgerTotals' }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockLedgerCommit' }
+                  nextCursor: { type: [string, 'null'] }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /mfcs/{mfcId}/stock-holds:
+    get:
+      tags: [queries]
+      summary: '[운영자] 열린 분실 조사 보류 목록 — 위치·SKU·LOT 마다 보류 수량·만든 보고 (0.38.0)'
+      description: |
+        센터 관리자 웹 재고 > 분실 조사. 그 센터 운영자(역할 무관 — `stock-units` 와 같다), 다른 센터 403. 열린(OPEN) 분실 조사 보류만 — PICK 결품 보고
+        (`/internal/shortage-reports` SHORT·BLOCKED, 선반 STORED)·이동/보충 현장 예외(출발 칸 STORED)·예약 없는 재고 예외(적치 전 UNSTOWED 또는 선반 STORED).
+        진행 중 이동이 출발 칸에 잡아 둔 양(MOVE)은 보류가 아니라 빠진다. 파손·변질(DAMAGED·SPOILED)은 격리라 여기 없다(`stock-units?qualityState=QUARANTINED`).
+        한 줄 = 단위 키(위치·SKU·LOT·품질·업무 상태)의 열린 보류 합 `heldQty`. `unitQty` = 그 단위 행의 지금 수량(보류분 포함 — 보류는 단위 행을 줄이지 않는다).
+        `resolution` — 어떻게 푸는가:
+        - `CORRECTION`(NORMAL·UNSTOWED — 수령·반품 구역 등 적치 전): 센터 관리자 정정 `POST /mfcs/{mfcId}/stock-corrections` 의 `holdResolutions[]` 한 줄
+          `{sku, lotId, locationCode, foundQty, lostQty}` 에 이 줄의 sku·lotId·locationCode 를 그대로 넣고 foundQty + lostQty = `heldQty`(아니면 409 HOLD_QTY_MISMATCH).
+        - `COUNT`(NORMAL·STORED — 선반·피킹 칸): 정정으로는 풀 수 없다(정정 holdResolutions 는 UNSTOWED 만 — 선반 줄을 보내면 409 NO_OPEN_HOLD). 그 칸 순환 실사
+          (`count-plans`/`count-sessions`) 승인이 보류를 모두 해소한다.
+        `sources[]` = 이 보류를 만든 보고(만든 순): reportId(PICK 결품·현장 예외 보고 ID — 정정 사건 StockHoldResolved 의 sourceRefs 와 같다), kind
+        (`PICK_SHORTAGE`·`MOVE_EXCEPTION`·`STOCK_EXCEPTION`, 보고 기록이 없으면 null), reason(SHORT·BLOCKED), qty, heldAt. `firstHeldAt` = 가장 이른 heldAt.
+        거르기 모두 선택: `locationCode`(정확히)·`sku`·`workState`(STORED·UNSTOWED). 위치 → SKU → LOT 순, 커서 = `nextCursor` 그대로, size ≤ 200.
+        `asOf` = 이 쪽을 읽은 시각. 상품명·LOT 번호·소비기한·구역은 사본(없으면 null).
+      operationId: listStockHolds
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: locationCode, in: query, required: false, schema: { type: string, maxLength: 64 } }
+        - { name: sku, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+        - { name: workState, in: query, required: false, schema: { $ref: '#/components/schemas/WorkState' } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [asOf, items]
+                properties:
+                  asOf: { type: string, format: date-time }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/StockHold' }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /mfcs/{mfcId}/stock-corrections:
+    post:
+      tags: [postings]
+      summary: '[운영자] LOT·위치 정정(CORRECTION) — 총량 불변, 원장에 정정 사건'
+      description: |
+        이미 있는 재고의 LOT 식별(제조 LOT 표기·소비기한)이나 위치를 바로잡는다(WMS 문서 LOT 식별 정정 — H 증감 0). 줄마다 출발 단위 행
+        (위치·LOT·품질·업무상태)에서 qty 를 빼서, 목적 위치(없으면 같은 위치)·목적 LOT(toSourceLotRef·toExpiryDate 가 있으면 그 추적 LOT,
+        없으면 같은 LOT)으로 옮긴다. 품질·업무상태는 바꾸지 않는다. 목적 위치가 STORED 면 적치와 같은 위치 검사. 예약(R)이 걸린 수량은 옮길 수
+        없다(LOT 의 R ≤ E — 409 INVARIANT_VIOLATION). 그 센터의 운영자만.
+        본사 승인 기준(AP-1, 0.22.0 — `pmart.approval-ref.mode: VERIFY`): 한 건 손실 Σ(감소 수량 × pricing 판매 기준가) ≥ `hq-loss-krw`(10만 원) 또는 한 SKU 움직이는 수량 ≥ `hq-sku-qty`(20개)면 본사 재고 승인 — approvalRef 가 없으면 422 APPROVAL_REQUIRED 이고 details 의 `field=approvalRequest` 의 reason 이 approval-service `POST /change-requests` 에 그대로 보낼 본문 JSON(type MFC_STOCK_ADJUSTMENT, targetRef `<mfcId>:<kind>:<ref>`, SKU 별 lines), `field=threshold` 가 걸린 기준. 승인 번호를 approvalRef 로 다시 보내면 집행 전 approval-service 에서 한 번 쓴다(쓸 수 없거나 SKU 수량이 승인보다 많으면 422 APPROVAL_REQUIRED). 기준 아래면 센터 관리자 승인만(approvalRef 선택, 확인 없이 기록). 단가 없는 감소 SKU 는 미평가 → 본사. `RECORD_ONLY`(LAN 시험) 는 예전처럼 approvalRef 필수·확인 없음. 정정은 총량 불변이라 손실 0 — 수량 기준만 걸린다. kind = CORRECTION, ref = 이 요청의 Idempotency-Key(승인을 받은 뒤 **같은 키**로 다시 보낸다).
+        (0.26.0, MB-3) 그 센터 MFC_SUPERVISOR 만 — 작업자 403.
+        (0.37.0) `holdResolutions[]` — 적치 전(NORMAL·UNSTOWED) 분실 조사 보류(이동·적치 현장 예외 SHORT·BLOCKED)를 찾음/못 찾음으로 정리. 못 찾음은 손실이라
+        승인 기준의 손실(Σ lost × 판매 기준가)에 들어간다. 반영 사건 `StockHoldResolved`(줄마다 sourceRefs = 보류를 만든 예외 보고 ID), lost 가 있으면 `StockAdjusted`.
+      operationId: correctStock
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockCorrectionRequest' }
+      responses:
+        '201':
+          description: 정정 반영 (resultId = commitId)
+          content:
+            application/json:
+              schema: { $ref: '_common.yaml#/components/schemas/CommandResponse' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: INSUFFICIENT_STOCK / LOCATION_NOT_REGISTERED / CONFIG_REQUIRED / APPROVAL_REQUIRED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /mfcs/{mfcId}/count-sessions:
+    get:
+      tags: [counts]
+      summary: '[운영자] 순환 실사 목록 — 승인 대기 등 (0.26.0, MB-1)'
+      description: |
+        센터 관리자 웹 재고 > 순환 실사. 그 센터 운영자(단건과 같다). `state` 반복, 비우면 끝나지 않은 것(COUNTING·RECOUNT_REQUIRED·PENDING_APPROVAL) —
+        끝난 것(MATCHED·ADJUSTED·REJECTED·CANCELLED(0.34.0))은 state 로 고를 때만. 시작(장부 기준 baselineAt) 오래된 순, 커서 = 마지막 sessionId, size ≤ 200.
+        항목은 단건 응답과 같다(계수 중이면 differences null).
+      operationId: listCountSessions
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: state
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string, enum: [COUNTING, RECOUNT_REQUIRED, PENDING_APPROVAL, MATCHED, ADJUSTED, REJECTED, CANCELLED] } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CountSession' } }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+    post:
+      tags: [counts]
+      summary: '[운영자] 순환 실사 시작(IV-11, 0.10.0) — 실사 잠금 위치의 장부 기준 고정'
+      description: |
+        그 센터 운영자 + MFC_WORKER·MFC_SUPERVISOR. 위치마다 mfc-location 에서 실사 잠금(COUNT_LOCKED)이어야 한다(409 LOCATION_NOT_LOCKED —
+        잠금 실패는 계수 시작 차단). 대상 = 그 위치의 판매 단위(NORMAL·STORED) — 위치·SKU·LOT 별 장부 수량과 조사 보류(IV-09 결품 보고)를
+        기준 시각에 고정한다. 응답의 계수표(sheet)에는 수량이 없다(첫 계수 장부 숨김). 같은 위치가 열린 실사에 있으면 409 COUNT_IN_PROGRESS.
+      operationId: createCountSession
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locationCodes]
+              properties:
+                locationCodes: { type: array, minItems: 1, maxItems: 50, items: { type: string } }
+                reason: { type: string, maxLength: 200, description: '순환 실사·차이 조사·확정 오류 정정 등' }
+      responses:
+        '201':
+          description: 실사(COUNTING)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /mfcs/{mfcId}/count-sessions/{sessionId}:
+    get:
+      tags: [counts]
+      summary: '[운영자] 실사 조회 — 계수 중에는 장부·차이를 보이지 않는다'
+      operationId: getCountSession
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /mfcs/{mfcId}/count-sessions/{sessionId}/counts:
+    post:
+      tags: [counts]
+      summary: '[작업자] 계수·재계수 제출'
+      description: |
+        MFC_WORKER·MFC_SUPERVISOR. 줄 = 위치·SKU·LOT·센 수량. 계수표에 있는데 줄이 없으면 0 으로 센 것. 계수표에 없는 SKU·LOT 도 낼 수 있다(찾은 재고).
+        첫 계수가 장부와 같고 조사 보류가 없으면 MATCHED(끝). 다르면 RECOUNT_REQUIRED — **다른 작업자**가 재계수(같은 사람은 409 SAME_COUNTER).
+        재계수가 장부와 같고 보류가 없으면 MATCHED, 아니면 PENDING_APPROVAL(최종 수량 = 재계수). 첫 계수가 같아도 조사 보류가 있으면 PENDING_APPROVAL
+        (보류 해소도 승인 뒤). 계수 단계가 아닌 실사는 409 INVALID_STATE.
+        (0.34.0, BR-52 R19-6) `unexpectedLines` = 계수표에 없는 상품을 칸에서 찾은 것 — sku 또는 barcode(상품 바코드 → SKU 사본) 하나는 있어야, lotId(LOT 라벨을 찍었으면)
+        또는 expiryDate. LOT 은 lotId 가 있으면 그것(그 SKU 의 LOT 이어야 — 아니면 400), 없으면 그 SKU 에서 소비기한이 같은 LOT 이 **하나뿐일 때만** 그 LOT.
+        정해지면 `lines` 의 줄과 같이 센다(장부 0 → 찾은 수량만큼 차이). 정하지 못하면(모르는 바코드·LOT 없음·여럿) 조정하지 않고
+        `unresolvedLines` 로 남긴다 — 그런 줄이 있으면 장부와 같아도 MATCHED 가 아니다(첫 계수면 재계수, 재계수면 승인 대기). 승인은 정해진 차이만 반영하고,
+        정하지 못한 물건은 센터 관리자가 따로(입고·정정) 처리한다.
+      operationId: submitCount
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                lines:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [locationCode, sku, lotId, countedQty]
+                    properties:
+                      locationCode: { type: string }
+                      sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+                      lotId: { type: string }
+                      countedQty: { type: integer, minimum: 0 }
+                unexpectedLines:
+                  type: array
+                  maxItems: 100
+                  description: '(0.34.0, BR-52 R19-6) 계수표 밖에서 찾은 상품·LOT'
+                  items: { $ref: '#/components/schemas/CountUnexpectedLine' }
+      responses:
+        '200':
+          description: 제출 뒤 실사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /mfcs/{mfcId}/count-sessions/{sessionId}/approvals:
+    post:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 차이 승인(조정 ADJ 반영) / 반려'
+      description: |
+        MFC_SUPERVISOR, 실사를 시작·계수한 사람이 아니어야 한다(422 SELF_APPROVAL). PENDING_APPROVAL 만. APPROVE 의 approvalRef:
+          본사 승인 기준(AP-1, 0.22.0 — `pmart.approval-ref.mode: VERIFY`): 한 건 손실 Σ(감소 수량 × pricing 판매 기준가) ≥ `hq-loss-krw`(10만 원) 또는 한 SKU 움직이는 수량 ≥ `hq-sku-qty`(20개)면 본사 재고 승인 — approvalRef 가 없으면 422 APPROVAL_REQUIRED 이고 details 의 `field=approvalRequest` 의 reason 이 approval-service `POST /change-requests` 에 그대로 보낼 본문 JSON(type MFC_STOCK_ADJUSTMENT, targetRef `<mfcId>:<kind>:<ref>`, SKU 별 lines), `field=threshold` 가 걸린 기준. 승인 번호를 approvalRef 로 다시 보내면 집행 전 approval-service 에서 한 번 쓴다(쓸 수 없거나 SKU 수량이 승인보다 많으면 422 APPROVAL_REQUIRED). 기준 아래면 센터 관리자 승인만(approvalRef 선택, 확인 없이 기록). 단가 없는 감소 SKU 는 미평가 → 본사. `RECORD_ONLY`(LAN 시험) 는 예전처럼 approvalRef 필수·확인 없음. kind = COUNT_ADJUSTMENT, ref = sessionId, SKU 별 수량 = 차이 |증감| 합, 손실 = 순감소.
+        반영 직전 장부가 기준 시각과 다르면 409 BOOK_CHANGED(다시 실사). 반영 = 한 확정 단위(COUNT_ADJ): 위치·SKU·LOT 별 (최종 − 장부)만큼 NORMAL·STORED
+        증감, 그 위치 조사 보류는 모두 해소(찾은 것은 E 복귀, 없는 것은 손실). E 가 줄어 LOT 의 R 을 넘으면 넘는 양만 나중 예약부터 BLOCKED(COUNT_LOSS) +
+        ReservationBlocked. 증감이 있으면 StockAdjusted. 같은 승인 재요청은 지금 실사(한 번만 반영). REJECT → REJECTED(변화 없음, 보류 그대로).
+        실사 잠금 해제는 mfc-location 에서 따로(시간 만료로 자동 해제하지 않음). (0.34.0) 실사 계획으로 만든 실사는 mfc-location 잠금을 보지 않고 이 서비스의
+        잠금을 쓴다 — 승인·반려로 끝나면 그 칸 잠금이 풀린다. 정하지 못한 목록 밖 줄(unresolvedLines)은 조정하지 않는다.
+      operationId: decideCountSession
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [APPROVE, REJECT] }
+                approvalRef: { type: string, maxLength: 128 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: 결정 뒤 실사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: SELF_APPROVAL / APPROVAL_REQUIRED
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /stock-summaries:
+    get:
+      tags: [stock]
+      summary: 센터별 품절 상품 수 (0.28.0, 요청 IV-5)
+      description: |
+        백오피스 대시보드 D5. 센터마다 **취급 ON 상품** 기준 — `handledSkuCount` = 취급 ON 상품 수, `soldOutSkuCount` = 그중 가용(A = 판매 가능 E − 예약 R) ≤ 0 인 상품 수
+        (재고 행이 없으면 0 으로 봄). 안전재고(Q-13)는 정해지지 않아 쓰지 않는다 — "재고 부족"이 아니라 **"품절"**(사용자 결정 2026-11-18). 취급 ON 상품이 하나도 없는 센터는 줄이 없다.
+        (0.47.0) **곧 품절**(사용자 결정 2026-11-25 "하루 판매량 기준"): 0 < A ≤ SS, SS = d × safetyDays — d(지난 averageWindowDays 일 인계 실적 하루 평균, 센터 첫 인계일부터 어제까지로 잘림)·safetyDays 는 mfc-inbound 발주 수량 추천과 같은 값·같은 공급 정책 표(센터·온도대, 없으면 전 센터 기본). 판매가 없던 상품은 d = 0 → SS = 0 → 곧 품절 아님. 공급 정책 중 safetyDays 만 쓴다.
+        권한: OPERATOR_ADMIN·서비스는 모든 센터(mfcId 선택), 그 밖 운영자는 토큰 센터만(mfcId 를 주면 그 센터 — 권한 없으면 403). 지금 값(조회 시각 `asOf`).
+      operationId: getStockSummaries
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+      responses:
+        '200':
+          description: OK (센터 순)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, asOf]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [mfcId, handledSkuCount, soldOutSkuCount, lowStockSkuCount, lowStockUnknownSkuCount]
+                      properties:
+                        mfcId: { type: string }
+                        handledSkuCount: { type: integer }
+                        soldOutSkuCount: { type: integer }
+                        lowStockSkuCount: { type: integer, x-added-in: '2026-11-25', description: '(0.47.0) 곧 품절 — 취급 ON 상품 중 0 < A ≤ SS(SS = d × safetyDays). 품절과 겹치지 않는다' }
+                        lowStockUnknownSkuCount: { type: integer, x-added-in: '2026-11-25', description: '(0.47.0) A > 0 인데 SS 를 못 정해 곧 품절인지 모르는 상품 — 온도대 모름·그 온도대 safetyDays 없음·판매 이력 부족(historyDays < minHistoryDays)·아직 기준을 받지 못함. 0 으로 채우지 않는다' }
+                        lowStockBasis:
+                          x-added-in: '2026-11-25'
+                          description: '(0.47.0) 곧 품절 기준 — mfc-inbound 가 아직 보내지 않았으면 null(그때는 A > 0 상품이 모두 unknown)'
+                          oneOf:
+                            - $ref: '#/components/schemas/LowStockBasisView'
+                            - type: 'null'
+                  asOf: { type: string, format: date-time }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /stock-summaries/{mfcId}/skus:
+    get:
+      tags: [stock]
+      summary: (0.47.0) 곧 품절·품절·모름 상품 목록 — 대시보드 숫자를 누르면 (LS-2)
+      x-added-in: '2026-11-25'
+      description: |
+        `GET /stock-summaries` 의 세 숫자 뒤의 상품. kind = LOW_STOCK(0 < A ≤ SS — 남은 날 `coverDays` = A ÷ d 적은 순), SOLD_OUT(A ≤ 0 — SKU 순), LOW_STOCK_UNKNOWN(A > 0, SS 모름 — SKU 순, `unknownReason`).
+        권한은 `/stock-summaries` 와 같다(그 센터 운영자, OPERATOR_ADMIN·서비스 모든 센터). 지금 값.
+      operationId: listStockSummarySkus
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [LOW_STOCK, SOLD_OUT, LOW_STOCK_UNKNOWN] } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, required: false, schema: { type: string }, description: 앞 응답의 nextCursor }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, kind, items, totalCount, asOf]
+                properties:
+                  mfcId: { type: string }
+                  kind: { type: string, enum: [LOW_STOCK, SOLD_OUT, LOW_STOCK_UNKNOWN] }
+                  totalCount: { type: integer }
+                  nextCursor: { type: [string, 'null'] }
+                  lowStockBasis:
+                    oneOf:
+                      - $ref: '#/components/schemas/LowStockBasisView'
+                      - type: 'null'
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, availableQty]
+                      properties:
+                        sku: { type: string }
+                        productId: { type: [string, 'null'] }
+                        productName: { type: [string, 'null'] }
+                        storageType: { type: [string, 'null'] }
+                        availableQty: { type: integer, description: 'A = E − R(재고 행이 없으면 0)' }
+                        dailyQty: { type: [number, 'null'], description: '하루 판매량 d(모르면 null)' }
+                        safetyQty: { type: [number, 'null'], description: 'SS = d × safetyDays(모르면 null)' }
+                        coverDays: { type: [number, 'null'], description: 'LOW_STOCK 만 — A ÷ d(남은 날, 소수 둘째 자리)' }
+                        unknownReason: { type: [string, 'null'], description: 'LOW_STOCK_UNKNOWN 만 — BASIS_MISSING(기준을 아직 못 받음)·STORAGE_TYPE_UNKNOWN·POLICY_MISSING(그 온도대 safetyDays 없음)·INSUFFICIENT_HISTORY' }
+                  asOf: { type: string, format: date-time }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /internal/lot-stock-republications:
+    post:
+      tags: [stock]
+      summary: '[운영 도구→mfc-inventory] (0.50.0) LOT 지금 모습을 MfcLotStockChanged 로 다시 알린다'
+      x-added-in: '2026-11-25'
+      description: |
+        수량이 있는 LOT 과 보존 기간(기본 1년, `pmart.inventory.lot-search-retention`) 안의 지난 LOT 마다 지금 모습을 `MfcLotStockChanged`(republished=true, 토픽 mfc.lot-stock.v1)로 다시 낸다.
+        재고는 바꾸지 않는다 — 같은 키로 다시 불러도 다시 낸다(같은 version 은 구독자가 무시). 검색 색인(mfc-lots)을 처음 채우거나 복구할 때, 상품명이 바뀐 뒤 고칠 때.
+        `lastMovedAt` = 원장에서 그 LOT 의 H·Q·E 가 마지막으로 바뀐 확정 시각. mfcId 를 주면 그 센터만. 한 번에 최대 20000건(넘으면 422).
+      operationId: republishLotStocks
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+      responses:
+        '200':
+          description: 다시 낸 건수
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publishedCount, retentionDays]
+                properties:
+                  publishedCount: { type: integer, minimum: 0 }
+                  retentionDays: { type: integer, minimum: 1, description: '지난 LOT 보존 기간(일) — 이 기간 안의 지난 LOT 까지 냈다' }
+        '422':
+          description: DOMAIN_REJECTED — 건수 상한 초과, 센터를 나눠 부른다
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+  /internal/mfcs/{mfcId}/low-stock-basis:
+    put:
+      tags: [stock]
+      summary: '[mfc-inbound→inventory] (0.47.0) 곧 품절 기준 넣기 — 센터의 하루 판매량 d·온도대별 정책 통째로'
+      x-added-in: '2026-11-25'
+      description: |
+        mfc-inbound 가 발주 수량 추천과 같은 계산으로 센터마다 1시간마다(기동 때도) 보낸다. 그 센터의 기존 기준을 통째로 바꾼다.
+        `calculatedAt` 이 이미 가진 것보다 앞이면 바꾸지 않는다(200, applied false — 순서 뒤바뀜). `dailyQty` 에 없는 SKU 는 d = 0.
+      operationId: putLowStockBasis
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calculatedAt, salesThrough, policies, dailyQty]
+              properties:
+                calculatedAt: { type: string, format: date-time }
+                salesThrough: { type: string, format: date, description: 'd 에 넣은 마지막 영업일(어제, Asia/Seoul)' }
+                policies:
+                  type: array
+                  description: '온도대마다 적용 정책(센터 줄 우선, 없으면 전 센터 기본). 없는 온도대 = 정책 없음'
+                  items:
+                    type: object
+                    required: [storageType, historyDays, minHistoryDays, averageWindowDays]
+                    properties:
+                      storageType: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+                      safetyDays: { type: [number, 'null'], minimum: 0 }
+                      historyDays: { type: integer, minimum: 0, description: 'd 를 낸 날 수 = min(averageWindowDays, 센터 첫 인계일부터 어제까지)' }
+                      minHistoryDays: { type: integer, minimum: 1 }
+                      averageWindowDays: { type: integer, minimum: 1 }
+                dailyQty:
+                  type: array
+                  maxItems: 20000
+                  items:
+                    type: object
+                    required: [sku, qty]
+                    properties:
+                      sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+                      qty: { type: number, minimum: 0, description: 'd — 하루 평균 인계 수량' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applied]
+                properties:
+                  applied: { type: boolean }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+  /stock-stream:
+    get:
+      tags: [stock-stream]
+      summary: (0.46.0) 재고 실시간 스트림 — 수량이 바뀐 확정 단위마다 커밋 뒤 이벤트 (SSE, 직원)
+      x-added-in: '2026-11-24'
+      x-stream: true
+      x-stream-protocols: [SSE]
+      description: |
+        PC 1 요청·사용자 결정(2026-11-24 "실시간 재고 차감 취소 시 증감이 바로바로 백오피스에 반영 되어야 해") — MFC 백오피스·통합 백오피스가 조회를 되풀이하지 않고 서버가 밀어 준다.
+        **권한**: `GET /stock-summaries` 와 같다 — OPERATOR_ADMIN·서비스는 모든 센터(`mfcId` 를 비우면 전부), 그 밖 운영자는 토큰 센터만(`mfcId` 를 비우면 토큰 센터 전부, 권한 밖 센터를 주면 403). 판정은 접속 때 한 번.
+        `mfcId` 는 여러 번 줄 수 있다(한 연결로 여러 센터).
+        **이벤트**(`event:` 이름, `data:` = StockStreamEvent JSON):
+        - `ready` — 접속 직후 한 번. 이어 받기가 아니면(`resumed` false) 화면은 이걸 받은 **뒤** 스냅샷(`/mfcs/{mfcId}/stocks`·`/stock-summaries` 등)을 읽는다 — 그 사이 바뀐 것도 스트림에 온다.
+        - `stock-changed` — 재고 수량이 바뀐 확정 단위(commitId) 하나 = 이벤트 하나, **트랜잭션 커밋 뒤**. `id:` = `eventId`. `cause` = 확정 단위 종류(commitType —
+          TIN 수령·TASK_EXECUTION 검수·적치·피킹·포장·출하대기·격리 이동·RESERVE 예약·RELEASE 해제(주문 취소)·EXPIRE 만료·RESECURE 재확보·CANCEL_RETURN 집품 뒤 취소 복귀·HANDOVER 인계 차감·
+          SHORTAGE 결품·STOCK_EXCEPTION 재고 예외·CORRECTION 정정·COUNT_ADJ 실사 조정·QUALITY_* 품질 반영·MOVE_* 위치 이동 등 — 새 값이 늘 수 있다). 수량 변화가 없는 확정 단위(예약 확정)는 보내지 않는다.
+          `items[]` = 그 커밋으로 바뀐 SKU 마다 **바뀐 뒤** 센터 값(H·Q·E·R·A)과 `availableDelta`·`version`(센터·SKU 행 버전 — 늘기만 한다),
+          `units[]` = 위치·LOT·품질·업무 상태 단위 증감, `holds[]` = 분실 조사·판매 보류 증감(E 에서만 빠짐, 단위는 그대로).
+        - `summary-changed` — 그 커밋으로 어떤 SKU 의 가용(A)이 0 경계를 넘었을 때(품절 ↔ 판매 가능), (0.47.0) 또는 곧 품절 경계 SS 를 넘었을 때 `stock-changed` 바로 뒤에. `skus[]` = 넘은 SKU. 기준(d·SS)이 바뀌는 것만으로는 보내지 않는다(다음 읽기에 반영). 통합 화면은 이것만 보고 `/stock-summaries` 를 다시 읽어도 된다
+          (취급 OFF 상품도 넘으면 온다 — 품절 수는 `/stock-summaries` 가 정본).
+        - `resync` — 놓친 이벤트가 있을 수 있음(이어 받기 불가·서버 쪽 알림 연결 재접속·보낼 것이 너무 밀림) → 스냅샷을 다시 읽는다.
+        - heartbeat — 5초마다 주석 줄 `: hb`(이벤트 아님. 게이트웨이 응답 시간 제한 10초 안).
+        **이어 받기**: 끊기면 마지막 `id` 를 `Last-Event-ID` 헤더로 다시 접속. 보존(1시간) 안이면 그 이벤트 앞뒤(10초 여유)부터 다시 보낸다 — **같은 이벤트가 다시 올 수 있으니 화면은 SKU 마다 `version` 이 지금보다 큰 것만 반영**한다.
+        보존 밖·모르는 id 면 `ready`(resumed false) 뒤 `resync`. 최대 연결 30분 뒤 서버가 닫는다 — 같은 방식으로 다시 접속. 연결 수가 많으면 503 STREAM_LIMIT.
+        화면은 EventSource 대신 fetch 스트림 + Authorization 헤더로 읽는다(게이트웨이 경로 `/api/v1/stock-stream`).
+      operationId: streamStockChanges
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - name: mfcId
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: 이벤트 스트림
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/StockStreamEvent' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+  /mfcs/{mfcId}/sku-handlings:
+    get:
+      tags: [sku-handlings]
+      summary: '[운영자] MFC SKU 취급 ON/OFF 목록 (취급 레코드가 없으면 OFF)'
+      description: |
+        상품 SKU 투영(SkuIssued/ProductVersionPublished)에 있는 SKU 전체를 이 센터의 취급 여부와 함께 돌려준다.
+        취급 레코드가 없으면 OFF(handlingEnabled=false, version 0)이다(사용자 결정 2026-10-30: 기본 OFF, 센터 운영자가 켬).
+        토큰의 centers 클레임에 mfcId 가 없으면 403.
+      operationId: listSkuHandlings
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: enabled, in: query, required: false, description: 'true=ON 만, false=OFF(레코드 없음 포함)만, 생략=전체', schema: { type: boolean } }
+        - { name: undecided, in: query, required: false, description: '(0.27.0) true = 이 센터가 한 번도 정하지 않은 상품만(레코드 없음, 단종 제외) — 신상품 배너', schema: { type: boolean }, x-added-in: '2026-11-19' }
+        - { name: introducedSince, in: query, required: false, description: '(0.27.0) 이 시각 이후 생긴 상품(SkuIssued)만. 생긴 시각을 모르는 예전 상품은 빠진다', schema: { type: string, format: date-time }, x-added-in: '2026-11-19' }
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (SKU 오름차순, 커서 = 마지막 SKU)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SkuHandlingPage' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+    post:
+      tags: [sku-handlings]
+      summary: '[운영자] MFC SKU 취급 ON/OFF 변경 (자기 센터만)'
+      description: |
+        켜기(enabled=true)는 SKU 투영이 있고 state=ACTIVE 일 때만(INACTIVE → 422 SKU_INACTIVE). 끄기는 항상 허용.
+        (0.27.0) 본사 단종(saleState DISCONTINUED)인 동안 켜기는 409 `SKU_DISCONTINUED`(일괄도 그 행 사유).
+        현재 값과 같으면 변경·이력 없이 현재 상태를 돌려준다(changed=false). 바뀌면 이력을 남기고 version +1.
+        X-Expected-Version 은 이 센터·SKU 취급 레코드의 version(레코드가 없으면 0).
+        (0.26.0, MB-3) 그 센터의 MFC_SUPERVISOR 또는 MD 만.
+      operationId: changeSkuHandling
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SkuHandlingChange' }
+      responses:
+        '200':
+          description: 반영(같은 키·같은 본문 재요청은 저장된 결과 재생)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SkuHandlingResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404':
+          description: SKU_NOT_FOUND (SKU 투영이 아직 없음 — 상품 승인 이벤트 수신 전)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: SKU_INACTIVE (비활성 SKU 는 켤 수 없음)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /mfcs/{mfcId}/sku-handling-batches:
+    post:
+      tags: [sku-handlings]
+      summary: '[운영자] MFC SKU 취급 일괄 변경 (최대 500행, 전부 또는 전무)'
+      description: |
+        모든 행을 먼저 검증하고 하나라도 실패하면 아무것도 바꾸지 않는다(422 SKU_HANDLING_BATCH_REJECTED, details[].field = items[i]).
+        행 규칙은 단건과 같다. 같은 SKU 가 두 번 나오면 400 VALIDATION_FAILED.
+        (0.26.0, MB-3) 그 센터의 MFC_SUPERVISOR 또는 MD 만.
+      operationId: changeSkuHandlingBatch
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SkuHandlingBatchRequest' }
+      responses:
+        '200':
+          description: 전 행 반영
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SkuHandlingBatchResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: SKU_HANDLING_BATCH_REJECTED (행별 SKU_NOT_FOUND / SKU_INACTIVE / VERSION_CONFLICT 를 details 에)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/sku-handling-republications:
+    post:
+      tags: [sku-handlings]
+      summary: '[운영 도구→mfc-inventory] 지금 취급 상태를 SkuHandlingChanged 로 다시 알린다'
+      description: |
+        취급 레코드마다 현재 상태(켬·끔, 행 버전)를 SkuHandlingChanged(republished=true)로 다시 발행한다(mfc.sku-handling.v1).
+        상태는 바꾸지 않으므로 같은 Idempotency-Key 로 다시 불러도 다시 발행한다. 사건 발행 전부터 있던 취급(2026-11-05 이전)을 검색 색인에 처음 연결할 때, 구독 쪽 사본을 복구할 때 쓴다.
+        같은 버전을 다시 받은 구독자는 무시하므로 여러 번 불러도 결과가 같다. mfcId 를 주면 그 센터만. 한 번에 최대 20000건(넘으면 422).
+      operationId: republishSkuHandlings
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - { name: mfcId, in: query, required: false, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+      responses:
+        '200':
+          description: 다시 발행한 건수
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publishedCount]
+                properties:
+                  publishedCount: { type: integer, minimum: 0 }
+        '422':
+          description: DOMAIN_REJECTED — 건수 상한 초과, 센터를 나눠 부른다
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /mfcs/{mfcId}/count-sessions/{sessionId}/cancellation:
+    post:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 취소 (0.34.0, BR-52 R14·R19-7)'
+      description: |
+        MFC_SUPERVISOR. 끝나지 않은 실사(COUNTING·RECOUNT_REQUIRED·PENDING_APPROVAL) → CANCELLED, 재고 변화 없음(조사 보류 그대로). 계획 실사면 그 칸 잠금이 풀린다.
+        예외 보고(칸 접근 불가 등)로 멈춘 실사를 정리할 때. 이미 CANCELLED 면 지금 실사, 다른 끝난 상태면 409 INVALID_STATE.
+        mfc-location 에서 직접 잠근(COUNT_LOCKED) 칸의 잠금은 그대로다(풀기는 mfc-location 에서).
+      operationId: cancelCountSession
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: 취소 뒤 실사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /mfcs/{mfcId}/count-sessions/{sessionId}/exceptions:
+    post:
+      tags: [counts]
+      summary: '[작업자] 실사 예외 보고 — 칸 접근 불가·파손 발견 (0.34.0, BR-52 R19-7)'
+      description: |
+        MFC_WORKER·MFC_SUPERVISOR, 계수 단계(COUNTING·RECOUNT_REQUIRED)만(아니면 409 INVALID_STATE). 사유:
+        `LOCATION_INACCESSIBLE`(칸에 갈 수 없음·막힘 — 셀 수 없다), `DAMAGE_FOUND`(파손품 발견 — sku·lotId·qty 선택). 칸은 이 실사의 칸이어야 한다.
+        **재고는 바꾸지 않는다** — 기록하고 센터 관리자에게 넘긴다: 예외가 있는 실사는 다음 작업 후보(`/internal/count-work`)에서 빠지고, 관리자가 실사를
+        취소(`…/cancellation` — 계획 잠금 풀림)하거나, 막힘이 풀린 뒤 다시 시작(`…/resumption`, 0.35.0 — 후보로 돌아감)하거나, 누군가 계수를 내면 그대로 이어진다.
+        파손품 격리는 품질 절차(mfc-quality)로 따로. 같은 Idempotency-Key 는 한 번만 기록.
+      operationId: reportCountException
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, locationCode]
+              properties:
+                reason: { type: string, enum: [LOCATION_INACCESSIBLE, DAMAGE_FOUND] }
+                locationCode: { type: string }
+                sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+                lotId: { type: string }
+                qty: { type: integer, minimum: 1 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: 기록 뒤 실사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /mfcs/{mfcId}/count-found-items:
+    get:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 발견품 조사 목록 (0.43.0, BR-52 R19-6 남은 것)'
+      description: |
+        실사 계수 때 목록 밖에서 찾았지만 SKU·LOT 을 정하지 못한 줄(`CountSession.unresolvedLines`)은 실사를 **승인할 때** 여기 조사 건으로 넘어온다(마지막 계수 — 재계수가 있으면 재계수 값).
+        **재고(장부)는 늘리지 않는다** — MFC IV-09 "로트 불명 발견 = 판매 차단·조사", IV-11 "위치/로트 오기는 총량을 늘리는 조정으로 해결하지 않음, 원인 불명은 조사 대기".
+        현장 안내: 그 물건은 판매 진열에 두지 않고 격리 칸에 실물만 옮겨 둔다(장부에는 없다 — 위치는 `locationCode` = 찾은 칸).
+        같은 칸·SKU·바코드·소비기한의 열린 조사가 있으면 새로 만들지 않고 `seenCount`·`lastSessionId`·`qty`(마지막 계수)만 바뀐다.
+        그 센터 운영자. `state` 기본 OPEN. 오래된 순, 커서 = 마지막 foundId.
+      operationId: listCountFoundItems
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [OPEN, RESOLVED] } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CountFoundItem' } }
+                  nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+
+  /mfcs/{mfcId}/count-found-items/{foundId}:
+    get:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 발견품 조사 한 건 (0.43.0)'
+      operationId: getCountFoundItem
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: foundId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountFoundItem' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /mfcs/{mfcId}/count-found-items/{foundId}/resolutions:
+    post:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 발견품 조사 결론 (0.43.0)'
+      description: |
+        그 센터 MFC_SUPERVISOR. **기록만 — 재고는 바꾸지 않는다.** 실제 처리는 결론 전에 기존 경로로 한다:
+        - `EXISTING_LOT` 기존 LOT 의 물건(칸·LOT 을 잘못 둔 것) → 재고 정정(`…/stock-corrections`)·이동으로 맞춘 뒤, 그 참조(`outcomeRef`)와 LOT(`lotId`, 필수 — SKU 를 알면 같은 SKU 의 LOT 이어야). 총량을 늘리는 조정으로 풀지 않는다(IV-11).
+        - `SOURCE_RECOVERED` 빠졌던 원사건(입고·반품 등록 누락)을 복구함 → 그 원사건 참조(`outcomeRef`, 필수).
+        - `DISPOSED` 원인 불명 → 팔지 않고 폐기. 장부에 없던 물건이라 재고·손실 조정·본사 승인은 없다(참조 선택 — 폐기 기록 번호 등).
+        `note`(확인한 내용) 필수. 이미 끝난 건은 409 `FOUND_ITEM_ALREADY_RESOLVED`, 같은 Idempotency-Key·같은 본문은 같은 결과.
+      operationId: resolveCountFoundItem
+      x-pmart-user-types: [OPERATOR]
+      x-added-in: '2026-11-20'
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: foundId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, note]
+              properties:
+                outcome: { type: string, enum: [EXISTING_LOT, SOURCE_RECOVERED, DISPOSED] }
+                outcomeRef: { type: string, maxLength: 128 }
+                lotId: { type: string, maxLength: 64 }
+                note: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: 끝난 조사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountFoundItem' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /mfcs/{mfcId}/count-sessions/{sessionId}/resumption:
+    post:
+      tags: [counts]
+      summary: '[센터 관리자] 예외로 멈춘 실사 다시 시작 (0.35.0, BR-52 R19-7 후속)'
+      description: |
+        MFC_SUPERVISOR. 계수 단계(COUNTING·RECOUNT_REQUIRED)만(아니면 409 INVALID_STATE). 해결되지 않은 예외(`exceptions[].resolvedAt` 이 null)를 모두
+        해결로 표시(resolvedBy = 나, resolvedAt, resolutionNote = 본문 note)하면 실사가 다시 `/internal/count-work` 후보가 된다 — **누구에게 줄지는 정하지 않는다**
+        (보고한 작업자를 먼저 주지 않음, 사용자 결정 2026-11-20). 재계수 단계면 첫 계수자는 여전히 제외(`excludedOperatorIds`). 재고·장부 기준·칸 잠금은 그대로다.
+        열린 예외가 없으면 아무것도 바꾸지 않고 지금 실사(재시도 안전).
+      operationId: resumeCountSession
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 500, description: '어떻게 풀었는지(예: 통로 정리함)' }
+      responses:
+        '200':
+          description: 다시 시작한 실사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountSession' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
+  /mfcs/{mfcId}/count-plans:
+    post:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 계획 — 칸 묶음을 서버가 잠그고 칸마다 실사를 만든다 (0.34.0, BR-52 R14)'
+      description: |
+        사용자 결정(2026-11-20) "관리자가 계획·서버 잠금". 그 센터 MFC_SUPERVISOR. 칸 1~200개, 칸마다 실사(COUNTING) 하나 — 기준 시각에 그 칸 판매 단위
+        (NORMAL·STORED) 장부·조사 보류를 고정한다(수동 실사와 같다). **mfc-location 의 COUNT_LOCKED 는 필요 없다** — 계획 실사가 끝나지 않은 동안 이 서비스가
+        그 칸을 잠근다: 그 칸을 출발·도착으로 하는 재고 이동·보충, 적치·피킹 등 작업 실행은 409 LOCATION_CLOSED. 실사가 MATCHED·ADJUSTED·REJECTED·CANCELLED
+        로 끝나면 잠금이 저절로 풀린다(시간 만료 해제 없음 — IV-11). 모두 또는 전무: 칸이 위치 사본에 없으면 422 LOCATION_NOT_REGISTERED, 폐지(RETIRED)면 409 LOCATION_CLOSED,
+        진행 중 재고 이동이 있으면 409 MOVE_IN_PROGRESS, 열린 실사에 있으면 409 COUNT_IN_PROGRESS. 계수는 작업자(다음 작업 받기 — mfc-capacity 가 `/internal/count-work`
+        를 보고 줌), 차이면 첫 계수자와 다른 작업자가 재계수, 승인은 지금처럼 시작(계획한 사람)·계수자가 아닌 MFC_SUPERVISOR. 계획한 사람은 실사의 createdBy.
+      operationId: createCountPlan
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locationCodes: { type: array, minItems: 1, maxItems: 200, items: { type: string }, description: '칸 직접 고르기 — 없으면 순환 실사(rotationSize)' }
+                rotationSize:
+                  type: integer
+                  minimum: 1
+                  maximum: 200
+                  x-added-in: '2026-11-20'
+                  description: |
+                    (0.42.0) 순환 실사 — locationCodes 없이 주면(없으면 20) 서버가 선반·피킹 ACTIVE 칸 중 열린 실사·진행 중 이동이 없는 칸을 마지막 실사 완료가 오래된 순(안 한 칸 먼저)으로
+                    이만큼 고른다. 모자라면 있는 만큼, 없으면 422 NO_COUNT_LOCATIONS. locationCodes 와 같이 주면 400
+                reason: { type: string, maxLength: 200, description: '순환 실사·차이 조사 등(순환 실사에서 없으면 "순환 실사")' }
+                assigneeId:
+                  type: [string, 'null']
+                  maxLength: 64
+                  description: '(0.40.0) 실사 담당 작업자 ID(mfc-capacity 작업자) — 다음 작업 받기에서 그 사람에게 맨 먼저(다른 사람에게는 안 줌). 없으면 예전처럼 누구나 순서대로'
+      responses:
+        '201':
+          description: 계획(OPEN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountPlan' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: LOCATION_NOT_REGISTERED(위치 사본에 없는 칸), (0.42.0) NO_COUNT_LOCATIONS(순환 실사로 고를 칸 없음)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /mfcs/{mfcId}/count-plans/{planId}:
+    get:
+      tags: [counts]
+      summary: '[운영자] 실사 계획 조회 — 칸별 실사 상태 (0.34.0)'
+      operationId: getCountPlan
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: planId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountPlan' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /mfcs/{mfcId}/count-plans/{planId}/cancellation:
+    post:
+      tags: [counts]
+      summary: '[센터 관리자] 실사 계획 취소 — 끝나지 않은 실사를 모두 취소, 잠금 해제 (0.34.0)'
+      description: |
+        MFC_SUPERVISOR. 끝나지 않은 계획 실사를 모두 CANCELLED(재고 변화 없음) → 그 칸들 잠금이 풀린다. 이미 끝난 실사(조정 포함)는 그대로. 이미 취소된 계획이면 지금 계획.
+      operationId: cancelCountPlan
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: mfcId, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: planId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: 취소 뒤 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountPlan' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/count-work:
+    get:
+      tags: [counts]
+      summary: '[mfc-capacity→mfc-inventory] 작업자에게 줄 실사 (0.34.0, BR-52 R14)'
+      description: |
+        다음 작업 받기(CYCLE_COUNT, taskId = sessionId)의 후보. **계획 실사**(planId 있음) 중 계수 단계(COUNTING·RECOUNT_REQUIRED)이고 예외 보고가 없는 것만,
+        기준 시각 오래된 순(0.35.0 — 예외가 모두 해결(`…/resumption`)되면 다시 들어온다). `excludedOperatorIds` = 이 실사를 셀 수 없는 사람(재계수면 첫 계수자 — 그 사람이 내면 409 SAME_COUNTER).
+        누가 들고 있는지(배정)는 이 서비스가 모른다 — 한 실사를 두 작업자에게 동시에 주지 않는 것은 배정 쪽 몫(두 번째 제출은 재계수가 된다). 최대 500건.
+      operationId: listCountWork
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sessionId, planId, state, locationCodes, excludedOperatorIds, baselineAt]
+                      properties:
+                        sessionId: { type: string }
+                        planId: { type: string }
+                        state: { type: string, enum: [COUNTING, RECOUNT_REQUIRED] }
+                        locationCodes: { type: array, items: { type: string } }
+                        excludedOperatorIds: { type: array, items: { type: string } }
+                        baselineAt: { type: string, format: date-time }
+                        assigneeId: { type: [string, 'null'], description: '(0.40.0) 계획의 실사 담당 — 이 사람에게만 먼저(셀 수 없으면 누구나). null = 지정 없음' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/lot-orders:
+    get:
+      tags: [lot-labels]
+      summary: '[서비스→mfc-inventory] LOT 을 집품·인계한 주문 줄 (0.31.0, 품질 사고 R6)'
+      description: |
+        mfc-quality 가 품질 사고의 **고객 영향**(영향 LOT 이 나간 주문)을 센다. 예약 조각(reservation_part)의 lot 이 같고 집품(picked) 또는 인계(handed)가 있는 줄만 —
+        예약만 잡히고 아직 집지 않은 줄은 빠진다(그 LOT 이 아직 선반에 있음). `handedQty > 0` = 고객에게 나감(라이더 인계), 아니면 아직 센터 안(집품·포장).
+        lotIds 1~50(쉼표), 그 센터(mfcId) 예약만. 최대 1000줄(넘으면 `truncated: true`).
+      operationId: listLotOrders
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - name: lotIds
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, truncated]
+                properties:
+                  truncated: { type: boolean }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [orderId, reservationId, lotId, sku, pickedQty, packedQty, handedQty]
+                      properties:
+                        orderId: { type: string }
+                        reservationId: { type: string }
+                        orderLineId: { type: [string, 'null'] }
+                        lotId: { type: string }
+                        sku: { type: string }
+                        pickedQty: { type: integer }
+                        packedQty: { type: integer }
+                        handedQty: { type: integer }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/skus:
+    get:
+      tags: [skus]
+      summary: '[서비스→mfc-inventory] SKU 투영 일괄 조회 (최대 100건, 0.15.0)'
+      description: |
+        현장 화면의 상품명·바코드 표시용(mfc-inbound 입고 작업 — 클라이언트 BR-53 R8). 조회 사본이다. 상품 정본은 product-service.
+        투영이 없는 SKU 는 items 에서 빼고 missing 에 둔다.
+      operationId: listSkuProjections
+      parameters:
+        - name: skus
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { $ref: '_common.yaml#/components/schemas/Sku' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, missing]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SkuProjection' } }
+                  missing: { type: array, items: { type: string } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+  /internal/skus/{sku}:
+    get:
+      tags: [skus]
+      summary: '[서비스→mfc-inventory] SKU 투영 조회 (product-service 이벤트 사본)'
+      description: 조회 사본이다. 상품 정본은 product-service.
+      operationId: getSkuProjection
+      parameters:
+        - { name: sku, in: path, required: true, schema: { $ref: '_common.yaml#/components/schemas/Sku' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SkuProjection' }
+        '404':
+          description: SKU_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+
+  /internal/work-activities:
+    get:
+      tags: [work-activities]
+      summary: '[mfc-capacity→mfc-inventory] 작업자 한 명의 처리 내역(기간) — 요청 F-7 R3'
+      description: |
+        mfc-capacity 작업자 "오늘 업무 내역"(`GET /mfcs/{mfcId}/workers/{workerId}/activities`)이 모으는 이 서비스 몫. 내부 호출(토큰 없음, ADR-0026).
+        이 서비스 원장에서 그 센터·그 운영자가 [from, to) 에 처리한 것: COUNT·RECOUNT(실사 계수 — first_counted_at·recounted_at).
+        시각 순. 기간은 최대 48시간(넘으면 400), 최대 500건.
+      operationId: listWorkActivities
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: operatorId, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/WorkActivity' } }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
+components:
+  schemas:
+    LowStockBasisView:
+      type: object
+      x-added-in: '2026-11-25'
+      description: '(0.47.0) 곧 품절 기준 — 화면 한 줄("하루 판매량 이하로 남음 · 지난 28일 평균"). 온도대마다 값이 다르면 uniform false'
+      required: [uniform, salesThrough, calculatedAt, policies]
+      properties:
+        uniform: { type: boolean, description: '정책이 있는 온도대의 safetyDays·averageWindowDays 가 모두 같으면 true' }
+        safetyDays: { type: [number, 'null'], description: 'uniform 일 때만' }
+        averageWindowDays: { type: [integer, 'null'], description: 'uniform 일 때만' }
+        salesThrough: { type: string, format: date }
+        calculatedAt: { type: string, format: date-time }
+        policies:
+          type: array
+          items:
+            type: object
+            required: [storageType, historyDays, minHistoryDays, averageWindowDays]
+            properties:
+              storageType: { type: string }
+              safetyDays: { type: [number, 'null'] }
+              historyDays: { type: integer }
+              minHistoryDays: { type: integer }
+              averageWindowDays: { type: integer }
+    StockStreamEvent:
+      type: object
+      description: 재고 실시간 스트림 한 이벤트의 data(0.46.0). 이벤트 종류는 SSE `event:` 이름과 `type` 이 같다.
+      required: [type]
+      properties:
+        type: { type: string, enum: [ready, stock-changed, summary-changed, resync] }
+        eventId: { type: string, description: 'stock-changed·summary-changed — SSE id 와 같다(Last-Event-ID 로 이어 받기)' }
+        mfcId: { type: string }
+        commitId: { type: string }
+        cause: { type: string, description: 확정 단위 종류(commitType) }
+        occurredAt: { type: string, format: date-time }
+        resumed: { type: boolean, description: 'ready — Last-Event-ID 로 이어 받았는지(false 면 스냅샷을 읽는다)' }
+        mfcIds:
+          type: array
+          items: { type: string }
+          description: ready — 이 연결이 받는 센터(비면 모든 센터)
+        reason: { type: string, description: 'resync — RESUME_UNAVAILABLE·LISTENER_RECONNECTED·BACKLOG' }
+        skus:
+          type: array
+          items: { type: string }
+          description: summary-changed — 가용이 0 경계 또는 (0.47.0) 곧 품절 경계 SS 를 넘은 SKU
+        items:
+          type: array
+          items:
+            type: object
+            required: [sku, onHandQty, quarantinedQty, sellableQty, reservedQty, availableQty, availableDelta, version]
+            properties:
+              sku: { type: string }
+              onHandQty: { type: integer }
+              quarantinedQty: { type: integer }
+              sellableQty: { type: integer }
+              reservedQty: { type: integer }
+              availableQty: { type: integer, description: A = E − R }
+              availableDelta: { type: integer }
+              version: { type: integer, format: int64, description: 센터·SKU 행 버전 — 이보다 작거나 같은 값은 버린다 }
+        units:
+          type: array
+          items:
+            type: object
+            required: [sku, lotId, locationCode, qualityState, workState, delta]
+            properties:
+              sku: { type: string }
+              lotId: { type: string }
+              locationCode: { type: string }
+              qualityState: { type: string }
+              workState: { type: string }
+              delta: { type: integer }
+        holds:
+          type: array
+          items:
+            type: object
+            required: [sku, lotId, locationCode, delta]
+            properties:
+              sku: { type: string }
+              lotId: { type: string }
+              locationCode: { type: string }
+              delta: { type: integer, description: +q = 보류(E−q) }
+    PlacementShare:
+      type: object
+      description: '(0.44.0, R-30) 나눠 넣기 한 칸'
+      required: [locationCode, qty]
+      properties:
+        locationCode: { type: string }
+        qty: { type: integer, minimum: 1 }
+    WorkActivity:
+      type: object
+      description: '처리 한 건(F-7 R3) — mfc-capacity 가 여러 서비스 것을 모은다(같은 모양)'
+      required: [activityType, refId, at]
+      properties:
+        activityType: { type: string, description: '처리 종류 — 서비스마다 정한 값(경로 설명)' }
+        refId: { type: string, description: 실행·실사·판정·이동 ID }
+        taskId: { type: [string, 'null'], description: 작업 ID(있으면) }
+        sku: { type: [string, 'null'], description: 한 SKU 일 때만 }
+        qty: { type: [integer, 'null'], description: 처리 수량(SKU 단위 합) }
+        result: { type: [string, 'null'], description: 'APPLIED·REJECTED·UNKNOWN_RESULT·CAPTURED·COMPLETED 등 그 원장의 상태' }
+        at: { type: string, format: date-time }
+    InventoryApplyStatus:
+      type: string
+      enum: [CAPTURED, SUBMITTED, PROCESSING, APPLIED, REJECTED, UNKNOWN_RESULT]
+    QualityState:
+      type: string
+      enum: [PENDING_INSPECTION, NORMAL, QUARANTINED, DISPOSAL_PENDING]
+    WorkState:
+      type: string
+      enum: [UNSTOWED, STORED, PICKED, PACKED, CANCEL_RETURN_PENDING]
+    ReservationPartState:
+      type: string
+      description: HELD→CONFIRMED/RELEASED/EXPIRED/BLOCKED, CONFIRMED→CONSUMED/RELEASED/BLOCKED
+      enum: [HELD, CONFIRMED, RELEASED, EXPIRED, BLOCKED, CONSUMED]
+    SkuQtyLine:
+      type: object
+      required: [sku, qty]
+      properties:
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+        lotId: { type: string }
+    LotConstraint:
+      type: object
+      description: 예약 시 LOT 제약(선택). 미지정이면 FEFO. (0.51.0) lotId 지원 — 그 LOT 에서만(마감세일). minShelfLifeDays 는 아직 400.
+      properties:
+        minShelfLifeDays: { type: integer, minimum: 0, description: 아직 미지원(400) }
+        lotId: { type: string, description: '(0.51.0, IV-9) 이 LOT 에서만 잡는다 — 줄에 orderLineId 필수' }
+    ReserveInventoryRequest:
+      type: object
+      required: [orderId, mfcId, lines]
+      properties:
+        orderId: { type: string }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        ttlMinutes:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: '예약 유효 시간(분). 없으면 설정 pmart.inventory.default-hold-ttl(MFC 문서 §6 Q-04 결정 2026-11-07: 10분, ADR-0042), 설정도 없으면 CONFIG_REQUIRED'
+        promisedDate:
+          type: string
+          format: date
+          description: |
+            배송 약속일(예약 배송 슬롯의 날짜, Asia/Seoul). 소비기한 적격 기준일 — 소비기한 − 약속일 ≥ 최소 잔여일인 LOT 만 배정한다
+            (MFC 문서 §6 Q-05 결정 2026-11-07, ADR-0040). 없으면 예약 시각의 날짜(즉시 배송).
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, qty]
+            properties:
+              orderLineId: { type: string }
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+              lotConstraint: { $ref: '#/components/schemas/LotConstraint' }
+    Reservation:
+      type: object
+      properties:
+        reservationId: { type: string }
+        orderId: { type: string }
+        mfcId: { type: string }
+        version: { type: integer }
+        state: { $ref: '#/components/schemas/ReservationPartState' }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              partId: { type: string }
+              orderLineId: { type: [string, 'null'] }
+              sku: { type: string }
+              lotId: { type: string, description: inventory lotId. 한 줄이 여러 LOT 조각으로 나뉠 수 있다(줄당 LOT 수 제한 없음, FEFO) }
+              kind: { type: string, enum: [HAND, FUTURE] }
+              qty: { type: integer }
+              state: { $ref: '#/components/schemas/ReservationPartState' }
+              blockedReason: { type: string }
+        asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+    ShortageReportRequest:
+      type: object
+      required: [reportId, mfcId, reservationId, orderLineId, sku, lotId, locationCode, qty, reason]
+      properties:
+        reportId: { type: string, maxLength: 128, description: 보고 ID(fulfillment 실행 ID 기반). 한 번만 반영 }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        reservationId: { type: string }
+        orderLineId: { type: string }
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        lotId: { type: string, description: 결품·파손을 발견한 예약 LOT }
+        locationCode: { type: string, description: 발견한 선반 위치 }
+        qty: { type: integer, minimum: 1 }
+        reason: { type: string, enum: [SHORT, DAMAGED, SPOILED, BLOCKED], description: '(0.32.0) SPOILED 변질 — DAMAGED 와 같이 격리' }
+        taskId: { type: string }
+        note: { type: string, maxLength: 200 }
+    ShortageReportResult:
+      type: object
+      properties:
+        reportId: { type: string }
+        commitId: { type: string }
+        reportedQty: { type: integer }
+        quarantinedQty: { type: integer, description: DAMAGED 로 격리한 양 }
+        heldQty: { type: integer, description: 분실 조사 보류한 양(SHORT·BLOCKED) }
+        resecuredQty: { type: integer, description: 같은 SKU 적격 LOT 으로 다시 잡은 양 }
+        blockedQty: { type: integer, description: 못 잡아 BLOCKED(이행부족 D)로 남은 양 }
+        resecuredParts:
+          type: array
+          items:
+            type: object
+            properties:
+              partId: { type: string }
+              lotId: { type: string }
+              qty: { type: integer }
+    StockExceptionResult:
+      type: object
+      description: (0.35.0) 이동·적치 현장 예외 반영 결과
+      properties:
+        reportId: { type: string }
+        commitId: { type: string }
+        reason: { type: string }
+        reportedQty: { type: integer }
+        quarantinedQty: { type: integer, description: DAMAGED·SPOILED 로 격리한 양 }
+        heldQty: { type: integer, description: SHORT·BLOCKED 로 분실 조사 보류한 양 }
+        blockedQty: { type: integer, description: 'stock-exceptions 만 — E 감소로 다른 LOT 재확보도 못 해 BLOCKED 로 남은 예약 양' }
+        locationCode: { type: string, description: 보류·격리가 걸린 칸 }
+        move: { $ref: '#/components/schemas/MoveAllocation' }
+    MoveAllocation:
+      type: object
+      properties:
+        moveId: { type: string }
+        kind: { type: string, enum: [MOVE, REPLENISH], description: 'MOVE = 센터 관리자 재배치, REPLENISH = 시스템 자동 보충(0.14.0)' }
+        mfcId: { type: string }
+        sku: { type: string }
+        lotId: { type: string }
+        fromLocation: { type: string }
+        toLocation: { type: string }
+        cartLocation: { type: [string, 'null'] }
+        qty: { type: integer, description: 배정 수량(취소하면 집은 양으로 줄어든다) }
+        pickedQty: { type: integer }
+        droppedQty: { type: integer }
+        onCartQty: { type: integer, description: 카트 위 = 집음 − 내려놓음 }
+        state: { type: string, enum: [ACTIVE, CANCEL_PENDING, COMPLETED, CANCELLED] }
+        sizeClass: { type: [string, 'null'], description: '용량 계산에 쓴 상품 크기 — 더미 S·M·L, 또는 상품 실물 치수(0.18.0) MEASURED·ESTIMATED·PRODUCT(출처 모름)' }
+        destinationCapacity: { type: [integer, 'null'], description: 도착 칸에 이 상품이 들어가는 개수(sizeClass 크기 기준) }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ReplenishmentPolicy:
+      type: object
+      properties:
+        mfcId: { type: string }
+        locationCode: { type: string }
+        sku: { type: string }
+        minQty: { type: integer }
+        targetQty: { type: integer }
+        unitQty: { type: integer }
+        updatedBy: { type: string }
+        updatedAt: { type: string, format: date-time }
+    PickPlan:
+      type: object
+      properties:
+        reservationId: { type: string }
+        orderId: { type: string }
+        mfcId: { type: string }
+        state: { $ref: '#/components/schemas/ReservationPartState' }
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              partId: { type: string }
+              orderLineId: { type: [string, 'null'] }
+              sku: { type: string }
+              lotId: { type: string }
+              lotNo: { type: [string, 'null'], description: '(0.21.0) LOT 번호 — 찍은 GS1 (10) 과 대조' }
+              expiryDate: { type: [string, 'null'], format: date }
+              state: { $ref: '#/components/schemas/ReservationPartState' }
+              qty: { type: integer }
+              pickedQty: { type: integer }
+              packedQty: { type: integer }
+              unallocatedQty: { type: integer, description: '남은 집품량 중 위치 배정이 없는 양(0.11.0)' }
+              allocations:
+                type: array
+                description: '이 조각의 위치 배정(0.11.0) — 남은 배정량이 있는 것만, 배정 순서. 지시 위치는 첫 원소'
+                items:
+                  type: object
+                  properties:
+                    locationCode: { type: string }
+                    qty: { type: integer, description: 그 위치에서 이 조각이 더 집을 양 }
+              locations:
+                type: array
+                description: 그 LOT 의 NORMAL·STORED 잔량이 있는 위치(코드 순)
+                items:
+                  type: object
+                  properties:
+                    locationCode: { type: string }
+                    qty: { type: integer }
+                    allocatedQty: { type: integer, description: '그 위치에서 이 조각에 배정된 남은 양(0.11.0)' }
+    ConfirmReceiptRequest:
+      type: object
+      required: [receiptId, trfId, departureId, mfcId, lines]
+      properties:
+        receiptId: { type: string, description: inbound가 발급. 중복 계상 방지 키 }
+        trfId: { type: string, description: 이관 지시 ID (replenishment) }
+        departureId: { type: string, description: cdc TOUT departureId }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        fromCdc: { $ref: '_common.yaml#/components/schemas/CenterId', description: '(0.52.0, IV-8) 보낸 CDC — 있으면 CDC 이관 입고로 보고 MfcReceiptPosted 발행' }
+        receivedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, normalQty, quarantinedQty, pendingQty, toLocationCode]
+            properties:
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string, description: '사용하지 않음(0.2.0) — 상류 LOT 표기는 sourceLotRef. inventory lotId 는 수령 결과 조회로' }
+              sourceLotRef: { type: string, maxLength: 128, description: 상류(제조사·WMS) LOT 표기 원문. 그대로 보존 }
+              expiryDate: { type: string, format: date, description: 소비기한 }
+              normalQty: { type: integer, minimum: 0, description: 정상 수령 → PENDING_INSPECTION H+q }
+              quarantinedQty: { type: integer, minimum: 0, description: 격리 수령 → Q+q }
+              pendingQty: { type: integer, minimum: 0, description: 미판정 보류 }
+              toLocationCode: { type: string, maxLength: 64, description: 수령 위치(입고대). 필수(0.2.0) }
+    ReceiptResult:
+      type: object
+      required: [receiptId, commitId, lines]
+      properties:
+        receiptId: { type: string }
+        commitId: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [lineNo, sku, lotId, locationCode, normalQty, quarantinedQty, pendingQty]
+            properties:
+              lineNo: { type: integer }
+              sku: { type: string }
+              lotId: { type: string }
+              locationCode: { type: string }
+              normalQty: { type: integer }
+              quarantinedQty: { type: integer }
+              pendingQty: { type: integer }
+    CommitTaskExecutionRequest:
+      type: object
+      required: [executionType, mfcId, taskId, lines]
+      properties:
+        executionType: { type: string, enum: [INSPECT, PUTAWAY, PICK, PACK, MOVE, STAGE, QUARANTINE_MOVE], description: '(0.29.0) STAGE = 포장분을 출하대기 랙으로(위치만). (0.35.0) QUARANTINE_MOVE = 격리품을 격리 구역으로(위치만)' }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        taskId: { type: string }
+        executionId: { type: string, description: fulfillment/inbound 측 실행 ID }
+        reservationId: { type: string, description: PICK/PACK 시 소비 대상 예약 }
+        performedBy: { type: string, maxLength: 128, x-added-in: '2026-11-25', description: '(0.49.0) 실제로 한 작업자(운영자 ID) — 재고 이력 actorOperatorId. 선택(없으면 null로 남는다)' }
+        fromLocation: { type: string, description: 'PICK 선반, PACK 집품 도착지(장바구니·포장 위치)' }
+        toLocation: { type: string, description: 'PICK 필수 — 장바구니(CART)·포장 위치(PACKING). PACK 은 포장 위치(PACKING, 없으면 fromLocation). STAGE 필수 — 출하대기 랙(DISPATCH_STAGING)' }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, qty]
+            properties:
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              orderLineId: { type: string, description: PICK·PACK 필수 — 예약 조각의 주문 줄 }
+              qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+              resultQuality: { type: string, enum: [NORMAL, QUARANTINED], description: INSPECT 전용 }
+              sourceLotRef: { type: string, maxLength: 128, description: 'INSPECT 전용 — 검수에서 확인한 제조 LOT 표기. sourceLotRef·expiryDate 중 하나라도 있으면 그 추적 LOT 으로 나눈다(같은 위치, 총량 불변)' }
+              expiryDate: { type: string, format: date, description: INSPECT 전용 — 검수에서 확인한 소비기한 }
+              manufactureDate: { type: string, format: date, description: 'INSPECT 전용 — 검수에서 확인한 제조일(0.4.0, ADR-0041). 있으면 LOT 정체성에 들어간다. "N일 이내 제조" 보장 상품은 제조일 있는 LOT 만 배정된다' }
+              targetWorkState: { $ref: '#/components/schemas/WorkState' }
+    CommitPackageHandoverRequest:
+      type: object
+      required: [packageId, handoverId, handoverAuthorizationId, fenceVersion, mfcId, orderId, reservationId, locationCode, lines]
+      properties:
+        packageId: { type: string }
+        handoverId: { type: string, description: 'fulfillment 인계 사실 ID(0.8.0) — PackageHandedOverPosted 에 실린다' }
+        locationCode: { type: string, description: '포장이 놓인 위치 = 밀봉 때 포장 위치(0.8.0). 이 위치의 PACKED 를 뺀다' }
+        shipmentId: { type: string }
+        handoverAuthorizationId: { type: string }
+        fenceVersion: { type: integer, minimum: 0 }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        orderId: { type: string }
+        reservationId: { type: string }
+        deliveryId: { type: string }
+        riderId: { type: string }
+        handedOverAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [orderLineId, sku, lotId, qty]
+            properties:
+              orderLineId: { type: string }
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              qty: { type: integer, minimum: 1 }
+    LotSaleHoldRequest:
+      type: object
+      required: [mfcId, lotId, sourceRef]
+      properties:
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        lotId: { type: string, maxLength: 40 }
+        sourceRef: { type: string, minLength: 1, maxLength: 128, description: 품질 사고 ID }
+    LotSaleHold:
+      type: object
+      required: [mfcId, lotId, sku, state, heldQty, activeSources]
+      properties:
+        mfcId: { type: string }
+        lotId: { type: string }
+        sku: { type: string }
+        state: { type: string, enum: [ACTIVE, RELEASED], description: 이 sourceRef 의 보류 상태 }
+        heldQty: { type: integer, description: 지금 그 센터·LOT 의 판매 보류 합(모든 sourceRef) }
+        activeSources: { type: integer, description: 그 센터·LOT 에 걸려 있는 sourceRef 수 }
+    QualityPostingRequest:
+      type: object
+      required: [postingType, mfcId, approvalRef, lines]
+      properties:
+        postingType: { type: string, enum: [QUARANTINE, RELEASE, DISPOSE] }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        qualityDecisionId: { type: string }
+        approvalRef:
+          type: string
+          description: mfc-quality 승인 ID 또는 approval-service approvalId. 폐기는 approval 승인 필수
+        reason: { type: string }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, lotId, locationCode, qty]
+            properties:
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              locationCode: { type: string }
+              qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+              workState: { type: string, enum: [STORED, UNSTOWED], description: '0.9.0 — 단위 행 업무 상태(기본 STORED)' }
+    CountUnexpectedLine:
+      type: object
+      description: '(0.34.0, BR-52 R19-6) 계수표 밖에서 찾은 상품 — sku 또는 barcode 하나는 필요'
+      required: [locationCode, qty]
+      properties:
+        locationCode: { type: string }
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        barcode: { type: string, maxLength: 64, description: 상품 바코드(스캔 그대로) }
+        lotId: { type: string, description: 'LOT 라벨을 찍었으면' }
+        expiryDate: { type: string, format: date }
+        qty: { type: integer, minimum: 1 }
+    CountPlan:
+      type: object
+      description: '(0.34.0, BR-52 R14) 실사 계획 — 칸마다 실사 하나, 끝나지 않은 실사의 칸은 이 서비스가 잠근다'
+      properties:
+        planId: { type: string }
+        mfcId: { type: string }
+        state: { type: string, enum: [OPEN, COMPLETED, CANCELLED], description: 'OPEN = 끝나지 않은 실사가 있음(그 칸 잠금), COMPLETED = 모두 끝남, CANCELLED = 계획 취소' }
+        reason: { type: [string, 'null'] }
+        createdBy: { type: string }
+        assigneeId: { type: [string, 'null'], description: '(0.40.0) 실사 담당 작업자 ID — 없으면 지정 없음' }
+        createdAt: { type: string, format: date-time }
+        cancelledBy: { type: [string, 'null'] }
+        cancelledAt: { type: [string, 'null'], format: date-time }
+        lockedLocationCodes: { type: array, items: { type: string }, description: 지금 잠근 칸(끝나지 않은 실사의 칸) }
+        sessions:
+          type: array
+          items:
+            type: object
+            properties:
+              sessionId: { type: string }
+              locationCode: { type: string }
+              state: { type: string, enum: [COUNTING, RECOUNT_REQUIRED, PENDING_APPROVAL, MATCHED, ADJUSTED, REJECTED, CANCELLED] }
+              exceptionCount: { type: integer, description: 보고된 예외 수(해결된 것 포함) }
+              openExceptionCount: { type: integer, description: '(0.35.0) 해결되지 않은 예외 수 — 0 보다 크면 작업 후보에서 빠져 있다' }
+    CountFoundItem:
+      type: object
+      description: '(0.43.0) 실사 발견품 조사 — 장부 밖 기록'
+      required: [foundId, mfcId, sessionId, lastSessionId, seenCount, locationCode, qty, cause, state, createdAt, updatedAt, version]
+      properties:
+        foundId: { type: string, description: 'CFI-…' }
+        mfcId: { type: string }
+        sessionId: { type: string, description: 처음 넘긴 실사 }
+        lastSessionId: { type: string, description: 같은 물건을 다시 본 마지막 실사 }
+        seenCount: { type: integer }
+        locationCode: { type: string, description: 찾은 칸 }
+        sku: { type: [string, 'null'] }
+        barcode: { type: [string, 'null'] }
+        expiryDate: { type: [string, 'null'], format: date }
+        qty: { type: integer, description: 마지막 계수 수량 }
+        cause: { type: string, enum: [SKU_UNKNOWN, LOT_UNKNOWN, LOT_AMBIGUOUS] }
+        state: { type: string, enum: [OPEN, RESOLVED] }
+        outcome: { type: [string, 'null'], enum: [EXISTING_LOT, SOURCE_RECOVERED, DISPOSED, null] }
+        outcomeRef: { type: [string, 'null'] }
+        lotId: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        resolvedBy: { type: [string, 'null'] }
+        resolvedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer }
+    CountSession:
+      type: object
+      properties:
+        sessionId: { type: string }
+        mfcId: { type: string }
+        planId: { type: [string, 'null'], description: '(0.34.0) 실사 계획으로 만든 실사 — 칸 잠금은 이 서비스. 수동 시작은 null' }
+        state: { type: string, enum: [COUNTING, RECOUNT_REQUIRED, PENDING_APPROVAL, MATCHED, ADJUSTED, REJECTED, CANCELLED] }
+        locationCodes: { type: array, items: { type: string } }
+        reason: { type: [string, 'null'] }
+        createdBy: { type: string }
+        firstCounter: { type: [string, 'null'] }
+        recounter: { type: [string, 'null'] }
+        approverId: { type: [string, 'null'] }
+        approvalRef: { type: [string, 'null'] }
+        baselineAt: { type: string, format: date-time, description: 장부 기준 시각 }
+        sheet:
+          type: array
+          description: 계수표(수량 없음)
+          items:
+            type: object
+            properties:
+              locationCode: { type: string }
+              sku: { type: string }
+              productName: { type: [string, 'null'], description: '(0.16.0, 클라이언트 BR-52 R19-1) 표시용 상품 관리용 명칭(SKU 사본). 모르면 null' }
+              barcodes: { type: array, items: { type: string }, description: '(0.16.0) 스캔 대조·라벨 재출력용 활성 바코드(선행 0 보존). 모르면 빈 배열' }
+              lotId: { type: string }
+              lotNo: { type: [string, 'null'], description: '(0.21.0) LOT 번호 — 찍은 GS1 (10) 과 대조' }
+              expiryDate: { type: [string, 'null'], format: date }
+        differences:
+          type: [array, 'null']
+          description: 계수가 끝난 뒤(PENDING_APPROVAL·MATCHED·ADJUSTED·REJECTED)에만. 계수 중에는 null
+          items:
+            type: object
+            properties:
+              locationCode: { type: string }
+              sku: { type: string }
+              lotId: { type: string }
+              bookQty: { type: integer }
+              heldQty: { type: integer, description: 조사 보류(결품 보고) }
+              countedQty: { type: integer }
+              deltaQty: { type: integer, description: 최종 − 장부 }
+        unresolvedLines:
+          type: [array, 'null']
+          description: '(0.34.0, R19-6) 최종 계수의 목록 밖 줄 중 SKU·LOT 을 정하지 못한 것 — 조정하지 않음. differences 와 같이 계수가 끝난 뒤에만. (0.43.0) 승인하면 발견품 조사(`count-found-items`)로 넘어간다'
+          items:
+            type: object
+            properties:
+              locationCode: { type: string }
+              sku: { type: [string, 'null'] }
+              barcode: { type: [string, 'null'] }
+              expiryDate: { type: [string, 'null'], format: date }
+              qty: { type: integer }
+              cause: { type: string, enum: [SKU_UNKNOWN, LOT_UNKNOWN, LOT_AMBIGUOUS], description: '바코드로 SKU 를 못 찾음 / 그 소비기한 LOT 없음(또는 기한 없음) / 같은 기한 LOT 여럿' }
+        exceptions:
+          type: array
+          description: '(0.34.0, R19-7) 계수 중 예외 보고'
+          items:
+            type: object
+            properties:
+              exceptionId: { type: string }
+              reason: { type: string, enum: [LOCATION_INACCESSIBLE, DAMAGE_FOUND] }
+              locationCode: { type: string }
+              sku: { type: [string, 'null'] }
+              lotId: { type: [string, 'null'] }
+              qty: { type: [integer, 'null'] }
+              note: { type: [string, 'null'] }
+              reportedBy: { type: string }
+              reportedAt: { type: string, format: date-time }
+              resolvedBy: { type: [string, 'null'], description: '(0.35.0) 다시 시작한 센터 관리자. null = 아직 열림' }
+              resolvedAt: { type: [string, 'null'], format: date-time, description: '(0.35.0)' }
+              resolutionNote: { type: [string, 'null'], description: '(0.35.0)' }
+        cancelReason: { type: [string, 'null'], description: '(0.34.0) CANCELLED 사유' }
+        commitId: { type: [string, 'null'] }
+        version: { type: integer }
+        updatedAt: { type: string, format: date-time }
+    AdjustmentRequest:
+      type: object
+      required: [adjustmentType, mfcId, approvalRef, lines]
+      properties:
+        adjustmentType: { type: string, enum: [CNT, ADJ] }
+        mfcId: { $ref: '_common.yaml#/components/schemas/CenterId' }
+        approvalRef: { type: string, description: approval-service approvalId }
+        countSessionId: { type: string }
+        reason: { type: string }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, locationCode]
+            properties:
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              locationCode: { type: string }
+              qualityState: { $ref: '#/components/schemas/QualityState' }
+              countedQty: { type: integer, minimum: 0, description: CNT 전용 }
+              deltaQty: { type: integer, description: ADJ 전용. 음수 허용 }
+    LotAvailability:
+      type: object
+      required: [lotId, found, available]
+      properties:
+        lotId: { type: string }
+        found: { type: boolean, description: 그 센터·SKU 에 이 LOT 잔액 행이 있는가 }
+        lotNo: { type: [string, 'null'] }
+        expiryDate: { type: [string, 'null'], format: date }
+        available: { type: integer, description: 'A = E − R(0 미만이면 0)' }
+        shippableAvailable: { type: [integer, 'null'], description: '적격이면 available, 아니면 0, 판정 불가(최소 잔여일 미설정)면 null' }
+    Availability:
+      type: object
+      description: |
+        수량은 센터 요약(stock_balance — 단위 행 합과 같은 트랜잭션에서 바뀜, ADR-0040)에서 읽는다. A 에는 소비기한 기준을 통과하지 못한 LOT 도
+        들어 있을 수 있어, 예약이 NO_ELIGIBLE_LOT 으로 거절될 수 있다 — 주문 가능 판정은 shippableAvailable(0.24.0)로. 원장 행이 없는 SKU(한 번도 입고되지 않음)는 0 이다. A = E − R.
+        handlingEnabled=false 인 SKU 는 수량이 있어도 예약할 수 없다(SKU_NOT_HANDLED). version 은 원장 행 version(행 없음 = 0).
+      properties:
+        sku: { type: string }
+        onHand: { type: [integer, 'null'], description: H }
+        quarantined: { type: [integer, 'null'], description: Q }
+        sellable: { type: [integer, 'null'], description: E }
+        reserved: { type: [integer, 'null'], description: R }
+        available: { type: [integer, 'null'], description: A = E − R }
+        shippableAvailable:
+          type: [integer, 'null']
+          description: |
+            (0.24.0, IV-1 — 사용자 "재고가 없으면 주문서 화면으로 가면 안 된다") 출하 가능 수량 = 예약과 같은 소비기한 적격 판정(상품 보장 잔여일,
+            없으면 보관 유형 최소 잔여일, 제조 후 경과일 — 기준일 deliveryDate)을 통과한 LOT 의 E − R 합(≤ available). 소비기한이 지난 LOT 은 빠진다.
+            장바구니·주문서 진입은 이 값으로 판정하면 예약의 NO_ELIGIBLE_LOT 과 같다(같은 순간이면). 최소 잔여일 미설정으로 판정할 수 없으면 null
+            (예약은 CONFIG_REQUIRED) — null 을 0 이나 available 로 바꾸지 않는다.
+        handlingEnabled: { type: boolean, description: 센터 취급 ON/OFF (center_sku_handling, 레코드 없음 = OFF) }
+        version: { $ref: '_common.yaml#/components/schemas/Version' }
+    Balance:
+      type: object
+      properties:
+        mfcId: { type: string }
+        locationCode: { type: string }
+        sku: { type: string }
+        lotId: { type: string }
+        expiryDate: { type: string, format: date }
+        qualityState: { $ref: '#/components/schemas/QualityState' }
+        workState: { $ref: '#/components/schemas/WorkState' }
+        qty: { type: integer }
+        reservedQty: { type: integer, description: '비움 — 예약은 LOT 단위라 위치 줄에 나누지 않는다. 위치 몫은 allocatedQty' }
+        allocatedQty: { type: integer, description: '(0.11.0) NORMAL·STORED 줄만 — 이 위치·LOT 에 피킹 배정된 남은 양(확정 조각)' }
+        heldQty: { type: integer, description: '(0.11.0) NORMAL·STORED 줄만 — 조사 보류(결품 조사·실사) 양' }
+        pickableQty: { type: integer, description: '(0.11.1, 0.11.0 의 availableQty 를 이름만 바꿈) NORMAL·STORED 줄만 — 이 칸에서 아직 어느 주문에도 배정되지 않아 집을 수 있는 양 = qty − heldQty − allocatedQty (0 미만이면 0). **판매 가능량이 아니다** — 위치 배정 전 예약(LOT 단위)을 빼지 않으므로 상품 판매 가능량은 /internal/availability(A = E − R)로 본다' }
+        version: { $ref: '_common.yaml#/components/schemas/Version' }
+    Commit:
+      type: object
+      properties:
+        commitId: { type: string }
+        requestId: { type: string }
+        commitType: { type: string, enum: [RESERVE, CONFIRM, RELEASE, EXPIRE, TIN, TASK_EXECUTION, HANDOVER, QUALITY, ADJUSTMENT, CORRECTION], description: 'EXPIRE = 예약 TTL 만료 작업의 R−q, CORRECTION = LOT·위치 정정(H 증감 0)' }
+        mfcId: { type: string }
+        sourceSystem: { type: string }
+        sourceRef: { type: string, description: receiptId / packageId / taskId / approvalRef }
+        appliedQty: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        entries:
+          type: array
+          description: LedgerEntry 목록 (한 사건의 복수 수량 변화)
+          items:
+            type: object
+            properties:
+              sku: { type: string }
+              lotId: { type: [string, 'null'] }
+              locationCode: { type: [string, 'null'], description: 요약 수준 기록(R)은 null }
+              qualityState: { type: [string, 'null'] }
+              workState: { type: [string, 'null'] }
+              symbol: { type: string, enum: [H, Q, E, R, V] }
+              delta: { type: integer }
+              balanceVersion: { type: integer }
+    StockLedgerTotals:
+      type: object
+      x-added-in: '2026-11-25'
+      description: '(0.48.0) 센터 합계 — H 보유·Q 격리·E 판매 가능·R 예약·A = E − R'
+      required: [onHandQty, quarantinedQty, sellableQty, reservedQty, availableQty]
+      properties:
+        onHandQty: { type: integer }
+        quarantinedQty: { type: integer }
+        sellableQty: { type: integer }
+        reservedQty: { type: integer }
+        availableQty: { type: integer }
+    StockLedgerCommit:
+      type: object
+      x-added-in: '2026-11-25'
+      required: [commitId, cause, occurredAt, sourceSystem, delta, after, entries]
+      properties:
+        commitId: { type: string }
+        cause: { type: string, description: 'commitType' }
+        occurredAt: { type: string, format: date-time }
+        sourceSystem: { type: string }
+        sourceRef: { type: [string, 'null'] }
+        orderId: { type: [string, 'null'], x-added-in: '2026-11-25', description: '(0.49.0) 예약에 딸린 확정이면 그 주문 — 예약·풀림·만료·결품·취소 복귀(sourceRef = reservationId), 인계(포장의 예약), PICK·PACK(실적의 예약, 0.49.0 배포 뒤 기록부터). 그 밖·모르면 null. 화면용 주문번호는 이 서비스에 없다 — mfc-fulfillment `GET /work-orders?orderId=` 의 orderNumber' }
+        actorOperatorId: { type: [string, 'null'], x-added-in: '2026-11-25', description: '(0.49.0) 처리한 직원 — 작업 실행(검수·적치·피킹·포장·이동 등)은 그 작업자(`performedBy`, 0.49.0 배포 뒤 기록부터), 직원이 직접 부른 확정(정정·조정 등)은 그 직원. 시스템(만료·자동 보충)·서비스 사건이면 null. 화면은 이름·사번으로 바꿔 보인다(ADR-0070)' }
+        delta:
+          type: object
+          required: [H, Q, E, R]
+          properties:
+            H: { type: integer }
+            Q: { type: integer }
+            E: { type: integer }
+            R: { type: integer }
+        after: { $ref: '#/components/schemas/StockLedgerTotals' }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [symbol, delta]
+            properties:
+              symbol: { type: string, enum: [H, Q, E, R], description: 'H 는 위치 단위 증감(이동이면 한 칸 −, 다른 칸 +), R 은 위치 없음' }
+              delta: { type: integer }
+              lotId: { type: [string, 'null'] }
+              lotNo: { type: [string, 'null'] }
+              expiryDate: { type: [string, 'null'], format: date }
+              locationCode: { type: [string, 'null'] }
+              qualityState: { type: [string, 'null'] }
+              workState: { type: [string, 'null'] }
+    StockHold:
+      type: object
+      description: '(0.38.0) 단위 키의 열린 분실 조사 보류 — resolution CORRECTION 이면 정정 holdResolutions 한 줄과 1:1'
+      required: [locationCode, sku, lotId, qualityState, workState, heldQty, unitQty, resolution, firstHeldAt, sources]
+      properties:
+        locationCode: { type: string }
+        sku: { type: string }
+        productName: { type: [string, 'null'] }
+        lotId: { type: string }
+        lotNo: { type: [string, 'null'] }
+        expiryDate: { type: [string, 'null'], format: date }
+        qualityState: { $ref: '#/components/schemas/QualityState' }
+        workState: { $ref: '#/components/schemas/WorkState' }
+        heldQty: { type: integer, description: 열린 보류 합(정정이면 foundQty + lostQty 가 이 값) }
+        unitQty: { type: integer, description: 그 단위 행의 지금 수량(보류분 포함) }
+        zone: { type: [string, 'null'], description: 위치 사본의 구역 — 없으면 null }
+        resolution:
+          type: string
+          enum: [CORRECTION, COUNT]
+          description: CORRECTION = 적치 전(UNSTOWED) — 정정 holdResolutions, COUNT = 선반(STORED) — 순환 실사
+        firstHeldAt: { type: string, format: date-time }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [reportId, reason, qty, heldAt]
+            properties:
+              reportId: { type: string }
+              kind: { type: [string, 'null'], description: 'PICK_SHORTAGE·MOVE_EXCEPTION·STOCK_EXCEPTION — 보고 기록이 없으면 null' }
+              reason: { type: string, description: SHORT·BLOCKED }
+              qty: { type: integer }
+              heldAt: { type: string, format: date-time }
+    StockCorrectionRequest:
+      type: object
+      required: [reason]
+      description: '(0.37.0) lines·holdResolutions 중 하나 이상(둘 다 비면 400). 한 요청 = 한 확정 단위(CORRECTION)'
+      properties:
+        reason: { type: string, maxLength: 500 }
+        approvalRef: { type: string, maxLength: 128 }
+        holdResolutions:
+          type: array
+          maxItems: 100
+          description: |
+            (0.37.0) 적치 전(NORMAL·UNSTOWED) 분실 조사 보류 정리 — 단위(위치·SKU·LOT)마다 한 줄, 같은 단위 두 번 400. foundQty + lostQty = 그 단위의 열린
+            보류 합(409 HOLD_QTY_MISMATCH, details reason `openHoldQty=<n>`), 열린 보류가 없으면 409 NO_OPEN_HOLD. found = 보류만 해제(다시 적치 가능,
+            mfc-inbound 가 StockHoldResolved 로 적치 작업), lost = 단위 −q(H−q, E 는 원래 적치 전이라 그대로). 선반(STORED) 보류는 실사로.
+          items:
+            type: object
+            required: [sku, lotId, locationCode, foundQty, lostQty]
+            properties:
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              locationCode: { type: string, description: 보류가 걸린 위치(수령·반품 구역 등 — 적치 전 재고) }
+              foundQty: { type: integer, minimum: 0, description: 찾음 — 보류 해제 }
+              lostQty: { type: integer, minimum: 0, description: 못 찾음 — 손실 처리 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [sku, lotId, fromLocation, qualityState, workState, qty]
+            properties:
+              sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+              lotId: { type: string }
+              fromLocation: { type: string }
+              qualityState: { $ref: '#/components/schemas/QualityState' }
+              workState: { $ref: '#/components/schemas/WorkState' }
+              qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+              toLocation: { type: string }
+              toSourceLotRef: { type: string, maxLength: 128 }
+              toExpiryDate: { type: string, format: date }
+              toManufactureDate: { type: string, format: date, description: '정정 대상 LOT 의 제조일(0.4.0, ADR-0041). toSourceLotRef·toExpiryDate·toManufactureDate 중 하나라도 있으면 그 추적 LOT 으로 옮긴다' }
+    LotLabel:
+      type: object
+      description: '(0.20.0) LOT 라벨 인쇄 정보. (0.21.0) 바코드는 GS1-128 gs1 — labelValue(QR)는 예전 라벨 해석용'
+      required: [labelValue, lotId, lotNo, sku, tracking, barcodes, onHand]
+      properties:
+        labelValue: { type: string, description: 'LOT:{lotId} — 예전 QR 값(0.20.0). 재출력해도 같다' }
+        lotId: { type: string }
+        lotNo: { type: string, maxLength: 20, description: '(0.21.0) LOT 번호 — GS1 (10) 값. 전체 유일, 바뀌지 않는다' }
+        gs1: { type: [string, 'null'], description: '(0.21.0) GS1-128 괄호 꼴 (01)GTIN-14(17)YYMMDD(10)lotNo — 기한 없으면 (17) 생략. 상품 바코드(숫자 8·12·13·14자리)가 없으면 null(GS1 라벨 불가)' }
+        sku: { type: string }
+        productName: { type: [string, 'null'], description: SKU 사본(모르면 null) }
+        barcodes: { type: array, items: { type: string }, description: 상품 바코드(880·299…) — 라벨 대신 쓰지 않는다, 표시용 }
+        unitType: { type: [string, 'null'], description: 'E 낱개 / B 박스(밀봉 묶음) — 라벨 1장 = 이 SKU 1단위. 모르면 null' }
+        unitsPerSku: { type: [integer, 'null'], description: 박스 SKU 입수(낱개 수) }
+        tracking: { type: string, enum: [TRACKED, UNTRACKED], description: 'UNTRACKED = 소비기한·LOT 원문 없음(선입선출 근거 아님)' }
+        sourceLotRef: { type: [string, 'null'], description: 제조사 LOT 원문 }
+        expiryDate: { type: [string, 'null'], format: date, description: 소비기한 }
+        manufactureDate: { type: [string, 'null'], format: date }
+        receivedAt: { type: [string, 'null'], format: date-time, description: '납입일 — 이 센터 최초 정상 인수 시각(검수 전이면 null)' }
+        onHand: { type: integer, description: 이 센터 보유(H) }
+        qtyAtLocation: { type: [integer, 'null'], description: 'locationCode 로 찾았을 때 그 위치의 수량' }
+    CenterStock:
+      type: object
+      required: [mfcId, sku, lots, units]
+      properties:
+        mfcId: { type: string }
+        sku: { type: string }
+        productName: { type: [string, 'null'], description: '(0.23.0, IV-2 — PDA 재고 확인) 상품 관리용 명칭(SKU 사본). 모르면 null' }
+        barcodes: { type: array, items: { type: string }, description: '(0.23.0) 활성 상품 바코드(선행 0 보존). 모르면 빈 배열' }
+        lots:
+          type: array
+          items:
+            type: object
+            properties:
+              lotId: { type: string }
+              lotNo: { type: string, description: '(0.21.0) LOT 번호 — GS1 (10)' }
+              tracking: { type: string, enum: [TRACKED, UNTRACKED] }
+              expiryDate: { type: [string, 'null'], format: date }
+              manufactureDate: { type: [string, 'null'], format: date, description: 제조일(0.4.0). 모르면 null }
+              onHand: { type: integer }
+              quarantined: { type: integer }
+              sellable: { type: integer }
+              reserved: { type: integer }
+              available: { type: integer }
+        units:
+          type: array
+          items:
+            type: object
+            properties:
+              locationCode: { type: string }
+              lotId: { type: string }
+              qualityState: { $ref: '#/components/schemas/QualityState' }
+              workState: { $ref: '#/components/schemas/WorkState' }
+              qty: { type: integer }
+    SkuHandling:
+      type: object
+      required: [sku, handlingEnabled, version]
+      properties:
+        sku: { type: string }
+        handlingEnabled: { type: boolean, description: 레코드가 없으면 false }
+        version: { type: integer, description: 취급 레코드 version (레코드 없음 = 0) }
+        skuState: { type: string, enum: [ACTIVE, INACTIVE] }
+        productId: { type: [string, 'null'] }
+        changedBy: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        saleState: { type: [string, 'null'], enum: [ON_SALE, TEMP_OUT, DISCONTINUED, null], description: '(0.27.0) 본사 판매 상태 사본(모르면 null)', x-added-in: '2026-11-19' }
+        offReason: { type: [string, 'null'], enum: [CENTER, DISCONTINUED, null], description: '(0.27.0) OFF 인 까닭 — DISCONTINUED = 본사 단종(켜기 막힘), CENTER = 센터가 끔, 정한 적 없으면 null', x-added-in: '2026-11-19' }
+        introducedAt: { type: [string, 'null'], format: date-time, description: '(0.27.0) 상품이 생긴 시각(SkuIssued) — 예전 상품은 null', x-added-in: '2026-11-19' }
+    SkuHandlingPage:
+      type: object
+      properties:
+        centerId: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/SkuHandling' } }
+        totalCount: { type: integer, description: '(0.27.0) 거르기에 맞는 전체 건수(쪽과 무관 — 배너 숫자)', x-added-in: '2026-11-19' }
+        page: { $ref: '_common.yaml#/components/schemas/Page' }
+    SkuHandlingChange:
+      type: object
+      required: [sku, enabled]
+      properties:
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        enabled: { type: boolean }
+        reason: { type: string, maxLength: 500 }
+    SkuHandlingResult:
+      type: object
+      required: [status, requestId, occurredAt, handling]
+      properties:
+        status: { $ref: '_common.yaml#/components/schemas/CommandStatus' }
+        requestId: { type: string }
+        changed: { type: boolean, description: false 면 이미 같은 값이라 바뀐 것이 없음 }
+        occurredAt: { type: string, format: date-time }
+        handling: { $ref: '#/components/schemas/SkuHandling' }
+    SkuHandlingBatchRequest:
+      type: object
+      required: [items]
+      properties:
+        reason: { type: string, maxLength: 500, description: 행에 reason 이 없을 때 쓰는 공통 사유 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/SkuHandlingBatchItem' }
+    SkuHandlingBatchItem:
+      type: object
+      required: [sku, enabled]
+      properties:
+        sku: { $ref: '_common.yaml#/components/schemas/Sku' }
+        enabled: { type: boolean }
+        reason: { type: string, maxLength: 500 }
+        expectedVersion: { type: integer, minimum: 0, description: 행별 낙관적 잠금(선택) }
+    SkuHandlingBatchResult:
+      type: object
+      required: [status, requestId, occurredAt, items]
+      properties:
+        status: { $ref: '_common.yaml#/components/schemas/CommandStatus' }
+        requestId: { type: string }
+        changedCount: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        items: { type: array, items: { $ref: '#/components/schemas/SkuHandling' } }
+    SkuProjection:
+      type: object
+      required: [sku, state, productVersion]
+      properties:
+        sku: { type: string }
+        productId: { type: [string, 'null'] }
+        baseProductId: { type: [string, 'null'] }
+        unitType: { type: [string, 'null'] }
+        unitsPerSku: { type: [integer, 'null'] }
+        weightG: { type: [integer, 'null'] }
+        volumeMl: { type: [integer, 'null'] }
+        storageType: { type: [string, 'null'], description: AMBIENT / CHILLED / FROZEN }
+        alcohol: { type: [boolean, 'null'] }
+        shelfMinRemainingDays: { type: [integer, 'null'], description: '상품별 소비기한 보장 — 주문일 기준 최소 잔여일(ADR-0041). null 이면 보장 문구 없음(보관 유형 기본값을 쓴다)' }
+        shelfMaxDaysSinceManufacture: { type: [integer, 'null'], description: '상품별 소비기한 보장 — 주문일 기준 제조 후 최대 경과일(ADR-0041). null 이면 보장 없음' }
+        minRemainingDays: { type: [integer, 'null'], description: '(0.25.0, mfc-app BR-52 R18) 실제로 적용하는 최소 잔여일 — shelfMinRemainingDays, 없으면 보관 유형 기본값. 둘 다 없으면 null(예약은 CONFIG_REQUIRED). 예약·출하 가능 판정과 같다' }
+        productName: { type: [string, 'null'], description: '(0.15.0) 상품 관리용 명칭(ProductVersionPublished.internalName). 이 필드 추가 전에 받은 상품은 다음 상품 버전 발행까지 null' }
+        barcodes: { type: array, items: { type: string }, description: '(0.15.0) 활성 바코드(선행 0 보존). 모르면 빈 배열' }
+        widthMm: { type: [integer, 'null'], description: '(0.18.0, 2026-11-16) 상품 실물 치수 가로(mm, ProductVersionPublished.skus[].dimensions). 셋 다 있으면 적치·이동·보충 칸 용량을 이 치수로 계산하고, 없으면 더미 크기(pmart.inventory.dummy-sku-size) 또는 CONFIG_REQUIRED' }
+        depthMm: { type: [integer, 'null'], description: '(0.18.0) 상품 실물 치수 세로(mm). 모르면 null' }
+        heightMm: { type: [integer, 'null'], description: '(0.18.0) 상품 실물 치수 높이(mm). 모르면 null' }
+        dimensionsSource: { type: [string, 'null'], description: '(0.18.0) 치수 출처 MEASURED(실측) / ESTIMATED(추정). 모르면 null' }
+        state: { type: string, enum: [ACTIVE, INACTIVE] }
+        productVersion: { type: integer, description: 마지막으로 반영한 상품 버전(이보다 오래된 이벤트는 무시) }
+        updatedAt: { type: string, format: date-time }
+  securitySchemes:
+    bearerAuth:
+      $ref: '_common.yaml#/components/securitySchemes/bearerAuth'

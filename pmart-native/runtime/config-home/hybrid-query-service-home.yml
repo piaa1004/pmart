@@ -1,0 +1,52 @@
+# hybrid-query-service(전 rag-query) — 로컬 환경 home 프로필(2026-12-01). LAN 설정(-lan.yml)의 기능·운영 규칙 중 주소·비밀이 아닌 것을 로컬로 가져왔다.
+# 왜 필요한가: 게이트웨이가 상품 검색·자동완성·필터·카테고리 이미지·최근 검색어·고객 주문 목록을 이 앱으로 보낸다(ADR-0104·0106, pmart-config db24632).
+# 기본 설정(hybrid-query-service.yml)에는 상품 검색(pmart.search·products)이 없고 LAN 파일에만 있어, 이것이 없으면 로컬 상품 검색이 안 된다.
+# 바뀐 점: ES 는 로컬 http://localhost:9200(인증·TLS 없음 — LAN 계정·ssl-bundle 은 넣지 않음), 의미 검색·답 생성은 끔(로컬엔 Ollama 없음).
+# Native AOT 가 Bean 조건을 빌드 때 굳히므로 이 파일을 바꾸면 이 앱을 다시 빌드한다.
+pmart:
+  search:
+    elasticsearch-url: http://localhost:9200
+    create-indices: false # 색인·별칭은 es-init(runtime/es-indices) — 이 앱은 읽기만(LAN 과 같음)
+    copies:
+      enabled: true # 판매 가능 sku-availability·카테고리 search-categories(search-service 가 채움)
+    low-stock-threshold: 10
+    judge:
+      top-k: 5
+      min-ratio: 0.6
+    availability-max-delay: PT2M
+    recent:
+      max-items: 10
+      retention: 90d
+    popular:
+      window: 7d
+      size: 10
+      min-searchers: 2
+      hidden-keywords: []
+      refresh: 5m
+    correction:
+      few-results: 3
+    nutrition:
+      low-sugar-g: 5
+      low-sugar-ml: 2.5
+      low-sodium-mg: 120
+      high-protein-g: 11
+      high-protein-ml: 5.5
+    semantic:
+      enabled: false # LAN 은 Ollama(qwen3-embedding) — 로컬에 없음
+  security:
+    permit-paths: # 기본 목록을 덮어쓰므로 actuator·error 도 다시. 상품 검색은 비회원 공개(LAN 과 같음)
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /error
+      - /api/v1/search/products
+      - /api/v1/search/suggestions
+      - /api/v1/search/filters
+      - /api/v1/search/category-images
+  rag-query:
+    products:
+      enabled: true # 상품 검색(ADR-0104) — LAN 과 같음, ES 계정 없이
+    orders:
+      enabled: true # 주문 질문·주문 목록 검색 사본(order-search) — LAN 과 같음
+    generation:
+      enabled: false # 답 생성(Ollama qwen3:4b) — 로컬에 없음. 근거 카드만

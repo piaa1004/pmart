@@ -1,0 +1,6 @@
+{
+  "resources": [
+    { "glob": "access/user-type-allowlist.txt" },
+    { "glob": "META-INF/scripts/*.lua" }
+  ]
+}

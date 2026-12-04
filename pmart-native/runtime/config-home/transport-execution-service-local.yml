@@ -1,0 +1,12 @@
+# transport-execution-service local 프로필 — pmart-native 로컬 환경 추가분. pmart-config(c55aaa98456cb9e3ec1049e09db83733c6abeb19)에 -local 파일이 없어 DB 주소가 없다(2026-11-28).
+# 값은 다른 *-local.yml 과 같은 규칙(localhost:15432, 서비스 이름 하이픈 → 밑줄). config-server 가 pmart-config 다음에 이 폴더도 읽는다. 정본에 생기면 지운다.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/transport_execution_service
+    username: pmart
+    password: pmart-local
+pmart:
+  execution:   # 기본 파일의 서비스 이름 주소는 netns 안에서 풀리지 않는다 → localhost
+    cdc-outbound-base-url: http://localhost:8603
+    planning-base-url: http://localhost:8701
+    fleet-base-url: http://localhost:8703

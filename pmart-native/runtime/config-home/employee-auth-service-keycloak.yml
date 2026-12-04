@@ -1,0 +1,12 @@
+# employee-auth-service — Keycloak(Spring 프로필 keycloak, VM 은 늘 켬 — gen-apps.sh 가 local,home,keycloak 으로 띄운다).
+# LAN employee-auth-service-lan.yml 의 keycloak 블록과 같은 방식: 브라우저·토큰 iss = 게이트웨이 HTTPS /iam(Keycloak KC_HOSTNAME, infra.yml),
+# 서버끼리(token·jwks·logout)는 netns 안 localhost:8180. ${PMART_PUBLIC_HOST} = VM 고정 IP(앱 환경변수). 비밀은 로컬 고정값(runtime/keycloak 의 realm 과 같은 값)
+pmart:
+  employee-auth:
+    keycloak:
+      issuer: 'https://${PMART_PUBLIC_HOST}:8443/iam/realms/pmart-staff'
+      token-uri: http://localhost:8180/realms/pmart-staff/protocol/openid-connect/token
+      jwk-set-uri: http://localhost:8180/realms/pmart-staff/protocol/openid-connect/certs
+      logout-uri: http://localhost:8180/realms/pmart-staff/protocol/openid-connect/logout
+      client-secret: pmart-local-employee-auth
+      redirect-uri: 'https://${PMART_PUBLIC_HOST}:8443/api/v1/employee-auth/logins/callback'  # 게이트웨이 HTTPS 경유(티켓이 주소에 실린다)

@@ -1,0 +1,24 @@
+# [embed 모드 — on 의 사본, 의미 검색·답 생성(search·hybrid-query)은 빼고 문서 임베딩만. VM CPU Ollama 일 때(2026-12-03 B안)]
+# Colab Ollama(qwen3-embedding:0.6b + qwen3:4b, ngrok) 를 쓸 때만 config-server 가 읽는다(runtime/.env PMART_OLLAMA=on — colab/README.md).
+# 2026-12-03 사용자 RAG 계획(Colab 무료 T4 + Ollama + ngrok). 값은 LAN(pmart-config/<앱>-lan.yml)과 같게, 주소만 ${PMART_OLLAMA_URL}(앱 환경변수 — gen-apps.sh),
+# 시간은 Colab·ngrok 왕복을 생각해 늘림. config-home 밖에 두는 까닭: config-home/<앱>-*.yml 은 이미지 태그 해시에 들어간다(실행 때 판정이라 다시 빌드는 필요 없다).
+pmart:
+  assistant:
+    processing:
+      timeout: 90s # 기본 60s — 질문 벡터 + 답 생성이 ngrok 을 두 번 오간다
+    model:
+      provider: ollama # 기본 local(384차원)
+      embedding-dim: 1024
+      ollama:
+        base-url: ${PMART_OLLAMA_URL}
+        embedding-model: qwen3-embedding:0.6b
+        embedding-version: ac6da0dfba84
+        embedding-num-gpu: 99 # LAN 0(CPU) — Colab 은 GPU 에(층 전부)
+        embedding-num-ctx: 2048
+        query-instruction: "Instruct: Given a question about company policy or operating procedures, retrieve the document passages that answer it\nQuery: "
+        chat-model: qwen3:4b
+        chat-temperature: 0.2
+        chat-num-ctx: 8192
+        disable-thinking: true # LAN 과 같음(답을 빨리) — Colab 실측 think 켜면 1건 45초
+        keep-alive: 24h
+        request-timeout: 60s # LAN 25s
