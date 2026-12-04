@@ -12,7 +12,7 @@
 
 <br>
 
-<img src="docs/images/readme/mfc-hero.gif" width="820" alt="MFC 3D 가상 현장과 MFC 앱 PDA">
+<img src="docs/images/readme/mfc-hero.webp" width="820" alt="MFC 3D 가상 현장과 MFC 앱 PDA">
 
 </div>
 
@@ -26,13 +26,13 @@
 
 **출고 — 실제 PDA 로 피킹하면 3D 현장에 바로 반영**
 
-<img src="docs/images/readme/mfc-pick-sync.gif" width="760" alt="PDA 피킹과 MFC 시뮬레이터">
+<img src="docs/images/readme/mfc-pick-sync.webp" width="760" alt="PDA 피킹과 MFC 시뮬레이터">
 
 <br><br>
 
 **입고 — 박스 바코드 스캔 · 검수**
 
-<img src="docs/images/readme/mfc-inbound-sync.gif" width="760" alt="PDA 입고 박스 스캔과 MFC 시뮬레이터">
+<img src="docs/images/readme/mfc-inbound-sync.webp" width="760" alt="PDA 입고 박스 스캔과 MFC 시뮬레이터">
 
 </div>
 
@@ -94,14 +94,7 @@ npm run dev        # 브라우저에서 http://localhost:5180
 
 ## 🖥️ 화면 구성
 
-- **위** — 시계, 배속(멈춤 ~ 120배), 구역 버튼(냉동 · 냉장 · 상온 · 입고 · 패킹 · 출하대기)
-  - 구역을 누르면 그 구역으로 확대되고, 선반 수 · 채워진 정도 · 보충이 필요한 칸이 뜹니다
-- **선반** — 칸마다 실제 수량만큼 상자가 쌓여 있습니다
-  - 피킹하면 빠지고, 입고 · 보충하면 다시 찹니다
-  - 칸을 누르면 통로 안으로 들어가 그 칸의 재고를 보여 줍니다
-- **왼쪽** — 운영 조건: 시간당 주문 수, 작업자 수, 패킹대 수, 결품률, 피킹 순서 *(돌리는 중에도 바꿀 수 있음)*
-- **오른쪽** — 지표(주문 접수부터 출하 준비까지 걸린 시간 등), 작업 상태판, 로그
-- **작업자를 클릭**하면 그 사람의 PDA 화면과 걸어가는 경로가 보입니다
+<p align="center"><img src="docs/images/readme/screen.png" width="820" alt="MFC 시뮬레이터 화면 구성 — 센터·모드, 구역 버튼, 운영 조건, 3D 현장, 작업 상태판, 작업자 클릭"></p>
 
 ## 📦 재고는 이렇게 셉니다
 
