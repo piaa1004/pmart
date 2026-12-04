@@ -1,12 +1,16 @@
-# README 대표 사진
+# README 이미지
 
-저장소 `README.md` 의 앱별 대표 사진 자리. 아래 이름으로 이 폴더에 올린 뒤 `README.md` 에서 그 앱의 `<img>` 줄 주석을 푼다.
-화면 캡처에 실제 이름·전화번호·주소·이메일이 보이지 않게 한다(공개 저장소).
+저장소 `README.md` 에서 쓰는 GIF. 공개 저장소라 화면에 실제 이름·전화번호·주소·이메일이 보이지 않게 한다(시험 계정·가림 처리한 녹화만).
 
-| 파일 | 앱 | 권장 |
-|---|---|---|
-| `customer-app.png` | 고객 앱 대표 화면(예: 홈) | PNG, 폰 세로 |
-| `rider-app.png` | 라이더 앱 대표 화면(예: 배차·길 안내) | PNG, 폰 세로 |
-| `mfc-app.png` | MFC 앱 대표 화면(예: 피킹) | PNG, 폰·PDA 세로 |
-| `dc-app.png` | DC 앱 — CDC 백오피스 또는 CDC 시뮬레이터 | PNG, 가로 |
-| `backoffice.png` | 백오피스 앱 — 통합 백오피스 대시보드 | PNG, 가로 |
+| 파일 | 자리 |
+|---|---|
+| `clients-hero.gif` | 맨 위 — 백오피스 + 고객 앱·라이더 앱 |
+| `customer-pair.gif` | 고객 앱 — 주문·결제, 배송 현황 |
+| `rider-flow.gif` | 라이더 앱 — QR 픽업, 고객 앱 위치, 배달 완료 |
+| `mfc-pick-sync.gif` | MFC 앱 — PDA 피킹 + MFC 시뮬레이터 |
+| `mfc-inbound-sync.gif` | MFC 앱 — PDA 입고 + MFC 시뮬레이터 |
+| `dc-pair.gif` | DC — CDC 백오피스 + DC 작업자 PDA |
+| `backoffice-sso.gif` | 백오피스 — 5종 SSO 전환 |
+| `bo-pair.gif` | 백오피스 — MFC·라이더 백오피스 대시보드 |
+
+GIF 는 시연 녹화본을 브라우저 창·폰 틀과 그라데이션 배경에 합성해 만들었다(2026-12-04).
