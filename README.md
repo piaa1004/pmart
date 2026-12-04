@@ -68,10 +68,11 @@
 
 고객이 장을 보고 주문하는 앱입니다.
 
-- 🔑 **Google · 카카오 · 네이버** 계정으로 로그인
-- 📍 주소를 정하면 **가까운 MFC 의 상품과 재고**만 보여 줍니다
-- 💳 **토스페이먼츠**로 결제하고, 배달 중에는 **라이더 위치를 지도**로 봅니다
-- 💬 리뷰 · 쿠폰 · AI 상담도 있습니다
+- 🔑 Google · 카카오 · 네이버 로그인
+- 📍 주소를 정하면 가까운 MFC 상품만 표시
+- 💳 토스페이먼츠로 결제
+- 🗺️ 배달 중엔 라이더 위치를 지도로 확인
+- 💬 리뷰 · 쿠폰 · AI 상담
 
 <sub>Flutter (Android) · [`apps/customer_app`](apps/customer_app)</sub>
 
@@ -90,12 +91,12 @@
 - 🔔 출근하면 서버가 가까운 배달을 배정하고, 라이더가 수락
 - 📦 MFC에서 포장QR을 찍으면 상품 인계 완료
 - 📸 문 앞에 두고 사진을 찍으면 배달 완료
-- 🗺️ 지도에서 여러 라이더를 한 번에 돌려 보려면 → [라이더 시뮬레이터](https://github.com/code-and-pick/pmart-rider-simulation)
+- 🗺️ 여러 라이더를 지도로 돌려 보려면 → [라이더 시뮬레이터](https://github.com/code-and-pick/pmart-rider-simulation)
 
 <sub>Flutter (Android) · [`apps/rider_app`](apps/rider_app)</sub>
 
 </td>
-<td width="60%" align="center"><img src="docs/images/readme/rider-flow.gif" width="480" alt="라이더 앱 QR 픽업, 고객 앱 실시간 위치, 배달 완료"></td>
+<td width="50%" align="center"><img src="docs/images/readme/rider-flow.gif" width="440" alt="라이더 앱 QR 픽업, 고객 앱 실시간 위치, 배달 완료"></td>
 </tr>
 </table>
 
