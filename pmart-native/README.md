@@ -54,6 +54,8 @@
 > 서버는 대부분 **GraalVM Native**(musl 정적 + `FROM scratch`)로 돌립니다.<br>
 > OR-Tools 를 쓰는 2개(배차 · MFC 처리 능력)만 JVM 입니다(ADR-0053).
 
+<br>
+
 ## 📊 한눈에
 
 | 🧩 서버 이미지 | ⚡ Native | ☕ JVM | 🖥️ 웹 | 🧪 시뮬레이터 |
@@ -61,6 +63,8 @@
 | **53** | **51** | **2** | **1** <sub>(백오피스 5종 + Swagger)</sub> | **3** |
 
 <sub>이미지 태그는 앱마다 [`runtime/images.env`](runtime/images.env) — 바뀐 앱만 다시 빌드합니다.</sub>
+
+<br>
 
 ## 🧩 구조
 
@@ -90,6 +94,8 @@ flowchart LR
 3. **실행 VM** 은 이미지를 받아 모든 컨테이너를 한 네트워크(netns)에 띄웁니다. 컨테이너끼리는 `localhost` + 포트로 부릅니다.
 4. 폰 · 노트북은 **Tailscale** 을 켜고 도메인으로 들어옵니다. 인증서는 Let's Encrypt 입니다.
 
+<br>
+
 ## 🌐 접속 주소
 
 <sub>폰 · 노트북 모두 **Tailscale 이 켜져 있어야** 열립니다. 계정은 모두 개발용(비밀번호 `pmart-local`).</sub>
@@ -103,6 +109,8 @@ flowchart LR
 | `:3000` · `:5601` | 📈 Grafana(Prometheus 도 여기서) · 🔎 Kibana(로그) |
 | `:15180` · `:15181` · `:15182` | 🧪 MFC · 라이더 · DC 시뮬레이터 |
 
+<br>
+
 ## 🚀 시작하기
 
 **1️⃣ VM 켜기** — 노트북 Git Bash, `pmart-native` 폴더
@@ -112,6 +120,8 @@ ops/run-vm.sh start      # 켜고 DuckDNS 주소가 바뀔 때까지 기다림
 ops/run-vm.sh ssh        # VM 접속 (작업 폴더 ~/pmart/pmart-native)
 ```
 
+<br>
+
 **2️⃣ 컨테이너 올리기** — VM 안 `~/pmart/pmart-native/launcher`
 
 ```bash
@@ -119,6 +129,8 @@ ops/run-vm.sh ssh        # VM 접속 (작업 폴더 ~/pmart/pmart-native)
 ./7-web.sh up            # 백오피스 웹 · Swagger
 ./7-sim.sh up rider      # 필요하면 mfc · cdc 도
 ```
+
+<br>
 
 **3️⃣ 다 쓰면 끄기** — 끄면 VM 요금이 멈추고 디스크 요금만 남습니다
 
@@ -129,6 +141,8 @@ ops/run-vm.sh stop
 > [!NOTE]
 > VM 을 켜도 컨테이너는 저절로 뜨지 않습니다. 켤 때마다 2️⃣ 를 다시 합니다.<br>
 > 컨테이너를 내릴 때는 `down` 만 씁니다 — `down -v` 는 데이터를 지웁니다.
+
+<br>
 
 ## 🏗️ 이미지 빌드
 
@@ -146,6 +160,8 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 - 🖥️ 웹 이미지는 노트북 Docker 로도 됩니다 — `bash scripts/web-build.sh` → `bash scripts/push.sh web`
 - 🔁 팀 저장소(code-and-pick) 변경 받기 — `ops/upstream-pull.sh <폴더>`
 
+<br>
+
 ## 📂 폴더 구성
 
 | 폴더 | 어디서 | 무엇 |
@@ -156,6 +172,8 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 | `webs/` · `simulators/` | 🏗⁠️&nbsp;빌⁠드 | 백오피스 웹 · Swagger(nginx) · 시뮬레이터 이미지 |
 | `scripts/` · `builder/` · `patches/` · `native-config/` | 🏗⁠️&nbsp;빌⁠드 | 백엔드 고정 · Native 빌드 · 푸시 |
 | [`docs/`](docs) | 📖&nbsp;모⁠두 | 설계 · 운용 · 작업 일지 · 인수인계 |
+
+<br>
 
 ## 🔑 Git 에 없는 것
 
@@ -169,6 +187,8 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 > [!IMPORTANT]
 > 키 · 토큰 · 비밀번호 **값은 Git · 문서 · 채팅에 남기지 않습니다.** 파일 위치와 이름만 적습니다.
 
+<br>
+
 ## 📑 설계 · 개발 기록
 
 | 문서 | 볼 수 있는 것 |
@@ -179,6 +199,10 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 | [웹 컨테이너](docs/web-containers.md) · [시뮬레이터 컨테이너](docs/simulator-containers.md) | 화면을 컨테이너로 띄우는 방법 |
 | [팀원 안내](docs/team-guide/README.md) | 다른 사람이 자기 계정으로 같은 환경을 만드는 순서 |
 | [작업 일지](docs/worklog/README.md) · [인수인계](docs/handover) | 날마다 무엇을 만들고 어떻게 검증했는지 |
+
+<br>
+
+<br>
 
 <details>
 <summary><b>📜 예전 README</b> — 고정 IP · 사설 CA 시절 VM 안내와 그 전 PC 시절 안내(2026-12-04 이전 판 그대로)</summary>
