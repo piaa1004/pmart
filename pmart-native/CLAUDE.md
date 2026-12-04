@@ -5,7 +5,7 @@
 
 > **다른 팀원 PC 에서 이 저장소를 bundle 로 받았다면** — 아래 개인 값(GCP `pmart-123`·SSH `SEO`·Docker Hub `piaa73`·IP·도메인)은 원래 주인 것이다. 먼저 **`docs/team-guide/README.md`**("DM 으로 받은 팀원 PC 라면")와 `00-시작하기.md` 를 읽고 그 사람의 값·계정으로 진행한다. 이미지는 각자 빌드, 시험 데이터는 시킬 때만.
 
-> **새 세션은 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: **`2026-12-02-vm-refactor.md`** — 세션 전체·결정·바뀐 파일·남은 일). 운용은 **`docs/vm-setup.md`**, 작업 내역 `docs/vm-refactor-2026-12-02.md`, 실행기 `launcher/README.md`. 그다음 `docs/worklog/` 최신 일지. 그 앞 인수인계서(`2026-12-01-pc6.md` 등)는 PC 시절 기록.
+> **새 세션은 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: **`2026-12-05-monorepo.md`** — 한 저장소 piaa1004/pmart·README·저장소 정리·남은 일. 그 앞 `2026-12-02-vm-refactor.md` 는 VM 전용 리팩토링). 운용은 **`docs/vm-setup.md`**, 작업 내역 `docs/vm-refactor-2026-12-02.md`, 실행기 `launcher/README.md`. 그다음 `docs/worklog/` 최신 일지. 그 앞 인수인계서(`2026-12-01-pc6.md` 등)는 PC 시절 기록.
 
 ## 실행 대상
 - **실행 VM** `pmart-run`(GCP 프로젝트 `pmart-123`, `asia-northeast3-a`): 앱·DB·Kafka·Vault·Keycloak·ES·감시(Prometheus·Alertmanager·Grafana)·로그(Kibana·logstash-logs·filebeat)·Swagger UI 를 모두 한 netns 로 띄운다. LAN Config Server·Eureka·LAN CA·LAN 비밀 없이 혼자 돈다.
