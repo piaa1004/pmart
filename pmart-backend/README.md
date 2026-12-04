@@ -1,12 +1,12 @@
 <div align="center">
 
-<sub><a href="../README2.md">PMart</a> · 서버</sub>
+<sub><a href="../README.md">PMart</a> · 서버</sub>
 
 # ⚙️ PMart Backend
 
 **동네 MFC 에서 바로 꺼내 배달하는 퀵 커머스 — 그 뒤에서 도는 서버 전부**
 
-<a href="../README2.md"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="../pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="../pmart-config"><img src="https://img.shields.io/badge/%EC%84%A4%EC%A0%95-2B3150?style=for-the-badge&logo=spring&logoColor=white" alt="설정"></a>
+<a href="../README.md"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="../pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="../pmart-config"><img src="https://img.shields.io/badge/%EC%84%A4%EC%A0%95-2B3150?style=for-the-badge&logo=spring&logoColor=white" alt="설정"></a>
 
 <img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
@@ -248,7 +248,7 @@ docs/                업무 정책 · 설계 · 결정 기록 · 작업 일지
 <tr><td align="center">전소영</td><td>OMS</td><td>AI 상담(RAG)</td></tr>
 </table>
 
-앱·웹 담당까지 넣은 전체 팀 구성은 [PMart 대문](../README2.md#-팀) 에 있습니다.
+앱·웹 담당까지 넣은 전체 팀 구성은 [PMart 대문](../README.md#-팀) 에 있습니다.
 
 <details>
 <summary><b>📜 예전 README 에서 옮긴 내용</b> — 새로 꾸미며 본문에서 뺀 자세한 설명</summary>

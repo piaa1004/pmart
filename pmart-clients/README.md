@@ -1,12 +1,12 @@
 <div align="center">
 
-<sub><a href="../README2.md">PMart</a> · 앱 · 웹</sub>
+<sub><a href="../README.md">PMart</a> · 앱 · 웹</sub>
 
 # 📱 PMart Clients
 
 **고객 · 라이더 · MFC 현장 앱과 운영 백오피스 웹 — 한 저장소에서**
 
-<a href="../README2.md"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="../pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="../pmart-backend/contracts/openapi"><img src="https://img.shields.io/badge/API_%EA%B3%84%EC%95%BD-2B3150?style=for-the-badge&logo=openapiinitiative&logoColor=white" alt="API 계약"></a>
+<a href="../README.md"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="../pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="../pmart-backend/contracts/openapi"><img src="https://img.shields.io/badge/API_%EA%B3%84%EC%95%BD-2B3150?style=for-the-badge&logo=openapiinitiative&logoColor=white" alt="API 계약"></a>
 
 <img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
@@ -230,7 +230,7 @@ docs/       설계 · 앱별 화면 규칙 · 백엔드 요청
 | 이유현 | MFC 앱, MFC 백오피스 |
 | 이종근 | 통합·인사 백오피스, 웹 공통 코드 |
 
-서버 담당까지 넣은 전체 팀 구성은 [PMart 대문](../README2.md#-팀) 에 있습니다.
+서버 담당까지 넣은 전체 팀 구성은 [PMart 대문](../README.md#-팀) 에 있습니다.
 
 <details>
 <summary><b>📜 예전 README 에서 옮긴 내용</b> — 새로 꾸미며 본문에서 뺀 자세한 설명</summary>
