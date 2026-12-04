@@ -1,0 +1,17 @@
+# rider-auth-service lan 프로필 — LAN 공유 개발 환경(PC 5, ADR-0054 E). 비밀값은 Vault config/rider-auth-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc5:15432/rider_auth_service'
+    username: 'pmart'
+pmart:
+  rider-auth:
+    # 카카오·네이버 ID 토큰 aud(#250). 공개 식별자라 비밀값이 아니다. 원본 PC 5 pmart-clients/.secrets/rider.env. 네이버 Client Secret 은 아래 naver.client-secret(ADR-0078 — 서버가 인가 코드 교환)
+    kakao:
+      client-ids: '588337f9dd5f17ecd2c8ebf6177793ee'
+      # Admin 키(서버 전용 비밀값, 2026-11-24) — 라이더 탈퇴 뒤 카카오 앱 연결 끊기(/v1/user/unlink, rider-auth 0.4.0). 원본 deploy/lan/.secrets/kakao-rider-admin-key.txt(고객 앱 키와 다른 앱) — 앱·로그 금지
+    naver:
+      client-ids: 'Q5oG3DT3P0u5127ohMGB'
+      # 원본 deploy/lan/.secrets/naver-rider-client-secret.txt(PC 5 rider.env 에서 옮김, 2026-11-20) — 앱·로그 금지
+      callback-url: 'http://192.168.0.40:8080/api/v1/auth/oauth-callbacks/naver/rider'
+    issuer: 'http://rider-auth-service:8510'
+    # 라이더 토큰 서명키(PKCS#8 PEM 본문, 첫 키가 활성) — auth-service 와 다른 키. 원본 deploy/lan/.secrets/rider-auth-signing-key.pem(git 제외)

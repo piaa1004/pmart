@@ -1,0 +1,5 @@
+# integration-service local 프로필 — 개발자 PC. 웹훅 비밀·GitHub 토큰은 넣지 않는다(서명 비밀이 없으면 모든 웹훅을 거절). ADR-0029
+pmart:
+  integration:
+    docs:
+      webhook-secret: ""

@@ -1,0 +1,9 @@
+# mfc-quality-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/mfc_quality_service
+    username: pmart
+    password: pmart-local
+pmart:
+  quality:
+    mfc-inventory-base-url: http://localhost:8301 # 격리·해제·폐기 재고 반영(quality-postings, 2026-11-08)

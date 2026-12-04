@@ -1,0 +1,22 @@
+# mfc-quality-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/mfc-quality-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc3:15432/mfc_quality_service'
+    username: 'pmart'
+pmart:
+  storage:
+    s3: # 품질 증빙 사진(#271 R18-2, 사용자 결정 2026-11-20 "사진은 mfc-quality") — PC 2 SeaweedFS, delivery-execution 과 같은 키(같은 암호문), 버킷만 따로(render.sh -bucket 목록)
+      endpoint: 'http://s3:8333'
+      region: us-east-1
+      bucket: 'pmart-mfc-quality-evidence'
+      path-style: true
+      create-bucket: false
+  # 승인 번호 실제 확인(AP-1, #116 — 2026-11-17). 판정 기준 Q-11(사용자 "추천대로"): 한 건 손실 ≥ 10만 원 또는 한 SKU ≥ 20개 → 본사 승인.
+  # 모드(pmart.approval-ref.mode)는 application-lan.yml — RECORD_ONLY 인 동안은 예전처럼 기록만(VERIFY 전환은 사용자 확인 뒤)
+  approval-ref:
+    hq-loss-krw: 100000
+    hq-sku-qty: 20
+    approval-base-url: http://approval-service:8505 # POST /internal/approval-ref-uses
+    pricing-base-url: http://pricing-service:8107 # 판매 기준가(손실 계산)
+  quality:
+    mfc-inventory-base-url: http://mfc-inventory-service:8301 # 격리·해제·폐기 재고 반영(quality-postings, 2026-11-08)

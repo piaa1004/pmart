@@ -1,0 +1,11 @@
+# transport-execution-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/transport_execution_service
+    username: pmart
+    password: pmart-local
+pmart:
+  execution:
+    cdc-outbound-base-url: http://localhost:8603
+    planning-base-url: http://localhost:8701
+    fleet-base-url: http://localhost:8703

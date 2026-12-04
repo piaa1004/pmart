@@ -1,0 +1,30 @@
+# order-orchestration-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/order_orchestration_service
+    username: pmart
+    password: pmart-local
+pmart:
+  orchestration:
+    mfc-inventory-base-url: http://localhost:8301
+    mfc-capacity-base-url: http://localhost:8303
+    delivery-capacity-base-url: http://localhost:8402
+    payment-base-url: http://localhost:8205
+    order-base-url: http://localhost:8201
+    mfc-fulfillment-base-url: http://localhost:8302
+    claim-base-url: http://localhost:8204 # 시스템 자동 전체 취소(S2 D6-4)
+    # S2 이행 요청(슬라이스 6a, order-checkout-saga.md §2.0). 센터 키는 대괄호로 감싼다(점·대문자 보존).
+    fulfillment:
+      start-orders-confirmed-after: '2026-11-07T00:00:00Z' # 이 시각 이후 확정 주문만 S2 시작(새 구독 그룹이 토픽 처음부터 읽음)
+      retry-window: # D6-5 대기 W — 처음 거절부터. 없는 센터는 CONFIG_REQUIRED 보류
+        "[MFC-BJG-01]": PT10M
+        "[MFC-MOKPO-01]": PT10M # 2호점 목포(R-39, 2026-11-22) — 1호점과 같게
+        "[MFC-SEJ-01]": PT10M # 3호점 세종(2026-11-23) — 1호점과 같게
+        "[MFC-CHC-01]": PT10M # 4호점 춘천(2026-11-24) — 1호점과 같게
+        "[MFC-BNG-01]": PT10M # 5호점 부산남구(2026-11-24) — 1호점과 같게
+      max-new-versions: # D6-5 주문당 새 작업 버전 최대
+        "[MFC-BJG-01]": 2
+        "[MFC-MOKPO-01]": 2
+        "[MFC-SEJ-01]": 2
+        "[MFC-CHC-01]": 2
+        "[MFC-BNG-01]": 2

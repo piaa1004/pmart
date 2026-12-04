@@ -1,0 +1,9 @@
+# rider-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/rider_service
+    username: pmart
+    password: pmart-local
+pmart:
+  rider:
+    audit-base-url: http://localhost:8503 # 직원 라이더 이름·전화 원문 열람 기록(BO-25, 2026-11-15)

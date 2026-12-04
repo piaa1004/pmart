@@ -1,0 +1,10 @@
+# promotion-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/promotion-service,lan. ADR-0029
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/promotion_service'
+    username: 'pmart'
+pmart:
+  promotion:
+    compensation:
+      # 배차 불가 취소(CL-5) 보상 쿠폰 행사 — LAN "배차 불가 보상 2,000원"(ADMIN·30일·최소 주문 없음, 사용자 2026-11-21). 승인 전에는 보상이 대기했다가 승인되면 준다
+      dispatch-unavailable-promotion-id: PRM-f1be8d6d-6954-47a2-a3ac-c76d8fe6bbc7

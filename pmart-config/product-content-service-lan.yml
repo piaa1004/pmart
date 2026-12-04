@@ -1,0 +1,16 @@
+# product-content-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/product-content-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/product_content_service'
+    username: 'pmart'
+pmart:
+  content:
+    inventory-base-url: http://mfc-inventory-service:8301 # 옵션별 취급·가용 표시
+    pricing-base-url: http://pricing-service:8107 # 옵션 기본가 사본(2026-11-19 BR-36)
+  storage:
+    s3:
+      endpoint: 'http://s3:8333' # 비우면 AWS 기본. SeaweedFS 는 http://<host>:8333
+      region: us-east-1
+      bucket: 'pmart-product-content'
+      path-style: true
+      create-bucket: false

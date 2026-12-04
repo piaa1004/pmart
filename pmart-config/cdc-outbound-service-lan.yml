@@ -1,0 +1,8 @@
+# cdc-outbound-service lan 프로필(2026-11-25 cdc R-16) — LAN 공유 개발 환경. 비밀값은 Vault config/cdc-outbound-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc3:15432/cdc_outbound_service'
+    username: 'pmart'
+pmart:
+  outbound:
+    cdc-inventory-base-url: http://cdc-inventory-service:8601 # 같은 PC(pc3) — 내부 할당·할당 조회

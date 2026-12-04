@@ -1,0 +1,17 @@
+# order-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/order-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/order_service'
+    username: 'pmart'
+pmart:
+  order:
+    audit-base-url: http://audit-service:8503 # 직원 배송지 원문 열람 기록(BO-25) — /internal/pii-access-logs (2026-11-15)
+    customer-base-url: http://customer-service:8103
+    product-base-url: http://product-service:8101
+    pricing-base-url: http://pricing-service:8107
+    center-master-base-url: http://center-master-service:8507
+    capacity-base-url: http://delivery-capacity-service:8402
+    orchestration-base-url: http://order-orchestration-service:8202 # 결제 진입 사가(내부, 서비스 토큰)
+    content-base-url: http://product-content-service:8102 # 상품명·옵션 라벨 사본(BR-35)
+    inventory-base-url: http://mfc-inventory-service:8301 # 주문 초안 재고 확인(2026-11-16 — 부족하면 422 INSUFFICIENT_STOCK)
+    promotion-base-url: http://promotion-service:8109 # 쿠폰 점유·확정·해제·복원(ADR-0082)

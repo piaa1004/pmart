@@ -1,0 +1,46 @@
+# order-orchestration-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/order-orchestration-service,lan. ADR-0029·0101
+spring:
+  # 오배송 재발송(2026-11-16): 사건 토픽을 처음 읽을 때 최신부터(그룹 오프셋이 생긴 뒤엔 안 쓰임). 시험 사본에는 넣지 않는다
+  cloud:
+    stream:
+      kafka:
+        bindings:
+          caseEvents-in-0:
+            consumer:
+              configuration:
+                auto.offset.reset: latest
+          deliveryEvents-in-0: # 다시 배송 결제 대기(#51, 2026-11-16) — 처음 읽을 때 최신부터
+            consumer:
+              configuration:
+                auto.offset.reset: latest
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/order_orchestration_service'
+    username: 'pmart'
+pmart:
+  orchestration:
+    mfc-inventory-base-url: http://mfc-inventory-service:8301
+    mfc-capacity-base-url: http://mfc-capacity-service:8303
+    delivery-capacity-base-url: http://delivery-capacity-service:8402
+    payment-base-url: http://payment-service:8205
+    order-base-url: http://order-service:8201 # 주문 확정(S1 h)
+    mfc-fulfillment-base-url: http://mfc-fulfillment-service:8302 # 작업 중지(S3 a)·작업 접수(S2)
+    claim-base-url: http://claim-service:8204 # 시스템 자동 전체 취소(S2 D6-4)
+    delivery-dispatch-base-url: http://delivery-dispatch-service:8404 # 오배송 재발송 — 배송으로 주문 찾기(2026-11-16)
+    # 오배송 재발송 사가(2026-11-16, ADR-0052 결정 4): 이 시각 이후 확인된 오배송만 시작 — 예전 시험 오배송 확인으로 재발송하지 않게
+    reshipment:
+      start-cases-confirmed-after: '2026-11-16T08:16:00Z'
+    # S2 이행 요청(슬라이스 6a, order-checkout-saga.md §2.0). 센터 키는 대괄호로 감싼다(점·대문자 보존).
+    fulfillment:
+      start-orders-confirmed-after: '2026-11-07T00:00:00Z' # 이 시각 이후 확정 주문만 S2 시작(새 구독 그룹이 토픽 처음부터 읽음)
+      retry-window: # D6-5 대기 W — 처음 거절부터. 없는 센터는 CONFIG_REQUIRED 보류
+        "[MFC-BJG-01]": PT10M
+        "[MFC-MOKPO-01]": PT10M # 2호점 목포(R-39, 2026-11-22) — 1호점과 같게
+        "[MFC-SEJ-01]": PT10M # 3호점 세종(2026-11-23) — 1호점과 같게
+        "[MFC-CHC-01]": PT10M # 4호점 춘천(2026-11-24) — 1호점과 같게
+        "[MFC-BNG-01]": PT10M # 5호점 부산남구(2026-11-24) — 1호점과 같게
+      max-new-versions: # D6-5 주문당 새 작업 버전 최대
+        "[MFC-BJG-01]": 2
+        "[MFC-MOKPO-01]": 2
+        "[MFC-SEJ-01]": 2
+        "[MFC-CHC-01]": 2
+        "[MFC-BNG-01]": 2

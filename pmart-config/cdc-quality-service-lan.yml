@@ -1,0 +1,8 @@
+# cdc-quality-service lan 프로필(2026-11-26 #510) — LAN 공유 개발 환경. 비밀값은 Vault config/cdc-quality-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc3:15432/cdc_quality_service'
+    username: 'pmart'
+pmart:
+  quality:
+    cdc-inventory-base-url: http://cdc-inventory-service:8601 # 같은 pc3 — quality-postings

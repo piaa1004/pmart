@@ -1,0 +1,26 @@
+# customer-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/customer-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/customer_service'
+    username: 'pmart'
+pmart:
+  customer:
+    serviceability-base-url: http://delivery-serviceability-service:8401
+    # 탈퇴 뒤 같은 번호 재가입 막는 기간·풀린 확인 번호 삭제 — LAN 시험 5분(사용자 2026-11-20 "계정 탈퇴 테스트 5분으로",
+    # 기본·운영은 customer-service.yml P30D — 처리방침 "탈퇴 후 30일", 라이더 LAN 5분과 같게)
+    identity:
+      rejoin-block: PT1M # 2026-11-20 사용자 "개발용 1분으로"(전엔 5분)
+      # 가입 쿠폰 중복 방지 키(번호 HMAC)의 비밀값(2026-11-21 ADR-0082 5단계 — 무작위, 평문은 어디에도 두지 않음). 바꾸면 이미 준 번호를 못 알아본다
+    # 고객 탈퇴(2026-11-20 ADR-0077): 재인증 확인(auth)·의무 확인(order·claim) 내부 호출
+    withdrawal:
+      auth-base-url: http://auth-service:8501
+      order-base-url: http://order-service:8201
+      claim-base-url: http://claim-service:8204
+    # 휴대폰 번호 확인 OCTOMO API Key(2026-11-19) — 원본 deploy/lan/.secrets/octomo-api-key.txt. 무료 요금제 = 애플리케이션 1개(라이더도 같은 키 예정)
+  storage:
+    s3:
+      endpoint: 'http://s3:8333'
+      region: us-east-1
+      bucket: 'pmart-customer'
+      path-style: true
+      create-bucket: false

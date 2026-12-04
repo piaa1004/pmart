@@ -1,0 +1,9 @@
+# cdc-outbound-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/cdc_outbound_service
+    username: pmart
+    password: pmart-local
+pmart:
+  outbound:
+    cdc-inventory-base-url: http://localhost:8601 # 내부 할당·할당 조회(cdc-inventory local 포트)

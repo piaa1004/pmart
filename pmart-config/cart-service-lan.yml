@@ -1,0 +1,15 @@
+# cart-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/cart-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/cart_service'
+    username: 'pmart'
+pmart:
+  cart:
+    product-base-url: http://product-service:8101
+    content-base-url: http://product-content-service:8102
+    pricing-base-url: http://pricing-service:8107
+    inventory-base-url: http://mfc-inventory-service:8301 # 표시용 가용(서비스 토큰)
+# Bus 설정 갱신 확인(2026-11-04, ADR-0035 이미지 배포 뒤) — 다시 읽히는 키
+logging:
+  level:
+    com.pmart.cart: INFO

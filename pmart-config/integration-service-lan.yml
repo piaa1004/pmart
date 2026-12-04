@@ -1,0 +1,6 @@
+# integration-service lan 프로필 — PC 4(2026-11-30 pc2 → pc4, chunking-service·docs-relay 와 같은 PC). 웹훅은 smee 채널 → docs-relay(같은 PC) → http://integration-service:8514/api/v1/internal/docs-webhook.
+# 비밀값은 Vault config/integration-service,lan(원문 deploy/lan/.secrets/rag-docs-webhook-secret · rag-docs-github-token — GitHub 웹훅 id 717905801 Secret · fine-grained PAT 읽기 전용). ADR-0029·0095
+pmart:
+  integration:
+    docs:
+      chunking-url: http://chunking-service:8515/api/v1/internal/documents # 같은 PC(4) 의 chunking-service(ADR-0096)

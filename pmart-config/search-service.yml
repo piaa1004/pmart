@@ -1,0 +1,62 @@
+# search-service 고유 설정(모든 프로필). 환경별 값은 search-service-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 옮긴 원본: pmart-backend services/.../application.yml (2026-11-02)
+spring:
+  # 이벤트 소비(Spring Cloud Stream, ADR-0035): 동의어 승인 반영(ADR-0073 단계 B, 2026-11-20) — ApprovalDecided 중 SEARCH_SYNONYM 만 쓴다.
+  # DB 가 없어 inbox 대신 승인 ID·규칙 버전으로 멱등(SynonymRegistry), 회신 ApplicationReceiptRecorded 는 Kafka 로 바로. 그룹·재시도·DLQ 는 기본값.
+  # 이 바인딩이 없으면 소비 빈을 만들지 않는다(승인돼도 반영 안 됨). 바꾸면 재시작한다
+  cloud:
+    function:
+      definition: approvalEvents
+    stream:
+      bindings:
+        approvalEvents-in-0:
+          destination: platform.approval.v1
+  # DB(2026-11-30 ADR-0103 D-1): 주문 검색 백필 실행 기록(search_service — Flyway V1). 접속은 프로필(lan·local)에, 비밀번호는 Vault.
+server:
+  port: 8105
+pmart:
+  messaging:
+    domain: commerce
+  security:
+    # 계약 security: [] 작업(익명). 기본 목록을 덮어쓰므로 actuator·error 도 다시 적는다. 경로마다 메서드가 하나뿐이라 경로 단위 허용이 계약과 일치.
+    permit-paths:
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /error
+      - /api/v1/search/products
+      - /api/v1/search/suggestions
+      - /api/v1/search/filters
+      - /api/v1/search/category-images # 0.13.0 BR-89 카테고리 대표 사진(공개)
+  search:
+    # 영양 필터 기준값(products-v9 계약 0.11.0, 2026-11-23 사용자 "저당·저나트륨, 고단백" — 식품 표시기준 강조표시: 저당 당류 100g 5g·100mL 2.5g 미만,
+    # 저나트륨 100g(mL) 120mg 미만, 고단백 단백질 기준치 55g 의 20% = 100g 11g·100mL 5.5g 이상). 하나라도 없으면 영양 필터 422 CONFIG_REQUIRED·필터 목록에서 빠짐
+    nutrition:
+      low-sugar-g: 5
+      low-sugar-ml: 2.5
+      low-sodium-mg: 120
+      high-protein-g: 11
+      high-protein-ml: 5.5
+    # 최근 검색어(사용자 결정 2026-11-17, Commerce §6.7): 고객 토큰 첫 페이지 검색을 서버가 자동으로 남긴다.
+    # 고객마다 최근 max-items 개, retention 이 지난 것은 보이지 않고 매일 지운다. 없으면 남기지 않고 조회는 422 CONFIG_REQUIRED
+    recent:
+      max-items: 10
+      retention: 90d
+    # 인기 키워드(사용자 결정 2026-11-17, Commerce §6.9): 최근 window 동안 결과 1건 이상 검색의 검색 횟수 순 size 개,
+    # 서로 다른 검색자(고객·비회원 토큰) min-searchers 명 이상이 쓴 검색어만. hidden-keywords = 운영 숨김 목록(부적절한 낱말, 공백 정리·소문자 비교).
+    # refresh 동안 메모리 사본. 하나라도 없으면 인기 키워드는 빈 목록(검색 기록도 남기지 않음)
+    popular:
+      window: 7d
+      size: 10
+      min-searchers: 2
+      hidden-keywords: []
+      refresh: 5m
+# 응답 시간 버킷(2026-11-19, 성능 분석 2순위 ④ — 운영 p95): 서비스 응답(http.server.requests)·ES 호출(pmart.search.es, SearchIndex 가 직접 관측).
+# Prometheus: histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{application="search-service"}[5m]))),
+#             histogram_quantile(0.95, sum by (le, op) (rate(pmart_search_es_seconds_bucket[5m]))). 버킷을 바꾸면 재시작
+management:
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms
+        pmart.search.es: 2ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms

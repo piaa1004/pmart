@@ -1,0 +1,84 @@
+# delivery-execution-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/delivery-execution-service,lan. ADR-0029·0101
+spring:
+  # 오배송 귀책(ADR-0065, 2026-11-16): 사건 토픽을 처음 읽을 때 최신부터 — 예전 오배송 확인으로 배달료를 바꾸지 않게. 시험 사본에는 넣지 않는다
+  cloud:
+    stream:
+      kafka:
+        bindings:
+          caseEvents-in-0:
+            consumer:
+              configuration:
+                auto.offset.reset: latest
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc5:15432/delivery_execution_service'
+    username: 'pmart'
+pmart:
+  # 반납 인증번호 필수(execution 0.28.0, 2026-11-18 사용자 "응 그리고 추천순서대로해줘" — 직원 화면 mfc_app #157·라이더 입력 rider_app #154 뒤).
+  # true = 번호 없는 MFC 반납은 422 RETURN_HANDOVER_CODE_REQUIRED. 기동 때 한 번 읽으므로 바꾸면 재시작한다(Bus 갱신으로는 안 바뀜)
+  execution:
+    return-handover:
+      required: true
+    # 도움요청 대화 금칙어(#380, 2026-11-23 사용자 "응" — 문의와 같은 규칙). case-service-lan.yml 의 blocked-words·profanity-words 와 같은 목록 — 바꾸면 둘 다, execution 재시작
+    # blocked-words: 라이더 글에 있으면 422 BLOCKED_WORDS(정지 없음). words: 받고 RiderHelpProfanityDetected → rider 7일 정지
+    profanity:
+      blocked-words:
+        - 씨발
+        - 씨바
+        - 씨팔
+        - 시팔
+        - 시발놈
+        - 시발년
+        - 씨발놈
+        - 씨발년
+        - 개새끼
+        - 개새기
+        - 개색끼
+        - 개색기
+        - 개세끼
+        - 개섀끼
+        - 병신새끼
+        - 병신아
+        - 븅신
+        - 좆같
+        - 좆까
+        - 좃같
+        - 좆밥
+        - 존나
+        - 존내
+        - 지랄
+        - 염병
+        - 엿먹어
+        - 미친놈
+        - 미친년
+        - 미친새끼
+        - 썅
+        - 쌍놈
+        - 쌍년
+        - 니애미
+        - 느금마
+        - 애미뒤진
+        - 애비뒤진
+        - ㅅㅂ
+        - ㅆㅂ
+        - ㅈㄹ
+        - ㅈ같
+        - 시발
+        - 병신
+        - 미친
+        - 새끼
+        - 니미
+        - ㅂㅅ
+        - 졸라
+      words:
+        - 꺼져
+        - 닥쳐
+        - 뒤져라
+        - 죽여버린다
+        - 죽여버릴
+  storage:
+    s3: # 전달 증빙 사진(ADR-0016) — PC 2 SeaweedFS, customer-service 와 같은 키(같은 암호문), 버킷만 따로(render.sh -bucket 목록)
+      endpoint: 'http://s3:8333'
+      region: us-east-1
+      bucket: 'pmart-delivery-evidence'
+      path-style: true
+      create-bucket: false

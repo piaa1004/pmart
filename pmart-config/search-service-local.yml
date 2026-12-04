@@ -1,0 +1,12 @@
+# search-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource: # 2026-11-30 D-1 — 백필 실행 기록
+    url: jdbc:postgresql://localhost:15432/search_service
+    username: pmart
+    password: pmart-local
+pmart:
+  search:
+    elasticsearch-url: http://localhost:9200
+    product-base-url: http://localhost:8101
+    # 목록 판매 가능 여부(계약 0.10.0, 2026-11-23): mfcId 를 준 검색마다 카드 일괄 조회(응답 1초). 없으면 availability 꺼짐(null)
+    content-base-url: http://localhost:8102

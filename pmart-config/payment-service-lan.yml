@@ -1,0 +1,13 @@
+# payment-service lan 프로필 — pc2 PostgreSQL, 토스 결제위젯 테스트 키(비밀값은 Vault config/payment-service,lan)
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres-pc2:15432/payment_service
+    username: pmart
+pmart:
+  payment:
+    # [LAN 시험 전용] 시험 결제 자동 승인(2026-11-19 MFC 시뮬레이터 R-21). paymentKey = TEST_AUTO_<pgOrderId> 면 토스 없이 승인·취소(검사·사건은 실제와 같다).
+    # 운영(prod) 설정에는 두지 않는다 → 그런 키도 토스로 가서 거절
+    test-auto:
+      enabled: true
+    toss:
+      client-key: test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm

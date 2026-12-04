@@ -1,0 +1,18 @@
+# review-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/review-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/review_service'
+    username: 'pmart'
+pmart:
+  review:
+    order-base-url: http://order-service:8201 # 리뷰 자격 사본·반품 수량(GET /internal/orders/{id}, 내부 호출)
+    customer-base-url: http://customer-service:8103 # 작성자 표시(GET /internal/accounts/{id}/review-author)
+    center-master-base-url: http://center-master-service:8507 # 리뷰관리 센터 이름(GET /internal/centers/{id}, BR-67 2026-11-20)
+    content-base-url: http://product-content-service:8102 # 리뷰관리 상품 사진·옵션 라벨(GET /product-contents?productIds=, BR-67)
+  storage:
+    s3:
+      endpoint: 'http://s3:8333'
+      region: us-east-1
+      bucket: 'pmart-review'
+      path-style: true
+      create-bucket: true # 처음 배포 때 버킷을 앱이 만든다(s3 컨테이너를 다시 띄우지 않으려고 — render 의 -bucket 목록에도 있다)

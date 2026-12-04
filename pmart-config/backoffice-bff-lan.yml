@@ -1,0 +1,2 @@
+# backoffice-bff lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/backoffice-bff,lan. ADR-0029·0101
+# (이 서비스는 lan 전용 값이 없다 — 공통 application-lan.yml 만 쓴다)

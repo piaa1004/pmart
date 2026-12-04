@@ -1,0 +1,50 @@
+# approval-service 고유 설정(모든 프로필). 환경별 값은 approval-service-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 옮긴 원본: pmart-backend services/.../application.yml (2026-11-02)
+server:
+  port: 8505
+spring:
+  # 이벤트 소비(Spring Cloud Stream, ADR-0035): 함수(빈) 이름 → 토픽. 그룹·재시도·DLQ({토픽}.DLT)·커밋은 common-messaging 기본값.
+  # 함수를 더하거나 빼면 코드(PmartEventConsumer 빈)와 함께 바꾼다 — 빠지면 기동이 멈춘다. 바꾸면 재시작한다
+  cloud:
+    function:
+      definition: receiptEvents;employeeEvents
+    stream:
+      bindings:
+        # 정본 서비스의 반영 회신 ApplicationReceiptRecorded(ADR-0039)
+        receiptEvents-in-0:
+          destination: platform.approval-receipt.v1
+        # hr-service 직원 권한 요청 GrantRequested(ADR-0056 5-4). 같은 토픽의 다른 직원 사건은 버린다
+        employeeEvents-in-0:
+          destination: platform.employee.v1
+pmart:
+  messaging:
+    domain: platform
+  approval:
+    # 승인 종류 → 결정할 수 있는 역할(JWT roles). 입력자와 승인자는 달라야 한다(자기승인 금지).
+    # 여기 없는 종류는 CONFIG_REQUIRED. 환경별로 바꿀 때는 PMART_APPROVAL_APPROVERROLES_<종류> 로 덮어쓴다.
+    approver-roles:
+      PRODUCT: PRODUCT_APPROVER # 상품·SKU·바코드·카테고리 트리 (BO-03)
+      DISPLAY: DISPLAY_APPROVER # 고객용 상품명·설명·이미지 게시 (BO-05)
+      PRICE: PRICE_APPROVER # 기본 판매가격 (BO-04)
+      SERVICEABILITY: SERVICEABILITY_APPROVER # 고객 배송 권역·담당 MFC 매핑 (BO-07)
+      CENTER_MASTER: CENTER_MASTER_APPROVER # 센터 기준정보·영업 캘린더 (BO-06)
+      INITIAL_STOCK: INVENTORY_APPROVER # MFC 초기 보유 반입(오픈 시 초기 재고, D2 — mfc-inbound → mfc-inventory 전기)
+      GRANT: OPERATOR_ADMIN # 직원 권한 요청(BO-01, ADR-0056 5-4). 요청자(등록한 인사팀 직원)와 달라야 한다
+      # MFC 승인 번호(AP-1, 2026-11-17). 정본(MFC)이 /internal/approval-ref-uses 로 한 번만 쓴다
+      MFC_STOCK_ADJUSTMENT: INVENTORY_APPROVER # 실사 조정·폐기·정정·격리 해제 본사 승인(Q-11: 한 건 손실 10만 원 이상 또는 한 SKU 20개 이상, 그 아래는 센터 관리자)
+      MFC_OPERATION_RESTRICTION: OPERATOR_ADMIN # 운영 제한 해제(재개, BO-08 "본사 승인") — 본사 운영 역할이 따로 생기면 바꾼다
+      SEARCH_SYNONYM: OPERATOR_ADMIN # 검색 동의어 규칙(ADR-0073, 사용자 2026-11-20 "MD 요청, 관리자 승인")
+      PROMOTION: MARKETING,OPERATOR_ADMIN # 기간 할인·쿠폰 행사(ADR-0082, 사용자 2026-11-20 "새 역할 MARKETING" — 다른 MARKETING 또는 관리자, 쉼표 = 여럿 중 하나)
+      RAG_DOCUMENT: OPERATOR_ADMIN # 운영자 RAG 문서(ADR-0092, 2026-11-28 — 다른 관리자가 승인)
+    # 승인 종류 → 변경 요청을 만들 수 있는 역할(하나라도). 여기 없는 종류는 운영자 누구나(예전 그대로)
+    requester-roles:
+      SEARCH_SYNONYM: [MD, OPERATOR_ADMIN]
+      PROMOTION: [MARKETING, OPERATOR_ADMIN] # ADR-0082
+      RAG_DOCUMENT: [OPERATOR_ADMIN] # ADR-0092
+    # 자동 승인 규칙 표(ADR-0056 결정 6, 사용자 2026-11-12 "소속 센터 현장 역할만"). 바꾸면 version 을 올린다 —
+    # 자동 승인 기록의 승인자 = RULE:<id>@v<version>. 이 표에 맞지 않는 행은 모두 승인자 심사
+    auto-approval-rules:
+      - id: GRANT-MFC-WORKER-OWN-CENTER
+        version: 1
+        roles: [MFC_WORKER]
+        same-center-as-affiliation: true # 소속이 센터이고 권한 센터가 정확히 그 센터 하나일 때만

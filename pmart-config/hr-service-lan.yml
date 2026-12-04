@@ -1,0 +1,13 @@
+# hr-service lan 프로필 — LAN 공유 개발 환경(PC 5, ADR-0056). 비밀값은 Vault config/hr-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc5:15432/hr_service'
+    username: 'pmart'
+pmart:
+  hr:
+    keycloak:
+      # 같은 PC 5 Docker 네트워크 안 — 게이트웨이 /iam 은 관리 경로를 막는다
+      admin-base-url: 'http://keycloak:8080'
+      # 원본 deploy/lan/.secrets/keycloak-hr-provisioner-client-secret(Keycloak 클라이언트 hr-provisioner 와 같은 값)
+    mail-provisioner:
+      base-url: 'http://mail-provisioner:8513' # 같은 PC 5, LAN 포트 없음

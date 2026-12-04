@@ -1,0 +1,10 @@
+# cdc-inventory-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/cdc-inventory-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc3:15432/cdc_inventory_service'
+    username: 'pmart'
+pmart:
+  inventory:
+    product-base-url: http://product-service:8101 # 상품 이름(CI-1, #511) — pc2 product-service, 안 닿으면 이름만 null
+    approval-ref:
+      mode: RECORD_ONLY # 조정 승인 번호를 확인 없이 기록(번호 필수) — approval AP-4(CDC_STOCK_ADJUSTMENT) 전 LAN 처음 값(설계 count-adjustment, #498)

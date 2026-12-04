@@ -1,0 +1,64 @@
+# auth-service 고유 설정(모든 프로필). 환경별 값은 auth-service-<프로필>.yml, 모든 서비스 공통은 application.yml. ADR-0029
+# 옮긴 원본: pmart-backend services/.../application.yml (2026-11-02)
+server:
+  port: 8501
+spring:
+  # 이벤트 소비(Spring Cloud Stream, ADR-0035): 함수(빈) 이름 → 토픽. 그룹·재시도·DLQ({토픽}.DLT)·커밋은 common-messaging 기본값.
+  # 함수를 더하거나 빼면 코드(PmartEventConsumer 빈)와 함께 바꾼다 — 빠지면 기동이 멈춘다. 바꾸면 재시작한다
+  cloud:
+    function:
+      definition: customerEvents # 고객 탈퇴 완료 CustomerWithdrawalCompleted(2026-11-20 ADR-0077)
+    stream:
+      bindings:
+        customerEvents-in-0:
+          destination: commerce.customer.v1
+pmart:
+  messaging:
+    domain: platform
+  web:
+    # 고객 재인증 확인(2026-11-20 ADR-0077)은 상태를 바꾸지 않는 조회성 POST — 계약에 Idempotency-Key 가 없다(customer 가 헤더 없이 부른다)
+    excluded-paths:
+      - /api/v1/internal/customers/*/reauthentications
+  security:
+    # JWT 검증은 자기 서명키로(KeyConfig 의 JwtDecoder) — jwk-set-uri 를 두지 않는다.
+    # 공개키는 토큰 없이 접근. /internal 이라 게이트웨이로는 노출되지 않는다.
+    permit-paths:
+      - /actuator/health/**
+      - /actuator/info
+      - /actuator/prometheus
+      - /error
+      - /api/v1/internal/jwks
+      - /api/v1/internal/dev-customer-tokens # [LAN 시험 전용] 개발용 고객 토큰(2026-11-19 R-21) — 켠 환경(auth-service-lan.yml)에만 경로가 있다, 게이트웨이엔 없음
+      # 계약 security: [] 작업(로그인·토큰 발급). 경로마다 메서드가 하나뿐이라 경로 단위 허용이 계약과 일치.
+      - /api/v1/auth/social-logins
+      - /api/v1/auth/social-logins/*
+      - /api/v1/auth/social-logins/*/completions
+      - /api/v1/auth/social-logins/*/identity-verifications # 휴대폰 확인 시작(2026-11-20 ADR-0074, 0.6.0)
+      - /api/v1/auth/social-logins/*/identity-verifications/*/confirmations # 휴대폰 확인
+      - /api/v1/auth/tokens
+      - /api/v1/auth/guest-sessions
+      - /api/v1/auth/oauth-callbacks/naver/* # 네이버 로그인 콜백 중계(2026-11-19 BR-66, 0.5.0) — 앱 주소로 302 만
+      - /api/v1/auth/naver-token-exchanges # 네이버 인가 코드 → ID 토큰 서버 교환(2026-11-20 ADR-0078, 0.10.0)
+    # 비회원 토큰(typ=GUEST)이 쓸 수 있는 경로: 자기 세션 종료·조회(갱신 /auth/tokens 는 공개)
+    guest-paths:
+      - /api/v1/auth/logouts
+      - /api/v1/auth/sessions/current
+  auth:
+    # 비회원 세션(typ=GUEST, 비회원 장바구니). 장바구니 보존 30일에 맞춘 보안 설정값
+    guest:
+      access-token-ttl: PT1H
+      refresh-token-ttl: P30D
+      session-max-age: P30D
+    # 고객 소셜 로그인(D6: Google 먼저, 2026-10-30). 수명·제한 수치는 보안 설정값(제한은 Commerce 4.9: 15분 5회 → 10분)
+    customer:
+      access-token-ttl: PT30M
+      refresh-token-ttl: P30D
+      session-max-age: P30D # 마지막 사용(토큰 갱신) 기준 연장 — 30일 안 쓰면 재로그인(2026-11-02)
+      # 필수 약관 동의 단계(AUTH_CONSENT, 서버는 2026-11-17 CU-1 로 준비됨). 켜면 신규 가입과 필수 약관 현행 버전에 동의하지 않은 기존 회원은
+      # 동의 화면을 거친다(판단은 customer-service — customer-service-base-url). 고객앱 동의 흐름 반영 뒤 true — CU-1 2026-11-17.
+      # 켤 때는 customer-service.yml consents.purchase-gate 와 함께 true
+      require-consent: true # 2026-11-19 사용자 "켜줘"(CU-1) — purchase-gate 와 함께
+      require-identity: true # 휴대폰 확인 단계(2026-11-20 ADR-0074) — 2026-11-20 사용자 "require-identity 스위치 켜줘"(고객 앱 AUTH_IDENTITY 반영 확인). customer identity.rejoin-block 필요
+      failure-window: PT15M
+      max-failures: 5
+      restriction: PT10M

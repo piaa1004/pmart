@@ -1,0 +1,16 @@
+# mfc-fulfillment-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/mfc_fulfillment_service
+    username: pmart
+    password: pmart-local
+pmart:
+  fulfillment:
+    mfc-inventory-base-url: http://localhost:8301 # 작업 접수 때 원래 재고 예약 확인(슬라이스 6a)
+    mfc-capacity-base-url: http://localhost:8303 # 작업 시작 때 담당 배정 동기 조회(6b)
+    pick-lead-time: # D6-3 예약 주문 PICK 준비 = 슬롯 시작 − N. 없는 센터는 PICK 만 CONFIG_REQUIRED 대기
+      "[MFC-BJG-01]": PT90M
+      "[MFC-MOKPO-01]": PT90M # 2호점 목포(R-39, 2026-11-22) — 1호점과 같게
+      "[MFC-SEJ-01]": PT90M # 3호점 세종(2026-11-23) — 1호점과 같게
+      "[MFC-CHC-01]": PT90M # 4호점 춘천(2026-11-24) — 1호점과 같게
+      "[MFC-BNG-01]": PT90M # 5호점 부산남구(2026-11-24) — 1호점과 같게

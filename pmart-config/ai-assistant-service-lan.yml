@@ -1,0 +1,55 @@
+# ai-assistant-service lan 프로필 — LAN 공유 개발 환경(ADR-0051: 운영자용 RAG, pc5 — 2026-11-10 pc2 에서 옮김). 비밀값은 Vault config/ai-assistant-service,lan. ADR-0029·0101
+spring:
+  # 승인 반영 구독(ADR-0092, 2026-11-28): ApprovalDecided 중 RAG_DOCUMENT 만 쓴다(KnowledgeApprovals — 반영 기록으로 멱등, 회신은 Kafka 로 바로).
+  # 이 바인딩이 없으면 소비 빈을 만들지 않는다(승인돼도 반영 안 됨). 그룹·재시도·DLQ 는 기본값. 바꾸면 재시작한다
+  cloud:
+    function:
+      definition: approvalEvents
+    stream:
+      bindings:
+        approvalEvents-in-0:
+          destination: platform.approval.v1
+  datasource:
+    # RAG 전용 pgvector(같은 PC, LAN 미공개) — 서비스 계정 ai_assistant_service 는 이 DB 에만 접속(고객용 DB 는 권한 없음)
+    url: 'jdbc:postgresql://rag-pgvector:15433/ai_assistant_service'
+    username: 'ai_assistant_service'
+pmart:
+  assistant:
+    knowledge:
+      source: db # ADR-0092 — 문서 정본 DB(첫 rag-ingest 가 저장소에서 가져옴)
+      shared-source-base-url: http://customer-assistant-service:8509 # ADR-0094 — customer_app 원본(고객 RAG), 1분마다 맞춤(같은 PC 2)
+    model:
+      provider: ollama # LAN Ollama(같은 PC, GPU) — 외부 유료 API 없음(ADR-0051 결정 6)
+      embedding-dim: 1024
+      ollama:
+        base-url: http://ollama:11434
+        embedding-model: qwen3-embedding:0.6b # 2026-11-09 비교 평가로 결정(D3) — docs/rag/verification/2026-11-09/embedding-compare
+        embedding-version: ac6da0dfba84 # ollama list 의 ID. 모델 파일을 바꾸면 바꾸고 재색인(lan.sh rag-ingest)
+        embedding-num-gpu: 0 # 임베딩은 CPU — GPU(6GB)는 대화 모델(8192 문맥 3.9GB)에. 함께 올리면 서로 밀어냄(2026-11-09)
+        embedding-num-ctx: 2048
+        query-instruction: "Instruct: Given a question about company policy or operating procedures, retrieve the document passages that answer it\nQuery: "
+        chat-model: qwen3:4b # 사용자 결정 2026-11-09(ADR-0051) — 8B 와 비교: 25 vs 26/30, 8B 는 8~22초·일부 CPU
+        chat-temperature: 0.2
+        chat-num-ctx: 8192
+        disable-thinking: true
+        keep-alive: 24h
+        request-timeout: 25s # 처리 하드 타임아웃(60s) 안 — 재생성 1회 포함
+    product-search:
+      base-url: http://search-service:8105 # 상품 질문 → LAN 상품 검색(#313, 2026-11-21 사용자 "먼저 켜줘" — 새 고객 APK 전 폰은 상품 질문 오류)
+    retrieval:
+      # 근거 없음 임계값(혼합 유사도) — 의미 임베딩용. 0.18 은 해시 기준선 값이라 거의 모든 질문이 넘었다(답변 평가 A20 지어낸 답).
+      # 2026-11-09 맞추기: 답 있는 질문 최저 1위 0.426, 답 없는 질문 최고 0.407 → 0.40(답 있는 19 모두 통과, 답 없는 9 중 7 걸러짐).
+      # docs/rag/verification/2026-11-09/answer-eval/threshold-calibration.md
+      # 2026-11-27 다시 맞춤(rag-docs 35문항, qwen3-embedding, 사용자 결정 #556): 0.40 → 답 없는 11/14 거름, 0.425 → 12/14(N04 0.417 지어낸 답 거름)·답 있는 질문 잃음 0
+      # (답 있는 질문 최저 0.444 — 여유 좁음). docs/rag/verification/2026-11-27/answers-eval-qwen3-embedding/threshold-calibration.md
+      threshold: 0.425
+      # 생성이 인용 검사에 떨어졌을 때 발췌로 바꾸는 1위 근거 하한 — 낮으면 근거 없음(답변 평가 N01: 0.403 질문에 관계없는 원문을 보임).
+      # 2026-11-09 발췌로 간 답 있는 질문은 모두 0.47 이상
+      fallback-min-similarity: 0.45
+      # 지위·우선순위 가중 ×0.5(기본 0.06/0.04/0.02/0.01, 우선순위 0.01) — 의미 임베딩에서는 확정 가중이 관계없는 확정 문서를 관련 설계 문서
+      # 위로 올렸다. 2026-11-09 가중 조정: 답변 질문 답 절 적중@5 15 → 18/19, 검색 평가 절 recall 19/25 그대로(answer-eval/retrieval-sweep.md)
+      confirmed-weight: 0.03
+      adopted-weight: 0.02
+      proposal-weight: 0.01
+      assumption-weight: 0.005
+      precedence-weight: 0.005

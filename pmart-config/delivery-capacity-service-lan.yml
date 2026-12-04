@@ -1,0 +1,19 @@
+# delivery-capacity-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/delivery-capacity-service,lan. ADR-0029·0101
+spring:
+  # CP-1(2026-11-16) 처음 읽을 때 최신부터 — 예전 여력 감소로 지연 안내가 쏟아지지 않게 — 시험 사본에는 넣지 않는다
+  cloud:
+    stream:
+      kafka:
+        bindings:
+          capacityEvents-in-0: # CP-1(2026-11-16) 처음 읽을 때 최신부터 — 예전 여력 감소로 지연 안내가 쏟아지지 않게
+            consumer:
+              configuration:
+                auto.offset.reset: latest
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc5:15432/delivery_capacity_service'
+    username: 'pmart'
+pmart:
+  capacity:
+    # 1시간 슬롯당 정원(승인 정책값 — 운영 입력). 비우면 슬롯은 CONFIG_REQUIRED. LAN 시험값은 env PMART_CAPACITY_SLOTCAPACITY
+    slot-capacity: '20'
+    center-master-base-url: http://center-master-service:8507

@@ -1,0 +1,17 @@
+# order-service local 프로필 — 개발자 PC(deploy/local docker compose, localhost). 로컬 전용 고정값. ADR-0029
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15432/order_service
+    username: pmart
+    password: pmart-local
+pmart:
+  order:
+    audit-base-url: http://localhost:8503 # 직원 배송지 원문 열람 기록(BO-25)
+    customer-base-url: http://localhost:8103
+    product-base-url: http://localhost:8101
+    promotion-base-url: http://localhost:8109 # 쿠폰 점유(ADR-0082)
+    pricing-base-url: http://localhost:8107
+    center-master-base-url: http://localhost:8507
+    capacity-base-url: http://localhost:8402
+    orchestration-base-url: http://localhost:8202
+    content-base-url: http://localhost:8102 # 상품명·옵션 라벨 사본(BR-35)

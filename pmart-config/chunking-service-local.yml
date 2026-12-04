@@ -1,0 +1,4 @@
+# chunking-service local 프로필 — 개발자 PC(deploy/local 의 ES 9200). ADR-0029
+pmart:
+  chunking:
+    elasticsearch-url: http://localhost:9200

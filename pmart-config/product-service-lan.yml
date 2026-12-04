@@ -1,0 +1,5 @@
+# product-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/product-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc2:15432/product_service'
+    username: 'pmart'

@@ -1,0 +1,21 @@
+# mfc-inventory-service lan 프로필 — LAN 공유 개발 환경. 비밀값은 Vault config/mfc-inventory-service,lan. ADR-0029·0101
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres-pc3:15432/mfc_inventory_service'
+    username: 'pmart'
+pmart:
+  # 승인 번호 실제 확인(AP-1, #116 — 2026-11-17). 판정 기준 Q-11(사용자 "추천대로"): 한 건 손실 ≥ 10만 원 또는 한 SKU ≥ 20개 → 본사 승인.
+  # 모드(pmart.approval-ref.mode)는 application-lan.yml — RECORD_ONLY 인 동안은 예전처럼 기록만(VERIFY 전환은 사용자 확인 뒤)
+  approval-ref:
+    hq-loss-krw: 100000
+    hq-sku-qty: 20
+    approval-base-url: http://approval-service:8505 # POST /internal/approval-ref-uses
+    pricing-base-url: http://pricing-service:8107 # 판매 기준가(손실 계산)
+  inventory:
+    # 재고 이동 용량을 더미 상품 크기(소·중·대, SKU 로 고정)로 계산 — 실제 크기 정보가 생기기 전 시스템 구현용(2026-11-08). 운영(prod)에는 넣지 않는다.
+    dummy-sku-size: true
+    # InventorySnapshotPublished 주기(2026-11-08). 비우면 발행 안 함 — 구독자(replenishment·demand-planning)는 아직 없고 LAN 확인용으로만 켬
+    snapshot-interval: PT1H
+    # 판매 가능 수량 발행(IV-11, 2026-11-30 — 사용자 "추천대로" 30초): 센터별 전 SKU 를 /internal/availability 와 같은 계산으로, 바뀐 것만
+    # SkuAvailabilityChanged(구독 search 판매 가능 사본). 비우면 발행 안 함
+    availability-publish-interval: PT30S
