@@ -150,12 +150,12 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 
 | 폴더 | 어디서 | 무엇 |
 |---|---|---|
-| [`ops/`](ops) | 💻 노트북 | VM 켜기 · 끄기 · 접속(`run-vm.sh`), 빌드 VM(`build-vm.sh`), 폰 앱 빌드(`app.sh`) |
-| [`launcher/`](launcher/README.md) | 🖥️ 실행 VM | 번호 순서대로 부르는 실행기 — 키 받기 → 켜기 → 상태 → 시험 데이터 → 화면 → 끄기 |
-| [`runtime/`](runtime/README.md) | 🖥️ 실행 VM | compose 파일, VM 설정(`config-home/`), Vault · TLS · 감시 · 로그 · 시험 데이터 |
-| `webs/` · `simulators/` | 🏗️ 빌드 | 백오피스 웹 · Swagger(nginx) · 시뮬레이터 이미지 |
-| `scripts/` · `builder/` · `patches/` · `native-config/` | 🏗️ 빌드 | 백엔드 고정 · Native 빌드 · 푸시 |
-| [`docs/`](docs) | 📖 모두 | 설계 · 운용 · 작업 일지 · 인수인계 |
+| [`ops/`](ops) | 💻&nbsp;노⁠트⁠북 | VM 켜기 · 끄기 · 접속(`run-vm.sh`), 빌드 VM(`build-vm.sh`), 폰 앱 빌드(`app.sh`) |
+| [`launcher/`](launcher/README.md) | 🖥⁠️&nbsp;실⁠행&nbsp;V⁠M | 번호 순서대로 부르는 실행기 — 키 받기 → 켜기 → 상태 → 시험 데이터 → 화면 → 끄기 |
+| [`runtime/`](runtime/README.md) | 🖥⁠️&nbsp;실⁠행&nbsp;V⁠M | compose 파일, VM 설정(`config-home/`), Vault · TLS · 감시 · 로그 · 시험 데이터 |
+| `webs/` · `simulators/` | 🏗⁠️&nbsp;빌⁠드 | 백오피스 웹 · Swagger(nginx) · 시뮬레이터 이미지 |
+| `scripts/` · `builder/` · `patches/` · `native-config/` | 🏗⁠️&nbsp;빌⁠드 | 백엔드 고정 · Native 빌드 · 푸시 |
+| [`docs/`](docs) | 📖&nbsp;모⁠두 | 설계 · 운용 · 작업 일지 · 인수인계 |
 
 ## 🔑 Git 에 없는 것
 

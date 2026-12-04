@@ -2,7 +2,7 @@
 
 <br>
 
-<img src=".github/readme/logo.webp" width="420" alt="PMart 로고">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/logo.webp" width="420" alt="PMart 로고">
 
 # PMart
 
@@ -16,11 +16,11 @@
 
 <br>
 
-<img src=".github/readme/stack.png" width="820" alt="기술 스택 — 서버 · 앱 · 웹 · 시뮬레이터">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/stack.png" width="820" alt="기술 스택 — 서버 · 앱 · 웹 · 시뮬레이터">
 
 <br>
 
-<img src=".github/readme/org-hero.webp" width="820" alt="MFC 3D 가상 현장과 고객 앱">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/org-hero.webp" width="820" alt="MFC 3D 가상 현장과 고객 앱">
 
 <!-- 시연 영상이 올라가면 아래 줄의 주석을 풀고 주소를 넣는다 -->
 <!-- <br>▶ <a href="https://youtu.be/영상주소"><b>시연 영상 보기</b></a> -->
@@ -82,7 +82,7 @@
 
 <br>
 
-<img src=".github/readme/order-flow.webp" width="820" alt="고객 주문, MFC PDA 피킹, 라이더 픽업, 고객 앱 실시간 위치">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/order-flow.webp" width="820" alt="고객 주문, MFC PDA 피킹, 라이더 픽업, 고객 앱 실시간 위치">
 
 </div>
 
@@ -94,7 +94,7 @@
 
 <br>
 
-<img src=".github/readme/transfer.webp" width="760" alt="DC Wave 피킹·상차부터 MFC 입고·재고 반영까지">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/transfer.webp" width="760" alt="DC Wave 피킹·상차부터 MFC 입고·재고 반영까지">
 
 </div>
 
@@ -106,7 +106,7 @@
 
 <br>
 
-<img src=".github/readme/backoffice-sso.webp" width="760" alt="백오피스 5종 SSO 전환">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/backoffice-sso.webp" width="760" alt="백오피스 5종 SSO 전환">
 
 </div>
 
@@ -114,7 +114,7 @@
 
 <div align="center">
 
-<img src=".github/readme/sims-trio.webp" width="820" alt="MFC 3D, DC 3D, 라이더 지도 시뮬레이터">
+<img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/sims-trio.webp" width="820" alt="MFC 3D, DC 3D, 라이더 지도 시뮬레이터">
 
 [MFC 3D](pmart-mfc-simulation) &nbsp;·&nbsp; [DC 3D](pmart-cdc-simulation) &nbsp;·&nbsp; [라이더 지도](pmart-rider-simulation)
 
@@ -176,7 +176,7 @@ npm install && npm run dev -w web/backoffice                        # 백오피�
 ## 👥 팀
 
 <!-- [사진 자리 5] 팀 사진(선택) — profile/images/team.png 를 올린 뒤 아래 줄의 주석을 푼다 -->
-<!-- <p align="center"><img src=".github/readme/team.png" width="820" alt="팀 사진"></p> -->
+<!-- <p align="center"><img src="https://raw.githubusercontent.com/code-and-pick/.github/main/profile/images/team.png" width="820" alt="팀 사진"></p> -->
 
 ### 비즈니스 로직
 
