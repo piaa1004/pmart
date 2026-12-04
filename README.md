@@ -12,7 +12,7 @@
 
 <br>
 
-<img src="docs/images/readme/clients-hero.gif" width="820" alt="백오피스와 고객 앱·라이더 앱">
+<img src="docs/images/readme/clients-hero.webp" width="820" alt="백오피스와 고객 앱·라이더 앱">
 
 </div>
 
@@ -25,28 +25,28 @@
 
 <table>
 <tr>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 🛒 주문
 **고객 앱**<br>
 <sub>상품 고르고 결제</sub>
 
 </td>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 📦 피킹 · 포장
 **MFC 앱 (PDA)**<br>
 <sub>바코드 찍으며 담기</sub>
 
 </td>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 🛵 배달
 **라이더 앱**<br>
 <sub>QR 로 받아 집 앞까지</sub>
 
 </td>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 🖥️ 운영
 **백오피스 웹 5종**<br>
@@ -63,7 +63,7 @@
 
 <table>
 <tr>
-<td width="55%" align="center"><img src="docs/images/readme/customer-pair.gif" width="420" alt="고객 앱 주문·결제와 배송 현황"></td>
+<td width="55%" align="center"><img src="docs/images/readme/customer-pair.webp" width="420" alt="고객 앱 주문·결제와 배송 현황"></td>
 <td valign="top">
 
 고객이 장을 보고 주문하는 앱입니다.
@@ -96,7 +96,7 @@
 <sub>Flutter (Android) · [`apps/rider_app`](apps/rider_app)</sub>
 
 </td>
-<td width="50%" align="center"><img src="docs/images/readme/rider-flow.gif" width="440" alt="라이더 앱 QR 픽업, 고객 앱 실시간 위치, 배달 완료"></td>
+<td width="50%" align="center"><img src="docs/images/readme/rider-flow.webp" width="440" alt="라이더 앱 QR 픽업, 고객 앱 실시간 위치, 배달 완료"></td>
 </tr>
 </table>
 
@@ -115,13 +115,13 @@
 
 **📤 출고 — 선반에서 집고 포장**
 
-<img src="docs/images/readme/mfc-pick-sync.gif" width="760" alt="MFC 앱 피킹 — PDA 와 MFC 시뮬레이터">
+<img src="docs/images/readme/mfc-pick-sync.webp" width="760" alt="MFC 앱 피킹 — PDA 와 MFC 시뮬레이터">
 
 <br><br>
 
 **📥 입고 — 박스를 찍고 검수**
 
-<img src="docs/images/readme/mfc-inbound-sync.gif" width="760" alt="MFC 앱 입고 — 박스 스캔과 시뮬레이터">
+<img src="docs/images/readme/mfc-inbound-sync.webp" width="760" alt="MFC 앱 입고 — 박스 스캔과 시뮬레이터">
 
 </div>
 
@@ -133,7 +133,7 @@
 
 <div align="center">
 
-<img src="docs/images/readme/dc-pair.gif" width="760" alt="CDC 백오피스 출고 관제와 DC 작업자 PDA">
+<img src="docs/images/readme/dc-pair.webp" width="760" alt="CDC 백오피스 출고 관제와 DC 작업자 PDA">
 
 </div>
 
@@ -141,15 +141,15 @@
 
 ## 🖥️ 백오피스 (웹 5종)
 
-본사와 센터 직원이 쓰는 관리용 웹입니다. **한 번만 로그인하면 다섯 웹을 오갈 수 있고**, 직원 역할에 따라 보이는 메뉴가 다릅니다.
+본사와 센터 직원이 쓰는 관리용 웹으로 **한 번만 로그인하면 다섯 웹을 오갈 수 있고**, 직원 역할에 따라 보이는 메뉴가 다릅니다.
 
 <div align="center">
 
-<img src="docs/images/readme/backoffice-sso.gif" width="760" alt="통합 백오피스에서 MFC·DC·라이더·인사 백오피스로 전환">
+<img src="docs/images/readme/backoffice-sso.webp" width="760" alt="통합 백오피스에서 MFC·DC·라이더·인사 백오피스로 전환">
 
 <br><br>
 
-<img src="docs/images/readme/bo-pair.gif" width="760" alt="MFC 백오피스와 라이더 운영 백오피스 대시보드">
+<img src="docs/images/readme/bo-pair.webp" width="760" alt="MFC 백오피스와 라이더 운영 백오피스 대시보드">
 
 </div>
 
