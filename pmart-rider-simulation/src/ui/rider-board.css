@@ -1,0 +1,1125 @@
+/* ───────── 라이더 관제(기본 화면) — 백오피스 라이더 관제처럼 [라이더 목록 | 지도 | 라이더 상세] (2026-11-19, RiderBoard.tsx) ───────── */
+.rb-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 16px 12px;
+}
+.rb-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--c-shadow);
+}
+.rb-kpi:disabled {
+  cursor: default;
+}
+.rb-kpi.on {
+  border: 2px solid var(--c-blue);
+  padding: 13px 17px;
+}
+.rb-kpi-l {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 13px;
+  color: var(--c-sub);
+}
+.rb-kpi-l small {
+  flex-basis: 100%;
+  font-size: 11px;
+}
+.rb-kpi b {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rb-kpi.alert b {
+  color: var(--c-red);
+}
+.rb-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-sub);
+}
+.rb-dot.blue {
+  background: var(--c-blue);
+}
+.rb-dot.green {
+  background: var(--c-green);
+}
+.rb-dot.red {
+  background: var(--c-red);
+}
+
+.c-main.rb-main {
+  grid-template-columns: 320px minmax(0, 1fr) 400px;
+}
+.rb-list,
+.rb-panel {
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  box-shadow: var(--c-shadow);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rb-list-head {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--c-line);
+  display: grid;
+  gap: 10px;
+}
+.rb-list-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rb-list-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.rb-list-title > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rb-count {
+  color: var(--c-blue);
+  font-weight: 700;
+}
+.rb-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.rb-pill.red {
+  background: var(--c-red);
+  color: #fff;
+}
+.rb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rb-chips button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.rb-chips button.on {
+  background: var(--c-ink);
+  border-color: var(--c-ink);
+  color: var(--c-panel);
+  font-weight: 700;
+}
+.rb-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.rb-item {
+  width: 100%;
+  display: grid;
+  gap: 3px;
+  padding: 12px 16px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--c-line);
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rb-item:hover {
+  background: var(--c-soft);
+}
+.rb-item.stale {
+  border-left-color: var(--c-red);
+  background: color-mix(in srgb, var(--c-red) 6%, transparent);
+}
+.rb-item.sel {
+  border-left-color: var(--c-blue);
+  background: color-mix(in srgb, var(--c-blue) 12%, transparent);
+}
+.rb-item-1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.rb-item-2 {
+  font-size: 12px;
+  color: var(--c-sub);
+}
+.rb-coord {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--c-sub);
+  opacity: 0.8;
+}
+.rb-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.rb-badge.ok {
+  background: var(--c-green);
+  color: #fff;
+}
+.rb-badge.bad {
+  background: var(--c-red);
+  color: #fff;
+}
+.rb-badge.plain {
+  background: var(--c-soft);
+  color: var(--c-ink);
+}
+.rb-item-del {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c-blue) 10%, transparent);
+  display: grid;
+  gap: 2px;
+}
+.rb-item-del-1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.rb-item-del-2 {
+  font-size: 12px;
+  color: var(--c-sub);
+}
+.rb-stage {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--c-blue);
+  color: #fff;
+}
+.rb-empty {
+  padding: 16px;
+  font-size: 13px;
+  color: var(--c-sub);
+}
+.rb-list-foot {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--c-line);
+  font-size: 12px;
+  color: var(--c-sub);
+  text-align: right;
+}
+
+.rb-panel {
+  padding: 16px;
+  gap: 12px;
+  overflow-y: auto;
+}
+.rb-panel.empty {
+  border-style: dashed;
+  color: var(--c-sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rb-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rb-name {
+  font-size: 18px;
+  font-weight: 800;
+}
+.rb-sub {
+  font-size: 12.5px;
+  color: var(--c-sub);
+  margin-top: 2px;
+}
+.rb-info {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--c-sub);
+}
+.rb-mono {
+  font-family: ui-monospace, Consolas, monospace;
+}
+.rb-close {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rb-gone {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c-orange) 16%, transparent);
+  font-size: 12.5px;
+}
+.rb-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rb-tile {
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rb-tile.wide {
+  grid-column: 1 / -1;
+}
+.rb-tile .l {
+  font-size: 12px;
+  color: var(--c-sub);
+}
+.rb-tile .v {
+  font-size: 17px;
+  font-weight: 800;
+}
+.rb-tile .v.ok {
+  color: var(--c-green);
+}
+.rb-tile .v.bad {
+  color: var(--c-red);
+}
+.rb-tile .v.info {
+  color: var(--c-blue);
+}
+.rb-tile .h {
+  font-size: 11px;
+  color: var(--c-sub);
+  line-height: 1.4;
+}
+.rb-dim {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-sub);
+}
+.rb-del {
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.rb-del.focus {
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 1px var(--c-blue);
+}
+.rb-del-no {
+  font-weight: 800;
+  font-size: 14px;
+}
+.rb-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2px;
+  font-size: 11px;
+}
+.rb-steps li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--c-soft);
+  color: var(--c-sub);
+}
+.rb-steps li.past {
+  background: color-mix(in srgb, var(--c-blue) 15%, transparent);
+  color: var(--c-blue);
+}
+.rb-steps li.now {
+  background: var(--c-blue);
+  color: #fff;
+  font-weight: 700;
+}
+.rb-eta {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.rb-eta dt {
+  color: var(--c-sub);
+}
+.rb-eta dd {
+  margin: 0;
+}
+.rb-route {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.rb-route li {
+  position: relative;
+  padding-left: 16px;
+}
+.rb-route li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-ink);
+}
+.rb-route li.d::before {
+  background: var(--c-blue);
+}
+.rb-items-line {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-sub);
+}
+.rb-del-f {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 1280px) {
+  .c-main.rb-main {
+    grid-template-columns: 280px minmax(0, 1fr) 340px;
+  }
+}
+@media (max-width: 960px) {
+  .rb-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .c-main.rb-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 50vh auto;
+  }
+}
+
+/* 라이더 관제 지도 — 백오피스처럼 픽업 센터·전달지를 이름표(알약)로, 반경 원 없음 */
+/* 라이더 그림은 두 화면이 같다(운송수단 그림 + 이름 — 2026-11-19 "통일하자"). 라이더 관제는 MFC·전달지만 이름표 */
+.rb-map .mk-mfc {
+  width: auto;
+  height: auto;
+  filter: none;
+}
+.rb-map .mk-mfc svg {
+  display: none;
+}
+.rb-map .mk-mfc-label {
+  position: static;
+  transform: none;
+  display: inline-block;
+  background: #111827;
+  color: #fff;
+  font: 700 12px/1.2 system-ui, sans-serif;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.rb-map .mk-cust {
+  width: auto;
+  height: auto;
+}
+.rb-map .mk-cust-pin {
+  display: none;
+}
+.rb-map .mk-cust-label {
+  position: static;
+  transform: none;
+  display: inline-block;
+  background: #2563eb;
+  color: #fff;
+  font: 700 12px/1.2 system-ui, sans-serif;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* 머리 — 제목·설명 | 주문번호·라이더 찾기 · 센터 (백오피스처럼) */
+.rb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 4px 16px 14px;
+}
+.rb-head h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+}
+.rb-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-sub);
+}
+.rb-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+.rb-find label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rb-find-row {
+  display: flex;
+  gap: 6px;
+}
+.rb-find input,
+.rb-find select {
+  font: inherit;
+  font-weight: 400;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-ink);
+}
+.rb-find input {
+  width: 260px;
+}
+.rb-find button {
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--c-line);
+  background: var(--c-soft);
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.rb-find button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rb-miss {
+  font-weight: 400;
+  color: var(--c-orange);
+}
+
+/* 라이더 관제는 지도 칸 높이를 정하고 아래 "최근 배송"까지 화면을 내려 본다(백오피스처럼) */
+.c-main.rb-main {
+  flex: none;
+  height: calc(100vh - 250px);
+  min-height: 540px;
+}
+.c-shell:has(.rb-main:not([hidden])) {
+  overflow-y: auto;
+}
+.rb-recent {
+  margin: 0 16px 16px;
+  padding: 14px 16px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  box-shadow: var(--c-shadow);
+}
+.rb-recent .c-page-h3 {
+  margin-top: 0;
+}
+
+/* ───────── 배송 관제 — [배송 목록 | 지도 | 배송 상세] (2026-11-19, 라이더 관제와 같은 짜임) ───────── */
+.c-main.dd-main {
+  grid-template-columns: 380px minmax(0, 1fr) 440px;
+}
+.dd-list {
+  min-height: 0;
+}
+.dd-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 6px;
+}
+.dd-list-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.md2.dd-panel {
+  position: static;
+  width: auto;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--c-panel);
+  color: var(--c-ink);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  box-shadow: var(--c-shadow);
+  padding: 16px 18px;
+}
+.md2.dd-panel .md-title {
+  font-size: 18px;
+}
+@media (max-width: 1280px) {
+  .c-main.dd-main {
+    grid-template-columns: 320px minmax(0, 1fr) 380px;
+  }
+}
+@media (max-width: 960px) {
+  .c-main.dd-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 50vh auto;
+  }
+}
+
+/* 단계별 묶음 한 줄 — 라이더 이름 */
+.c-task-rider {
+  color: var(--c-ink);
+  font-weight: 600;
+}
+
+/* ───────── 배송 관제 흐름 막대(FlowBar) — 숫자 카드·상태 칸·단계별 묶음을 한 줄로 ───────── */
+.fb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  padding: 0 16px 12px;
+}
+.fb-all,
+.fb-step,
+.fb-issue {
+  font: inherit;
+  color: var(--c-ink);
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.fb-all {
+  display: grid;
+  gap: 2px;
+  padding: 10px 16px;
+  min-width: 150px;
+  box-shadow: var(--c-shadow);
+}
+.fb-all.on,
+.fb-step.on,
+.fb-issue.on {
+  border: 2px solid var(--c-blue);
+}
+.fb-flow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: var(--c-soft);
+}
+.fb-step {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px;
+  border-color: transparent;
+}
+.fb-step:hover {
+  border-color: var(--c-line);
+}
+.fb-step.zero .fb-n {
+  color: var(--c-sub);
+  opacity: 0.6;
+}
+.fb-arrow {
+  align-self: center;
+  font-style: normal;
+  color: var(--c-sub);
+  opacity: 0.6;
+}
+.fb-l {
+  font-size: 12px;
+  color: var(--c-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb-n {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.fb-sub {
+  font-size: 11px;
+  color: var(--c-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb-late {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-red);
+}
+.fb-issues {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.fb-issue {
+  display: grid;
+  gap: 2px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--c-sub);
+}
+.fb-issue b {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--c-ink);
+}
+.fb-issue.red.hot {
+  border-color: color-mix(in srgb, var(--c-red) 50%, transparent);
+  background: color-mix(in srgb, var(--c-red) 10%, var(--c-panel));
+}
+.fb-issue.red.hot b {
+  color: var(--c-red);
+}
+@media (max-width: 1280px) {
+  .fb-flow {
+    flex-basis: 100%;
+    order: 3;
+  }
+}
+
+/* 고른 칸 테두리 — .fb-step 의 투명 테두리보다 뒤에 */
+.fb .fb-step.on,
+.fb .fb-all.on,
+.fb .fb-issue.on {
+  border: 2px solid var(--c-blue);
+  background: var(--c-panel);
+}
+
+/* 요청 실패(응답 끊김) — 기록 화면으로 넘어가기 전에 알리는 작은 창 */
+.fb-pop-anchor {
+  position: relative;
+  display: flex;
+}
+.fb-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 280px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fb-pop p {
+  margin: 0 0 12px;
+}
+.fb-pop-f {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* 겹쳐서 벌려 그린 라이더 — 이름표를 조금 더 또렷하게 */
+.mk-rider.mk-spread .mk-rider-label {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* 쉬는 중 — 배송 없고 신규배차 꺼짐(위치가 안 들어와도 문제 아님) */
+.rb-badge.rest {
+  background: var(--c-soft);
+  color: var(--c-sub);
+  border: 1px solid var(--c-line);
+}
+
+/* ───────── 확인할 일 바(IssueBar) — 라이더 관제·배송 관제 맨 위 전체 폭 ───────── */
+.ib {
+  margin: 0 16px 12px;
+  border-radius: 12px;
+}
+.ib-ok {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  color: var(--c-green);
+  background: color-mix(in srgb, var(--c-green) 8%, var(--c-panel));
+  border: 1px solid color-mix(in srgb, var(--c-green) 30%, transparent);
+}
+.ib-bad,
+.ib-warn {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--ib-c);
+  background: color-mix(in srgb, var(--ib-c) 12%, var(--c-panel));
+}
+.ib-bad {
+  --ib-c: var(--c-red);
+}
+.ib-warn {
+  --ib-c: var(--c-orange);
+}
+.ib-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px 4px 6px;
+  border-right: 1px solid color-mix(in srgb, var(--ib-c) 35%, transparent);
+  flex-shrink: 0;
+}
+.ib-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  color: #fff;
+  background: var(--ib-c);
+  animation: ib-pulse 1.6s ease-in-out infinite;
+}
+@keyframes ib-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ib-c) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--ib-c) 0%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-icon {
+    animation: none;
+  }
+}
+.ib-count {
+  display: grid;
+  gap: 2px;
+}
+.ib-count b {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ib-c);
+  white-space: nowrap;
+}
+.ib-count span {
+  display: flex;
+  gap: 6px;
+}
+.ib-count em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #fff;
+}
+.ib-count em.bad {
+  background: var(--c-red);
+}
+.ib-count em.warn {
+  background: var(--c-orange);
+}
+.ib-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.ib-card {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--c-ink);
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-left: 4px solid var(--c-orange);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ib-card.bad {
+  border-left-color: var(--c-red);
+}
+.ib-card:hover {
+  border-color: var(--ib-c);
+  border-left-width: 4px;
+}
+.ib-card-1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-orange);
+}
+.ib-card.bad .ib-card-1 {
+  color: var(--c-red);
+}
+.ib-over {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: currentColor;
+}
+.ib-over {
+  color: #fff;
+  background: var(--c-red);
+}
+.ib-card-2 {
+  font-size: 14px;
+  font-weight: 800;
+}
+.ib-card-3 {
+  font-size: 11.5px;
+  color: var(--c-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ib-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ib-more,
+.ib-sound {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ib-more {
+  font-weight: 700;
+  border-color: var(--ib-c);
+  color: var(--ib-c);
+}
+@media (max-width: 960px) {
+  .ib-bad,
+  .ib-warn {
+    flex-wrap: wrap;
+  }
+  .ib-head {
+    border-right: 0;
+  }
+}
+
+/* 라이더 묶음 "n명" — 한 자리에 많이 모인 라이더(벌리지 않고 하나로, 누르면 확대) */
+.mk-cluster {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1px;
+  line-height: 44px;
+  color: #fff;
+  background: #2563eb;
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 4px rgba(37, 99, 235, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  font: 800 16px/44px system-ui, sans-serif;
+  cursor: pointer;
+}
+.mk-cluster span {
+  font-size: 11px;
+  font-weight: 700;
+}
+.mk-cluster:hover {
+  background: #1d4ed8;
+}
+
+/* 확인할 일 — 한 줄 띠(2026-11-20, MFC 시뮬레이터 이슈 바처럼 얇게). 위 .ib-bad/.ib-warn 의 큰 상자 규칙을 덮는다 */
+.ib.ib-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--ib-c) 55%, transparent);
+  border-left: 4px solid var(--ib-c);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ib-c) 10%, var(--c-panel));
+}
+.ib-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.ib-sum b {
+  font-weight: 800;
+  color: var(--ib-c);
+  white-space: nowrap;
+}
+.ib-sum em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+}
+.ib-sum em.bad {
+  background: var(--c-red);
+}
+.ib-sum em.warn {
+  background: var(--c-orange);
+}
+.ib-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ib-c);
+  animation: ib-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-dot {
+    animation: none;
+  }
+}
+.ib-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid color-mix(in srgb, var(--ib-c) 35%, transparent);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+}
+.ib-line.open {
+  align-items: flex-start;
+}
+.ib-line.open .ib-chips {
+  flex-wrap: wrap;
+}
+.ib-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-ink);
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ib-chip:hover {
+  border-color: var(--ib-c);
+}
+.ib-chip .t {
+  font-weight: 700;
+  color: var(--c-orange);
+}
+.ib-chip.bad .t {
+  color: var(--c-red);
+}
+.ib-chip b {
+  font-weight: 800;
+}
+.ib-chip .ib-over {
+  margin-left: 0;
+  font-size: 12px;
+  padding: 1px 7px;
+}
+.ib-line .ib-side {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.ib-ok {
+  min-height: 36px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
