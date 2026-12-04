@@ -6,6 +6,7 @@
 #        ops/app.sh connect <IP:포트>         폰을 다시 켰을 때마다 — 무선 디버깅 화면 맨 위의 주소(페어링 포트와 다름)
 #        ops/app.sh customer [run|install]    포트 연결(adb reverse) + 앱 빌드·설치. run(기본) = 설치 후 실행·로그 보기(Ctrl+C 로 빠져도 앱은 남음), install = 설치만
 #        ops/app.sh rider|mfc [run|install]   다른 앱도 같게
+#        ops/app.sh <앱> build                빌드만(폰 없이 — 2026-12-04). 나중에 install 이 같은 캐시로 빨리 끝난다
 #        ops/app.sh reverse                   포트 연결만 다시(앱은 이미 설치됨 — "응답 없음"일 때)
 #        ops/app.sh status                    연결된 기기·포트 연결 상태
 # 기기가 둘 이상이면 PMART_ADB_SERIAL=<adb devices 의 이름> 을 앞에 붙인다.
@@ -43,7 +44,7 @@ case "${1:-}" in
   reverse) need_adb; one_device; do_reverse;;
   status)  need_adb; "$ADB" devices; echo "포트 연결:"; adbx reverse --list 2>/dev/null || true;;
   customer|rider|mfc)
-    need_adb; one_device
+    need_adb; [ "${2:-run}" = build ] || one_device
     command -v flutter >/dev/null 2>&1 || { echo "flutter 가 없다 — app-connect.md §1"; exit 1; }
     app="$1"; mode="${2:-run}"; dir="$CLIENTS/apps/${app}_app"
     [ -f "$dir/pubspec.yaml" ] || { echo "앱이 없다: $dir (pmart-clients clone 먼저)"; exit 1; }
@@ -71,7 +72,9 @@ case "${1:-}" in
     # 빌드 종류(2026-12-03): 기본 debug. PMART_APP_BUILD=release 로 바꿀 수 있지만 지금 노트북에서는 release 빌드의
     #   lintVitalAnalyzeRelease 가 lint 자체 오류로 실패한다(사용자 결정 전 — 건너뛰는 설정은 넣지 않았다). 서버 연결(PMART_ENV=local)은 둘이 같다.
     bt="${PMART_APP_BUILD:-debug}"; echo "빌드: $bt"
-    if [ "$mode" = install ]; then
+    if [ "$mode" = build ]; then
+      flutter build apk --"$bt" "${args[@]}" && echo "$app 빌드 끝 — build/app/outputs/flutter-apk/app-$bt.apk (폰을 연결하고 ops/app.sh $app install)"
+    elif [ "$mode" = install ]; then
       flutter build apk --"$bt" "${args[@]}" || exit 1
       adbx install -r "build/app/outputs/flutter-apk/app-$bt.apk" && echo "$app 설치 끝 — 폰에서 앱을 연다"
     else

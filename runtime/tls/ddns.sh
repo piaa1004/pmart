@@ -18,16 +18,23 @@ myip() { curl -fsS -m 10 https://checkip.amazonaws.com | tr -d '\r\n '; }
 resolved() { getent ahostsv4 "$FQDN" 2>/dev/null | awk 'NR==1{print $1}'; }
 # 공개 DNS 에 직접 묻는다(VM 의 캐시를 거치지 않게) — dig 가 없으면 getent
 public_dns() { if command -v dig >/dev/null; then dig +short @1.1.1.1 "$FQDN" A | tail -1; else resolved; fi; }
+# 도메인이 가리킬 주소(2026-12-04 사용자 Tailscale "시작해"): runtime/.env 의 PMART_DDNS_TARGET=tailscale 이면 이 VM 의 Tailscale 주소(100.x)
+#   → 도메인은 Tailscale 에 붙은 내 기기(노트북·폰)에서만 열린다(장소가 바뀌어도 방화벽을 안 고친다). 없거나 public 이면 예전처럼 공개 IP.
+#   인증서는 DNS-01(TXT)이라 주소와 상관없이 갱신된다. Tailscale 주소가 아직 없으면 이번만 공개 IP 로.
+MODE="${PMART_DDNS_TARGET:-$(envval PMART_DDNS_TARGET)}"
+target() { local t=""; [ "$MODE" = tailscale ] && t="$(tailscale ip -4 2>/dev/null | head -1)"
+  if [ -n "$t" ]; then echo "$t"; else [ "$MODE" = tailscale ] && echo "[경고] Tailscale 주소 없음 — 공개 IP 로" >&2; myip; fi; }
 
 case "${1:-}" in
   update)
     # 토큰은 명령 인자에 두지 않는다 — curl 설정을 표준입력으로(ps 에 안 보이게)
-    r="$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip="\n' "$SUB" "$(token)" | curl -fsS -m 20 -K -)" || { echo "DuckDNS 호출 실패" >&2; exit 1; }
-    [ "$r" = OK ] && echo "DuckDNS $FQDN → $(myip)" || { echo "DuckDNS 거절(KO) — 도메인 이름·토큰 확인" >&2; exit 1; };;
+    ip="$(target)"
+    r="$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "$SUB" "$(token)" "$ip" | curl -fsS -m 20 -K -)" || { echo "DuckDNS 호출 실패" >&2; exit 1; }
+    [ "$r" = OK ] && echo "DuckDNS $FQDN → $ip${MODE:+ ($MODE)}" || { echo "DuckDNS 거절(KO) — 도메인 이름·토큰 확인" >&2; exit 1; };;
   wait)
-    ip="$(myip)"; for i in $(seq 1 36); do [ "$(public_dns)" = "$ip" ] && { echo "$FQDN = $ip (DNS 반영됨)"; exit 0; }; sleep 5; done
+    ip="$(target)"; for i in $(seq 1 36); do [ "$(public_dns)" = "$ip" ] && { echo "$FQDN = $ip (DNS 반영됨)"; exit 0; }; sleep 5; done
     echo "3분 안에 반영 안 됨: DNS $(public_dns) / 지금 $ip — ddns.sh update 를 다시" >&2; exit 1;;
-  status) echo "도메인 $FQDN · 지금 IP $(myip) · 공개 DNS $(public_dns) · 이 VM 의 조회 $(resolved)";;
+  status) echo "도메인 $FQDN · 방식 ${MODE:-public} · 가리킬 주소 $(target) · 공개 IP $(myip) ·공개 DNS $(public_dns) · 이 VM 의 조회 $(resolved)";;
   install)
     u="$(id -un)"; me="$(cd "$(dirname "$0")" && pwd)"
     sudo tee /etc/systemd/system/pmart-ddns.service >/dev/null <<EOF

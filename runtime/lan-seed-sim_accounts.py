@@ -19,6 +19,8 @@ PW = "pmart-local"
 NEW = [
     ("claude-mfc-sup", "MFC시험 센터관리자 5곳", "MFC-BJG-01", "MFC_SUPERVISOR", MFCS),
     ("claude-dev", "시험 운영 관리자", "MFC-BJG-01", "OPERATOR_ADMIN", []),
+    # 2026-12-04: MFC 시뮬레이터의 관찰(읽기) 계정 — config.ts observerAccount. LAN 은 MFC_WORKER·MFC-SEED-01. 없으면 시뮬레이터 실서버 조회가 401(KEYCLOAK_LOGIN_FAILED)
+    ("claude-mfc-wrk", "MFC 시뮬레이터 관찰", "MFC-BJG-01", "MFC_WORKER", MFCS),
 ]
 EXISTING = ["claude-mfc-sup-mk", "claude-mfc-sup-sj", "claude-mfc-sup-cc", "claude-mfc-sup-bn", "claude-cdc-sup"]
 

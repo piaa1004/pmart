@@ -1,6 +1,10 @@
-# VM 한 대: Docker 컨테이너 로그 → logstash-logs(같은 netns localhost:5044). 백엔드 deploy/lan/elastic/filebeat.yml 사본(내용 같음)
-# - 앱 JSON 로그(serviceName 있는 것)만 보낸다 — kafka·connect·elasticsearch·수집기 자신의 로그는 docker logs(20MB×3)로만
+# VM 한 대: Docker 컨테이너 로그 → logstash-logs(같은 netns localhost:5044). 출발점은 백엔드 deploy/lan/elastic/filebeat.yml
+# - 앱 로그(serviceName 있는 것)만 보낸다 — kafka·connect·elasticsearch·수집기 자신의 로그는 docker logs(20MB×3)로만
 #   (장애 때 인프라 로그 폭주가 들어오지 않고, 검색엔진 오류 로그가 검색엔진으로 되돌아가는 순환이 없다)
+# - 2026-12-04: VM 의 앱은 Spring 프로필 local(Native AOT 기준)이라 pmart-logback.xml 의 local 텍스트 형식으로 찍는다
+#     "HH:mm:ss.SSS LEVEL [서비스,traceId,spanId] [cid=상관ID] 로거 - 메시지"
+#   LAN 사본은 JSON(LogstashEncoder)만 받아서 VM 에서는 모두 버려지고 있었다 → 텍스트 줄을 dissect 로 같은 필드 이름(serviceName·level·logger_name·traceId·spanId·correlationId·message)으로 나눈다.
+#   JSON 로그(다른 앱)도 그대로 받는다. 예외 스택은 multiline 으로 앞 줄에 붙인다
 # - 초당 500건 상한(넘는 것은 버림, 원본은 docker logs)
 # - 큐는 메모리만(디스크 버퍼 없음). Logstash 가 멈추면 읽기를 멈추고 위치(registry)만 기억한다
 filebeat.inputs:
@@ -9,14 +13,49 @@ filebeat.inputs:
     paths: ["/var/lib/docker/containers/*/*.log"]
     parsers:
       - container: ~
+      - multiline:
+          type: pattern
+          pattern: '^(\d{2}:\d{2}:\d{2}\.\d{3} |\{)'
+          negate: true
+          match: after
+          max_lines: 200
     ignore_older: 24h
     prospector.scanner.check_interval: 10s
     processors:
       - decode_json_fields:
+          when:
+            regexp:
+              message: '^\{'
           fields: ["message"]
           target: ""
           overwrite_keys: true
           add_error_key: false
+      - dissect:
+          when:
+            regexp:
+              message: '^\d{2}:\d{2}:\d{2}\.\d{3} [A-Z]+ +\['
+          field: message
+          tokenizer: '%{log_time} %{level->} %{log_rest}'
+          target_prefix: ""
+          ignore_failure: true
+      - dissect:   # 수준(%-5level)의 채움 공백을 위 단계에서 건너뛴 뒤 나머지를 나눈다
+          when:
+            has_fields: ["log_rest"]
+          field: log_rest
+          tokenizer: '[%{serviceName},%{traceId},%{spanId}] [cid=%{correlationId}] %{logger_name} - %{msg}'
+          target_prefix: ""
+          ignore_failure: true
+      - drop_fields:
+          when:
+            has_fields: ["msg"]
+          fields: ["message", "log_time", "log_rest"]
+          ignore_missing: true
+      - rename:
+          fields:
+            - from: "msg"
+              to: "message"
+          ignore_missing: true
+          fail_on_error: false
       - drop_event:
           when:
             not:
@@ -30,15 +69,12 @@ filebeat.inputs:
       - drop_fields:
           fields: ["host", "log.offset", "stream"]
           ignore_missing: true
-
 queue.mem:
   events: 4096
   flush.min_events: 512
   flush.timeout: 5s
-
 output.logstash:
   hosts: ["${PMART_LOGSTASH_HOST}:5044"]
-
 setup.ilm.enabled: false
 setup.template.enabled: false
 monitoring.enabled: false

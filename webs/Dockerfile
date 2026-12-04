@@ -13,10 +13,12 @@ ARG CONTRACTS_SHA
 #   rider-backoffice 는 만든 타입을 자기 src/api/generated 로 복사하는 단계가 하나 더 있다(그 앱 package.json gen:api)
 RUN PMART_CONTRACTS_DIR=/contracts PMART_CONTRACTS_SHA=$CONTRACTS_SHA npm --prefix tools/web-tools run gen:api \
  && cd web/rider-backoffice && node scripts/copy-generated.mjs
-# 카카오 지도 키(라이더 관제)는 넣지 않는다 — 공개 이미지에 키가 굳는다. 없으면 관제가 표로 보인다(앱 동작)
-ENV VITE_PMART_API_BASE=https://__PMART_PUBLIC_HOST__:8443/api/v1
+# 카카오 지도 키(라이더 관제)는 넣지 않는다 — 공개 이미지에 키가 굳는다. 자리 __PMART_KAKAO_JS_KEY__ 만 넣고 nginx 가 내줄 때 VM 의 키로 바꾼다
+#   (webs/pmart/kakao.conf·host.conf, 2026-12-04). VM 에 키가 없으면 빈 값 → 관제가 표로 보인다(앱 동작)
+ENV VITE_PMART_API_BASE=https://__PMART_PUBLIC_HOST__:8443/api/v1 VITE_KAKAO_JS_KEY=__PMART_KAKAO_JS_KEY__
 RUN for a in backoffice hr-backoffice mfc-backoffice rider-backoffice cdc-backoffice; do npm run build -w web/$a || exit 1; done \
- && grep -rq '__PMART_PUBLIC_HOST__' web/backoffice/dist/assets || { echo "빌드 결과에 API 주소 자리가 없다(VITE_PMART_API_BASE 를 앱이 안 읽는다)"; exit 1; }
+ && grep -rq '__PMART_PUBLIC_HOST__' web/backoffice/dist/assets || { echo "빌드 결과에 API 주소 자리가 없다(VITE_PMART_API_BASE 를 앱이 안 읽는다)"; exit 1; } \
+ && grep -rq '__PMART_KAKAO_JS_KEY__' web/rider-backoffice/dist/assets || { echo "라이더 관제 빌드에 카카오 키 자리가 없다(VITE_KAKAO_JS_KEY)"; exit 1; }
 
 FROM node:22-slim AS swagger
 RUN mkdir /s && cd /s && npm pack -q swagger-ui-dist@5.17.14 && tar -xzf swagger-ui-dist-5.17.14.tgz

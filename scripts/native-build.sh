@@ -10,7 +10,9 @@
 APP=${1:?앱 이름}; DIR=$(appdir $APP); mkdir -p "$W/logs" "$W/out"; LOG="$W/logs/$APP.native${LOGTAG:+.$LOGTAG}.log"
 is_skipped $APP && { echo "$APP: 로컬 환경에서 만들지 않는다(eureka·mail-provisioner)"; exit 2; }
 is_jvm $APP && { echo "$APP: OR-Tools 의존 → Native 금지(ADR-0053). scripts/jvm-build.sh 를 쓴다"; exit 2; }
-MEM=${MEMLIMIT:-14g}
+# 메모리 한도: 기본 14g(예전 8코어 빌드 VM). 2026-12-04 c3-highcpu-22(43GB)에서 search-service 가 14g 를 넘어 OOM(137) — 22스레드라 더 쓴다.
+#   그래서 VM 메모리가 40GB 넘으면 30g. 직접 정하려면 MEMLIMIT=
+MEM=${MEMLIMIT:-$(awk '/MemTotal/{print ($2>40000000)?"30g":"14g"}' /proc/meminfo 2>/dev/null || echo 14g)}
 LINK=${LINK:-$([ -f "$W/scripts/native-args/$APP.dynamic" ] && echo dynamic || echo static)}
 EXTRA="$(cat "$W/scripts/native-args/$APP.args" 2>/dev/null || true)"; PRE=""
 [ "$LINK" = static ] && { EXTRA="--static --libc=musl $EXTRA"; PRE='PATH=$MUSL_BIN:$PATH '; }

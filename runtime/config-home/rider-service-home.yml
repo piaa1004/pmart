@@ -5,6 +5,7 @@ pmart:
   rider:
     license-hash-key: ${PMART_RIDER_LICENSE_HASH_KEY:pmart-local-home-rider-license-hash-key}   # 면허 번호 해시(없으면 면허 요청 422) — 로컬 고정값, 키 파일이 있으면 그 값
     phone-verification:
+      octomo-base-url: https://api.octoverse.kr   # LAN 과 같음(2026-12-04 — 빠져 있어 키가 있어도 CONFIG_REQUIRED 였다)
       api-key: ${PMART_OCTOMO_API_KEY:}
       send-to: '1666-3538'
       ttl: PT10M

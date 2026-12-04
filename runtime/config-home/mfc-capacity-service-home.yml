@@ -1,0 +1,11 @@
+# mfc-capacity-service — VM home 프로필(2026-12-04). -local.yml 에 없고 -lan.yml 에만 있던 주소를 VM(netns localhost)으로.
+# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다).
+# 계기: MFC 앱 "오늘 업무 내역" 이 "일부 내역을 못 불러왔어요 — mfc-inventory-service, mfc-quality-service"(activities 주소 없음)
+pmart:
+  approval-ref:
+    approval-base-url: http://localhost:8505   # 승인 번호 실제 확인(AP-1)
+  capacity:
+    hr-base-url: http://localhost:8512   # 직원 이름(staff-names·작업자 name). 없으면 이름 null
+    activities:   # 작업자 오늘 업무 내역(F-7) + 다음 작업 후보의 실사(count-work)·폐기(disposal)
+      mfc-inventory-base-url: http://localhost:8301
+      mfc-quality-base-url: http://localhost:8305

@@ -189,6 +189,7 @@ services:
         exec /entrypoint.sh mini -dir=/data -s3.config=/tmp/s3.json -admin.ui=false
         -s3.port.iceberg=0 -s3.port.lance=0 -bucket=pmart-product-content,pmart-customer,pmart-review,pmart-storefront,pmart-case,pmart-delivery-evidence,pmart-mfc-quality-evidence,pmart-rider
     volumes: [s3data:/data]
+    tmpfs: ["/tmp"]   # 켤 때마다 /tmp 를 비운다 — 재시작 때 남은 s3.json(umask 077)을 다시 못 써 "Permission denied" 로 꺼졌다(2026-12-04 VM 재시작)
   s3-forward:
     image: alpine/socat:1.8.0.3
     network_mode: service:netns
@@ -447,7 +448,8 @@ services:
   web:
     image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-web:${WEB_TAG:-none}
     network_mode: service:netns
-    volumes: [*tls, "./api-docs:/usr/share/nginx/html/api-docs/specs:ro"]
+    # 카카오 지도 키(라이더 관제) — launcher/7-web.sh 가 키 파일로 만든다(Git·이미지 밖, 2026-12-04)
+    volumes: [*tls, "./api-docs:/usr/share/nginx/html/api-docs/specs:ro", "${PMART_VAULT_DIR:-../../.pmart-vault}/web-kakao.conf:/etc/nginx/pmart/kakao.conf:ro"]
     mem_limit: 256m
     restart: unless-stopped
     profiles: [web]

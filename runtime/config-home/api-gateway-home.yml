@@ -19,6 +19,14 @@ pmart:
       bundle: vm-tls
     rate-limit:
       trusted-proxies: 0   # 앞에 프록시가 없다 — 클라이언트가 보낸 X-Forwarded-For 를 믿지 않는다(LAN 과 같음)
+      # 한도(2026-12-04): 기본(subject 20/s·순간 40, IP 10/s·20)이면 CDC 시뮬레이터 한 화면이 한꺼번에 읽어 429 RATE_LIMITED(30분 49건).
+      # 이 VM 은 사용자 혼자 + 시뮬레이터 몇 개(같은 계정으로 여러 화면)라 넉넉히. 켜 둔 채로(제한 자체는 그대로 동작)
+      authenticated:
+        replenish-rate: 100
+        burst-capacity: 300
+      anonymous:
+        replenish-rate: 50
+        burst-capacity: 100
     cors:
       # 쿠키 CORS(ADR-0059, 직원 refresh 쿠키) — 백오피스 5개: 443 backoffice · 8444 hr · 8445 mfc · 8446 rider · 8447 cdc
       credentialed-origins: 'https://${PMART_PUBLIC_HOST},https://${PMART_PUBLIC_HOST}:8444,https://${PMART_PUBLIC_HOST}:8445,https://${PMART_PUBLIC_HOST}:8446,https://${PMART_PUBLIC_HOST}:8447'
