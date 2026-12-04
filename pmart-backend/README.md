@@ -1,12 +1,12 @@
 <div align="center">
 
-<sub><a href="https://github.com/code-and-pick">PMart</a> · 서버</sub>
+<sub><a href="../README2.md">PMart</a> · 서버</sub>
 
 # ⚙️ PMart Backend
 
 **동네 MFC 에서 바로 꺼내 배달하는 퀵 커머스 — 그 뒤에서 도는 서버 전부**
 
-<a href="https://github.com/code-and-pick"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="https://github.com/code-and-pick/pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="https://github.com/code-and-pick/pmart-config"><img src="https://img.shields.io/badge/%EC%84%A4%EC%A0%95-2B3150?style=for-the-badge&logo=spring&logoColor=white" alt="설정"></a>
+<a href="../README2.md"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="../pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="../pmart-config"><img src="https://img.shields.io/badge/%EC%84%A4%EC%A0%95-2B3150?style=for-the-badge&logo=spring&logoColor=white" alt="설정"></a>
 
 <img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
@@ -248,7 +248,68 @@ docs/                업무 정책 · 설계 · 결정 기록 · 작업 일지
 <tr><td align="center">전소영</td><td>OMS</td><td>AI 상담(RAG)</td></tr>
 </table>
 
-앱·웹 담당까지 넣은 전체 팀 구성은 [code-and-pick](https://github.com/code-and-pick#팀) 에 있습니다.
+앱·웹 담당까지 넣은 전체 팀 구성은 [PMart 대문](../README2.md#-팀) 에 있습니다.
+
+<details>
+<summary><b>📜 예전 README 에서 옮긴 내용</b> — 새로 꾸미며 본문에서 뺀 자세한 설명</summary>
+
+<br>
+
+<sub>[동성인재개발교육원](https://www.dshrd.or.kr/) · [클라우드 AI기반 마이크로서비스 풀스택(리액트/자바) 개발](https://www.work24.go.kr/hr/a/a/3100/selectTracseDetl.do?tracseId=AIG20250000501497&tracseTme=2&cstmConsTme=&crseTracseSe=C0061&trainstCstmrId=&tracseReqstsCd=&focusId=)</sub>
+
+#### 서비스 영역 (자세히)
+
+| 영역 | 하는 일 |
+|---|---|
+| Commerce | 상품·상품 콘텐츠·고객·장바구니·검색·홈 진열·가격·프로모션·리뷰 |
+| Order & Payment | 주문·주문 사가 조정·이행 경로·취소/반품 클레임·결제(토스페이먼츠) |
+| CDC WMS | 중앙 물류센터 재고·입고·위치·출고·품질 |
+| MFC | 도심 소형 풀필먼트 센터 재고·피킹/포장·입고·처리 능력·위치·품질 |
+| Middle-mile TMS | CDC → MFC 간선 운송 계획·실행 |
+| Last-mile Delivery | 배송 가능 지역·배차·배송 실행·라이더·추적 |
+| Platform & Support | API 게이트웨이·인증(고객·라이더·직원)·인사·승인·알림·감사·상담·AI 상담(RAG)·설정 서버 |
+
+주문처럼 여러 서비스를 거치는 일은 `order-orchestration-service` 가 사가로 순서를 잡고, 중간에 실패하면 이번에 잡은 것만 되돌립니다(2PC 는 쓰지 않습니다). 확정된 사실은 이벤트로 퍼집니다.
+
+#### 핵심 설계
+
+| 주제 | 방식 | 근거 |
+|---|---|---|
+| 여러 서비스에 걸친 거래 | 주문·취소·시간 변경은 사가로 조정(보상 포함), 확정 사실은 이벤트로 전파 | [ADR-0003](docs/adr/0003-order-saga-orchestration.md), [`docs/business/flows/`](docs/business/flows/) |
+| 이벤트 발행·소비 | Outbox → Debezium → Kafka(KRaft 3노드), 소비는 Spring Cloud Stream + Inbox 로 한 번만 반영, 실패는 DLT + 재처리 API | ADR-0035·0037, [`events.md`](docs/architecture/events.md) |
+| 계약 | REST 는 `contracts/openapi/` 에서 코드 생성, 이벤트는 `contracts/events/` JSON Schema 로 발행 전에 검사(필드 추가만 허용) | ADR-0009 |
+| 데이터 소유 | 서비스마다 자기 DB 와 Flyway. 다른 서비스 테이블은 읽지도 않고 API 나 이벤트로만 | — |
+| 설정 | Spring Cloud Config, 정본은 [pmart-config](../pmart-config). 서비스 `application.yml` 에는 부트스트랩만, 비밀값은 `{cipher}` | ADR-0029 |
+| 인증 | 고객 `auth-service`(Google·카카오·네이버), 라이더 `rider-auth-service`, 직원 `employee-auth-service` + Keycloak. 게이트웨이가 사용자 종류별로 경로를 확인 | ADR-0054·0056 |
+| 최적화 | 배차·MFC 작업 배정·피킹 순서는 Google OR-Tools(CP-SAT·Routing). 이 서비스들은 네이티브 이미지 대신 JVM 으로 | ADR-0053 |
+| 검색 | Elasticsearch — 형태소·초성·띄어쓰기·동의어·오타 교정, 여기에 벡터 의미 검색("빨간 라면" → 신라면) | ADR-0072·0073·0088 |
+| AI 상담 | 운영자·고객 상담을 RAG 로 — Ollama(로컬 모델) + pgvector | ADR-0051 |
+| 관측 | JSON 로그 → Elastic Stack, Micrometer → Prometheus·Grafana, OpenTelemetry → Zipkin | ADR-0030·0031 |
+| 이미지·배포 | Jib 으로 이미지(Dockerfile 없음) → Docker Hub, git SHA 태그·digest 로 배포. LAN 배포 스크립트 `deploy/lan/` | ADR-0012·0028 |
+
+#### 빌드 명령 더
+
+```bash
+./gradlew :services:<name>:bootJar         # 실행 jar
+./gradlew :services:<name>:jibBuildTar     # 컨테이너 이미지 tar (Docker 데몬 불필요)
+```
+
+#### 폴더 구성 (자세히)
+
+```
+services/            업무 마이크로서비스 (각자 Spring Boot 앱)
+platform-services/   api-gateway · config-server · eureka-server · mail-provisioner
+libraries/           공통 라이브러리 (web · messaging · security · jwt · observability · test)
+contracts/           openapi/ (REST) · events/ (Kafka 이벤트 JSON Schema)
+build-logic/         Gradle convention plugin
+deploy/              local · lan · remote · helm
+demos/               운영과 따로 도는 데모 (수요 예측·보충)
+docs/                업무 정책 · 아키텍처 · ADR · 흐름 · 작업 일지
+```
+
+서비스 안 패키지는 `com.pmart.<domain>.{api, application, domain, infrastructure}` 로 나눕니다. 사가·보상 흐름은 [`docs/business/flows/`](docs/business/flows/) 에 있습니다.
+
+</details>
 
 ---
 

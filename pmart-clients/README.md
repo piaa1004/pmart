@@ -1,12 +1,12 @@
 <div align="center">
 
-<sub><a href="https://github.com/code-and-pick">PMart</a> · 앱 · 웹</sub>
+<sub><a href="../README2.md">PMart</a> · 앱 · 웹</sub>
 
 # 📱 PMart Clients
 
 **고객 · 라이더 · MFC 현장 앱과 운영 백오피스 웹 — 한 저장소에서**
 
-<a href="https://github.com/code-and-pick"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="https://github.com/code-and-pick/pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="https://github.com/code-and-pick/pmart-backend/tree/main/contracts/openapi"><img src="https://img.shields.io/badge/API_%EA%B3%84%EC%95%BD-2B3150?style=for-the-badge&logo=openapiinitiative&logoColor=white" alt="API 계약"></a>
+<a href="../README2.md"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="../pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="../pmart-backend/contracts/openapi"><img src="https://img.shields.io/badge/API_%EA%B3%84%EC%95%BD-2B3150?style=for-the-badge&logo=openapiinitiative&logoColor=white" alt="API 계약"></a>
 
 <img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
@@ -92,7 +92,7 @@
 - 🔔 서버가 가까운 배달을 배정하면 라이더가 수락
 - 📦 MFC에서 포장QR을 찍으면 상품 인계 완료
 - 📸 문 앞에 두고 사진을 찍으면 배달 완료
-- 🗺️ 여러 라이더 돌려 보기 → [라이더 시뮬레이터](https://github.com/code-and-pick/pmart-rider-simulation)
+- 🗺️ 여러 라이더 돌려 보기 → [라이더 시뮬레이터](../pmart-rider-simulation)
 
 <sub>Flutter (Android) · [`apps/rider_app`](apps/rider_app)</sub>
 
@@ -111,7 +111,7 @@
 - 🏭 DC 작업자도 같은 앱으로 일합니다
 
 > [!TIP]
-> 실제 PDA 로 찍은 작업이 [MFC 시뮬레이터](https://github.com/code-and-pick/pmart-mfc-simulation)의 3D 현장에 그대로 반영됩니다.
+> 실제 PDA 로 찍은 작업이 [MFC 시뮬레이터](../pmart-mfc-simulation)의 3D 현장에 그대로 반영됩니다.
 
 <div align="center">
 
@@ -140,7 +140,7 @@
 
 </div>
 
-<sub>백오피스 웹 [`web/cdc-backoffice`](web/cdc-backoffice) · 시뮬레이터 [pmart-cdc-simulation](https://github.com/code-and-pick/pmart-cdc-simulation)</sub>
+<sub>백오피스 웹 [`web/cdc-backoffice`](web/cdc-backoffice) · 시뮬레이터 [pmart-cdc-simulation](../pmart-cdc-simulation)</sub>
 
 ## 🖥️ 백오피스 (웹 5종)
 
@@ -177,7 +177,7 @@
 
 ## 🚀 시작하기
 
-Flutter 3.47 과 Node 24 가 필요하고, [백엔드 저장소](https://github.com/code-and-pick/pmart-backend)를 **옆 폴더에** 받아 둡니다.<br>
+Flutter 3.47 과 Node 24 가 필요하고, [백엔드](../pmart-backend)는 같은 저장소의 **옆 폴더**(`../pmart-backend`)에 있습니다.<br>
 서버 API 코드는 Git 에 없어서 처음에 한 번 만들어야 합니다.
 
 **📱 앱 — 서버 없이 가짜 데이터로 띄우기**
@@ -230,4 +230,49 @@ docs/       설계 · 앱별 화면 규칙 · 백엔드 요청
 | 이유현 | MFC 앱, MFC 백오피스 |
 | 이종근 | 통합·인사 백오피스, 웹 공통 코드 |
 
-서버 담당까지 넣은 전체 팀 구성은 [code-and-pick](https://github.com/code-and-pick#팀) 에 있습니다.
+서버 담당까지 넣은 전체 팀 구성은 [PMart 대문](../README2.md#-팀) 에 있습니다.
+
+<details>
+<summary><b>📜 예전 README 에서 옮긴 내용</b> — 새로 꾸미며 본문에서 뺀 자세한 설명</summary>
+
+<br>
+
+<sub>[동성인재개발교육원](https://www.dshrd.or.kr/) · 클라우드 AI기반 마이크로서비스 풀스택(리액트/자바) 개발</sub>
+
+API 코드는 손으로 쓰지 않습니다. 백엔드의 OpenAPI 계약에서 Dart·TypeScript 클라이언트를 만들어 쓰고, 어느 계약 판으로 만들었는지 `contracts.lock` 에 남깁니다.
+
+#### 앱마다 하는 일 (자세히)
+
+- 📱 **고객 앱** — 장보기·검색·장바구니·쿠폰·결제(토스페이먼츠)·주문/배송 조회·리뷰·AI 상담. 주소를 정하면 배달 가능한 MFC 를 찾아 그 센터의 상품·가격·재고로 보여 줍니다.
+- 🛵 **라이더 앱** — 출근·배차 수락·픽업 인계(QR)·길 안내·전달 사진·정산.
+- 📦 **MFC 앱** — MFC 현장 피킹·포장·인계, 입고·적치, 재고 실사 · DC 직원 현장 작업(피킹·분배·검품·상차). 바코드·QR 스캔으로 위치와 상품을 확인합니다.
+- 🏭 **DC** — 중앙 물류센터(CDC) 운영: 입고·적치·보충·출고 작업·재고·품질 — React 백오피스 웹 + 현장 시뮬레이터.
+
+#### 백오피스 메뉴 (자세히)
+
+| 웹 | 쓰는 사람 | 코드 |
+|---|---|---|
+| 통합 백오피스 | 본사 운영자 — 주문·고객·상품·승인·문의·대시보드 | [`web/backoffice`](web/backoffice) |
+| MFC 백오피스 | 센터 관리자 — 작업자·배정·작업·입고·재고·품질 | [`web/mfc-backoffice`](web/mfc-backoffice) |
+| CDC 백오피스 | DC 관리자 — 출고 관제·이관·작업·재고·실사·발주 | [`web/cdc-backoffice`](web/cdc-backoffice) |
+| 라이더 운영 백오피스 | 라이더 운영·지원센터 — 관제·라이더·배송 | [`web/rider-backoffice`](web/rider-backoffice) |
+| 인사 백오피스 | 인사팀 — 직원 등록·계정 발급·정지/퇴사 | [`web/hr-backoffice`](web/hr-backoffice) |
+
+#### 기술 스택
+
+| 분야 | 사용 기술 |
+|---|---|
+| 모바일 | Flutter 3.47 · Dart 3.13 · Riverpod 3 · go_router · dio · mobile_scanner · Firebase Messaging |
+| 웹 | React 19 · TypeScript 7 · Vite 8 · React Router · TanStack Query 5 · Tailwind CSS 4 · openapi-fetch |
+| 결제·지도·로그인 | 토스페이먼츠 결제위젯 · 카카오맵 · Google / 카카오 / 네이버 로그인 |
+| 시험 | flutter test · Vitest + MSW(목 서버) |
+
+#### 시작하기 보충
+
+API 코드는 git 에 없어 **PR·pull 로 코드를 받은 뒤에도 다시 만들어야** 할 수 있습니다. 생성·확인·실행(목·LAN·로컬 Native) 방법은 [`apps/README.md`](apps/README.md) · [`web/README.md`](web/README.md) 에 있습니다.
+
+```bash
+npm run test -w web/backoffice          # 웹 시험
+```
+
+</details>
