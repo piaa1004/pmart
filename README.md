@@ -107,17 +107,18 @@
 - 📥 **입고** — DC 에서 온 박스 찍기 → 검수 → 선반에 넣기
 - 🏭 DC 작업자도 같은 앱으로 일합니다
 
+> [!TIP]
+> 실제 PDA 로 찍은 작업이 [MFC 시뮬레이터](https://github.com/code-and-pick/pmart-mfc-simulation)의 3D 현장에 그대로 반영됩니다.
+
 <div align="center">
+
+**📤 출고 — 선반에서 집고 포장**
 
 <img src="docs/images/readme/mfc-pick-sync.gif" width="760" alt="MFC 앱 피킹 — PDA 와 MFC 시뮬레이터">
 
-<sub>실제 PDA 로 찍은 작업이 [MFC 시뮬레이터](https://github.com/code-and-pick/pmart-mfc-simulation)에 그대로 반영됩니다</sub>
+<br><br>
 
-</div>
-
-<div align="center">
-
-**입고 — 박스를 찍고 검수**
+**📥 입고 — 박스를 찍고 검수**
 
 <img src="docs/images/readme/mfc-inbound-sync.gif" width="760" alt="MFC 앱 입고 — 박스 스캔과 시뮬레이터">
 
