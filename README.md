@@ -96,9 +96,11 @@ server/        개발 서버 플러그인 (시험 라이더 로그인 · 경로 
 test/          테스트 (Vitest)
 ```
 
-## 📚 더 읽을거리
+## 📑 설계 · 개발 기록
 
-- [설계 문서](docs/design.md) — 어떻게 연결되고, 라이더가 어떤 순서로 움직이는지
-- [백엔드 요청 목록](docs/backend-requests.md) — 서버에 필요한 것들
-- [MFC 시뮬레이터에 넘길 것](docs/mfc-simulator-requests.md)
-- [작업 일지](docs/worklog/README.md) — 날짜별 진행 기록
+| 문서 | 볼 수 있는 것 |
+|---|---|
+| [시뮬레이터 설계](docs/design.md) | 서버와 연결하는 방식, 라이더가 움직이는 순서 |
+| [백엔드 협업 요청서](docs/backend-requests.md) | 서버에 필요한 것들 |
+| [MFC 시뮬레이터 연동 요청](docs/mfc-simulator-requests.md) | 두 시뮬레이터를 잇기 위해 주고받은 것 |
+| [작업 일지](docs/worklog/README.md) | 날마다 무엇을 만들고 어떻게 검증했는지 |
