@@ -1,0 +1,12 @@
+# pmart 저장소 바깥 자료(Git 에 넣지 않는다) — C:\development\pmart-project 에 같이 있는 폴더
+/.pmart-vault/
+/pmart-seed/
+/pmart-product-seed/
+/data/
+/chat-backup/
+/incoming/
+/pmart-native-pre/
+/_old-git/
+*.bundle
+/2026-12-02-vm-refactor.md
+# 각 폴더(pmart-backend 등)의 .gitignore 는 그 폴더 안에서 그대로 쓴다
