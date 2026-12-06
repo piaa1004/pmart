@@ -19,7 +19,7 @@
 #   deploy/lan/lan.sh rag-ingest-customer <pc>     고객 RAG 색인(customer-assistant-ingest — 고객 안내 문서 rag/knowledge-customer, ADR-0051)
 #   deploy/lan/lan.sh tls-issue <pc|all>           LAN HTTPS 사설 CA 로 PC 서버 인증서 발급·갱신(1년, docs/architecture/lan-https-private-ca.md)
 #   deploy/lan/lan.sh tls-trust <pc|all|pc1>       루트 CA 를 PC 의 Windows 신뢰 저장소에 설치(pc1 = 이 PC, UAC 창)
-#   deploy/lan/lan.sh config-push [메시지]        설정 저장소 사본(deploy/lan/.config-repo, 사람이 고친 내용)을 GitHub pmart-config 에 commit·push(ADR-0029)
+#   deploy/lan/lan.sh config-push [메시지]        설정 저장소(한 저장소면 ../pmart-config 폴더, 아니면 deploy/lan/.config-repo 사본)의 고친 내용을 commit·push(ADR-0029)
 # deploy 는 설정 저장소 사본에 미커밋·미push 가 있으면 멈추고(config-push 먼저), config-server 를 먼저 띄운 뒤 나머지를 올린다.
 # render·deploy·publish-*·rag-ingest*·config-push 는 배포 잠금(deploy/lan/.deploy.lock)을 잡는다 — 다른 세션이 돌고 있으면 기다린다(lan_lock).
 #   누가 잡았는지 보이게 PMART_LAN_WHO=<세션 이름> 을 주고 부른다.
@@ -116,9 +116,18 @@ copy_files() {
 }
 
 # ---- 설정 저장소(ADR-0027) ----
-CFG_CLONE=$LAN/.config-repo  # GitHub pmart-config 로컬 사본(git 제외). PC 1 의 사용자 GitHub 자격 증명으로 push 한다
-CFG_URL="${PMART_CONFIG_REPO_URL:-https://github.com/code-and-pick/pmart-config.git}"
+# 위치는 config-dir.sh: 한 저장소(piaa1004/pmart)면 ../pmart-config 폴더(CFG_MONO=1), 아니면 deploy/lan/.config-repo(따로 clone).
+# git 은 `-- .` 로 그 폴더만 본다. PC 1 의 사용자 GitHub 자격 증명으로 push 한다
+source "$LAN/config-dir.sh"
+CFG_URL="${PMART_CONFIG_REPO_URL:-https://github.com/piaa1004/pmart.git}"
 config_sync() { # 사본을 원격 최신으로 — 사람이 고친 내용(커밋·미커밋)은 절대 버리지 않는다(ADR-0029: 저장소가 정본)
+  if [ -n "$CFG_MONO" ]; then
+    # 한 저장소: 코드까지 함께 움직이는 merge 는 하지 않는다 — GitHub main 에만 있는 설정 변경이 있으면 멈춘다(git pull 먼저)
+    git -C "$CFG_CLONE" fetch -q origin
+    local behind; behind="$(git -C "$CFG_CLONE" rev-list --count HEAD..origin/main -- . 2>/dev/null || echo 0)"
+    [ "$behind" = 0 ] || { echo "GitHub main 에 이 PC 에 없는 설정($CFG_CLONE) 변경 ${behind}개 — 먼저 git pull" >&2; exit 1; }
+    return 0
+  fi
   # autocrlf 를 끈다: PC 1 Git 은 core.autocrlf=true 라 체크아웃이 CRLF 가 되어 render 결과(LF)와 늘 달라 보인다
   if [ ! -d "$CFG_CLONE/.git" ]; then git clone -q -c core.autocrlf=false "$CFG_URL" "$CFG_CLONE"; fi
   git -C "$CFG_CLONE" config core.autocrlf false
@@ -133,13 +142,13 @@ config_sync() { # 사본을 원격 최신으로 — 사람이 고친 내용(커�
     git -C "$CFG_CLONE" checkout -q -B main origin/main
   fi
 }
-config_check() { # 배포 전: 사본에 미커밋·미push 가 없다(config-server 는 GitHub 를 읽는다 — 로컬에만 있는 수정은 반영되지 않는다)
+config_check() { # 배포 전: 설정에 미커밋·미push 가 없다(config-server 는 GitHub main 을 읽는다 — 로컬에만 있는 수정은 반영되지 않는다)
   config_sync
   local dirty ahead
-  dirty="$(git -C "$CFG_CLONE" status --porcelain)"
-  ahead="$(git -C "$CFG_CLONE" rev-list --count origin/main..HEAD 2>/dev/null || echo 1)"
+  dirty="$(git -C "$CFG_CLONE" status --porcelain -- .)"
+  ahead="$(git -C "$CFG_CLONE" rev-list --count origin/main..HEAD -- . 2>/dev/null || echo 1)"
   if [ -n "$dirty" ] || [ "$ahead" != 0 ]; then
-    echo "설정 저장소 사본($CFG_CLONE)이 GitHub 에 반영되지 않았다(미커밋 ${dirty:+있음}, 미push ${ahead}개) — 먼저 deploy/lan/lan.sh config-push" >&2
+    echo "설정 저장소($CFG_CLONE)가 GitHub main 에 반영되지 않았다(미커밋 ${dirty:+있음}, 미push ${ahead}개) — 먼저 deploy/lan/lan.sh config-push" >&2
     exit 1
   fi
 }
@@ -260,19 +269,27 @@ case "$cmd" in
     echo "DC 백오피스 빌드 $(find "$LAN/cdc-backoffice-dist" -type f | wc -l)개 파일 → $pc"
     "$0" deploy "$pc" cdc-backoffice-web ;;
   config-push)
-    # 설정 저장소 사본(사람이 고친 내용)을 commit·push. 메시지는 인자로(없으면 기본). 값은 출력하지 않고 바뀐 키만 보인다
+    # 설정(사람이 고친 내용)을 commit·push. 메시지는 인자로(없으면 기본). 값은 출력하지 않고 바뀐 키만 보인다.
+    # 한 저장소: 설정 폴더만 커밋한다(다른 폴더의 고친 내용은 그대로 둔다). config-server 가 main 을 읽으므로 main 에서만 push 한다 —
+    # 그때 이 PC 에서 아직 push 하지 않은 다른 커밋도 같이 올라간다(목록을 보인다)
     config_sync
-    git -C "$CFG_CLONE" add -A
-    if git -C "$CFG_CLONE" diff --cached --quiet; then
-      [ "$(git -C "$CFG_CLONE" rev-list --count origin/main..HEAD)" = 0 ] && { echo "설정 저장소 변경 없음"; exit 0; }
+    if [ -n "$CFG_MONO" ]; then
+      br="$(git -C "$CFG_CLONE" symbolic-ref -q --short HEAD || true)"
+      [ "$br" = main ] || { echo "한 저장소에서는 main 브랜치에서만 config-push 한다(지금: ${br:-detached})" >&2; exit 1; }
+    fi
+    git -C "$CFG_CLONE" add -A -- .
+    if git -C "$CFG_CLONE" diff --cached --quiet -- .; then
+      [ "$(git -C "$CFG_CLONE" rev-list --count origin/main..HEAD -- .)" = 0 ] && { echo "설정 저장소 변경 없음"; exit 0; }
     else
-      git -C "$CFG_CLONE" diff --cached --stat
-      git -C "$CFG_CLONE" diff --cached -U0 | grep -E '^[+-][^+-]' | sed -E 's/^([+-][^:]*):.*/\1/' | sort -u | sed 's/^/  /'
-      git -C "$CFG_CLONE" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" \
-        commit -q -m "${1:-설정 변경 (pmart-backend $(git rev-parse --short HEAD))}"
+      git -C "$CFG_CLONE" diff --cached --stat -- .
+      git -C "$CFG_CLONE" diff --cached -U0 -- . | grep -E '^[+-][^+-]' | sed -E 's/^([+-][^:]*):.*/\1/' | sort -u | sed 's/^/  /'
+      git -C "$CFG_CLONE" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)"         commit -q -m "${1:-설정 변경 (pmart-backend $(git rev-parse --short HEAD))}" -- .
+    fi
+    if [ -n "$CFG_MONO" ]; then
+      echo "push 할 커밋:"; git -C "$CFG_CLONE" log --oneline origin/main..HEAD | sed 's/^/  /'
     fi
     git -C "$CFG_CLONE" push -q origin HEAD:main
-    echo "pushed $(git -C "$CFG_CLONE" rev-parse --short HEAD) → $CFG_URL" ;;
+    echo "pushed $(git -C "$CFG_CLONE" rev-parse --short HEAD) → $(git -C "$CFG_CLONE" remote get-url origin)" ;;
   rag-pull)
     pc="${1:?pc}"; shift
     for m in "$@"; do remote_compose "$pc" exec -T ollama ollama pull "$m" | tail -1; done

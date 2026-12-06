@@ -15,7 +15,7 @@ import urllib.request
 
 LAN = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from export_bundle import apps_from_repo  # noqa: E402
+from export_bundle import apps_from_repo, config_dir  # noqa: E402
 
 
 def merged(url, app, auth):
@@ -38,7 +38,7 @@ def main():
     ip = next(l.split()[1] for l in open(os.path.join(LAN, "placement.conf"), encoding="utf-8") if l.startswith("pc4 "))
     pw = open(os.path.join(LAN, ".secrets", "config-password"), encoding="utf-8").read().strip()
     auth = "Basic " + base64.b64encode(f"pmart:{pw}".encode()).decode()
-    apps = a.apps.split(",") if a.apps else apps_from_repo(os.path.join(LAN, ".config-repo"))
+    apps = a.apps.split(",") if a.apps else apps_from_repo(config_dir())
     sys.stdout.reconfigure(encoding="utf-8")
     same = 0
     for app in apps:

@@ -13,7 +13,7 @@ PC 접속·원격 docker 설정은 `docs/worklog/2026-10-24.md` 참조. 배포 �
 | `.secrets/registry.env` | Docker Hub 액세스 토큰(읽기·쓰기, 사용자가 발급 — 저장소 밖). `set -a; . deploy/lan/.secrets/registry.env; set +a` 로 `REGISTRY_USERNAME`·`REGISTRY_PASSWORD` 를 넣으면 Jib 이 Docker Desktop 로그인 대신 이 값으로 push 한다(401 회피) |
 | `lan.sh` | 실행기: `render` / `deploy` / `status` / `logs` / `restart` / `down` / `config-push` |
 | `config-server/github-host-key.conf` | config-server 가 GitHub 에 SSH 로 붙을 때 확인하는 호스트 키(공개 지문과 대조함, 비밀 아님) |
-| `.config-repo/` | 설정 저장소 GitHub `code-and-pick/pmart-config` 의 로컬 사본(git 제외). **설정은 여기서 고치고** `config-push` 로 올린다 |
+| `.config-repo/` | (예전 배치만) 설정 저장소 GitHub pmart-config 를 따로 clone 한 사본(git 제외). **한 저장소 `piaa1004/pmart` 에서는 쓰지 않고 옆 폴더 `../pmart-config` 가 정본**이다(위치 규칙은 `config-dir.sh`). 설정은 정본에서 고치고 `config-push` 로 올린다 |
 | `watch.sh` | 감시: 각 PC 구성요소를 LAN 에서 실제 프로토콜로 점검, 연속 실패 시 그 PC 에서 재시작. PC IP 변경 감지 |
 | `ipcheck.sh` | PC 의 실제 LAN IP 와 `placement.conf` IP 비교(`watch.sh` 가 사용, 단독 실행 가능) |
 | `watch-install.ps1` | PC 1 작업 스케줄러에 `watch.sh` 5분 간격 등록(로그온 중 실행, `-S4U` 는 관리자 필요, `-Remove` 로 해제) |
@@ -58,12 +58,12 @@ printf %s 'sha256:…' > services/<name>/build/jib-image.digest
   - `<앱>.yml` 서비스 고유(포트·permit-paths·토픽 도메인 등) · `<앱>-<프로필>.yml` 환경별(DB·다른 서비스 주소·키)
 - 모든 Spring 앱(33개)은 부팅할 때 pc4 의 `config-server:8888` 에서 `lan` 프로필(`SPRING_PROFILES_ACTIVE=lan`)로 설정을 받는다. **받지 못하면 뜨지 않는다**(fail-fast, compose `restart` 로 다시 시도). 이미 떠 있는 앱은 config-server 가 내려가도 영향이 없다.
 - 비밀값은 `{cipher}…` 암호문(키 `.secrets/config-encrypt-key`·`-salt`, 저장소에는 없음). `.env` 에는 Spring 이 아닌 컨테이너(postgres·connector-registrar·s3)의 비밀과 config-server 접속 비밀번호(`PMART_CONFIG_PASSWORD`)만 남는다.
-- **설정을 바꾸려면**: `deploy/lan/.config-repo/` 에서 파일을 고친다 → `deploy/lan/lan.sh config-push "메시지"`(바뀐 **키 이름**만 보여 주고 commit·push) → 웹훅이 연결돼 있으면 바뀐 파일의 앱이 **스스로 다시 받는다**(아래 '설정 실행 중 갱신'). 재시작이 필요한 설정이거나 웹훅이 없으면 `lan.sh restart <pc> <앱>`.
+- **설정을 바꾸려면**: `../pmart-config/`(한 저장소, 예전 배치는 `deploy/lan/.config-repo/`) 에서 파일을 고친다 → `deploy/lan/lan.sh config-push "메시지"`(바뀐 **키 이름**만 보여 주고 commit·push) → 웹훅이 연결돼 있으면 바뀐 파일의 앱이 **스스로 다시 받는다**(아래 '설정 실행 중 갱신'). 재시작이 필요한 설정이거나 웹훅이 없으면 `lan.sh restart <pc> <앱>`.
   - 비밀값을 넣거나 바꿀 때: 평문을 저장소에 쓰지 않는다. 한 줄 `키<TAB>평문Base64` 파일을 만들어
     `./gradlew -q :platform-services:config-server:configCipher -PcipherIn=… -PcipherOut=… -PcipherKeyFile=deploy/lan/.secrets/config-encrypt-key -PcipherSaltFile=deploy/lan/.secrets/config-encrypt-salt`
     로 암호문을 받아 `'{cipher}<암호문>'` 으로 넣는다(입력 파일은 바로 지운다).
 - `lan.sh deploy` 는 사본에 미커밋·미push 가 있으면 멈추고, config-server 를 먼저 올려 UP 을 확인한 뒤 나머지를 올린다. `render` 는 DB 를 쓰는 앱의 `<앱>-lan.yml` DB 주소가 `placement.conf` 의 PC(`postgres-<pc>`)와 같은지 확인한다 — **배치를 바꾸면 저장소도 바꾼다.**
-- 로컬 개발(개발자 PC): config-server 를 먼저 `./gradlew :platform-services:config-server:bootRun --args='--spring.profiles.active=local'`(pmart-config clone 을 파일로 읽음, 기본 `deploy/lan/.config-repo`) → 서비스는 지금처럼 `--spring.profiles.active=local`.
+- 로컬 개발(개발자 PC): config-server 를 먼저 `./gradlew :platform-services:config-server:bootRun --args='--spring.profiles.active=local'`(설정 폴더를 파일로 읽음, 기본 한 저장소의 `../pmart-config`, 예전 배치는 `PMART_CONFIG_LOCAL_DIR`) → 서비스는 지금처럼 `--spring.profiles.active=local`.
 - 통합 시험은 config-server 없이 돈다: 서비스마다 `src/integrationTest/resources/pmart-config/` 에 정본 사본(`application.yml`·`<앱>.yml`)이 있다 — **정본을 바꾸면 `deploy/lan/config-copies.sh sync`** (확인만: `check`, 배포 전 `lan.sh deploy` 도 확인한다).
 
 ### 처음 한 번 (사용자 GitHub 권한)

@@ -15,6 +15,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 LAN=deploy/lan
 OUT=$LAN/build
+source "$LAN/config-dir.sh" # 설정 저장소 위치 CFG_CLONE(한 저장소면 ../pmart-config)
 STATE="${PMART_WATCH_DIR:-$HOME/.pmart-lan-watch}"
 # 검색 ES 보안(2026-11-30 보안 준비안): deploy/lan/es-security.conf 에 적힌 ES 는 https·LAN 루트 CA·계정으로 본다(없으면 예전처럼 http).
 # 계정은 .secrets/es-search-<키>-password — curl 설정을 표준입력으로(명령줄에 비밀번호를 두지 않음)
@@ -40,7 +41,7 @@ log() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 
 src_dir() { for d in services platform-services; do [ -d "$d/$1" ] && { echo "$d/$1"; return; }; done; }
 # 포트: 서비스 yml, 없으면 설정 저장소 정본 <앱>.yml(ADR-0029 로 옮긴 앱)
-port_of() { local y p; y="$(src_dir "$1")/src/main/resources/application.yml"; p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$y")"; [ -z "$p" ] && [ -f "$LAN/.config-repo/$1.yml" ] && p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$LAN/.config-repo/$1.yml")"; echo "$p"; }
+port_of() { local y p; y="$(src_dir "$1")/src/main/resources/application.yml"; p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$y")"; [ -z "$p" ] && [ -f "$CFG_CLONE/$1.yml" ] && p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$CFG_CLONE/$1.yml")"; echo "$p"; }
 
 # host port 요청(printf 형식) 읽을바이트 → 응답 앞부분 16진수(타임아웃·거부면 빈 문자열).
 # 바이트 수만 보면 엉뚱한 서버(HTTP 400 등)도 통과하므로 호출 쪽에서 내용을 확인한다.

@@ -1,5 +1,5 @@
 # integration-service 고유 설정(모든 프로필). 문서 저장소 웹훅 흐름(Spring Integration, ADR-0095) — ES-First 하이브리드 RAG 의 적재 입구. DB·Kafka 없음. ADR-0029
-# GitHub code-and-pick/pmart-all-docs push·delete 웹훅 → 바뀐 파일을 GitHub API 로 가져와 내용 추출 → 청킹 서비스로 보냄(chunking-url, 없으면 기록만)
+# GitHub piaa1004/pmart(한 저장소, 문서는 pmart-all-docs/ 폴더 — 2026-12-07 code-and-pick/pmart-all-docs 에서 옮김) push·delete 웹훅 → 바뀐 파일을 GitHub API 로 가져와 내용 추출 → 청킹 서비스로 보냄(chunking-url, 없으면 기록만)
 spring:
   autoconfigure:
     # DB 없음. 시험 클래스패스 등에 spring-jdbc 가 끌려오면 DataSource 자동구성이 켜지므로 끈다(search-service 와 같은 방식)
@@ -14,8 +14,10 @@ pmart:
       - /api/v1/internal/docs-webhook
   integration:
     docs:
-      repository: code-and-pick/pmart-all-docs
+      repository: piaa1004/pmart
       branch: main
+      # 문서 폴더. 이 밖의 파일(코드 push)은 건너뛰고, 문서 식별자는 이 접두어를 뗀 경로(operator/…·customer/…, chunking 접근 범위 기준)
+      path-prefix: pmart-all-docs/
       github-api-url: https://api.github.com
       include-extensions: [".md"]
       exclude-file-names: ["README.md"] # 폴더마다 있는 작성 규칙 — 문서가 아니다

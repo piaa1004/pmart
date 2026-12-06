@@ -1,0 +1,3 @@
+# 설정 파일은 어느 PC 에서든 LF 로 꺼낸다(2026-12-07). 한 저장소(piaa1004/pmart)가 되며 Windows(core.autocrlf=true)에서 CRLF 로 풀려
+# 시험 사본(eol=lf)·render 결과와 늘 달라 보였다 — 예전 따로 clone 한 사본은 lan.sh 가 autocrlf 를 꺼서 막았다
+* text=auto eol=lf

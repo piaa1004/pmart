@@ -50,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 class DocsWebhookFlowIT {
 
   static final String SECRET = "it-secret";
-  static final String REPO = "code-and-pick/pmart-all-docs";
+  static final String REPO = "piaa1004/pmart"; // 한 저장소 — 문서는 pmart-all-docs/ 폴더(path-prefix)
 
   @LocalServerPort int port;
 
@@ -103,7 +103,7 @@ class DocsWebhookFlowIT {
   void pushExtractsChangedMarkdownAndSendsToChunking() throws Exception {
     String commit = "c0ffee1234567890";
     github.stubFor(
-        get(urlPathEqualTo("/repos/" + REPO + "/contents/operator/mfc/09-new.md"))
+        get(urlPathEqualTo("/repos/" + REPO + "/contents/pmart-all-docs/operator/mfc/09-new.md"))
             .withQueryParam("ref", equalTo(commit))
             .withHeader("Authorization", equalTo("Bearer it-token"))
             .willReturn(aResponse().withBody("# 새 정책\r\n\r\n## 제1조 (적용)\r\n내용\r\n")));
@@ -111,11 +111,14 @@ class DocsWebhookFlowIT {
         """
         {"ref":"refs/heads/main","before":"0000","after":"%s","deleted":false,
          "repository":{"full_name":"%s"},
-         "commits":[{"id":"%s","added":["operator/mfc/09-new.md","operator/mfc/README.md","img/a.png"],
-                     "modified":[],"removed":["customer/faq/02-cancel.md"]}]}
+         "commits":[{"id":"%s",
+                     "added":["pmart-all-docs/operator/mfc/09-new.md","pmart-all-docs/operator/mfc/README.md",
+                              "pmart-all-docs/img/a.png","pmart-backend/docs/adr/0095-docs.md"],
+                     "modified":[],"removed":["pmart-all-docs/customer/faq/02-cancel.md"]}]}
         """
             .formatted(commit, REPO, commit);
 
+    // 문서 폴더 밖 .md(pmart-backend/…, 코드 push)는 건너뛴다 — 건너뛰지 않으면 삭제 문서보다 먼저 보내져 아래 REMOVED 확인이 깨진다
     ResponseEntity<String> r = signed("push", push);
     assertThat(r.getStatusCode().value()).isEqualTo(202);
     assertThat(r.getBody()).contains("ACCEPTED");

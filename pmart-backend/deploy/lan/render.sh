@@ -11,6 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 LAN=deploy/lan
 OUT=$LAN/build
+source "$LAN/config-dir.sh" # 설정 저장소 위치 CFG_CLONE(한 저장소면 ../pmart-config)
 SECRETS=$LAN/.secrets
 REGISTRY="${PMART_IMAGE_REGISTRY:-docker.io/heeji4445}"
 SUBNET_PREFIX=172.28.0   # 각 PC 의 기존 Docker 네트워크(172.17~19)와 겹치지 않는 대역
@@ -115,10 +116,10 @@ apps_all() { for c in "${!WHERE[@]}"; do [[ "$c" == postgres-* || "$INFRA" == *"
 src_dir() { for d in services platform-services; do [ -d "$d/$1" ] && { echo "$d/$1"; return; }; done; echo "서비스 없음: $1" >&2; exit 1; }
 yml() { echo "$(src_dir "$1")/src/main/resources/application.yml"; }
 # 설정 저장소 정본(ADR-0029)으로 옮긴 앱: 저장소 최상위에 <앱>-lan.yml 이 있다. 포트 등 서비스 고유 설정은 <앱>.yml 에 있다
-migrated() { [ -f "$LAN/.config-repo/$1-lan.yml" ]; }
+migrated() { [ -f "$CFG_CLONE/$1-lan.yml" ]; }
 port_of() {
   local p; p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$(yml "$1")")"
-  [ -z "$p" ] && [ -f "$LAN/.config-repo/$1.yml" ] && p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$LAN/.config-repo/$1.yml")"
+  [ -z "$p" ] && [ -f "$CFG_CLONE/$1.yml" ] && p="$(awk '/^server:/{s=1;next} /^[^ ]/{s=0} s&&/^  port:/{print $2; exit}' "$CFG_CLONE/$1.yml")"
   echo "$p"
 }
 needs() { grep -q "\${$2" "$(yml "$1")"; }
@@ -199,13 +200,12 @@ DB_PASSWORD="$(secret db-password)"
 rm -rf "$OUT"
 
 # ---- 설정 저장소(ADR-0029) ----
-# Spring 앱의 설정은 config-server 가 GitHub code-and-pick/pmart-config 에서 준다. 정본은 그 저장소(사람이 고친다) — 여기서 만들지 않는다.
+# Spring 앱의 설정은 config-server 가 GitHub piaa1004/pmart 의 pmart-config/ 폴더에서 준다(2026-12-07 code-and-pick/pmart-config 에서 옮김). 정본은 그 저장소(사람이 고친다) — 여기서 만들지 않는다.
 # 이 스크립트는 compose·.env·config-server 비밀만 만들고, 배치(placement.conf)와 저장소가 어긋나지 않는지만 확인한다.
 for f in config-encrypt-key config-encrypt-salt config-password config-deploy-key config-webhook-secret eureka-password; do
   [ -f "$SECRETS/$f" ] || { echo "비밀정보 없음: $SECRETS/$f ($LAN/init-secrets.sh 먼저)" >&2; exit 1; }
 done
-CFG_CLONE=$LAN/.config-repo
-[ -f "$CFG_CLONE/application.yml" ] || { echo "설정 저장소 사본 없음: $CFG_CLONE (lan.sh deploy·config-push 가 clone 한다)" >&2; exit 1; }
+[ -f "$CFG_CLONE/application.yml" ] || { echo "설정 저장소 없음: $CFG_CLONE (한 저장소면 ../pmart-config, 아니면 lan.sh deploy·config-push 가 clone 한다)" >&2; exit 1; }
 for pc in "${PCS[@]}"; do
   dir=$OUT/$pc; mkdir -p "$dir"
   comps=" ${COMPS[$pc]} "

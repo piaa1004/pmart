@@ -22,6 +22,16 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 LAN = os.path.join(ROOT, "deploy", "lan")
 
 
+def config_dir():
+    """설정 저장소 위치(deploy/lan/config-dir.sh 와 같은 규칙): PMART_CONFIG_DIR → 한 저장소의 ../pmart-config → deploy/lan/.config-repo."""
+    if os.environ.get("PMART_CONFIG_DIR"):
+        return os.environ["PMART_CONFIG_DIR"]
+    mono = os.path.join(ROOT, "..", "pmart-config")
+    if os.path.isfile(os.path.join(mono, "application.yml")):
+        return os.path.abspath(mono)
+    return os.path.join(LAN, ".config-repo")
+
+
 def apps_from_repo(repo):
     names = set()
     for f in glob.glob(os.path.join(repo, "*.yml")):
@@ -54,7 +64,7 @@ def main():
         a.url = f"http://{ip}:8888"
     pw = open(os.path.join(LAN, ".secrets", "config-password"), encoding="utf-8").read().strip()
     auth = "Basic " + base64.b64encode(f"pmart:{pw}".encode()).decode()
-    apps = apps_from_repo(os.path.join(LAN, ".config-repo"))
+    apps = apps_from_repo(config_dir())
 
     bundle = {}   # 경로 → {키: 값}
     seen_by = {}  # 경로 → 처음 본 앱(application* 은 앱마다 같아야 한다)
