@@ -33,6 +33,8 @@ import org.testcontainers.kafka.KafkaContainer;
 /**
  * 실행 중 설정 갱신(ADR-0033): GitHub push 웹훅 → {@code POST /monitor}(서명 검증) → Bus(Kafka {@code
  * springCloudBus}) → 해당 앱이 config-server 에서 다시 받아 간다. LAN 처럼 Bus 를 켜고 실제 Kafka 를 쓴다.
+ *
+ * <p>저장소는 한 저장소(piaa1004/pmart) 모양 — 설정은 {@code pmart-config/} 폴더(git.search-paths 기본값), 그 밖은 코드.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -57,13 +59,18 @@ class MonitorBusIT {
   private static final String WEBHOOK_SECRET = "it-webhook-secret";
   private static final String PASSWORD = "it-config-password";
   private static final Path ROOT;
+  private static final String CFG = "pmart-config/";
+  private static final String CODE_YML =
+      "pmart-backend/services/payment-service/src/main/resources/application.yml";
 
   static {
     try {
       ROOT = Files.createTempDirectory("config-monitor-it");
       Path repo = Files.createDirectories(ROOT.resolve("repo"));
-      Files.writeString(repo.resolve("application.yml"), "spring.jpa.open-in-view: false\n");
-      Files.writeString(repo.resolve("payment-service-lan.yml"), "pmart.it.greeting: before\n");
+      Path cfg = Files.createDirectories(repo.resolve(CFG));
+      Files.writeString(cfg.resolve("application.yml"), "spring.jpa.open-in-view: false\n");
+      Files.writeString(cfg.resolve("payment-service-lan.yml"), "pmart.it.greeting: before\n");
+      Files.writeString(repo.resolve("README.md"), "# pmart\n");
       try (Git git = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
         git.add().addFilepattern(".").call();
         commit(git, "init");
@@ -100,7 +107,7 @@ class MonitorBusIT {
 
   @Test
   void 서명이_없거나_틀리거나_push_가_아니면_403() {
-    String body = push("payment-service-lan.yml");
+    String body = push(CFG + "payment-service-lan.yml");
     assertThat(monitor(body, null, "push").status()).isEqualTo(403);
     assertThat(monitor(body, "sha256=" + "0".repeat(64), "push").status()).isEqualTo(403);
     assertThat(monitor(body, sign(body, "other-secret"), "push").status()).isEqualTo(403);
@@ -110,12 +117,34 @@ class MonitorBusIT {
 
   @Test
   void 서명이_맞으면_바뀐_파일의_앱_이름을_돌려준다() {
-    String body = push("payment-service-lan.yml", "application-lan.yml");
+    String body = push(CFG + "payment-service-lan.yml", CFG + "application-lan.yml");
     Res res = monitor(body, sign(body, WEBHOOK_SECRET), "push");
 
     assertThat(res.status()).isEqualTo(200);
     // payment-service-lan → payment-service-lan·payment-service·payment, application-lan → *(모든 앱)
     assertThat(res.body()).contains("\"payment-service\"").contains("\"*\"");
+  }
+
+  @Test
+  void 설정_폴더_밖_파일은_갱신하지_않는다() {
+    // 코드의 application.yml 은 이름만 보면 모든 앱(*)이지만 설정 폴더 밖이라 무시한다
+    String body = push(CODE_YML, "README.md");
+    Res res = monitor(body, sign(body, WEBHOOK_SECRET), "push");
+    assertThat(res.status()).isEqualTo(200);
+    assertThat(res.body()).doesNotContain("\"*\"").doesNotContain("application");
+  }
+
+  @Test
+  void 코드_파일이_많아도_뒤에_있는_설정_파일을_놓치지_않는다() {
+    String[] files = new String[301];
+    for (int i = 0; i < 300; i++) {
+      files[i] = "pmart-clients/web/src/file-" + i + ".ts";
+    }
+    files[300] = CFG + "payment-service-lan.yml";
+    String body = push(files);
+    Res res = monitor(body, sign(body, WEBHOOK_SECRET), "push");
+    assertThat(res.status()).isEqualTo(200);
+    assertThat(res.body()).contains("\"payment-service\"").doesNotContain("\"*\"");
   }
 
   @Test
@@ -126,11 +155,11 @@ class MonitorBusIT {
       // 저장소에 push(한글·꺾쇠가 든 커밋 메시지 — 서명은 받은 바이트 그대로 계산한다)
       try (Git git = Git.open(ROOT.resolve("repo").toFile())) {
         Files.writeString(
-            ROOT.resolve("repo/payment-service-lan.yml"), "pmart.it.greeting: after\n");
+            ROOT.resolve("repo/" + CFG + "payment-service-lan.yml"), "pmart.it.greeting: after\n");
         git.add().addFilepattern(".").call();
         commit(git, "인사말 변경 <it@example.invalid>");
       }
-      String body = push("payment-service-lan.yml");
+      String body = push(CFG + "payment-service-lan.yml");
       assertThat(monitor(body, sign(body, WEBHOOK_SECRET), "push").status()).isEqualTo(200);
 
       await()

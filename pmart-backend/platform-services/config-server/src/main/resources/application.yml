@@ -29,7 +29,12 @@ spring:
       server:
         monitor:
           # 바뀐 파일 이름 → 갱신할 앱: cart-service-lan.yml → cart-service, application*.yml → 모든 앱(*)
-          max-paths: 100 # 한 push 의 파일 수 상한(기본 20 — 넘으면 뒤 파일의 앱이 빠진다)
+          # 한 저장소(piaa1004/pmart, 2026-12-07): push 에 코드 파일까지 다 들어온다. 상한으로 먼저 자른 뒤에 ignored-paths 를 보므로
+          # (PropertyPathEndpoint) 코드 파일이 많으면 뒤의 설정 파일이 빠진다 — 넉넉히 둔다(예전 100, 기본 20)
+          max-paths: ${PMART_CONFIG_MONITOR_MAX_PATHS:5000}
+          # 설정 폴더(git.search-paths) 밖 파일은 갱신 대상이 아니다 — 코드의 application.yml 이 바뀌었다고 모든 앱(*)을 깨우지 않게.
+          # 경로 전체와 맞춘다(matches). 저장소 루트에 설정을 두는 예전 저장소면 PMART_CONFIG_MONITOR_IGNORED_PATHS 를 빈 값으로
+          ignored-paths: ${PMART_CONFIG_MONITOR_IGNORED_PATHS:(?!pmart-config/).*}
           github:
             # webhook-secret 은 configtree 파일 spring.cloud.config.server.monitor.github.webhook-secret(GitHub 웹훅 설정과 같은 값).
             # 서명(X-Hub-Signature-256)이 맞지 않거나 비밀이 없으면 /monitor 는 403(WebhookValidatorFilter, Security 보다 먼저)
