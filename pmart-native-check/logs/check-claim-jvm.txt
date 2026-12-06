@@ -1,0 +1,53 @@
+auth-service                       running r=0    UP         62.433s
+approval-service                   
+missing       NONE       
+backoffice-bff                     
+missing       NONE       
+product-service                    running r=0    UP         63.646s
+product-content-service            running r=0    UP         72.253s
+pricing-service                    running r=0    UP         68.897s
+storefront-service                 running r=0    UP         66.178s
+center-master-service              running r=0    UP         67.339s
+delivery-serviceability-service    running r=0    UP         66.629s
+mfc-inventory-service              running r=0    UP         70.163s
+mfc-inbound-service                
+missing       NONE       
+cdc-inventory-service              
+missing       NONE       
+customer-service                   running r=0    UP         72.048s
+cart-service                       running r=0    UP         69.707s
+api-gateway                        running r=0    UP         50.819s
+order-service                      running r=0    UP         65.005s
+order-orchestration-service        running r=0    UP         69.654s
+payment-service                    running r=0    UP         61.074s
+mfc-capacity-service               running r=0    UP         64.134s
+mfc-fulfillment-service            running r=0    UP         58.659s
+delivery-capacity-service          running r=0    UP         60.989s
+claim-service                      running r=0    UP         65.607s
+search-service                     
+missing       NONE       
+delivery-dispatch-service          
+missing       NONE       
+delivery-execution-service         
+missing       NONE       
+delivery-tracking-service          
+missing       NONE       
+rider-service                      
+missing       NONE       
+mfc-location-service               
+missing       NONE       
+mfc-quality-service                
+missing       NONE       
+fulfillment-routing-service        
+missing       NONE       
+notification-service               
+missing       NONE       
+audit-service                      
+missing       NONE       
+case-service                       
+missing       NONE       
+eureka-server                      
+missing       NONE       
+ai-assistant-service               
+missing       NONE       
+config-server                      running r=0    UP         0.574s

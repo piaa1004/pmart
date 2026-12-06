@@ -1,0 +1,372 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:backoffice-bff:bootBuildInfo
+> Task :services:backoffice-bff:processResources
+
+> Task :services:backoffice-bff:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi
+
+> Task :services:backoffice-bff:compileJava
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:89: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "approvalType", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "approvalType", required = false) @Nullable String approvalType,
+                                                                                                                                                    ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:89: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "approvalType", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "approvalType", required = false) @Nullable String approvalType,
+                                                                                                                                                    ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:89: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "approvalType", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "approvalType", required = false) @Nullable String approvalType,
+                                                                                                                                                    ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "reviewState", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "reviewState", required = false) @Nullable String reviewState,
+                                                                                                                                                  ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "reviewState", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "reviewState", required = false) @Nullable String reviewState,
+                                                                                                                                                  ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "reviewState", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "reviewState", required = false) @Nullable String reviewState,
+                                                                                                                                                  ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:91: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:140: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:141: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "assignee", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "assignee", required = false) @Nullable String assignee,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:141: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "assignee", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "assignee", required = false) @Nullable String assignee,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:141: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "assignee", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "assignee", required = false) @Nullable String assignee,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:142: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:142: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:142: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "priority", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "priority", required = false) @Nullable String priority,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "priority", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "priority", required = false) @Nullable String priority,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "priority", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "priority", required = false) @Nullable String priority,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:145: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:145: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:145: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:193: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:193: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:193: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:242: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:242: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:242: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "centerId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "centerId", required = false) @Nullable String centerId,
+                                                                                                                                            ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:289: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:289: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:289: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:291: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:291: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:291: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:338: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "mfcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "mfcId", required = false) @Nullable String mfcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:338: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "mfcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "mfcId", required = false) @Nullable String mfcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:338: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "mfcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "mfcId", required = false) @Nullable String mfcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:339: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cdcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cdcId", required = false) @Nullable String cdcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:339: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cdcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cdcId", required = false) @Nullable String cdcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:339: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cdcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cdcId", required = false) @Nullable String cdcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:340: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "date", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate date,
+                                                                                                                                                                                   ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:340: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "date", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate date,
+                                                                                                                                                                                   ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:340: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "date", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate date,
+                                                                                                                                                                                   ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:341: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "trfId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "trfId", required = false) @Nullable String trfId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:341: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "trfId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "trfId", required = false) @Nullable String trfId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:341: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "trfId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "trfId", required = false) @Nullable String trfId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:343: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:343: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:343: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:390: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cdcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cdcId", required = false) @Nullable String cdcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:390: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cdcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cdcId", required = false) @Nullable String cdcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:390: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cdcId", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cdcId", required = false) @Nullable String cdcId,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:391: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:391: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:391: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "state", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "state", required = false) @Nullable String state,
+                                                                                                                                      ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:393: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:393: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:393: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "cursor", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "cursor", required = false) @Nullable String cursor
+                                                                                                                                        ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:443: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "kind", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "kind", required = false) @Nullable String kind
+                                                                                                                                    ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:443: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "kind", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "kind", required = false) @Nullable String kind
+                                                                                                                                    ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/ViewsApi.java:443: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "kind", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "kind", required = false) @Nullable String kind
+                                                                                                                                    ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> unavailableSources;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> unavailableSources;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:37: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> unavailableSources;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime composedAt;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime composedAt;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:40: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime composedAt;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid GetApprovalInboxView200ResponseAllOfItemsInner> items;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid GetApprovalInboxView200ResponseAllOfItemsInner> items;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid GetApprovalInboxView200ResponseAllOfItemsInner> items;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetApprovalInboxView200ResponseAllOfPage page;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetApprovalInboxView200ResponseAllOfPage page;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetApprovalInboxView200ResponseAllOfPage page;
+           ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response unavailableSources(@Nullable List<String> unavailableSources) {
+                                                             ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response unavailableSources(@Nullable List<String> unavailableSources) {
+                                                             ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response unavailableSources(@Nullable List<String> unavailableSources) {
+                                                             ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:99: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getUnavailableSources() {
+          ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:99: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getUnavailableSources() {
+          ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:99: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<String> getUnavailableSources() {
+          ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:104: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setUnavailableSources(@Nullable List<String> unavailableSources) {
+                                     ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:104: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setUnavailableSources(@Nullable List<String> unavailableSources) {
+                                     ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:104: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setUnavailableSources(@Nullable List<String> unavailableSources) {
+                                     ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response composedAt(@Nullable OffsetDateTime composedAt) {
+                                                     ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response composedAt(@Nullable OffsetDateTime composedAt) {
+                                                     ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response composedAt(@Nullable OffsetDateTime composedAt) {
+                                                     ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:120: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getComposedAt() {
+          ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:120: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getComposedAt() {
+          ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:120: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getComposedAt() {
+          ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:125: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setComposedAt(@Nullable OffsetDateTime composedAt) {
+                             ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:125: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setComposedAt(@Nullable OffsetDateTime composedAt) {
+                             ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:125: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setComposedAt(@Nullable OffsetDateTime composedAt) {
+                             ^
+/work/pmart-backend-orig/services/backoffice-bff/build/generated/openapi/src/main/java/com/pmart/backoffice/bff/api/generated/model/GetApprovalInboxView200Response.java:129: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetApprovalInboxView200Response items(@Nullable List<@Valid GetApprovalInboxView200ResponseAllOfItemsInner> items) {
+                                                ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:backoffice-bff:classes
+
+> Task :services:backoffice-bff:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/backoffice-bff/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.backoffice.bff.BackofficeBffApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/backoffice-bff/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 32s
+23 actionable tasks: 5 executed, 18 up-to-date

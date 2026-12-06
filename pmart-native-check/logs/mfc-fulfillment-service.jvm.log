@@ -1,0 +1,63 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:mfc-fulfillment-service:bootBuildInfo
+> Task :services:mfc-fulfillment-service:openApiGenerate UP-TO-DATE
+> Task :services:mfc-fulfillment-service:compileJava UP-TO-DATE
+> Task :services:mfc-fulfillment-service:processResources UP-TO-DATE
+> Task :services:mfc-fulfillment-service:classes
+
+> Task :services:mfc-fulfillment-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/mfc-fulfillment-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.mfc.fulfillment.MfcFulfillmentServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/mfc-fulfillment-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 29s
+26 actionable tasks: 2 executed, 24 up-to-date

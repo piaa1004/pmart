@@ -1,0 +1,157 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:mfc-capacity-service:bootBuildInfo
+> Task :services:mfc-capacity-service:openApiGenerate UP-TO-DATE
+> Task :services:mfc-capacity-service:compileJava UP-TO-DATE
+> Task :services:mfc-capacity-service:processResources UP-TO-DATE
+> Task :services:mfc-capacity-service:classes
+> Task :services:mfc-capacity-service:resolveMainClassName
+
+> Task :services:mfc-capacity-service:processAot
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ 
+ :: Spring Boot ::   v4.0.9
+ :: Spring Cloud Stream ::   v5.0.4
+ :: Spring Cloud Function ::   v5.0.5
+07:59:34.409 INFO  [mfc-capacity-service,,] [cid=] o.h.validator.internal.util.Version - HV000001: Hibernate Validator 9.0.2.Final
+07:59:34.411 INFO  [mfc-capacity-service,,] [cid=] c.p.m.c.MfcCapacityServiceApplication - Starting MfcCapacityServiceApplication using Java 21.0.13 with PID 167 (/work/pmart-backend/services/mfc-capacity-service/build/classes/java/main started by root in /work/pmart-backend/services/mfc-capacity-service)
+07:59:34.412 DEBUG [mfc-capacity-service,,] [cid=] c.p.m.c.MfcCapacityServiceApplication - Running with Spring Boot v4.0.9, Spring v7.0.10
+07:59:34.412 INFO  [mfc-capacity-service,,] [cid=] c.p.m.c.MfcCapacityServiceApplication - The following 1 profile is active: "local"
+07:59:34.443 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+07:59:34.443 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=mfc-capacity-service, profiles=[default], label=null, version=null, state=null
+07:59:34.444 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+07:59:34.444 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=mfc-capacity-service, profiles=[local], label=null, version=null, state=null
+07:59:35.522 INFO  [mfc-capacity-service,,] [cid=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+07:59:35.544 INFO  [mfc-capacity-service,,] [cid=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 13 ms. Found 0 JPA repository interfaces.
+07:59:35.814 INFO  [mfc-capacity-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'errorChannel' has been explicitly defined. Therefore, a default PublishSubscribeChannel will be created.
+07:59:35.819 INFO  [mfc-capacity-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'integrationHeaderChannelRegistry' has been explicitly defined. Therefore, a default DefaultHeaderChannelRegistry will be created.
+07:59:37.157 INFO  [mfc-capacity-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer - Beginning AOT processing for binder child contexts
+07:59:37.173 INFO  [mfc-capacity-service,,] [cid=] o.s.c.s.binder.DefaultBinderFactory - Pre-creating binder child context (AOT) for kafka
+07:59:37.804 INFO  [mfc-capacity-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer$BinderChildContextAotContribution - Generating AOT child context initializer for kafka
+
+> Task :services:mfc-capacity-service:compileAotJava UP-TO-DATE
+> Task :services:mfc-capacity-service:processAotResources UP-TO-DATE
+> Task :services:mfc-capacity-service:aotClasses UP-TO-DATE
+> Task :services:mfc-capacity-service:jar
+
+> Task :services:mfc-capacity-service:generateResourcesConfigFile
+[native-image-plugin] Resources configuration written into /work/pmart-backend/services/mfc-capacity-service/build/native/generated/generateResourcesConfigFile/resource-config.json
+
+> Task :services:mfc-capacity-service:nativeCompile
+[native-image-plugin] GraalVM Toolchain detection is disabled
+[native-image-plugin] GraalVM location read from environment variable: JAVA_HOME
+[native-image-plugin] Native Image executable path: /usr/lib64/graalvm/graalvm-community-java25/lib/svm/bin/native-image
+Warning: The option '-H:ReflectionConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/reflect-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ResourceConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/resource-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ServiceLoaderFeatureExcludeServices=org.hibernate.bytecode.spi.BytecodeProvider' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: Please re-evaluate whether any experimental option is required, and either remove or unlock it. The build output lists all active experimental options, including where they come from and possible alternatives. If you think an experimental option should be considered as stable, please file an issue.
+Warning: Option 'DynamicProxyConfigurationResources' is deprecated and might be removed in a future release: This can be caused by a proxy-config.json file in your META-INF directory. Consider including proxy configuration in the reflection section of reachability-metadata.md instead.. Please refer to the GraalVM release notes.
+========================================================================================================================
+GraalVM Native Image: Generating 'mfc-capacity-service' (static executable)...
+========================================================================================================================
+For detailed information and explanations on the build output, visit:
+https://github.com/oracle/graal/blob/master/docs/reference-manual/native-image/BuildOutput.md
+------------------------------------------------------------------------------------------------------------------------
+[1/8] Initializing...                                                                                    (9.0s @ 0.39GB)
+ Java version: 25.0.2+10, vendor version: GraalVM CE 25.0.2+10.1
+ Graal compiler: optimization level: 2, target machine: x86-64-v3
+ C compiler: x86_64-linux-musl-gcc (linux, x86_64, 10.2.1)
+ Garbage collector: Serial GC (max heap size: 80% of RAM)
+ 3 user-specific feature(s):
+ - com.oracle.svm.thirdparty.gson.GsonFeature
+ - org.eclipse.angus.activation.nativeimage.AngusActivationFeature
+ - org.springframework.aot.nativex.feature.PreComputeFieldFeature
+------------------------------------------------------------------------------------------------------------------------
+ 3 experimental option(s) unlocked:
+ - '-H:ServiceLoaderFeatureExcludeServices' (origin(s): 'META-INF/native-image/org.springframework/spring-orm/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/org.springframework/spring-orm/7.0.10/dd4a7a40394e896558e1a31ca283b5f0bf2f9288/spring-orm-7.0.10.jar')
+ - '-H:ResourceConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+ - '-H:ReflectionConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+------------------------------------------------------------------------------------------------------------------------
+Build resources:
+ - 7.64GB of memory (59.3% of system memory, set via '-Xmx8g')
+ - 12 thread(s) (100.0% of 12 available processor(s), determined at start)
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+[2/8] Performing analysis...  [*****]                                                                   (77.0s @ 5.50GB)
+   54,653 types,  81,976 fields, and 266,023 methods found reachable
+   18,523 types,   8,665 fields, and  34,209 methods registered for reflection
+       65 types,      71 fields, and      55 methods registered for JNI access
+        0 downcalls and 0 upcalls registered for foreign access
+        4 native libraries: dl, pthread, rt, z
+[3/8] Building universe...                                                                              (43.2s @ 5.75GB)
+GC warning: 26.4s spent in 20 GCs during the last stage, taking up 60.92% of the time.
+            Please ensure more than 7.90GB of memory is available for Native Image
+            to reduce GC overhead and improve image build time.
+[4/8] Parsing methods...      [***]                                                                      (7.5s @ 6.22GB)
+[5/8] Inlining methods...     [****]                                                                     (6.8s @ 3.87GB)
+[6/8] Compiling methods...    [********]                                                                (72.6s @ 5.31GB)
+[7/8] Laying out methods...   [*****]                                                                   (21.6s @ 6.40GB)
+[8/8] Creating image...       [****]                                                                    (13.6s @ 5.43GB)
+ 128.61MB (46.84%) for code area:   179,459 compilation units
+ 130.15MB (47.40%) for image heap:  950,157 objects and 1,255 resources
+  15.82MB ( 5.76%) for other data
+ 274.58MB in total image size, 259.39MB in total file size
+------------------------------------------------------------------------------------------------------------------------
+Top 10 origins of code area:                                Top 10 object types in image heap:
+  19.41MB hibernate-core-7.2.25.Final.jar                     34.97MB byte[] for code metadata
+  17.42MB java.base                                           27.40MB byte[] for embedded resources
+  14.34MB kafka-clients-4.1.2.jar                             15.89MB byte[] for java.lang.String
+   4.75MB tomcat-embed-core-11.0.27.jar                       10.93MB com.oracle.svm.core.hub.DynamicHubCompanion
+   4.39MB jdk.proxy4                                           8.90MB java.lang.String
+   4.11MB java.xml                                             8.77MB java.lang.Class
+   4.08MB java.desktop                                         3.40MB byte[] for reflection metadata
+   3.74MB svm.jar (Native Image)                               1.98MB c.o.svm.core.hub.DynamicHub$ReflectionMetadata
+   2.46MB jackson-databind-3.2.1.jar                           1.70MB java.lang.reflect.Method
+   2.11MB jackson-databind-2.21.7.jar                          1.65MB java.lang.String[]
+  49.02MB for 355 more packages                               14.56MB for 9541 more object types
+------------------------------------------------------------------------------------------------------------------------
+Recommendations:
+ FUTR: Use '--future-defaults=all' to prepare for future releases.
+ AWT:  Use the tracing agent to collect metadata for AWT.
+ HEAP: Set max heap for improved and more predictable memory usage.
+ CPU:  Enable more CPU features with '-march=native' for improved performance.
+------------------------------------------------------------------------------------------------------------------------
+                       47.8s (18.6% of total time) in 827 GCs | Peak RSS: 9.34GB | CPU load: 8.99
+------------------------------------------------------------------------------------------------------------------------
+Build artifacts:
+ /work/pmart-backend/services/mfc-capacity-service/build/native/nativeCompile/mfc-capacity-service (executable)
+========================================================================================================================
+Finished generating 'mfc-capacity-service' in 4m 15s.
+[native-image-plugin] Native Image written to: /work/pmart-backend/services/mfc-capacity-service/build/native/nativeCompile
+
+BUILD SUCCESSFUL in 4m 37s
+32 actionable tasks: 6 executed, 26 up-to-date

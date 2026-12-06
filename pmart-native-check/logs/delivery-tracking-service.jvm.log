@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:delivery-tracking-service:bootBuildInfo
+> Task :services:delivery-tracking-service:processResources
+
+> Task :services:delivery-tracking-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi
+
+> Task :services:delivery-tracking-service:compileJava
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/InternalApi.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "vehicleType", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "vehicleType", required = false) @Nullable String vehicleType,
+                                                                                                                                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/InternalApi.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "vehicleType", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "vehicleType", required = false) @Nullable String vehicleType,
+                                                                                                                                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/InternalApi.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "vehicleType", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "vehicleType", required = false) @Nullable String vehicleType,
+                                                                                                                                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/InternalApi.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "departAt", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "departAt", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable OffsetDateTime departAt
+                                                                                                                                                                                                ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/InternalApi.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "departAt", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "departAt", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable OffsetDateTime departAt
+                                                                                                                                                                                                ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/InternalApi.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "departAt", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "departAt", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable OffsetDateTime departAt
+                                                                                                                                                                                                ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:66: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ProviderEnum provider;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:66: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ProviderEnum provider;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:66: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ProviderEnum provider;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:68: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean fallback;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:68: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean fallback;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:68: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean fallback;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String vehicleType;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String vehicleType;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:70: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String vehicleType;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DistanceMatrixRowsInner> rows;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DistanceMatrixRowsInner> rows;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:72: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DistanceMatrixRowsInner> rows;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DeliveryEtaAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DeliveryEtaAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable DeliveryEtaAsOf asOf;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:76: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix provider(@Nullable ProviderEnum provider) {
+                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:76: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix provider(@Nullable ProviderEnum provider) {
+                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:76: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix provider(@Nullable ProviderEnum provider) {
+                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable ProviderEnum getProvider() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable ProviderEnum getProvider() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable ProviderEnum getProvider() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setProvider(@Nullable ProviderEnum provider) {
+                           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setProvider(@Nullable ProviderEnum provider) {
+                           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:93: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setProvider(@Nullable ProviderEnum provider) {
+                           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:97: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix fallback(@Nullable Boolean fallback) {
+                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:97: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix fallback(@Nullable Boolean fallback) {
+                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:97: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix fallback(@Nullable Boolean fallback) {
+                                  ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getFallback() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getFallback() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:109: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getFallback() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:114: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setFallback(@Nullable Boolean fallback) {
+                           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:114: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setFallback(@Nullable Boolean fallback) {
+                           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:114: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setFallback(@Nullable Boolean fallback) {
+                           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:118: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix vehicleType(@Nullable String vehicleType) {
+                                     ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:118: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix vehicleType(@Nullable String vehicleType) {
+                                     ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:118: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix vehicleType(@Nullable String vehicleType) {
+                                     ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:130: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getVehicleType() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:130: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getVehicleType() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:130: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getVehicleType() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:135: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVehicleType(@Nullable String vehicleType) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:135: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVehicleType(@Nullable String vehicleType) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:135: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVehicleType(@Nullable String vehicleType) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix rows(@Nullable List<@Valid DistanceMatrixRowsInner> rows) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix rows(@Nullable List<@Valid DistanceMatrixRowsInner> rows) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:139: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix rows(@Nullable List<@Valid DistanceMatrixRowsInner> rows) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:159: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid DistanceMatrixRowsInner> getRows() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:159: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid DistanceMatrixRowsInner> getRows() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:159: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid DistanceMatrixRowsInner> getRows() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRows(@Nullable List<@Valid DistanceMatrixRowsInner> rows) {
+                       ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRows(@Nullable List<@Valid DistanceMatrixRowsInner> rows) {
+                       ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:164: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRows(@Nullable List<@Valid DistanceMatrixRowsInner> rows) {
+                       ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:168: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix asOf(@Nullable DeliveryEtaAsOf asOf) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:168: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix asOf(@Nullable DeliveryEtaAsOf asOf) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:168: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public DistanceMatrix asOf(@Nullable DeliveryEtaAsOf asOf) {
+                              ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:180: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable DeliveryEtaAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:180: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable DeliveryEtaAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:180: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable DeliveryEtaAsOf getAsOf() {
+          ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:185: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable DeliveryEtaAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:185: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable DeliveryEtaAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:185: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable DeliveryEtaAsOf asOf) {
+                       ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:227: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:227: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/DistanceMatrix.java:227: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:30: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String riderId;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:30: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String riderId;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:30: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String riderId;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal lat;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal lat;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal lat;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal lng;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal lng;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal lng;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal accuracyM;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal accuracyM;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable BigDecimal accuracyM;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime recordedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime recordedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime recordedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime receivedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime receivedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:42: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime receivedAt;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GpsQuality quality;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GpsQuality quality;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:44: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GpsQuality quality;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean inServiceZone;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean inServiceZone;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:46: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean inServiceZone;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer staleSinceSeconds;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer staleSinceSeconds;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer staleSinceSeconds;
+           ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public RiderLocation riderId(@Nullable String riderId) {
+                                ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public RiderLocation riderId(@Nullable String riderId) {
+                                ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public RiderLocation riderId(@Nullable String riderId) {
+                                ^
+/work/pmart-backend-orig/services/delivery-tracking-service/build/generated/openapi/src/main/java/com/pmart/delivery/tracking/api/generated/model/RiderLocation.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRiderId() {
+          ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:delivery-tracking-service:classes
+
+> Task :services:delivery-tracking-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/delivery-tracking-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.delivery.tracking.DeliveryTrackingServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/delivery-tracking-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 31s
+26 actionable tasks: 5 executed, 21 up-to-date

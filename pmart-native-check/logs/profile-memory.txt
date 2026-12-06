@@ -1,0 +1,10 @@
+== 2026-11-07 10:23:32 측정 시작
+setup         앱 12개(UP 13) 앱 Docker  1473MB anon  1308MB | 인프라  8개 Docker  1779MB | 전체 Docker  3253MB anon  2612MB | VM used 3879MB |실패:
+shop          앱 11개(UP 12) 앱 Docker  1343MB anon  1233MB | 인프라  9개 Docker  1779MB | 전체 Docker  3122MB anon  2533MB | VM used 3811MB |실패:
+checkout      앱 17개(UP 18) 앱 Docker  2081MB anon  1854MB | 인프라  9개 Docker  1834MB | 전체 Docker  3915MB anon  3201MB | VM used 4517MB |실패:
+claim         앱 18개(UP 19) 앱 Docker  2126MB anon  1981MB | 인프라  9개 Docker  1868MB | 전체 Docker  3994MB anon  3354MB | VM used 4713MB |실패:
+search        앱  3개(UP 4) 앱 Docker   383MB anon   317MB | 인프라  7개 Docker  2585MB | 전체 Docker  2968MB anon  2404MB | VM used 3495MB |실패:
+skeleton      앱 11개(UP 12) 앱 Docker  1420MB anon  1122MB | 인프라  7개 Docker  1626MB | 전체 Docker  3046MB anon  2271MB | VM used 3504MB |실패:
+ai            앱  2개(UP 3) 앱 Docker   302MB anon   221MB | 인프라  7개 Docker  1531MB | 전체 Docker  1833MB anon  1324MB | VM used 2604MB |실패:
+observability 앱  1개(UP 2) 앱 Docker   169MB anon   113MB | 인프라  7개 Docker  1716MB | 전체 Docker  1885MB anon  1345MB | VM used 2642MB |실패:
+all           앱 34개(UP 35) 앱 Docker  6292MB anon  3541MB | 인프라 12개 Docker  3280MB | 전체 Docker  9573MB anon  6059MB | VM used 7528MB |실패: eureka-server

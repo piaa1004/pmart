@@ -1,0 +1,1 @@
+-H:ConfigurationFileDirectories=/work/native-config/eureka-agent -H:ReflectionConfigurationFiles=/work/native-config/eureka-reflect.json

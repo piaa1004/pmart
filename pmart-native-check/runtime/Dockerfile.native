@@ -1,0 +1,11 @@
+# 완전 정적(musl) 네이티브 실행 파일 전용 — FROM scratch. 들어가는 것: /app, /tmp(1777), 최소 /etc/passwd·group
+FROM busybox:1.37 AS prep
+RUN mkdir -p /out/tmp /out/etc && chmod 1777 /out/tmp \
+ && echo 'app:x:1000:1000:app:/tmp:/sbin/nologin' > /out/etc/passwd && echo 'app:x:1000:' > /out/etc/group
+FROM scratch
+COPY --from=prep /out/ /
+ARG APP
+COPY ${APP} /app
+USER 1000:1000
+ENV TMPDIR=/tmp
+ENTRYPOINT ["/app", "-Duser.timezone=UTC", "-Dfile.encoding=UTF-8", "-Djava.io.tmpdir=/tmp"]

@@ -1,0 +1,520 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :platform-services:config-server:bootBuildInfo
+> Task :platform-services:config-server:openApiGenerate SKIPPED
+> Task :platform-services:config-server:compileJava
+> Task :platform-services:config-server:processResources UP-TO-DATE
+> Task :platform-services:config-server:classes
+> Task :platform-services:config-server:resolveMainClassName
+
+> Task :platform-services:config-server:processAot
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ 
+ :: Spring Boot ::   v4.0.9
+ :: Spring Cloud Stream ::   v5.0.4
+ :: Spring Cloud Function ::   v5.0.5
+07:22:25.573 INFO  [config-server,,] [cid=] c.p.config.ConfigServerApplication - Starting ConfigServerApplication using Java 21.0.13 with PID 213 (/work/pmart-backend/platform-services/config-server/build/classes/java/main started by root in /work/pmart-backend/platform-services/config-server)
+07:22:25.575 INFO  [config-server,,] [cid=] c.p.config.ConfigServerApplication - The following 2 profiles are active: "local", "native"
+07:22:25.588 INFO  [config-server,,] [cid=] o.h.validator.internal.util.Version - HV000001: Hibernate Validator 9.0.2.Final
+07:22:26.791 INFO  [config-server,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'errorChannel' has been explicitly defined. Therefore, a default PublishSubscribeChannel will be created.
+07:22:26.796 INFO  [config-server,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'integrationHeaderChannelRegistry' has been explicitly defined. Therefore, a default DefaultHeaderChannelRegistry will be created.
+07:22:27.534 INFO  [config-server,,] [cid=] o.s.c.s.b.BinderChildContextInitializer - Beginning AOT processing for binder child contexts
+07:22:27.584 INFO  [config-server,,] [cid=] o.s.c.s.binder.DefaultBinderFactory - Pre-creating binder child context (AOT) for kafka
+07:22:28.349 INFO  [config-server,,] [cid=] o.s.c.s.b.BinderChildContextInitializer$BinderChildContextAotContribution - Generating AOT child context initializer for kafka
+
+> Task :platform-services:config-server:compileAotJava
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:19: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+  private static BeanInstanceSupplier<RestartEndpointWithIntegrationConfiguration> getRestartEndpointWithIntegrationConfigurationInstanceSupplier(
+                                      ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/configuration/ObjectPostProcessorConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getObjectPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/configuration/ObjectPostProcessorConfiguration__BeanDefinitions.java:32: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObjectPostProcessorConfiguration.class, "objectPostProcessor", AutowireCapableBeanFactory.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:51: warning: [rawtypes] found raw type: SecurityExpressionHandler
+  private static BeanInstanceSupplier<SecurityExpressionHandler> getWebSecurityExpressionHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: SecurityExpressionHandler
+    return BeanInstanceSupplier.<SecurityExpressionHandler>forFactoryMethod(WebSecurityConfiguration.class, "webSecurityExpressionHandler")
+                                 ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:33: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getWebAuthorizationManagerPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "webAuthorizationManagerPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getAuthenticationManagerPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:55: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "authenticationManagerPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:73: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getFilterChainDecoratorPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:75: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "filterChainDecoratorPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:194: warning: [rawtypes] found raw type: LoadBalancerRestTemplateBuilderBeanPostProcessor
+    private static BeanInstanceSupplier<LoadBalancerRestTemplateBuilderBeanPostProcessor> getLbRestTemplateBuilderPostProcessorInstanceSupplier(
+                                        ^
+  missing type arguments for generic class LoadBalancerRestTemplateBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestTemplateBuilderBeanPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:196: warning: [rawtypes] found raw type: LoadBalancerRestTemplateBuilderBeanPostProcessor
+      return BeanInstanceSupplier.<LoadBalancerRestTemplateBuilderBeanPostProcessor>forFactoryMethod(LoadBalancerAutoConfiguration.DeferringLoadBalancerInterceptorRestTemplateBuilderConfig.class, "lbRestTemplateBuilderPostProcessor", ObjectProvider.class, ApplicationContext.class)
+                                   ^
+  missing type arguments for generic class LoadBalancerRestTemplateBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestTemplateBuilderBeanPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:228: warning: [rawtypes] found raw type: LoadBalancerRestClientBuilderBeanPostProcessor
+    private static BeanInstanceSupplier<LoadBalancerRestClientBuilderBeanPostProcessor> getLbRestClientPostProcessorInstanceSupplier(
+                                        ^
+  missing type arguments for generic class LoadBalancerRestClientBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestClientBuilderBeanPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:230: warning: [rawtypes] found raw type: LoadBalancerRestClientBuilderBeanPostProcessor
+      return BeanInstanceSupplier.<LoadBalancerRestClientBuilderBeanPostProcessor>forFactoryMethod(LoadBalancerAutoConfiguration.DeferringLoadBalancerInterceptorConfig.class, "lbRestClientPostProcessor", ObjectProvider.class, ApplicationContext.class)
+                                   ^
+  missing type arguments for generic class LoadBalancerRestClientBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestClientBuilderBeanPostProcessor
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/config/monitor/EnvironmentMonitorAutoConfiguration__BeanDefinitions.java:115: warning: [rawtypes] found raw type: FilterRegistrationBean
+    private static BeanInstanceSupplier<FilterRegistrationBean> getWebhookValidatorFilterInstanceSupplier(
+                                        ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/config/monitor/EnvironmentMonitorAutoConfiguration__BeanDefinitions.java:117: warning: [rawtypes] found raw type: FilterRegistrationBean
+      return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(EnvironmentMonitorAutoConfiguration.WithSecurityWebhookValidatorFilterConfiguration.class, "webhookValidatorFilter", MonitorConfigurationProperties.class, List.class, String.class)
+                                   ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/config/server/config/NativeRepositoryConfiguration__BeanDefinitions.java:20: warning: auxiliary class NativeRepositoryConfiguration in EnvironmentRepositoryConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(NativeRepositoryConfiguration.class);
+                                                               ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/config/server/config/NativeRepositoryConfiguration__BeanDefinitions.java:21: warning: auxiliary class NativeRepositoryConfiguration in EnvironmentRepositoryConfiguration.java should not be accessed from outside its own source file
+    beanDefinition.setInstanceSupplier(NativeRepositoryConfiguration::new);
+                                       ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/config/server/config/NativeRepositoryConfiguration__BeanDefinitions.java:30: warning: auxiliary class NativeRepositoryConfiguration in EnvironmentRepositoryConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<NativeEnvironmentRepository>forFactoryMethod(NativeRepositoryConfiguration.class, "nativeEnvironmentRepository", NativeEnvironmentRepositoryFactory.class, NativeEnvironmentProperties.class)
+                                                                              ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/config/server/config/NativeRepositoryConfiguration__BeanDefinitions.java:31: warning: auxiliary class NativeRepositoryConfiguration in EnvironmentRepositoryConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> registeredBean.getBeanFactory().getBean("org.springframework.cloud.config.server.config.NativeRepositoryConfiguration", NativeRepositoryConfiguration.class).nativeEnvironmentRepository(args.get(0), args.get(1)));
+                                                                                                                                                                             ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/function/cloudevent/CloudEventsFunctionExtensionConfiguration__BeanDefinitions.java:28: warning: [rawtypes] found raw type: FunctionInvocationHelper
+  private static BeanInstanceSupplier<FunctionInvocationHelper> getNativeFunctionInvocationHelperInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FunctionInvocationHelper<I>
+  where I is a type-variable:
+    I extends Object declared in interface FunctionInvocationHelper
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/function/cloudevent/CloudEventsFunctionExtensionConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: FunctionInvocationHelper
+    return BeanInstanceSupplier.<FunctionInvocationHelper>forFactoryMethod(CloudEventsFunctionExtensionConfiguration.class, "nativeFunctionInvocationHelper", CloudEventHeaderEnricher.class)
+                                 ^
+  missing type arguments for generic class FunctionInvocationHelper<I>
+  where I is a type-variable:
+    I extends Object declared in interface FunctionInvocationHelper
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:21: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<RestartEndpointWithIntegrationConfiguration>forConstructor(IntegrationMBeanExporter.class)
+                                 ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:22: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> new RestartEndpointWithIntegrationConfiguration(args.get(0)));
+                                                         ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:29: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(RestartEndpointWithIntegrationConfiguration.class);
+                                                               ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:38: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<PauseHandler>forFactoryMethod(RestartEndpointWithIntegrationConfiguration.class, "integrationPauseHandler", ObjectProvider.class)
+                                                               ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:39: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> registeredBean.getBeanFactory().getBean("org.springframework.cloud.autoconfigure.RestartEndpointWithIntegrationConfiguration", RestartEndpointWithIntegrationConfiguration.class).integrationPauseHandler(args.get(0)));
+                                                                                                                                                                                    ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/PauseResumeEndpointsConfiguration__BeanDefinitions.java:16: warning: auxiliary class PauseResumeEndpointsConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(PauseResumeEndpointsConfiguration.class);
+                                                               ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/autoconfigure/PauseResumeEndpointsConfiguration__BeanDefinitions.java:17: warning: auxiliary class PauseResumeEndpointsConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    beanDefinition.setInstanceSupplier(PauseResumeEndpointsConfiguration::new);
+                                       ^
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/loadbalancer/annotation/LoadBalancerClientSpecification__BeanDefinitions.java:30: warning: [rawtypes] found raw type: Class
+    beanDefinition.getConstructorArgumentValues().addIndexedArgumentValue(1, new Class[] {});
+                                                                                 ^
+  missing type arguments for generic class Class<T>
+  where T is a type-variable:
+    T extends Object declared in class Class
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/loadbalancer/annotation/LoadBalancerClientSpecification__BeanDefinitions.java:50: warning: [rawtypes] found raw type: Class
+    beanDefinition.getConstructorArgumentValues().addIndexedArgumentValue(1, new Class[] {});
+                                                                                 ^
+  missing type arguments for generic class Class<T>
+  where T is a type-variable:
+    T extends Object declared in class Class
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/stream/config/SpelExpressionConverterConfiguration__BeanDefinitions.java:42: warning: [rawtypes] found raw type: Converter
+  private static BeanInstanceSupplier<Converter> getSpelConverterInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class Converter<S,T>
+  where S,T are type-variables:
+    S extends Object declared in interface Converter
+    T extends Object declared in interface Converter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/stream/config/SpelExpressionConverterConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: Converter
+    return BeanInstanceSupplier.<Converter>forFactoryMethod(SpelExpressionConverterConfiguration.class, "spelConverter", ConfigurableApplicationContext.class)
+                                 ^
+  missing type arguments for generic class Converter<S,T>
+  where S,T are type-variables:
+    S extends Object declared in interface Converter
+    T extends Object declared in interface Converter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/stream/config/BindingServiceConfiguration__BeanDefinitions.java:253: warning: [rawtypes] found raw type: ApplicationListener
+  private static BeanInstanceSupplier<ApplicationListener> getAppListenerInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class ApplicationListener<E>
+  where E is a type-variable:
+    E extends ApplicationEvent declared in interface ApplicationListener
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/cloud/stream/config/BindingServiceConfiguration__BeanDefinitions.java:254: warning: [rawtypes] found raw type: ApplicationListener
+    return BeanInstanceSupplier.<ApplicationListener>forFactoryMethod(BindingServiceConfiguration.class, "appListener", SpringIntegrationProperties.class)
+                                 ^
+  missing type arguments for generic class ApplicationListener<E>
+  where E is a type-variable:
+    E extends ApplicationEvent declared in interface ApplicationListener
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/servlet/autoconfigure/actuate/web/ServletEndpointManagementContextConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getServletExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/servlet/autoconfigure/actuate/web/ServletEndpointManagementContextConfiguration__BeanDefinitions.java:32: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(ServletEndpointManagementContextConfiguration.class, "servletExposeExcludePropertyEndpointFilter", WebEndpointProperties.class)
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAnnotationDrivenConfiguration__BeanDefinitions.java:56: warning: [rawtypes] found raw type: ConcurrentKafkaListenerContainerFactory
+  private static BeanInstanceSupplier<ConcurrentKafkaListenerContainerFactory> getKafkaListenerContainerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ConcurrentKafkaListenerContainerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class ConcurrentKafkaListenerContainerFactory
+    V extends Object declared in class ConcurrentKafkaListenerContainerFactory
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAnnotationDrivenConfiguration__BeanDefinitions.java:58: warning: [rawtypes] found raw type: ConcurrentKafkaListenerContainerFactory
+    return BeanInstanceSupplier.<ConcurrentKafkaListenerContainerFactory>forFactoryMethod(KafkaAnnotationDrivenConfiguration.class, "kafkaListenerContainerFactory", ConcurrentKafkaListenerContainerFactoryConfigurer.class, ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ConcurrentKafkaListenerContainerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class ConcurrentKafkaListenerContainerFactory
+    V extends Object declared in class ConcurrentKafkaListenerContainerFactory
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:63: warning: [rawtypes] found raw type: KafkaTemplate
+  private static BeanInstanceSupplier<KafkaTemplate> getKafkaTemplateInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class KafkaTemplate<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class KafkaTemplate
+    V extends Object declared in class KafkaTemplate
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:64: warning: [rawtypes] found raw type: KafkaTemplate
+    return BeanInstanceSupplier.<KafkaTemplate>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaTemplate", ProducerFactory.class, ProducerListener.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class KafkaTemplate<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class KafkaTemplate
+    V extends Object declared in class KafkaTemplate
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:82: warning: [rawtypes] found raw type: LoggingProducerListener
+  private static BeanInstanceSupplier<LoggingProducerListener> getKafkaProducerListenerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class LoggingProducerListener<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class LoggingProducerListener
+    V extends Object declared in class LoggingProducerListener
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:84: warning: [rawtypes] found raw type: LoggingProducerListener
+    return BeanInstanceSupplier.<LoggingProducerListener>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaProducerListener")
+                                 ^
+  missing type arguments for generic class LoggingProducerListener<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class LoggingProducerListener
+    V extends Object declared in class LoggingProducerListener
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:102: warning: [rawtypes] found raw type: DefaultKafkaConsumerFactory
+  private static BeanInstanceSupplier<DefaultKafkaConsumerFactory> getKafkaConsumerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class DefaultKafkaConsumerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaConsumerFactory
+    V extends Object declared in class DefaultKafkaConsumerFactory
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:104: warning: [rawtypes] found raw type: DefaultKafkaConsumerFactory
+    return BeanInstanceSupplier.<DefaultKafkaConsumerFactory>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaConsumerFactory", KafkaConnectionDetails.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class DefaultKafkaConsumerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaConsumerFactory
+    V extends Object declared in class DefaultKafkaConsumerFactory
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:122: warning: [rawtypes] found raw type: DefaultKafkaProducerFactory
+  private static BeanInstanceSupplier<DefaultKafkaProducerFactory> getKafkaProducerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class DefaultKafkaProducerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaProducerFactory
+    V extends Object declared in class DefaultKafkaProducerFactory
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:124: warning: [rawtypes] found raw type: DefaultKafkaProducerFactory
+    return BeanInstanceSupplier.<DefaultKafkaProducerFactory>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaProducerFactory", KafkaConnectionDetails.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class DefaultKafkaProducerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaProducerFactory
+    V extends Object declared in class DefaultKafkaProducerFactory
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration__BeanDefinitions.java:33: warning: [rawtypes] found raw type: FilterRegistrationBean
+  private static BeanInstanceSupplier<FilterRegistrationBean> getWebMvcObservationFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: FilterRegistrationBean
+    return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(WebMvcObservationAutoConfiguration.class, "webMvcObservationFilter", ObservationRegistry.class, ObjectProvider.class, ObservationProperties.class)
+                                 ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/imperative/ImperativeHttpClientAutoConfiguration__BeanDefinitions.java:41: warning: [rawtypes] found raw type: ClientHttpRequestFactoryBuilder
+  private static BeanInstanceSupplier<ClientHttpRequestFactoryBuilder> getClientHttpRequestFactoryBuilderInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ClientHttpRequestFactoryBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestFactory declared in interface ClientHttpRequestFactoryBuilder
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/imperative/ImperativeHttpClientAutoConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: ClientHttpRequestFactoryBuilder
+    return BeanInstanceSupplier.<ClientHttpRequestFactoryBuilder>forFactoryMethod(ImperativeHttpClientAutoConfiguration.class, "clientHttpRequestFactoryBuilder", ResourceLoader.class, ImperativeHttpClientsProperties.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ClientHttpRequestFactoryBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestFactory declared in interface ClientHttpRequestFactoryBuilder
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/reactive/ReactiveHttpClientAutoConfiguration__BeanDefinitions.java:40: warning: [rawtypes] found raw type: ClientHttpConnectorBuilder
+  private static BeanInstanceSupplier<ClientHttpConnectorBuilder> getClientHttpConnectorBuilderInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ClientHttpConnectorBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpConnector declared in interface ClientHttpConnectorBuilder
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/reactive/ReactiveHttpClientAutoConfiguration__BeanDefinitions.java:42: warning: [rawtypes] found raw type: ClientHttpConnectorBuilder
+    return BeanInstanceSupplier.<ClientHttpConnectorBuilder>forFactoryMethod(ReactiveHttpClientAutoConfiguration.class, "clientHttpConnectorBuilder", ResourceLoader.class, ReactiveHttpClientsProperties.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ClientHttpConnectorBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpConnector declared in interface ClientHttpConnectorBuilder
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/micrometer/tracing/opentelemetry/autoconfigure/zipkin/ZipkinWithOpenTelemetryTracingAutoConfiguration__BeanDefinitions.java:34: warning: [rawtypes] found raw type: BytesEncoder
+  private static BeanInstanceSupplier<BytesEncoder> getSpanBytesEncoderInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class BytesEncoder<S>
+  where S is a type-variable:
+    S extends Object declared in interface BytesEncoder
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/micrometer/tracing/opentelemetry/autoconfigure/zipkin/ZipkinWithOpenTelemetryTracingAutoConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: BytesEncoder
+    return BeanInstanceSupplier.<BytesEncoder>forFactoryMethod(ZipkinWithOpenTelemetryTracingAutoConfiguration.class, "spanBytesEncoder", Encoding.class)
+                                 ^
+  missing type arguments for generic class BytesEncoder<S>
+  where S is a type-variable:
+    S extends Object declared in interface BytesEncoder
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:70: warning: [rawtypes] found raw type: PropagatingSenderTracingObservationHandler
+  private static BeanInstanceSupplier<PropagatingSenderTracingObservationHandler> getPropagatingSenderTracingObservationHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class PropagatingSenderTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends SenderContext declared in class PropagatingSenderTracingObservationHandler
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:72: warning: [rawtypes] found raw type: PropagatingSenderTracingObservationHandler
+    return BeanInstanceSupplier.<PropagatingSenderTracingObservationHandler>forFactoryMethod(MicrometerTracingAutoConfiguration.class, "propagatingSenderTracingObservationHandler", Tracer.class, Propagator.class)
+                                 ^
+  missing type arguments for generic class PropagatingSenderTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends SenderContext declared in class PropagatingSenderTracingObservationHandler
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:90: warning: [rawtypes] found raw type: PropagatingReceiverTracingObservationHandler
+  private static BeanInstanceSupplier<PropagatingReceiverTracingObservationHandler> getPropagatingReceiverTracingObservationHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class PropagatingReceiverTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends ReceiverContext declared in class PropagatingReceiverTracingObservationHandler
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:92: warning: [rawtypes] found raw type: PropagatingReceiverTracingObservationHandler
+    return BeanInstanceSupplier.<PropagatingReceiverTracingObservationHandler>forFactoryMethod(MicrometerTracingAutoConfiguration.class, "propagatingReceiverTracingObservationHandler", Tracer.class, Propagator.class)
+                                 ^
+  missing type arguments for generic class PropagatingReceiverTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends ReceiverContext declared in class PropagatingReceiverTracingObservationHandler
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:147: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getWebExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:149: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "webExposeExcludePropertyEndpointFilter")
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:167: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getControllerExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:169: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "controllerExposeExcludePropertyEndpointFilter")
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:188: warning: [rawtypes] found raw type: OperationFilter
+  private static BeanInstanceSupplier<OperationFilter> getWebAccessPropertiesOperationFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class OperationFilter<O>
+  where O is a type-variable:
+    O extends Operation declared in interface OperationFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:190: warning: [rawtypes] found raw type: OperationFilter
+    return BeanInstanceSupplier.<OperationFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "webAccessPropertiesOperationFilter", EndpointAccessResolver.class)
+                                 ^
+  missing type arguments for generic class OperationFilter<O>
+  where O is a type-variable:
+    O extends Operation declared in interface OperationFilter
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/com/pmart/common/observability/CommonObservabilityAutoConfiguration__BeanDefinitions.java:41: warning: [rawtypes] found raw type: FilterRegistrationBean
+    private static BeanInstanceSupplier<FilterRegistrationBean> getCorrelationIdFilterInstanceSupplier(
+                                        ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/platform-services/config-server/build/generated/aotSources/com/pmart/common/observability/CommonObservabilityAutoConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: FilterRegistrationBean
+      return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(CommonObservabilityAutoConfiguration.ServletFilters.class, "correlationIdFilter")
+                                   ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+68 warnings
+
+> Task :platform-services:config-server:processAotResources UP-TO-DATE
+> Task :platform-services:config-server:aotClasses
+> Task :platform-services:config-server:jar
+
+> Task :platform-services:config-server:generateResourcesConfigFile
+[native-image-plugin] Resources configuration written into /work/pmart-backend/platform-services/config-server/build/native/generated/generateResourcesConfigFile/resource-config.json
+
+> Task :platform-services:config-server:nativeCompile
+[native-image-plugin] GraalVM Toolchain detection is disabled
+[native-image-plugin] GraalVM location read from environment variable: JAVA_HOME
+[native-image-plugin] Native Image executable path: /usr/lib64/graalvm/graalvm-community-java25/lib/svm/bin/native-image
+Warning: The option '-H:-AddAllFileSystemProviders' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: Please re-evaluate whether any experimental option is required, and either remove or unlock it. The build output lists all active experimental options, including where they come from and possible alternatives. If you think an experimental option should be considered as stable, please file an issue.
+Warning: Option 'DynamicProxyConfigurationResources' is deprecated and might be removed in a future release: This can be caused by a proxy-config.json file in your META-INF directory. Consider including proxy configuration in the reflection section of reachability-metadata.md instead.. Please refer to the GraalVM release notes.
+07:22:34.075 [main] INFO org.apache.sshd.common.util.security.bouncycastle.BouncyCastleSecurityProviderRegistrar -- getOrCreateProvider(BC) created instance of org.bouncycastle.jce.provider.BouncyCastleProvider
+07:22:34.215 [main] INFO org.apache.sshd.common.io.DefaultIoServiceFactoryFactory -- No detected/configured IoServiceFactoryFactory; using Nio2ServiceFactoryFactory
+========================================================================================================================
+GraalVM Native Image: Generating 'config-server' (static executable)...
+========================================================================================================================
+For detailed information and explanations on the build output, visit:
+https://github.com/oracle/graal/blob/master/docs/reference-manual/native-image/BuildOutput.md
+------------------------------------------------------------------------------------------------------------------------
+[1/8] Initializing...                                                                                    (7.8s @ 0.37GB)
+ Java version: 25.0.2+10, vendor version: GraalVM CE 25.0.2+10.1
+ Graal compiler: optimization level: 2, target machine: x86-64-v3
+ C compiler: x86_64-linux-musl-gcc (linux, x86_64, 10.2.1)
+ Garbage collector: Serial GC (max heap size: 80% of RAM)
+ 2 user-specific feature(s):
+ - com.oracle.svm.thirdparty.gson.GsonFeature
+ - org.springframework.aot.nativex.feature.PreComputeFieldFeature
+------------------------------------------------------------------------------------------------------------------------
+ 1 experimental option(s) unlocked:
+ - '-H:-AddAllFileSystemProviders' (origin(s): command line)
+------------------------------------------------------------------------------------------------------------------------
+Build resources:
+ - 7.64GB of memory (59.3% of system memory, set via '-Xmx8g')
+ - 12 thread(s) (100.0% of 12 available processor(s), determined at start)
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+[2/8] Performing analysis...  [******]                                                                  (58.6s @ 4.74GB)
+   42,461 types,  65,302 fields, and 202,539 methods found reachable
+   14,989 types,   6,911 fields, and  24,937 methods registered for reflection
+       65 types,      71 fields, and      55 methods registered for JNI access
+        0 downcalls and 0 upcalls registered for foreign access
+        4 native libraries: dl, pthread, rt, z
+[3/8] Building universe...                                                                              (10.5s @ 4.96GB)
+[4/8] Parsing methods...      [***]                                                                      (5.3s @ 5.58GB)
+[5/8] Inlining methods...     [****]                                                                     (5.0s @ 2.87GB)
+[6/8] Compiling methods...    [*******]                                                                 (57.0s @ 3.94GB)
+[7/8] Laying out methods...   [****]                                                                    (15.2s @ 5.47GB)
+[8/8] Creating image...       [***]                                                                      (9.4s @ 3.60GB)
+ 101.81MB (45.52%) for code area:   134,858 compilation units
+ 109.90MB (49.13%) for image heap:  807,797 objects and 656 resources
+  11.98MB ( 5.35%) for other data
+ 223.69MB in total image size, 212.34MB in total file size
+------------------------------------------------------------------------------------------------------------------------
+Top 10 origins of code area:                                Top 10 object types in image heap:
+  17.36MB java.base                                           26.77MB byte[] for code metadata
+  14.31MB kafka-clients-4.1.2.jar                             26.68MB byte[] for embedded resources
+   8.88MB bcprov-jdk18on-1.85.2.jar                           12.92MB byte[] for java.lang.String
+   4.97MB svm.jar (Native Image)                               8.49MB com.oracle.svm.core.hub.DynamicHubCompanion
+   4.73MB tomcat-embed-core-11.0.27.jar                        7.31MB java.lang.String
+   3.99MB java.xml                                             6.63MB java.lang.Class
+   2.41MB jackson-databind-3.1.7.jar                           2.52MB byte[] for reflection metadata
+   2.09MB jackson-databind-2.21.7.jar                          1.56MB c.o.svm.core.hub.DynamicHub$ReflectionMetadata
+   1.98MB sshd-osgi-2.16.0.jar                                 1.35MB java.lang.String[]
+   1.82MB spring-core-7.0.10.jar                               1.16MB byte[] for general heap data
+  37.23MB for 296 more packages                               14.53MB for 7656 more object types
+------------------------------------------------------------------------------------------------------------------------
+Recommendations:
+ FUTR: Use '--future-defaults=all' to prepare for future releases.
+ AWT:  Use the tracing agent to collect metadata for AWT.
+ HEAP: Set max heap for improved and more predictable memory usage.
+ CPU:  Enable more CPU features with '-march=native' for improved performance.
+------------------------------------------------------------------------------------------------------------------------
+                      18.4s (10.5% of total time) in 2133 GCs | Peak RSS: 6.96GB | CPU load: 8.87
+------------------------------------------------------------------------------------------------------------------------
+Build artifacts:
+ /work/pmart-backend/platform-services/config-server/build/native/nativeCompile/config-server (executable)
+========================================================================================================================
+Finished generating 'config-server' in 2m 53s.
+[native-image-plugin] Native Image written to: /work/pmart-backend/platform-services/config-server/build/native/nativeCompile
+
+[Incubating] Problems report is available at: file:///work/pmart-backend/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 3m 17s
+22 actionable tasks: 8 executed, 14 up-to-date

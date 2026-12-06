@@ -1,0 +1,4 @@
+[
+  {"name":"com.netflix.discovery.converters.EurekaJacksonCodec","allDeclaredFields":true,"allDeclaredMethods":true,"allDeclaredConstructors":true},
+  {"name":"com.netflix.discovery.converters.wrappers.CodecWrappers","allDeclaredFields":true}
+]

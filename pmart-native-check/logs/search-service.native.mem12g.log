@@ -1,0 +1,838 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:search-service:bootBuildInfo
+> Task :services:search-service:processResources UP-TO-DATE
+
+> Task :services:search-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend/services/search-service/build/generated/openapi
+
+> Task :services:search-service:compileJava
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer documents;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer documents;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer documents;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetSearchFilters200ResponseAsOf asOf;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetSearchFilters200ResponseAsOf asOf;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable GetSearchFilters200ResponseAsOf asOf;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response documents(@Nullable Integer documents) {
+                                              ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response documents(@Nullable Integer documents) {
+                                              ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response documents(@Nullable Integer documents) {
+                                              ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getDocuments() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getDocuments() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getDocuments() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDocuments(@Nullable Integer documents) {
+                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDocuments(@Nullable Integer documents) {
+                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:55: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDocuments(@Nullable Integer documents) {
+                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:59: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response sources(@Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources) {
+                                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:59: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response sources(@Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources) {
+                                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:59: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response sources(@Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources) {
+                                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> getSources() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> getSources() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> getSources() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSources(@Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources) {
+                          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSources(@Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources) {
+                          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setSources(@Nullable List<@Valid GetIndexStatus200ResponseSourcesInner> sources) {
+                          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response asOf(@Nullable GetSearchFilters200ResponseAsOf asOf) {
+                                         ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response asOf(@Nullable GetSearchFilters200ResponseAsOf asOf) {
+                                         ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:88: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200Response asOf(@Nullable GetSearchFilters200ResponseAsOf asOf) {
+                                         ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetSearchFilters200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetSearchFilters200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable GetSearchFilters200ResponseAsOf getAsOf() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetSearchFilters200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetSearchFilters200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:105: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable GetSearchFilters200ResponseAsOf asOf) {
+                       ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200Response.java:143: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:29: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String eventType;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:29: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String eventType;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:29: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String eventType;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime lastAppliedAt;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime lastAppliedAt;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime lastAppliedAt;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer lagSeconds;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer lagSeconds;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer lagSeconds;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner eventType(@Nullable String eventType) {
+                                                          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner eventType(@Nullable String eventType) {
+                                                          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:36: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner eventType(@Nullable String eventType) {
+                                                          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getEventType() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getEventType() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getEventType() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEventType(@Nullable String eventType) {
+                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEventType(@Nullable String eventType) {
+                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:53: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEventType(@Nullable String eventType) {
+                            ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:57: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner lastAppliedAt(@Nullable OffsetDateTime lastAppliedAt) {
+                                                              ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:57: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner lastAppliedAt(@Nullable OffsetDateTime lastAppliedAt) {
+                                                              ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:57: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner lastAppliedAt(@Nullable OffsetDateTime lastAppliedAt) {
+                                                              ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:69: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getLastAppliedAt() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:69: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getLastAppliedAt() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:69: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getLastAppliedAt() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLastAppliedAt(@Nullable OffsetDateTime lastAppliedAt) {
+                                ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLastAppliedAt(@Nullable OffsetDateTime lastAppliedAt) {
+                                ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:74: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLastAppliedAt(@Nullable OffsetDateTime lastAppliedAt) {
+                                ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:78: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner lagSeconds(@Nullable Integer lagSeconds) {
+                                                           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:78: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner lagSeconds(@Nullable Integer lagSeconds) {
+                                                           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:78: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetIndexStatus200ResponseSourcesInner lagSeconds(@Nullable Integer lagSeconds) {
+                                                           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getLagSeconds() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getLagSeconds() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getLagSeconds() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLagSeconds(@Nullable Integer lagSeconds) {
+                             ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLagSeconds(@Nullable Integer lagSeconds) {
+                             ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:95: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setLagSeconds(@Nullable Integer lagSeconds) {
+                             ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetIndexStatus200ResponseSourcesInner.java:133: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime asOf;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime asOf;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:32: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime asOf;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer sourceVersion;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer sourceVersion;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:34: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer sourceVersion;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable FreshnessEnum freshness;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable FreshnessEnum freshness;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable FreshnessEnum freshness;
+           ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetSearchFilters200ResponseAsOf asOf(@Nullable OffsetDateTime asOf) {
+                                               ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetSearchFilters200ResponseAsOf asOf(@Nullable OffsetDateTime asOf) {
+                                               ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetSearchFilters200ResponseAsOf asOf(@Nullable OffsetDateTime asOf) {
+                                               ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:87: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAsOf() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:87: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAsOf() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:87: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getAsOf() {
+          ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:92: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable OffsetDateTime asOf) {
+                       ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:92: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable OffsetDateTime asOf) {
+                       ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:92: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAsOf(@Nullable OffsetDateTime asOf) {
+                       ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetSearchFilters200ResponseAsOf sourceVersion(@Nullable Integer sourceVersion) {
+                                                        ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetSearchFilters200ResponseAsOf sourceVersion(@Nullable Integer sourceVersion) {
+                                                        ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public GetSearchFilters200ResponseAsOf sourceVersion(@Nullable Integer sourceVersion) {
+                                                        ^
+/work/pmart-backend/services/search-service/build/generated/openapi/src/main/java/com/pmart/search/api/generated/model/GetSearchFilters200ResponseAsOf.java:108: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getSourceVersion() {
+          ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:search-service:classes
+> Task :services:search-service:resolveMainClassName
+
+> Task :services:search-service:processAot
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ 
+ :: Spring Boot ::   v4.0.9
+ :: Spring Cloud Stream ::   v5.0.4
+ :: Spring Cloud Function ::   v5.0.5
+09:13:09.425 INFO  [search-service,,] [cid=] o.h.validator.internal.util.Version - HV000001: Hibernate Validator 9.0.2.Final
+09:13:09.438 INFO  [search-service,,] [cid=] c.p.search.SearchServiceApplication - Starting SearchServiceApplication using Java 21.0.13 with PID 273 (/work/pmart-backend/services/search-service/build/classes/java/main started by root in /work/pmart-backend/services/search-service)
+09:13:09.438 DEBUG [search-service,,] [cid=] c.p.search.SearchServiceApplication - Running with Spring Boot v4.0.9, Spring v7.0.10
+09:13:09.438 INFO  [search-service,,] [cid=] c.p.search.SearchServiceApplication - The following 1 profile is active: "local"
+09:13:09.478 INFO  [search-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+09:13:09.478 INFO  [search-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=search-service, profiles=[default], label=null, version=null, state=null
+09:13:09.480 INFO  [search-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+09:13:09.480 INFO  [search-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=search-service, profiles=[local], label=null, version=null, state=null
+09:13:10.701 INFO  [search-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'errorChannel' has been explicitly defined. Therefore, a default PublishSubscribeChannel will be created.
+09:13:10.706 INFO  [search-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'integrationHeaderChannelRegistry' has been explicitly defined. Therefore, a default DefaultHeaderChannelRegistry will be created.
+09:13:11.834 INFO  [search-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer - Beginning AOT processing for binder child contexts
+09:13:11.848 INFO  [search-service,,] [cid=] o.s.c.s.binder.DefaultBinderFactory - Pre-creating binder child context (AOT) for kafka
+09:13:12.371 INFO  [search-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer$BinderChildContextAotContribution - Generating AOT child context initializer for kafka
+
+> Task :services:search-service:compileAotJava
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:19: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+  private static BeanInstanceSupplier<RestartEndpointWithIntegrationConfiguration> getRestartEndpointWithIntegrationConfigurationInstanceSupplier(
+                                      ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/configuration/ObjectPostProcessorConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getObjectPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/configuration/ObjectPostProcessorConfiguration__BeanDefinitions.java:32: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObjectPostProcessorConfiguration.class, "objectPostProcessor", AutowireCapableBeanFactory.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:51: warning: [rawtypes] found raw type: SecurityExpressionHandler
+  private static BeanInstanceSupplier<SecurityExpressionHandler> getWebSecurityExpressionHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: SecurityExpressionHandler
+    return BeanInstanceSupplier.<SecurityExpressionHandler>forFactoryMethod(WebSecurityConfiguration.class, "webSecurityExpressionHandler")
+                                 ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:33: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getWebAuthorizationManagerPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "webAuthorizationManagerPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getAuthenticationManagerPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:55: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "authenticationManagerPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:73: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getFilterChainDecoratorPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:75: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "filterChainDecoratorPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:194: warning: [rawtypes] found raw type: LoadBalancerRestTemplateBuilderBeanPostProcessor
+    private static BeanInstanceSupplier<LoadBalancerRestTemplateBuilderBeanPostProcessor> getLbRestTemplateBuilderPostProcessorInstanceSupplier(
+                                        ^
+  missing type arguments for generic class LoadBalancerRestTemplateBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestTemplateBuilderBeanPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:196: warning: [rawtypes] found raw type: LoadBalancerRestTemplateBuilderBeanPostProcessor
+      return BeanInstanceSupplier.<LoadBalancerRestTemplateBuilderBeanPostProcessor>forFactoryMethod(LoadBalancerAutoConfiguration.DeferringLoadBalancerInterceptorRestTemplateBuilderConfig.class, "lbRestTemplateBuilderPostProcessor", ObjectProvider.class, ApplicationContext.class)
+                                   ^
+  missing type arguments for generic class LoadBalancerRestTemplateBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestTemplateBuilderBeanPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:228: warning: [rawtypes] found raw type: LoadBalancerRestClientBuilderBeanPostProcessor
+    private static BeanInstanceSupplier<LoadBalancerRestClientBuilderBeanPostProcessor> getLbRestClientPostProcessorInstanceSupplier(
+                                        ^
+  missing type arguments for generic class LoadBalancerRestClientBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestClientBuilderBeanPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:230: warning: [rawtypes] found raw type: LoadBalancerRestClientBuilderBeanPostProcessor
+      return BeanInstanceSupplier.<LoadBalancerRestClientBuilderBeanPostProcessor>forFactoryMethod(LoadBalancerAutoConfiguration.DeferringLoadBalancerInterceptorConfig.class, "lbRestClientPostProcessor", ObjectProvider.class, ApplicationContext.class)
+                                   ^
+  missing type arguments for generic class LoadBalancerRestClientBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestClientBuilderBeanPostProcessor
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/function/cloudevent/CloudEventsFunctionExtensionConfiguration__BeanDefinitions.java:28: warning: [rawtypes] found raw type: FunctionInvocationHelper
+  private static BeanInstanceSupplier<FunctionInvocationHelper> getNativeFunctionInvocationHelperInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FunctionInvocationHelper<I>
+  where I is a type-variable:
+    I extends Object declared in interface FunctionInvocationHelper
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/function/cloudevent/CloudEventsFunctionExtensionConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: FunctionInvocationHelper
+    return BeanInstanceSupplier.<FunctionInvocationHelper>forFactoryMethod(CloudEventsFunctionExtensionConfiguration.class, "nativeFunctionInvocationHelper", CloudEventHeaderEnricher.class)
+                                 ^
+  missing type arguments for generic class FunctionInvocationHelper<I>
+  where I is a type-variable:
+    I extends Object declared in interface FunctionInvocationHelper
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:21: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<RestartEndpointWithIntegrationConfiguration>forConstructor(IntegrationMBeanExporter.class)
+                                 ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:22: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> new RestartEndpointWithIntegrationConfiguration(args.get(0)));
+                                                         ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:29: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(RestartEndpointWithIntegrationConfiguration.class);
+                                                               ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:38: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<PauseHandler>forFactoryMethod(RestartEndpointWithIntegrationConfiguration.class, "integrationPauseHandler", ObjectProvider.class)
+                                                               ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:39: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> registeredBean.getBeanFactory().getBean("org.springframework.cloud.autoconfigure.RestartEndpointWithIntegrationConfiguration", RestartEndpointWithIntegrationConfiguration.class).integrationPauseHandler(args.get(0)));
+                                                                                                                                                                                    ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/PauseResumeEndpointsConfiguration__BeanDefinitions.java:16: warning: auxiliary class PauseResumeEndpointsConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(PauseResumeEndpointsConfiguration.class);
+                                                               ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/PauseResumeEndpointsConfiguration__BeanDefinitions.java:17: warning: auxiliary class PauseResumeEndpointsConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    beanDefinition.setInstanceSupplier(PauseResumeEndpointsConfiguration::new);
+                                       ^
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/loadbalancer/annotation/LoadBalancerClientSpecification__BeanDefinitions.java:30: warning: [rawtypes] found raw type: Class
+    beanDefinition.getConstructorArgumentValues().addIndexedArgumentValue(1, new Class[] {});
+                                                                                 ^
+  missing type arguments for generic class Class<T>
+  where T is a type-variable:
+    T extends Object declared in class Class
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/loadbalancer/annotation/LoadBalancerClientSpecification__BeanDefinitions.java:50: warning: [rawtypes] found raw type: Class
+    beanDefinition.getConstructorArgumentValues().addIndexedArgumentValue(1, new Class[] {});
+                                                                                 ^
+  missing type arguments for generic class Class<T>
+  where T is a type-variable:
+    T extends Object declared in class Class
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/stream/config/SpelExpressionConverterConfiguration__BeanDefinitions.java:42: warning: [rawtypes] found raw type: Converter
+  private static BeanInstanceSupplier<Converter> getSpelConverterInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class Converter<S,T>
+  where S,T are type-variables:
+    S extends Object declared in interface Converter
+    T extends Object declared in interface Converter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/stream/config/SpelExpressionConverterConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: Converter
+    return BeanInstanceSupplier.<Converter>forFactoryMethod(SpelExpressionConverterConfiguration.class, "spelConverter", ConfigurableApplicationContext.class)
+                                 ^
+  missing type arguments for generic class Converter<S,T>
+  where S,T are type-variables:
+    S extends Object declared in interface Converter
+    T extends Object declared in interface Converter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/stream/config/BindingServiceConfiguration__BeanDefinitions.java:253: warning: [rawtypes] found raw type: ApplicationListener
+  private static BeanInstanceSupplier<ApplicationListener> getAppListenerInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class ApplicationListener<E>
+  where E is a type-variable:
+    E extends ApplicationEvent declared in interface ApplicationListener
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/cloud/stream/config/BindingServiceConfiguration__BeanDefinitions.java:254: warning: [rawtypes] found raw type: ApplicationListener
+    return BeanInstanceSupplier.<ApplicationListener>forFactoryMethod(BindingServiceConfiguration.class, "appListener", SpringIntegrationProperties.class)
+                                 ^
+  missing type arguments for generic class ApplicationListener<E>
+  where E is a type-variable:
+    E extends ApplicationEvent declared in interface ApplicationListener
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/servlet/autoconfigure/actuate/web/ServletEndpointManagementContextConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getServletExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/servlet/autoconfigure/actuate/web/ServletEndpointManagementContextConfiguration__BeanDefinitions.java:32: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(ServletEndpointManagementContextConfiguration.class, "servletExposeExcludePropertyEndpointFilter", WebEndpointProperties.class)
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAnnotationDrivenConfiguration__BeanDefinitions.java:56: warning: [rawtypes] found raw type: ConcurrentKafkaListenerContainerFactory
+  private static BeanInstanceSupplier<ConcurrentKafkaListenerContainerFactory> getKafkaListenerContainerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ConcurrentKafkaListenerContainerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class ConcurrentKafkaListenerContainerFactory
+    V extends Object declared in class ConcurrentKafkaListenerContainerFactory
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAnnotationDrivenConfiguration__BeanDefinitions.java:58: warning: [rawtypes] found raw type: ConcurrentKafkaListenerContainerFactory
+    return BeanInstanceSupplier.<ConcurrentKafkaListenerContainerFactory>forFactoryMethod(KafkaAnnotationDrivenConfiguration.class, "kafkaListenerContainerFactory", ConcurrentKafkaListenerContainerFactoryConfigurer.class, ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ConcurrentKafkaListenerContainerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class ConcurrentKafkaListenerContainerFactory
+    V extends Object declared in class ConcurrentKafkaListenerContainerFactory
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:63: warning: [rawtypes] found raw type: KafkaTemplate
+  private static BeanInstanceSupplier<KafkaTemplate> getKafkaTemplateInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class KafkaTemplate<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class KafkaTemplate
+    V extends Object declared in class KafkaTemplate
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:64: warning: [rawtypes] found raw type: KafkaTemplate
+    return BeanInstanceSupplier.<KafkaTemplate>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaTemplate", ProducerFactory.class, ProducerListener.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class KafkaTemplate<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class KafkaTemplate
+    V extends Object declared in class KafkaTemplate
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:82: warning: [rawtypes] found raw type: LoggingProducerListener
+  private static BeanInstanceSupplier<LoggingProducerListener> getKafkaProducerListenerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class LoggingProducerListener<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class LoggingProducerListener
+    V extends Object declared in class LoggingProducerListener
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:84: warning: [rawtypes] found raw type: LoggingProducerListener
+    return BeanInstanceSupplier.<LoggingProducerListener>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaProducerListener")
+                                 ^
+  missing type arguments for generic class LoggingProducerListener<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class LoggingProducerListener
+    V extends Object declared in class LoggingProducerListener
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:102: warning: [rawtypes] found raw type: DefaultKafkaConsumerFactory
+  private static BeanInstanceSupplier<DefaultKafkaConsumerFactory> getKafkaConsumerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class DefaultKafkaConsumerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaConsumerFactory
+    V extends Object declared in class DefaultKafkaConsumerFactory
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:104: warning: [rawtypes] found raw type: DefaultKafkaConsumerFactory
+    return BeanInstanceSupplier.<DefaultKafkaConsumerFactory>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaConsumerFactory", KafkaConnectionDetails.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class DefaultKafkaConsumerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaConsumerFactory
+    V extends Object declared in class DefaultKafkaConsumerFactory
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:122: warning: [rawtypes] found raw type: DefaultKafkaProducerFactory
+  private static BeanInstanceSupplier<DefaultKafkaProducerFactory> getKafkaProducerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class DefaultKafkaProducerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaProducerFactory
+    V extends Object declared in class DefaultKafkaProducerFactory
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:124: warning: [rawtypes] found raw type: DefaultKafkaProducerFactory
+    return BeanInstanceSupplier.<DefaultKafkaProducerFactory>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaProducerFactory", KafkaConnectionDetails.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class DefaultKafkaProducerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaProducerFactory
+    V extends Object declared in class DefaultKafkaProducerFactory
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration__BeanDefinitions.java:33: warning: [rawtypes] found raw type: FilterRegistrationBean
+  private static BeanInstanceSupplier<FilterRegistrationBean> getWebMvcObservationFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: FilterRegistrationBean
+    return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(WebMvcObservationAutoConfiguration.class, "webMvcObservationFilter", ObservationRegistry.class, ObjectProvider.class, ObservationProperties.class)
+                                 ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/imperative/ImperativeHttpClientAutoConfiguration__BeanDefinitions.java:41: warning: [rawtypes] found raw type: ClientHttpRequestFactoryBuilder
+  private static BeanInstanceSupplier<ClientHttpRequestFactoryBuilder> getClientHttpRequestFactoryBuilderInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ClientHttpRequestFactoryBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestFactory declared in interface ClientHttpRequestFactoryBuilder
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/imperative/ImperativeHttpClientAutoConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: ClientHttpRequestFactoryBuilder
+    return BeanInstanceSupplier.<ClientHttpRequestFactoryBuilder>forFactoryMethod(ImperativeHttpClientAutoConfiguration.class, "clientHttpRequestFactoryBuilder", ResourceLoader.class, ImperativeHttpClientsProperties.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ClientHttpRequestFactoryBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestFactory declared in interface ClientHttpRequestFactoryBuilder
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/reactive/ReactiveHttpClientAutoConfiguration__BeanDefinitions.java:40: warning: [rawtypes] found raw type: ClientHttpConnectorBuilder
+  private static BeanInstanceSupplier<ClientHttpConnectorBuilder> getClientHttpConnectorBuilderInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ClientHttpConnectorBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpConnector declared in interface ClientHttpConnectorBuilder
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/reactive/ReactiveHttpClientAutoConfiguration__BeanDefinitions.java:42: warning: [rawtypes] found raw type: ClientHttpConnectorBuilder
+    return BeanInstanceSupplier.<ClientHttpConnectorBuilder>forFactoryMethod(ReactiveHttpClientAutoConfiguration.class, "clientHttpConnectorBuilder", ResourceLoader.class, ReactiveHttpClientsProperties.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ClientHttpConnectorBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpConnector declared in interface ClientHttpConnectorBuilder
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/opentelemetry/autoconfigure/zipkin/ZipkinWithOpenTelemetryTracingAutoConfiguration__BeanDefinitions.java:34: warning: [rawtypes] found raw type: BytesEncoder
+  private static BeanInstanceSupplier<BytesEncoder> getSpanBytesEncoderInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class BytesEncoder<S>
+  where S is a type-variable:
+    S extends Object declared in interface BytesEncoder
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/opentelemetry/autoconfigure/zipkin/ZipkinWithOpenTelemetryTracingAutoConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: BytesEncoder
+    return BeanInstanceSupplier.<BytesEncoder>forFactoryMethod(ZipkinWithOpenTelemetryTracingAutoConfiguration.class, "spanBytesEncoder", Encoding.class)
+                                 ^
+  missing type arguments for generic class BytesEncoder<S>
+  where S is a type-variable:
+    S extends Object declared in interface BytesEncoder
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:70: warning: [rawtypes] found raw type: PropagatingSenderTracingObservationHandler
+  private static BeanInstanceSupplier<PropagatingSenderTracingObservationHandler> getPropagatingSenderTracingObservationHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class PropagatingSenderTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends SenderContext declared in class PropagatingSenderTracingObservationHandler
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:72: warning: [rawtypes] found raw type: PropagatingSenderTracingObservationHandler
+    return BeanInstanceSupplier.<PropagatingSenderTracingObservationHandler>forFactoryMethod(MicrometerTracingAutoConfiguration.class, "propagatingSenderTracingObservationHandler", Tracer.class, Propagator.class)
+                                 ^
+  missing type arguments for generic class PropagatingSenderTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends SenderContext declared in class PropagatingSenderTracingObservationHandler
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:90: warning: [rawtypes] found raw type: PropagatingReceiverTracingObservationHandler
+  private static BeanInstanceSupplier<PropagatingReceiverTracingObservationHandler> getPropagatingReceiverTracingObservationHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class PropagatingReceiverTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends ReceiverContext declared in class PropagatingReceiverTracingObservationHandler
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:92: warning: [rawtypes] found raw type: PropagatingReceiverTracingObservationHandler
+    return BeanInstanceSupplier.<PropagatingReceiverTracingObservationHandler>forFactoryMethod(MicrometerTracingAutoConfiguration.class, "propagatingReceiverTracingObservationHandler", Tracer.class, Propagator.class)
+                                 ^
+  missing type arguments for generic class PropagatingReceiverTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends ReceiverContext declared in class PropagatingReceiverTracingObservationHandler
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:147: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getWebExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:149: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "webExposeExcludePropertyEndpointFilter")
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:167: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getControllerExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:169: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "controllerExposeExcludePropertyEndpointFilter")
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:188: warning: [rawtypes] found raw type: OperationFilter
+  private static BeanInstanceSupplier<OperationFilter> getWebAccessPropertiesOperationFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class OperationFilter<O>
+  where O is a type-variable:
+    O extends Operation declared in interface OperationFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:190: warning: [rawtypes] found raw type: OperationFilter
+    return BeanInstanceSupplier.<OperationFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "webAccessPropertiesOperationFilter", EndpointAccessResolver.class)
+                                 ^
+  missing type arguments for generic class OperationFilter<O>
+  where O is a type-variable:
+    O extends Operation declared in interface OperationFilter
+/work/pmart-backend/services/search-service/build/generated/aotSources/com/pmart/common/observability/CommonObservabilityAutoConfiguration__BeanDefinitions.java:41: warning: [rawtypes] found raw type: FilterRegistrationBean
+    private static BeanInstanceSupplier<FilterRegistrationBean> getCorrelationIdFilterInstanceSupplier(
+                                        ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/search-service/build/generated/aotSources/com/pmart/common/observability/CommonObservabilityAutoConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: FilterRegistrationBean
+      return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(CommonObservabilityAutoConfiguration.ServletFilters.class, "correlationIdFilter")
+                                   ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/search-service/build/generated/aotSources/com/pmart/common/web/CommonWebAutoConfiguration__BeanDefinitions.java:67: warning: [rawtypes] found raw type: FilterRegistrationBean
+  private static BeanInstanceSupplier<FilterRegistrationBean> getRequestHeadersFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/search-service/build/generated/aotSources/com/pmart/common/web/CommonWebAutoConfiguration__BeanDefinitions.java:69: warning: [rawtypes] found raw type: FilterRegistrationBean
+    return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(CommonWebAutoConfiguration.class, "requestHeadersFilter", CommonWebProperties.class, ProblemDetailWriter.class)
+                                 ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+64 warnings
+
+> Task :services:search-service:processAotResources UP-TO-DATE
+> Task :services:search-service:aotClasses
+> Task :services:search-service:jar
+
+> Task :services:search-service:generateResourcesConfigFile
+[native-image-plugin] Resources configuration written into /work/pmart-backend/services/search-service/build/native/generated/generateResourcesConfigFile/resource-config.json
+
+> Task :services:search-service:nativeCompile
+[native-image-plugin] GraalVM Toolchain detection is disabled
+[native-image-plugin] GraalVM location read from environment variable: JAVA_HOME
+[native-image-plugin] Native Image executable path: /usr/lib64/graalvm/graalvm-community-java25/lib/svm/bin/native-image
+Warning: The option '-H:ReflectionConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/reflect-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ResourceConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/resource-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: Please re-evaluate whether any experimental option is required, and either remove or unlock it. The build output lists all active experimental options, including where they come from and possible alternatives. If you think an experimental option should be considered as stable, please file an issue.
+Warning: Option 'DynamicProxyConfigurationResources' is deprecated and might be removed in a future release: This can be caused by a proxy-config.json file in your META-INF directory. Consider including proxy configuration in the reflection section of reachability-metadata.md instead.. Please refer to the GraalVM release notes.
+========================================================================================================================
+GraalVM Native Image: Generating 'search-service' (static executable)...
+========================================================================================================================
+For detailed information and explanations on the build output, visit:
+https://github.com/oracle/graal/blob/master/docs/reference-manual/native-image/BuildOutput.md
+------------------------------------------------------------------------------------------------------------------------
+[1/8] Initializing...                                                                                    (7.9s @ 0.38GB)
+ Java version: 25.0.2+10, vendor version: GraalVM CE 25.0.2+10.1
+ Graal compiler: optimization level: 2, target machine: x86-64-v3
+ C compiler: x86_64-linux-musl-gcc (linux, x86_64, 10.2.1)
+ Garbage collector: Serial GC (max heap size: 80% of RAM)
+ 2 user-specific feature(s):
+ - com.oracle.svm.thirdparty.gson.GsonFeature
+ - org.springframework.aot.nativex.feature.PreComputeFieldFeature
+------------------------------------------------------------------------------------------------------------------------
+ 2 experimental option(s) unlocked:
+ - '-H:ResourceConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+ - '-H:ReflectionConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+------------------------------------------------------------------------------------------------------------------------
+Build resources:
+ - 7.64GB of memory (59.3% of system memory, set via '-Xmx8g')
+ - 12 thread(s) (100.0% of 12 available processor(s), determined at start)
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+[2/8] Performing analysis...  [******]                                                                  (54.8s @ 4.05GB)
+   39,197 types,  60,033 fields, and 187,285 methods found reachable
+   13,108 types,   6,091 fields, and  24,826 methods registered for reflection
+       65 types,      71 fields, and      55 methods registered for JNI access
+        0 downcalls and 0 upcalls registered for foreign access
+        4 native libraries: dl, pthread, rt, z
+[3/8] Building universe...                                                                              (10.4s @ 4.56GB)
+[4/8] Parsing methods...      [***]                                                                      (5.3s @ 4.95GB)
+[5/8] Inlining methods...     [****]                                                                     (3.3s @ 5.47GB)
+[6/8] Compiling methods...    [*******]                                                                 (56.5s @ 3.63GB)
+[7/8] Laying out methods...   [****]                                                                    (14.0s @ 5.01GB)
+[8/8] Creating image...       [***]                                                                      (8.7s @ 5.72GB)
+  91.17MB (44.53%) for code area:   123,395 compilation units
+ 102.43MB (50.03%) for image heap:  720,395 objects and 1,190 resources
+  11.13MB ( 5.44%) for other data
+ 204.74MB in total image size, 194.25MB in total file size
+------------------------------------------------------------------------------------------------------------------------
+Top 10 origins of code area:                                Top 10 object types in image heap:
+  17.16MB java.base                                           27.26MB byte[] for embedded resources
+  14.31MB kafka-clients-4.1.2.jar                             24.21MB byte[] for code metadata
+   4.74MB tomcat-embed-core-11.0.27.jar                       11.76MB byte[] for java.lang.String
+   3.99MB java.xml                                             7.84MB com.oracle.svm.core.hub.DynamicHubCompanion
+   3.09MB svm.jar (Native Image)                               6.61MB java.lang.String
+   2.43MB jackson-databind-3.2.1.jar                           6.09MB java.lang.Class
+   2.10MB jackson-databind-2.21.7.jar                          2.48MB byte[] for reflection metadata
+   1.85MB jdk.proxy4                                           1.44MB c.o.svm.core.hub.DynamicHub$ReflectionMetadata
+   1.84MB spring-core-7.0.10.jar                               1.24MB java.lang.String[]
+   1.66MB spring-boot-4.0.9.jar                                1.04MB byte[] for general heap data
+  36.11MB for 313 more packages                               12.48MB for 7441 more object types
+------------------------------------------------------------------------------------------------------------------------
+Recommendations:
+ FUTR: Use '--future-defaults=all' to prepare for future releases.
+ AWT:  Use the tracing agent to collect metadata for AWT.
+ HEAP: Set max heap for improved and more predictable memory usage.
+ CPU:  Enable more CPU features with '-march=native' for improved performance.
+------------------------------------------------------------------------------------------------------------------------
+                       15.7s (9.5% of total time) in 2036 GCs | Peak RSS: 7.14GB | CPU load: 8.99
+------------------------------------------------------------------------------------------------------------------------
+Build artifacts:
+ /work/pmart-backend/services/search-service/build/native/nativeCompile/search-service (executable)
+========================================================================================================================
+Finished generating 'search-service' in 2m 44s.
+[native-image-plugin] Native Image written to: /work/pmart-backend/services/search-service/build/native/nativeCompile
+
+[Incubating] Problems report is available at: file:///work/pmart-backend/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 3m 12s
+32 actionable tasks: 9 executed, 23 up-to-date

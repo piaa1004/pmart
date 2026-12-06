@@ -1,0 +1,180 @@
+diff --git a/services/auth-service/src/main/java/com/pmart/auth/application/CustomerProperties.java b/services/auth-service/src/main/java/com/pmart/auth/application/CustomerProperties.java
+index 339f0b9..915128e 100644
+--- a/services/auth-service/src/main/java/com/pmart/auth/application/CustomerProperties.java
++++ b/services/auth-service/src/main/java/com/pmart/auth/application/CustomerProperties.java
+@@ -3,7 +3,6 @@ package com.pmart.auth.application;
+ import java.time.Duration;
+ import java.util.List;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.auth.customer.*} — 고객 소셜 로그인(D6: Google 먼저, 2026-10-30). 토큰 수명은 보안 설정값.
+@@ -20,7 +19,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.auth.customer")
+ public class CustomerProperties {
+ 
+diff --git a/services/auth-service/src/main/java/com/pmart/auth/application/GuestProperties.java b/services/auth-service/src/main/java/com/pmart/auth/application/GuestProperties.java
+index 520ee81..f3a9437 100644
+--- a/services/auth-service/src/main/java/com/pmart/auth/application/GuestProperties.java
++++ b/services/auth-service/src/main/java/com/pmart/auth/application/GuestProperties.java
+@@ -2,7 +2,6 @@ package com.pmart.auth.application;
+ 
+ import java.time.Duration;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.auth.guest.*} — 비회원 세션(비회원 장바구니용, typ=GUEST). 장바구니 보존(마지막 변경 후 30일)에 맞춰 세션도 30일.
+@@ -13,7 +12,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.auth.guest")
+ public class GuestProperties {
+ 
+diff --git a/services/auth-service/src/main/java/com/pmart/auth/application/OperatorProperties.java b/services/auth-service/src/main/java/com/pmart/auth/application/OperatorProperties.java
+index 78edf42..f412890 100644
+--- a/services/auth-service/src/main/java/com/pmart/auth/application/OperatorProperties.java
++++ b/services/auth-service/src/main/java/com/pmart/auth/application/OperatorProperties.java
+@@ -3,7 +3,6 @@ package com.pmart.auth.application;
+ import java.time.Duration;
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.auth.operator.*} — 운영자 로그인(ADR-0018). 수치는 보안 설정값이며 업무 정책이 아니다.
+@@ -19,7 +18,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.auth.operator")
+ public class OperatorProperties {
+ 
+diff --git a/services/cart-service/src/main/java/com/pmart/cart/application/CartProperties.java b/services/cart-service/src/main/java/com/pmart/cart/application/CartProperties.java
+index 72c7fc7..8ef4fea 100644
+--- a/services/cart-service/src/main/java/com/pmart/cart/application/CartProperties.java
++++ b/services/cart-service/src/main/java/com/pmart/cart/application/CartProperties.java
+@@ -3,7 +3,6 @@ package com.pmart.cart.application;
+ import java.time.Duration;
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.cart.*}.
+@@ -12,7 +11,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  * 는 final 이라 refresh 프록시(CGLIB)를 만들 수 없어 클래스로 둔다. 쓰는 쪽은 호출마다 {@code props.retention()} 을 읽어 새 값이 바로
+  * 적용된다. 주소(*BaseUrl)는 RestClient 를 만들 때 한 번 읽으므로 바꾸면 재시작한다.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.cart")
+ public class CartProperties {
+ 
+diff --git a/services/claim-service/src/main/java/com/pmart/claim/application/ClaimProperties.java b/services/claim-service/src/main/java/com/pmart/claim/application/ClaimProperties.java
+index a83bbd2..7262937 100644
+--- a/services/claim-service/src/main/java/com/pmart/claim/application/ClaimProperties.java
++++ b/services/claim-service/src/main/java/com/pmart/claim/application/ClaimProperties.java
+@@ -3,7 +3,6 @@ package com.pmart.claim.application;
+ import java.time.Duration;
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.claim.*}. 의존 정본 주소(모두 {@code /internal}).
+@@ -12,7 +11,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.claim")
+ public class ClaimProperties {
+ 
+diff --git a/services/customer-service/src/main/java/com/pmart/customer/application/CustomerProperties.java b/services/customer-service/src/main/java/com/pmart/customer/application/CustomerProperties.java
+index 1fabc4b..21cf171 100644
+--- a/services/customer-service/src/main/java/com/pmart/customer/application/CustomerProperties.java
++++ b/services/customer-service/src/main/java/com/pmart/customer/application/CustomerProperties.java
+@@ -2,7 +2,6 @@ package com.pmart.customer.application;
+ 
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.customer.*}.
+@@ -12,7 +11,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.customer")
+ public class CustomerProperties {
+ 
+diff --git a/services/delivery-capacity-service/src/main/java/com/pmart/delivery/capacity/application/CapacityProperties.java b/services/delivery-capacity-service/src/main/java/com/pmart/delivery/capacity/application/CapacityProperties.java
+index 0f00799..7752ffb 100644
+--- a/services/delivery-capacity-service/src/main/java/com/pmart/delivery/capacity/application/CapacityProperties.java
++++ b/services/delivery-capacity-service/src/main/java/com/pmart/delivery/capacity/application/CapacityProperties.java
+@@ -2,7 +2,6 @@ package com.pmart.delivery.capacity.application;
+ 
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.capacity.*}.
+@@ -12,7 +11,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.capacity")
+ public class CapacityProperties {
+ 
+diff --git a/services/mfc-capacity-service/src/main/java/com/pmart/mfc/capacity/application/CapacityProperties.java b/services/mfc-capacity-service/src/main/java/com/pmart/mfc/capacity/application/CapacityProperties.java
+index b184d35..5dabbd3 100644
+--- a/services/mfc-capacity-service/src/main/java/com/pmart/mfc/capacity/application/CapacityProperties.java
++++ b/services/mfc-capacity-service/src/main/java/com/pmart/mfc/capacity/application/CapacityProperties.java
+@@ -3,7 +3,6 @@ package com.pmart.mfc.capacity.application;
+ import java.time.Duration;
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.capacity.*}.
+@@ -14,7 +13,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.capacity")
+ public class CapacityProperties {
+ 
+diff --git a/services/order-orchestration-service/src/main/java/com/pmart/order/orchestration/application/OrchestrationProperties.java b/services/order-orchestration-service/src/main/java/com/pmart/order/orchestration/application/OrchestrationProperties.java
+index 6a85f79..bcba412 100644
+--- a/services/order-orchestration-service/src/main/java/com/pmart/order/orchestration/application/OrchestrationProperties.java
++++ b/services/order-orchestration-service/src/main/java/com/pmart/order/orchestration/application/OrchestrationProperties.java
+@@ -3,7 +3,6 @@ package com.pmart.order.orchestration.application;
+ import java.time.Duration;
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.boot.context.properties.ConfigurationProperties;
+-import org.springframework.cloud.context.config.annotation.RefreshScope;
+ 
+ /**
+  * {@code pmart.orchestration.*}. 참여 정본 주소(모두 {@code /internal}).
+@@ -12,7 +11,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
+  *     <p>실행 중 갱신(ADR-0033): {@code @RefreshScope} — Bus 갱신 뒤 다음 사용 때 새 값으로 다시 만든다(record 는 final 이라
+  *     refresh 프록시를 못 만들어 클래스). 쓰는 쪽은 호출마다 읽는다. 주소(*BaseUrl)는 클라이언트를 만들 때 한 번 읽으므로 바꾸면 재시작.
+  */
+-@RefreshScope
+ @ConfigurationProperties(prefix = "pmart.orchestration")
+ public class OrchestrationProperties {
+ 

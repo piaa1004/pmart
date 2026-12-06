@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders
+> Task :build-logic:extractPrecompiledScriptPluginPlugins
+> Task :build-logic:generateScriptPluginAdapters
+> Task :build-logic:pluginDescriptors
+> Task :build-logic:processResources
+> Task :build-logic:compilePluginsBlocks
+> Task :build-logic:generatePrecompiledScriptPluginAccessors
+> Task :build-logic:compileKotlin
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:classes
+> Task :build-logic:jar
+> Task :libraries:common-web:compileJava FROM-CACHE
+> Task :libraries:common-messaging:compileJava FROM-CACHE
+> Task :libraries:common-messaging:processResources
+> Task :libraries:common-messaging:classes
+> Task :libraries:common-messaging:jar
+> Task :libraries:common-observability:compileJava FROM-CACHE
+> Task :libraries:common-observability:processResources
+> Task :libraries:common-observability:classes
+> Task :libraries:common-observability:jar
+> Task :libraries:common-security:compileJava FROM-CACHE
+> Task :libraries:common-security:processResources
+> Task :libraries:common-security:classes
+> Task :libraries:common-security:jar
+> Task :libraries:common-web:processResources
+> Task :libraries:common-web:classes
+> Task :libraries:common-web:jar
+> Task :services:order-service:bootBuildInfo
+> Task :services:order-service:processResources
+
+> Task :services:order-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/order-service/build/generated/openapi
+
+> Task :services:order-service:compileJava
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:106: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:106: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:106: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:172: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "itemAmount", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "itemAmount", required = false) @Nullable Integer itemAmount
+                                                                                                                                                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:172: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "itemAmount", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "itemAmount", required = false) @Nullable Integer itemAmount
+                                                                                                                                                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:172: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "itemAmount", description = "", in = ParameterIn.QUERY) @Valid @RequestParam(value = "itemAmount", required = false) @Nullable Integer itemAmount
+                                                                                                                                                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:289: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:289: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/DraftsApi.java:289: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String expectedMfcId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String expectedMfcId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:38: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String expectedMfcId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ArrivalWindow arrivalWindow;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String deliveryNote;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String deliveryNote;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:121: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String deliveryNote;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:123: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean bagOptOut;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:123: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean bagOptOut;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:123: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean bagOptOut;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:200: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest expectedMfcId(@Nullable String expectedMfcId) {
+                                           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:200: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest expectedMfcId(@Nullable String expectedMfcId) {
+                                           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:200: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest expectedMfcId(@Nullable String expectedMfcId) {
+                                           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getExpectedMfcId() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getExpectedMfcId() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getExpectedMfcId() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:217: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setExpectedMfcId(@Nullable String expectedMfcId) {
+                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:217: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setExpectedMfcId(@Nullable String expectedMfcId) {
+                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:217: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setExpectedMfcId(@Nullable String expectedMfcId) {
+                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:242: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest arrivalWindow(@Nullable ArrivalWindow arrivalWindow) {
+                                           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:242: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest arrivalWindow(@Nullable ArrivalWindow arrivalWindow) {
+                                           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:242: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest arrivalWindow(@Nullable ArrivalWindow arrivalWindow) {
+                                           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:254: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable ArrivalWindow getArrivalWindow() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:254: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable ArrivalWindow getArrivalWindow() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:254: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable ArrivalWindow getArrivalWindow() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setArrivalWindow(@Nullable ArrivalWindow arrivalWindow) {
+                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setArrivalWindow(@Nullable ArrivalWindow arrivalWindow) {
+                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:259: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setArrivalWindow(@Nullable ArrivalWindow arrivalWindow) {
+                                ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:284: warning: [deprecation] CreateDraftRequestContact in com.pmart.order.api.generated.model has been deprecated
+  public CreateDraftRequest contact(@Nullable CreateDraftRequestContact contact) {
+                                              ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:284: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest contact(@Nullable CreateDraftRequestContact contact) {
+                                     ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:284: warning: [deprecation] CreateDraftRequestContact in com.pmart.order.api.generated.model has been deprecated
+  public CreateDraftRequest contact(@Nullable CreateDraftRequestContact contact) {
+                                              ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:284: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest contact(@Nullable CreateDraftRequestContact contact) {
+                                     ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:284: warning: [deprecation] CreateDraftRequestContact in com.pmart.order.api.generated.model has been deprecated
+  public CreateDraftRequest contact(@Nullable CreateDraftRequestContact contact) {
+                                              ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:284: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest contact(@Nullable CreateDraftRequestContact contact) {
+                                     ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:311: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest deliveryNote(@Nullable String deliveryNote) {
+                                          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:311: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest deliveryNote(@Nullable String deliveryNote) {
+                                          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:311: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest deliveryNote(@Nullable String deliveryNote) {
+                                          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:323: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getDeliveryNote() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:323: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getDeliveryNote() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:323: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getDeliveryNote() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:328: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDeliveryNote(@Nullable String deliveryNote) {
+                               ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:328: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDeliveryNote(@Nullable String deliveryNote) {
+                               ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:328: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setDeliveryNote(@Nullable String deliveryNote) {
+                               ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:332: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest bagOptOut(@Nullable Boolean bagOptOut) {
+                                       ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:332: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest bagOptOut(@Nullable Boolean bagOptOut) {
+                                       ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:332: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public CreateDraftRequest bagOptOut(@Nullable Boolean bagOptOut) {
+                                       ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:344: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getBagOptOut() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:344: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getBagOptOut() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:344: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getBagOptOut() {
+          ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:349: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setBagOptOut(@Nullable Boolean bagOptOut) {
+                            ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:349: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setBagOptOut(@Nullable Boolean bagOptOut) {
+                            ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:349: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setBagOptOut(@Nullable Boolean bagOptOut) {
+                            ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:401: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:401: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/CreateDraftRequest.java:401: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String draftId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String draftId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:39: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String draftId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String purchaseIntentId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String purchaseIntentId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:41: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String purchaseIntentId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:43: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderStatus status;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderStatus status;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:45: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderStatus status;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:47: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String mfcId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Quote quote;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Quote quote;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:49: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Quote quote;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ResourceState resources;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ResourceState resources;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:51: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable ResourceState resources;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable NextActionEnum nextAction;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable NextActionEnum nextAction;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:96: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable NextActionEnum nextAction;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:98: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String orderId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:98: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String orderId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:98: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String orderId;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderDraftPayment payment;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderDraftPayment payment;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:100: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderDraftPayment payment;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:102: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderDraftCheckoutFailure checkoutFailure;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:102: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderDraftCheckoutFailure checkoutFailure;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:102: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OrderDraftCheckoutFailure checkoutFailure;
+           ^
+/work/pmart-backend-orig/services/order-service/build/generated/openapi/src/main/java/com/pmart/order/api/generated/model/OrderDraft.java:104: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<@Valid DraftLine> lines;
+           ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:order-service:classes
+
+> Task :services:order-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/order-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.order.OrderServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/order-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 14s
+26 actionable tasks: 22 executed, 4 from cache

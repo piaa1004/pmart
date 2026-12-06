@@ -1,0 +1,853 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:mfc-capacity-service:bootBuildInfo
+> Task :services:mfc-capacity-service:processResources UP-TO-DATE
+
+> Task :services:mfc-capacity-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend/services/mfc-capacity-service/build/generated/openapi
+
+> Task :services:mfc-capacity-service:compileJava
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/RestrictionsApi.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/RestrictionsApi.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/RestrictionsApi.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Min(value = 0) @Parameter(name = "X-Expected-Version", description = "낙관적 잠금. 대상 aggregate의 현재 버전과 다르면 409 VERSION_CONFLICT.", in = ParameterIn.HEADER) @RequestHeader(value = "X-Expected-Version", required = false) @Nullable Integer xExpectedVersion
+                                                                                                                                                                                                                                 ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:71: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:71: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:71: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime effectiveTo = null;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer reducedCapacityUnits;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer reducedCapacityUnits;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer reducedCapacityUnits;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reason(@Nullable String reason) {
+                                                  ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reason(@Nullable String reason) {
+                                                  ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:148: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reason(@Nullable String reason) {
+                                                  ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:160: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:190: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest effectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:202: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:202: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:202: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable OffsetDateTime getEffectiveTo() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setEffectiveTo(@Nullable OffsetDateTime effectiveTo) {
+                              ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                                                ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                                                ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:211: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public ApplyOperationRestrictionRequest reducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                                                ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getReducedCapacityUnits() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getReducedCapacityUnits() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:224: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getReducedCapacityUnits() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReducedCapacityUnits(@Nullable Integer reducedCapacityUnits) {
+                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/ApplyOperationRestrictionRequest.java:275: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String resultId;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String resultId;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:73: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String resultId;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer appliedQty;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer appliedQty;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:75: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer appliedQty;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:77: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Integer version;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean retryable;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean retryable;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:79: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Boolean retryable;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:81: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String nextAction;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:81: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String nextAction;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:81: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String nextAction;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime occurredAt;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime occurredAt;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable OffsetDateTime occurredAt;
+           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response resultId(@Nullable String resultId) {
+                                           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response resultId(@Nullable String resultId) {
+                                           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:132: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response resultId(@Nullable String resultId) {
+                                           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:144: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getResultId() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:144: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getResultId() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:144: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getResultId() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setResultId(@Nullable String resultId) {
+                           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setResultId(@Nullable String resultId) {
+                           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:149: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setResultId(@Nullable String resultId) {
+                           ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response appliedQty(@Nullable Integer appliedQty) {
+                                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response appliedQty(@Nullable Integer appliedQty) {
+                                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:153: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response appliedQty(@Nullable Integer appliedQty) {
+                                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAppliedQty() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAppliedQty() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:165: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getAppliedQty() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedQty(@Nullable Integer appliedQty) {
+                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedQty(@Nullable Integer appliedQty) {
+                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:170: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setAppliedQty(@Nullable Integer appliedQty) {
+                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:174: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response version(@Nullable Integer version) {
+                                          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:174: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response version(@Nullable Integer version) {
+                                          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:174: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response version(@Nullable Integer version) {
+                                          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:186: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:186: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:186: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Integer getVersion() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:191: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setVersion(@Nullable Integer version) {
+                          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response retryable(@Nullable Boolean retryable) {
+                                            ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response retryable(@Nullable Boolean retryable) {
+                                            ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:195: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response retryable(@Nullable Boolean retryable) {
+                                            ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRetryable() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRetryable() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:207: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable Boolean getRetryable() {
+          ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRetryable(@Nullable Boolean retryable) {
+                            ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRetryable(@Nullable Boolean retryable) {
+                            ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:212: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRetryable(@Nullable Boolean retryable) {
+                            ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response nextAction(@Nullable String nextAction) {
+                                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response nextAction(@Nullable String nextAction) {
+                                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:216: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public HoldCapacity201Response nextAction(@Nullable String nextAction) {
+                                             ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/openapi/src/main/java/com/pmart/mfc/capacity/api/generated/model/HoldCapacity201Response.java:228: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getNextAction() {
+          ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:mfc-capacity-service:classes
+> Task :services:mfc-capacity-service:resolveMainClassName
+
+> Task :services:mfc-capacity-service:processAot
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ 
+ :: Spring Boot ::   v4.0.9
+ :: Spring Cloud Stream ::   v5.0.4
+ :: Spring Cloud Function ::   v5.0.5
+11:10:45.596 INFO  [mfc-capacity-service,,] [cid=] o.h.validator.internal.util.Version - HV000001: Hibernate Validator 9.0.2.Final
+11:10:45.603 INFO  [mfc-capacity-service,,] [cid=] c.p.m.c.MfcCapacityServiceApplication - Starting MfcCapacityServiceApplication using Java 21.0.13 with PID 276 (/work/pmart-backend/services/mfc-capacity-service/build/classes/java/main started by root in /work/pmart-backend/services/mfc-capacity-service)
+11:10:45.604 DEBUG [mfc-capacity-service,,] [cid=] c.p.m.c.MfcCapacityServiceApplication - Running with Spring Boot v4.0.9, Spring v7.0.10
+11:10:45.604 INFO  [mfc-capacity-service,,] [cid=] c.p.m.c.MfcCapacityServiceApplication - The following 1 profile is active: "local"
+11:10:45.637 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+11:10:45.637 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=mfc-capacity-service, profiles=[default], label=null, version=null, state=null
+11:10:45.638 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Fetching config from server at : http://localhost:8888
+11:10:45.638 INFO  [mfc-capacity-service,,] [cid=] o.s.c.c.c.ConfigServerConfigDataLoader - Located environment: name=mfc-capacity-service, profiles=[local], label=null, version=null, state=null
+11:10:46.825 INFO  [mfc-capacity-service,,] [cid=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+11:10:46.851 INFO  [mfc-capacity-service,,] [cid=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 15 ms. Found 0 JPA repository interfaces.
+11:10:47.144 INFO  [mfc-capacity-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'errorChannel' has been explicitly defined. Therefore, a default PublishSubscribeChannel will be created.
+11:10:47.149 INFO  [mfc-capacity-service,,] [cid=] o.s.i.c.DefaultConfiguringBeanFactoryPostProcessor - No bean named 'integrationHeaderChannelRegistry' has been explicitly defined. Therefore, a default DefaultHeaderChannelRegistry will be created.
+11:10:48.743 INFO  [mfc-capacity-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer - Beginning AOT processing for binder child contexts
+11:10:48.765 INFO  [mfc-capacity-service,,] [cid=] o.s.c.s.binder.DefaultBinderFactory - Pre-creating binder child context (AOT) for kafka
+11:10:49.422 INFO  [mfc-capacity-service,,] [cid=] o.s.c.s.b.BinderChildContextInitializer$BinderChildContextAotContribution - Generating AOT child context initializer for kafka
+
+> Task :services:mfc-capacity-service:compileAotJava
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:19: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+  private static BeanInstanceSupplier<RestartEndpointWithIntegrationConfiguration> getRestartEndpointWithIntegrationConfigurationInstanceSupplier(
+                                      ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/data/jpa/repository/support/DefaultJpaContext__BeanDefinitions.java:19: warning: [unchecked] unchecked method invocation: constructor <init> in class DefaultJpaContext is applied to given types
+            .withGenerator((registeredBean, args) -> new DefaultJpaContext(args.get(0, ObjectProvider.class)));
+                                                     ^
+  required: ObjectProvider<EntityManager>
+  found:    ObjectProvider
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/data/jpa/repository/support/DefaultJpaContext__BeanDefinitions.java:19: warning: [unchecked] unchecked conversion
+            .withGenerator((registeredBean, args) -> new DefaultJpaContext(args.get(0, ObjectProvider.class)));
+                                                                                   ^
+  required: ObjectProvider<EntityManager>
+  found:    ObjectProvider
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/configuration/ObjectPostProcessorConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getObjectPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/configuration/ObjectPostProcessorConfiguration__BeanDefinitions.java:32: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObjectPostProcessorConfiguration.class, "objectPostProcessor", AutowireCapableBeanFactory.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:51: warning: [rawtypes] found raw type: SecurityExpressionHandler
+  private static BeanInstanceSupplier<SecurityExpressionHandler> getWebSecurityExpressionHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/WebSecurityConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: SecurityExpressionHandler
+    return BeanInstanceSupplier.<SecurityExpressionHandler>forFactoryMethod(WebSecurityConfiguration.class, "webSecurityExpressionHandler")
+                                 ^
+  missing type arguments for generic class SecurityExpressionHandler<T>
+  where T is a type-variable:
+    T extends Object declared in interface SecurityExpressionHandler
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:33: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getWebAuthorizationManagerPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "webAuthorizationManagerPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:53: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getAuthenticationManagerPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:55: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "authenticationManagerPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:73: warning: [rawtypes] found raw type: ObjectPostProcessor
+  private static BeanInstanceSupplier<ObjectPostProcessor> getFilterChainDecoratorPostProcessorInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/security/config/annotation/web/configuration/ObservationConfiguration__BeanDefinitions.java:75: warning: [rawtypes] found raw type: ObjectPostProcessor
+    return BeanInstanceSupplier.<ObjectPostProcessor>forFactoryMethod(ObservationConfiguration.class, "filterChainDecoratorPostProcessor", ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ObjectPostProcessor<T>
+  where T is a type-variable:
+    T extends Object declared in interface ObjectPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:194: warning: [rawtypes] found raw type: LoadBalancerRestTemplateBuilderBeanPostProcessor
+    private static BeanInstanceSupplier<LoadBalancerRestTemplateBuilderBeanPostProcessor> getLbRestTemplateBuilderPostProcessorInstanceSupplier(
+                                        ^
+  missing type arguments for generic class LoadBalancerRestTemplateBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestTemplateBuilderBeanPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:196: warning: [rawtypes] found raw type: LoadBalancerRestTemplateBuilderBeanPostProcessor
+      return BeanInstanceSupplier.<LoadBalancerRestTemplateBuilderBeanPostProcessor>forFactoryMethod(LoadBalancerAutoConfiguration.DeferringLoadBalancerInterceptorRestTemplateBuilderConfig.class, "lbRestTemplateBuilderPostProcessor", ObjectProvider.class, ApplicationContext.class)
+                                   ^
+  missing type arguments for generic class LoadBalancerRestTemplateBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestTemplateBuilderBeanPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:228: warning: [rawtypes] found raw type: LoadBalancerRestClientBuilderBeanPostProcessor
+    private static BeanInstanceSupplier<LoadBalancerRestClientBuilderBeanPostProcessor> getLbRestClientPostProcessorInstanceSupplier(
+                                        ^
+  missing type arguments for generic class LoadBalancerRestClientBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestClientBuilderBeanPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/client/loadbalancer/LoadBalancerAutoConfiguration__BeanDefinitions.java:230: warning: [rawtypes] found raw type: LoadBalancerRestClientBuilderBeanPostProcessor
+      return BeanInstanceSupplier.<LoadBalancerRestClientBuilderBeanPostProcessor>forFactoryMethod(LoadBalancerAutoConfiguration.DeferringLoadBalancerInterceptorConfig.class, "lbRestClientPostProcessor", ObjectProvider.class, ApplicationContext.class)
+                                   ^
+  missing type arguments for generic class LoadBalancerRestClientBuilderBeanPostProcessor<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestInterceptor declared in class LoadBalancerRestClientBuilderBeanPostProcessor
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/function/cloudevent/CloudEventsFunctionExtensionConfiguration__BeanDefinitions.java:28: warning: [rawtypes] found raw type: FunctionInvocationHelper
+  private static BeanInstanceSupplier<FunctionInvocationHelper> getNativeFunctionInvocationHelperInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FunctionInvocationHelper<I>
+  where I is a type-variable:
+    I extends Object declared in interface FunctionInvocationHelper
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/function/cloudevent/CloudEventsFunctionExtensionConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: FunctionInvocationHelper
+    return BeanInstanceSupplier.<FunctionInvocationHelper>forFactoryMethod(CloudEventsFunctionExtensionConfiguration.class, "nativeFunctionInvocationHelper", CloudEventHeaderEnricher.class)
+                                 ^
+  missing type arguments for generic class FunctionInvocationHelper<I>
+  where I is a type-variable:
+    I extends Object declared in interface FunctionInvocationHelper
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:21: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<RestartEndpointWithIntegrationConfiguration>forConstructor(IntegrationMBeanExporter.class)
+                                 ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:22: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> new RestartEndpointWithIntegrationConfiguration(args.get(0)));
+                                                         ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:29: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(RestartEndpointWithIntegrationConfiguration.class);
+                                                               ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:38: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    return BeanInstanceSupplier.<PauseHandler>forFactoryMethod(RestartEndpointWithIntegrationConfiguration.class, "integrationPauseHandler", ObjectProvider.class)
+                                                               ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/RestartEndpointWithIntegrationConfiguration__BeanDefinitions.java:39: warning: auxiliary class RestartEndpointWithIntegrationConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+            .withGenerator((registeredBean, args) -> registeredBean.getBeanFactory().getBean("org.springframework.cloud.autoconfigure.RestartEndpointWithIntegrationConfiguration", RestartEndpointWithIntegrationConfiguration.class).integrationPauseHandler(args.get(0)));
+                                                                                                                                                                                    ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/PauseResumeEndpointsConfiguration__BeanDefinitions.java:16: warning: auxiliary class PauseResumeEndpointsConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    RootBeanDefinition beanDefinition = new RootBeanDefinition(PauseResumeEndpointsConfiguration.class);
+                                                               ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/autoconfigure/PauseResumeEndpointsConfiguration__BeanDefinitions.java:17: warning: auxiliary class PauseResumeEndpointsConfiguration in RefreshEndpointAutoConfiguration.java should not be accessed from outside its own source file
+    beanDefinition.setInstanceSupplier(PauseResumeEndpointsConfiguration::new);
+                                       ^
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/loadbalancer/annotation/LoadBalancerClientSpecification__BeanDefinitions.java:30: warning: [rawtypes] found raw type: Class
+    beanDefinition.getConstructorArgumentValues().addIndexedArgumentValue(1, new Class[] {});
+                                                                                 ^
+  missing type arguments for generic class Class<T>
+  where T is a type-variable:
+    T extends Object declared in class Class
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/loadbalancer/annotation/LoadBalancerClientSpecification__BeanDefinitions.java:50: warning: [rawtypes] found raw type: Class
+    beanDefinition.getConstructorArgumentValues().addIndexedArgumentValue(1, new Class[] {});
+                                                                                 ^
+  missing type arguments for generic class Class<T>
+  where T is a type-variable:
+    T extends Object declared in class Class
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/stream/config/SpelExpressionConverterConfiguration__BeanDefinitions.java:42: warning: [rawtypes] found raw type: Converter
+  private static BeanInstanceSupplier<Converter> getSpelConverterInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class Converter<S,T>
+  where S,T are type-variables:
+    S extends Object declared in interface Converter
+    T extends Object declared in interface Converter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/stream/config/SpelExpressionConverterConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: Converter
+    return BeanInstanceSupplier.<Converter>forFactoryMethod(SpelExpressionConverterConfiguration.class, "spelConverter", ConfigurableApplicationContext.class)
+                                 ^
+  missing type arguments for generic class Converter<S,T>
+  where S,T are type-variables:
+    S extends Object declared in interface Converter
+    T extends Object declared in interface Converter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/stream/config/BindingServiceConfiguration__BeanDefinitions.java:253: warning: [rawtypes] found raw type: ApplicationListener
+  private static BeanInstanceSupplier<ApplicationListener> getAppListenerInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class ApplicationListener<E>
+  where E is a type-variable:
+    E extends ApplicationEvent declared in interface ApplicationListener
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/cloud/stream/config/BindingServiceConfiguration__BeanDefinitions.java:254: warning: [rawtypes] found raw type: ApplicationListener
+    return BeanInstanceSupplier.<ApplicationListener>forFactoryMethod(BindingServiceConfiguration.class, "appListener", SpringIntegrationProperties.class)
+                                 ^
+  missing type arguments for generic class ApplicationListener<E>
+  where E is a type-variable:
+    E extends ApplicationEvent declared in interface ApplicationListener
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/servlet/autoconfigure/actuate/web/ServletEndpointManagementContextConfiguration__BeanDefinitions.java:30: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getServletExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/servlet/autoconfigure/actuate/web/ServletEndpointManagementContextConfiguration__BeanDefinitions.java:32: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(ServletEndpointManagementContextConfiguration.class, "servletExposeExcludePropertyEndpointFilter", WebEndpointProperties.class)
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAnnotationDrivenConfiguration__BeanDefinitions.java:56: warning: [rawtypes] found raw type: ConcurrentKafkaListenerContainerFactory
+  private static BeanInstanceSupplier<ConcurrentKafkaListenerContainerFactory> getKafkaListenerContainerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ConcurrentKafkaListenerContainerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class ConcurrentKafkaListenerContainerFactory
+    V extends Object declared in class ConcurrentKafkaListenerContainerFactory
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAnnotationDrivenConfiguration__BeanDefinitions.java:58: warning: [rawtypes] found raw type: ConcurrentKafkaListenerContainerFactory
+    return BeanInstanceSupplier.<ConcurrentKafkaListenerContainerFactory>forFactoryMethod(KafkaAnnotationDrivenConfiguration.class, "kafkaListenerContainerFactory", ConcurrentKafkaListenerContainerFactoryConfigurer.class, ObjectProvider.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ConcurrentKafkaListenerContainerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class ConcurrentKafkaListenerContainerFactory
+    V extends Object declared in class ConcurrentKafkaListenerContainerFactory
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:63: warning: [rawtypes] found raw type: KafkaTemplate
+  private static BeanInstanceSupplier<KafkaTemplate> getKafkaTemplateInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class KafkaTemplate<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class KafkaTemplate
+    V extends Object declared in class KafkaTemplate
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:64: warning: [rawtypes] found raw type: KafkaTemplate
+    return BeanInstanceSupplier.<KafkaTemplate>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaTemplate", ProducerFactory.class, ProducerListener.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class KafkaTemplate<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class KafkaTemplate
+    V extends Object declared in class KafkaTemplate
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:82: warning: [rawtypes] found raw type: LoggingProducerListener
+  private static BeanInstanceSupplier<LoggingProducerListener> getKafkaProducerListenerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class LoggingProducerListener<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class LoggingProducerListener
+    V extends Object declared in class LoggingProducerListener
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:84: warning: [rawtypes] found raw type: LoggingProducerListener
+    return BeanInstanceSupplier.<LoggingProducerListener>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaProducerListener")
+                                 ^
+  missing type arguments for generic class LoggingProducerListener<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class LoggingProducerListener
+    V extends Object declared in class LoggingProducerListener
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:102: warning: [rawtypes] found raw type: DefaultKafkaConsumerFactory
+  private static BeanInstanceSupplier<DefaultKafkaConsumerFactory> getKafkaConsumerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class DefaultKafkaConsumerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaConsumerFactory
+    V extends Object declared in class DefaultKafkaConsumerFactory
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:104: warning: [rawtypes] found raw type: DefaultKafkaConsumerFactory
+    return BeanInstanceSupplier.<DefaultKafkaConsumerFactory>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaConsumerFactory", KafkaConnectionDetails.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class DefaultKafkaConsumerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaConsumerFactory
+    V extends Object declared in class DefaultKafkaConsumerFactory
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:122: warning: [rawtypes] found raw type: DefaultKafkaProducerFactory
+  private static BeanInstanceSupplier<DefaultKafkaProducerFactory> getKafkaProducerFactoryInstanceSupplier(
+                                      ^
+  missing type arguments for generic class DefaultKafkaProducerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaProducerFactory
+    V extends Object declared in class DefaultKafkaProducerFactory
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/kafka/autoconfigure/KafkaAutoConfiguration__BeanDefinitions.java:124: warning: [rawtypes] found raw type: DefaultKafkaProducerFactory
+    return BeanInstanceSupplier.<DefaultKafkaProducerFactory>forFactoryMethod(KafkaAutoConfiguration.class, "kafkaProducerFactory", KafkaConnectionDetails.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class DefaultKafkaProducerFactory<K,V>
+  where K,V are type-variables:
+    K extends Object declared in class DefaultKafkaProducerFactory
+    V extends Object declared in class DefaultKafkaProducerFactory
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration__BeanDefinitions.java:33: warning: [rawtypes] found raw type: FilterRegistrationBean
+  private static BeanInstanceSupplier<FilterRegistrationBean> getWebMvcObservationFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: FilterRegistrationBean
+    return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(WebMvcObservationAutoConfiguration.class, "webMvcObservationFilter", ObservationRegistry.class, ObjectProvider.class, ObservationProperties.class)
+                                 ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/imperative/ImperativeHttpClientAutoConfiguration__BeanDefinitions.java:41: warning: [rawtypes] found raw type: ClientHttpRequestFactoryBuilder
+  private static BeanInstanceSupplier<ClientHttpRequestFactoryBuilder> getClientHttpRequestFactoryBuilderInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ClientHttpRequestFactoryBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestFactory declared in interface ClientHttpRequestFactoryBuilder
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/imperative/ImperativeHttpClientAutoConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: ClientHttpRequestFactoryBuilder
+    return BeanInstanceSupplier.<ClientHttpRequestFactoryBuilder>forFactoryMethod(ImperativeHttpClientAutoConfiguration.class, "clientHttpRequestFactoryBuilder", ResourceLoader.class, ImperativeHttpClientsProperties.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ClientHttpRequestFactoryBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpRequestFactory declared in interface ClientHttpRequestFactoryBuilder
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/reactive/ReactiveHttpClientAutoConfiguration__BeanDefinitions.java:40: warning: [rawtypes] found raw type: ClientHttpConnectorBuilder
+  private static BeanInstanceSupplier<ClientHttpConnectorBuilder> getClientHttpConnectorBuilderInstanceSupplier(
+                                      ^
+  missing type arguments for generic class ClientHttpConnectorBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpConnector declared in interface ClientHttpConnectorBuilder
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/http/client/autoconfigure/reactive/ReactiveHttpClientAutoConfiguration__BeanDefinitions.java:42: warning: [rawtypes] found raw type: ClientHttpConnectorBuilder
+    return BeanInstanceSupplier.<ClientHttpConnectorBuilder>forFactoryMethod(ReactiveHttpClientAutoConfiguration.class, "clientHttpConnectorBuilder", ResourceLoader.class, ReactiveHttpClientsProperties.class, ObjectProvider.class)
+                                 ^
+  missing type arguments for generic class ClientHttpConnectorBuilder<T>
+  where T is a type-variable:
+    T extends ClientHttpConnector declared in interface ClientHttpConnectorBuilder
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/opentelemetry/autoconfigure/zipkin/ZipkinWithOpenTelemetryTracingAutoConfiguration__BeanDefinitions.java:34: warning: [rawtypes] found raw type: BytesEncoder
+  private static BeanInstanceSupplier<BytesEncoder> getSpanBytesEncoderInstanceSupplier() {
+                                      ^
+  missing type arguments for generic class BytesEncoder<S>
+  where S is a type-variable:
+    S extends Object declared in interface BytesEncoder
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/opentelemetry/autoconfigure/zipkin/ZipkinWithOpenTelemetryTracingAutoConfiguration__BeanDefinitions.java:35: warning: [rawtypes] found raw type: BytesEncoder
+    return BeanInstanceSupplier.<BytesEncoder>forFactoryMethod(ZipkinWithOpenTelemetryTracingAutoConfiguration.class, "spanBytesEncoder", Encoding.class)
+                                 ^
+  missing type arguments for generic class BytesEncoder<S>
+  where S is a type-variable:
+    S extends Object declared in interface BytesEncoder
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:70: warning: [rawtypes] found raw type: PropagatingSenderTracingObservationHandler
+  private static BeanInstanceSupplier<PropagatingSenderTracingObservationHandler> getPropagatingSenderTracingObservationHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class PropagatingSenderTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends SenderContext declared in class PropagatingSenderTracingObservationHandler
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:72: warning: [rawtypes] found raw type: PropagatingSenderTracingObservationHandler
+    return BeanInstanceSupplier.<PropagatingSenderTracingObservationHandler>forFactoryMethod(MicrometerTracingAutoConfiguration.class, "propagatingSenderTracingObservationHandler", Tracer.class, Propagator.class)
+                                 ^
+  missing type arguments for generic class PropagatingSenderTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends SenderContext declared in class PropagatingSenderTracingObservationHandler
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:90: warning: [rawtypes] found raw type: PropagatingReceiverTracingObservationHandler
+  private static BeanInstanceSupplier<PropagatingReceiverTracingObservationHandler> getPropagatingReceiverTracingObservationHandlerInstanceSupplier(
+                                      ^
+  missing type arguments for generic class PropagatingReceiverTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends ReceiverContext declared in class PropagatingReceiverTracingObservationHandler
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/micrometer/tracing/autoconfigure/MicrometerTracingAutoConfiguration__BeanDefinitions.java:92: warning: [rawtypes] found raw type: PropagatingReceiverTracingObservationHandler
+    return BeanInstanceSupplier.<PropagatingReceiverTracingObservationHandler>forFactoryMethod(MicrometerTracingAutoConfiguration.class, "propagatingReceiverTracingObservationHandler", Tracer.class, Propagator.class)
+                                 ^
+  missing type arguments for generic class PropagatingReceiverTracingObservationHandler<T>
+  where T is a type-variable:
+    T extends ReceiverContext declared in class PropagatingReceiverTracingObservationHandler
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:147: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getWebExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:149: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "webExposeExcludePropertyEndpointFilter")
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:167: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+  private static BeanInstanceSupplier<IncludeExcludeEndpointFilter> getControllerExposeExcludePropertyEndpointFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:169: warning: [rawtypes] found raw type: IncludeExcludeEndpointFilter
+    return BeanInstanceSupplier.<IncludeExcludeEndpointFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "controllerExposeExcludePropertyEndpointFilter")
+                                 ^
+  missing type arguments for generic class IncludeExcludeEndpointFilter<E>
+  where E is a type-variable:
+    E extends ExposableEndpoint<?> declared in class IncludeExcludeEndpointFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:188: warning: [rawtypes] found raw type: OperationFilter
+  private static BeanInstanceSupplier<OperationFilter> getWebAccessPropertiesOperationFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class OperationFilter<O>
+  where O is a type-variable:
+    O extends Operation declared in interface OperationFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/org/springframework/boot/actuate/autoconfigure/endpoint/web/WebEndpointAutoConfiguration__BeanDefinitions.java:190: warning: [rawtypes] found raw type: OperationFilter
+    return BeanInstanceSupplier.<OperationFilter>forFactoryMethod(WebEndpointAutoConfiguration.class, "webAccessPropertiesOperationFilter", EndpointAccessResolver.class)
+                                 ^
+  missing type arguments for generic class OperationFilter<O>
+  where O is a type-variable:
+    O extends Operation declared in interface OperationFilter
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/com/pmart/common/observability/CommonObservabilityAutoConfiguration__BeanDefinitions.java:41: warning: [rawtypes] found raw type: FilterRegistrationBean
+    private static BeanInstanceSupplier<FilterRegistrationBean> getCorrelationIdFilterInstanceSupplier(
+                                        ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/com/pmart/common/observability/CommonObservabilityAutoConfiguration__BeanDefinitions.java:43: warning: [rawtypes] found raw type: FilterRegistrationBean
+      return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(CommonObservabilityAutoConfiguration.ServletFilters.class, "correlationIdFilter")
+                                   ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/com/pmart/common/web/CommonWebAutoConfiguration__BeanDefinitions.java:67: warning: [rawtypes] found raw type: FilterRegistrationBean
+  private static BeanInstanceSupplier<FilterRegistrationBean> getRequestHeadersFilterInstanceSupplier(
+                                      ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+/work/pmart-backend/services/mfc-capacity-service/build/generated/aotSources/com/pmart/common/web/CommonWebAutoConfiguration__BeanDefinitions.java:69: warning: [rawtypes] found raw type: FilterRegistrationBean
+    return BeanInstanceSupplier.<FilterRegistrationBean>forFactoryMethod(CommonWebAutoConfiguration.class, "requestHeadersFilter", CommonWebProperties.class, ProblemDetailWriter.class)
+                                 ^
+  missing type arguments for generic class FilterRegistrationBean<T>
+  where T is a type-variable:
+    T extends Filter declared in class FilterRegistrationBean
+66 warnings
+
+> Task :services:mfc-capacity-service:processAotResources
+> Task :services:mfc-capacity-service:aotClasses
+> Task :services:mfc-capacity-service:jar
+
+> Task :services:mfc-capacity-service:generateResourcesConfigFile
+[native-image-plugin] Resources configuration written into /work/pmart-backend/services/mfc-capacity-service/build/native/generated/generateResourcesConfigFile/resource-config.json
+
+> Task :services:mfc-capacity-service:nativeCompile
+[native-image-plugin] GraalVM Toolchain detection is disabled
+[native-image-plugin] GraalVM location read from environment variable: JAVA_HOME
+[native-image-plugin] Native Image executable path: /usr/lib64/graalvm/graalvm-community-java25/lib/svm/bin/native-image
+Warning: The option '-H:ReflectionConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/reflect-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ResourceConfigurationResources=META-INF/native-image/com.networknt/json-schema-validator/resource-config.json' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: The option '-H:ServiceLoaderFeatureExcludeServices=org.hibernate.bytecode.spi.BytecodeProvider' is experimental and must be enabled via '-H:+UnlockExperimentalVMOptions' in the future.
+Warning: Please re-evaluate whether any experimental option is required, and either remove or unlock it. The build output lists all active experimental options, including where they come from and possible alternatives. If you think an experimental option should be considered as stable, please file an issue.
+Warning: Option 'DynamicProxyConfigurationResources' is deprecated and might be removed in a future release: This can be caused by a proxy-config.json file in your META-INF directory. Consider including proxy configuration in the reflection section of reachability-metadata.md instead.. Please refer to the GraalVM release notes.
+========================================================================================================================
+GraalVM Native Image: Generating 'mfc-capacity-service' (static executable)...
+========================================================================================================================
+For detailed information and explanations on the build output, visit:
+https://github.com/oracle/graal/blob/master/docs/reference-manual/native-image/BuildOutput.md
+------------------------------------------------------------------------------------------------------------------------
+[1/8] Initializing...                                                                                    (9.4s @ 0.39GB)
+ Java version: 25.0.2+10, vendor version: GraalVM CE 25.0.2+10.1
+ Graal compiler: optimization level: 2, target machine: x86-64-v3
+ C compiler: x86_64-linux-musl-gcc (linux, x86_64, 10.2.1)
+ Garbage collector: Serial GC (max heap size: 80% of RAM)
+ 3 user-specific feature(s):
+ - com.oracle.svm.thirdparty.gson.GsonFeature
+ - org.eclipse.angus.activation.nativeimage.AngusActivationFeature
+ - org.springframework.aot.nativex.feature.PreComputeFieldFeature
+------------------------------------------------------------------------------------------------------------------------
+ 3 experimental option(s) unlocked:
+ - '-H:ServiceLoaderFeatureExcludeServices' (origin(s): 'META-INF/native-image/org.springframework/spring-orm/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/org.springframework/spring-orm/7.0.10/dd4a7a40394e896558e1a31ca283b5f0bf2f9288/spring-orm-7.0.10.jar')
+ - '-H:ResourceConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+ - '-H:ReflectionConfigurationResources' (origin(s): 'META-INF/native-image/com.networknt/json-schema-validator/native-image.properties' in 'file:///root/.gradle/caches/modules-2/files-2.1/com.networknt/json-schema-validator/3.0.8/89981e0d1f6798f6c2a64c399b377f18102c4ad1/json-schema-validator-3.0.8.jar')
+------------------------------------------------------------------------------------------------------------------------
+Build resources:
+ - 9.54GB of memory (57.2% of system memory, set via '-Xmx10g')
+ - 12 thread(s) (100.0% of 12 available processor(s), determined at start)
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+[2/8] Performing analysis...  [******]                                                                  (75.2s @ 6.17GB)
+   54,653 types,  81,976 fields, and 266,023 methods found reachable
+   18,523 types,   8,665 fields, and  34,209 methods registered for reflection
+       65 types,      71 fields, and      55 methods registered for JNI access
+        0 downcalls and 0 upcalls registered for foreign access
+        4 native libraries: dl, pthread, rt, z
+[3/8] Building universe...                                                                              (17.8s @ 6.62GB)
+[4/8] Parsing methods...      [***]                                                                      (7.5s @ 7.37GB)
+[5/8] Inlining methods...     [****]                                                                     (6.5s @ 3.74GB)
+[6/8] Compiling methods...    [********]                                                                (69.4s @ 4.73GB)
+[7/8] Laying out methods...   [****]                                                                    (20.7s @ 6.74GB)
+[8/8] Creating image...       [****]                                                                    (14.3s @ 4.91GB)
+ 128.61MB (46.84%) for code area:   179,459 compilation units
+ 130.15MB (47.40%) for image heap:  950,249 objects and 1,255 resources
+  15.82MB ( 5.76%) for other data
+ 274.58MB in total image size, 259.39MB in total file size
+------------------------------------------------------------------------------------------------------------------------
+Top 10 origins of code area:                                Top 10 object types in image heap:
+  19.41MB hibernate-core-7.2.25.Final.jar                     34.97MB byte[] for code metadata
+  17.42MB java.base                                           27.40MB byte[] for embedded resources
+  14.34MB kafka-clients-4.1.2.jar                             15.89MB byte[] for java.lang.String
+   4.75MB tomcat-embed-core-11.0.27.jar                       10.93MB com.oracle.svm.core.hub.DynamicHubCompanion
+   4.39MB jdk.proxy4                                           8.90MB java.lang.String
+   4.11MB java.xml                                             8.77MB java.lang.Class
+   4.08MB java.desktop                                         3.40MB byte[] for reflection metadata
+   3.74MB svm.jar (Native Image)                               1.98MB c.o.svm.core.hub.DynamicHub$ReflectionMetadata
+   2.46MB jackson-databind-3.2.1.jar                           1.70MB java.lang.reflect.Method
+   2.11MB jackson-databind-2.21.7.jar                          1.65MB java.lang.String[]
+  49.02MB for 355 more packages                               14.56MB for 9543 more object types
+------------------------------------------------------------------------------------------------------------------------
+Recommendations:
+ FUTR: Use '--future-defaults=all' to prepare for future releases.
+ AWT:  Use the tracing agent to collect metadata for AWT.
+ HEAP: Set max heap for improved and more predictable memory usage.
+ CPU:  Enable more CPU features with '-march=native' for improved performance.
+------------------------------------------------------------------------------------------------------------------------
+                       22.2s (9.9% of total time) in 1712 GCs | Peak RSS: 8.94GB | CPU load: 8.55
+------------------------------------------------------------------------------------------------------------------------
+Build artifacts:
+ /work/pmart-backend/services/mfc-capacity-service/build/native/nativeCompile/mfc-capacity-service (executable)
+========================================================================================================================
+Finished generating 'mfc-capacity-service' in 3m 44s.
+[native-image-plugin] Native Image written to: /work/pmart-backend/services/mfc-capacity-service/build/native/nativeCompile
+
+[Incubating] Problems report is available at: file:///work/pmart-backend/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 4m 14s
+32 actionable tasks: 10 executed, 22 up-to-date

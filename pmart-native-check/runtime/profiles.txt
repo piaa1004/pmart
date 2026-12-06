@@ -1,0 +1,36 @@
+# <앱> <profile...>   (코드 확인 기준 흐름, 2026-11-06). config-server 는 infra.yml, auth-service 는 공통(profile 없음 = 항상)
+auth-service                     -
+approval-service                 setup all
+backoffice-bff                   setup all
+product-service                  setup shop checkout claim search all
+product-content-service          setup shop checkout claim all
+pricing-service                  setup shop checkout claim all
+storefront-service               setup shop checkout claim all
+center-master-service            setup shop checkout claim all
+delivery-serviceability-service  setup shop checkout claim all
+mfc-inventory-service            setup shop checkout claim all
+mfc-inbound-service              setup all
+cdc-inventory-service            setup all
+customer-service                 shop checkout claim all
+cart-service                     shop checkout claim all
+api-gateway                      shop checkout claim all
+order-service                    checkout claim all
+order-orchestration-service      checkout claim all
+payment-service                  checkout claim all
+mfc-capacity-service             checkout claim all
+mfc-fulfillment-service          checkout claim all
+delivery-capacity-service        checkout claim all
+claim-service                    claim all
+search-service                   search all
+delivery-dispatch-service        skeleton all
+delivery-execution-service       skeleton all
+delivery-tracking-service        skeleton all
+rider-service                    skeleton all
+mfc-location-service             skeleton all
+mfc-quality-service              skeleton all
+fulfillment-routing-service      skeleton all
+notification-service             skeleton all
+audit-service                    skeleton all
+case-service                     skeleton all
+eureka-server                    all
+ai-assistant-service             ai all

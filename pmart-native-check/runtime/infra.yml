@@ -1,0 +1,123 @@
+# pmart-native-check 런타임 인프라. 프로젝트 pmart-native. 모든 앱·인프라가 netns 의 네트워크를 공유 → local 프로필의 localhost:<port> 그대로
+name: pmart-native
+services:
+  netns:
+    image: busybox:1.37
+    command: ["sleep", "infinity"]
+    ports: ["18080:8080", "18761:8761", "19411:9411"]
+    # local 설정 3곳이 localhost 대신 서비스 이름을 쓴다(cart·product-content → mfc-inventory-service, customer → delivery-serviceability-service)
+    extra_hosts: ["mfc-inventory-service:127.0.0.1", "delivery-serviceability-service:127.0.0.1"]
+  postgres:
+    image: postgres:17-alpine
+    network_mode: service:netns
+    command: ["postgres", "-p", "15432", "-c", "wal_level=logical", "-c", "max_wal_senders=40", "-c", "max_replication_slots=40", "-c", "max_connections=600"]
+    environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: pmart, PGPORT: "15432" }
+    volumes: [pgdata:/var/lib/postgresql/data, ./init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -p 15432 -U pmart"], interval: 5s, timeout: 3s, retries: 30 }
+  kafka:
+    image: apache/kafka:4.1.1
+    network_mode: service:netns
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:19092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP:--Xmx768m -Xms256m}
+      CLUSTER_ID: pmart-local-cluster-0000000001
+    volumes: [kafkadata:/var/lib/kafka/data]
+    healthcheck: { test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"], interval: 10s, timeout: 10s, retries: 30 }
+  connect:
+    image: quay.io/debezium/connect:3.7
+    network_mode: service:netns
+    depends_on: { kafka: { condition: service_healthy }, postgres: { condition: service_healthy } }
+    environment:
+      BOOTSTRAP_SERVERS: localhost:19092
+      GROUP_ID: pmart-connect
+      CONFIG_STORAGE_TOPIC: _connect.configs
+      OFFSET_STORAGE_TOPIC: _connect.offsets
+      STATUS_STORAGE_TOPIC: _connect.status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.storage.StringConverter
+      HEAP_OPTS: ${CONNECT_HEAP:--Xmx768m -Xms256m}
+    healthcheck: { test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors >/dev/null"], interval: 10s, timeout: 5s, retries: 30 }
+  connector-registrar:
+    image: postgres:17-alpine
+    network_mode: service:netns
+    depends_on: { connect: { condition: service_healthy } }
+    entrypoint: ["/bin/sh", "/registrar/connector-registrar.sh"]
+    environment: { CONNECT_URL: "http://localhost:8083", DB_HOST: localhost, DB_PORT: "15432", DB_USER: pmart, DB_PASSWORD: pmart-local, INTERVAL: "10" }
+    volumes: [./connector-registrar.sh:/registrar/connector-registrar.sh:ro, ./connectors:/connectors:ro]
+    restart: unless-stopped
+  config-server:
+    image: pmn/config-server:native
+    network_mode: service:netns
+    command: ["--spring.profiles.active=local", "-Xmx192m"]
+    environment: { PMART_CONFIG_LOCAL_DIR: /config-repo }
+    volumes: ["./pmart-config:/config-repo:ro"]
+    restart: on-failure
+  redis:
+    image: redis:7-alpine
+    network_mode: service:netns
+    profiles: [shop, checkout, claim, skeleton, all]
+  zipkin:
+    image: openzipkin/zipkin:3
+    network_mode: service:netns
+    environment: { JAVA_OPTS: -Xmx256m }
+    profiles: [observability, all]
+  s3:   # SeaweedFS mini 는 8888·8080 등을 써서 netns 밖에 두고 8333 만 socat 으로 연결
+    image: chrislusf/seaweedfs:4.48
+    environment: { S3_ACCESS_KEY: pmart-local-s3, S3_SECRET_KEY: pmart-local-s3-secret }
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        umask 077 &&
+        printf '{"identities":[{"name":"app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        chown seaweed /tmp/s3.json &&
+        exec /entrypoint.sh mini -dir=/data -s3.config=/tmp/s3.json -admin.ui=false
+        -s3.port.iceberg=0 -s3.port.lance=0 -bucket=pmart-product-content,pmart-customer
+    volumes: [s3data:/data]
+    profiles: [setup, shop, checkout, claim, all]
+  s3-forward:
+    image: alpine/socat:1.8.0.3
+    network_mode: service:netns
+    command: ["TCP-LISTEN:8333,fork,reuseaddr", "TCP:s3:8333"]
+    profiles: [setup, shop, checkout, claim, all]
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.18.0
+    network_mode: service:netns
+    command: ["sh", "-c", "bin/elasticsearch-plugin list | grep -q analysis-nori || bin/elasticsearch-plugin install --batch analysis-nori; exec /usr/local/bin/docker-entrypoint.sh eswrapper"]
+    environment: { discovery.type: single-node, xpack.security.enabled: "false", action.auto_create_index: "+pmart-logs-*,+.*,-*", ES_JAVA_OPTS: "${ES_HEAP:--Xms512m -Xmx512m}" }
+    volumes: [esdata:/usr/share/elasticsearch/data]
+    healthcheck: { test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:9200/"], interval: 5s, timeout: 3s, retries: 120 }
+    profiles: [search, all]
+  es-init:
+    image: curlimages/curl:8.14.1
+    network_mode: service:netns
+    restart: "no"
+    entrypoint: ["sh", "/init/es-init.sh"]
+    environment: { PMART_KIBANA_WAIT: "0", PMART_KIBANA_URL: "http://localhost:1", PMART_ES_URL: "http://localhost:9200" }
+    volumes: [./es-init.sh:/init/es-init.sh:ro, ./es-indices:/init/indices:ro]
+    depends_on: { elasticsearch: { condition: service_healthy } }
+    profiles: [search, all]
+  ai-postgres:
+    image: pgvector/pgvector:pg17
+    network_mode: service:netns
+    command: ["postgres", "-p", "15433"]
+    environment: { POSTGRES_USER: pmart, POSTGRES_PASSWORD: pmart-local, POSTGRES_DB: ai_assistant_service, PGPORT: "15433" }
+    volumes: [aipgdata:/var/lib/postgresql/data]
+    profiles: [ai, all]
+volumes: { pgdata: {}, aipgdata: {}, kafkadata: {}, s3data: {}, esdata: {} }

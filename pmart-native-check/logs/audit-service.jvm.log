@@ -1,0 +1,376 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libraries:common-web:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:compileJava UP-TO-DATE
+> Task :libraries:common-messaging:processResources UP-TO-DATE
+> Task :libraries:common-messaging:classes UP-TO-DATE
+> Task :libraries:common-messaging:jar UP-TO-DATE
+> Task :libraries:common-observability:compileJava UP-TO-DATE
+> Task :libraries:common-observability:processResources UP-TO-DATE
+> Task :libraries:common-observability:classes UP-TO-DATE
+> Task :libraries:common-observability:jar UP-TO-DATE
+> Task :libraries:common-security:compileJava UP-TO-DATE
+> Task :libraries:common-security:processResources UP-TO-DATE
+> Task :libraries:common-security:classes UP-TO-DATE
+> Task :libraries:common-security:jar UP-TO-DATE
+> Task :libraries:common-web:processResources UP-TO-DATE
+> Task :libraries:common-web:classes UP-TO-DATE
+> Task :libraries:common-web:jar UP-TO-DATE
+> Task :services:audit-service:bootBuildInfo
+> Task :services:audit-service:processResources
+
+> Task :services:audit-service:openApiGenerate
+[openApiGenerate] Worker isolation: process (isolated JVM per task, no Metaspace leak - use workerIsolation = "classloader" to skip per-task JVM startup cost at the cost of increased Metaspace usage)
+OpenAPI 3.1 support is still in beta. To report an issue related to 3.1 spec, please kindly open an issue in the Github repo: https://github.com/openAPITools/openapi-generator.
+############################################################################################
+# Thanks for using OpenAPI Generator.                                                      #
+# We appreciate your support! Please consider donating to help us maintain this project.   #
+# https://opencollective.com/openapi_generator/donate                                      #
+############################################################################################
+Successfully generated code to /work/pmart-backend-orig/services/audit-service/build/generated/openapi
+
+> Task :services:audit-service:compileJava
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/InternalApi.java:151: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/InternalApi.java:151: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/InternalApi.java:151: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/InternalApi.java:221: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/InternalApi.java:221: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/InternalApi.java:221: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+        @Parameter(name = "traceparent", description = "W3C Trace Context. 게이트웨이가 발급, 모든 hop에 전파.", in = ParameterIn.HEADER) @RequestHeader(value = "traceparent", required = false) @Nullable String traceparent
+                                                                                                                                                                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String screen;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String screen;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:84: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String screen;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String caseRef = null;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String caseRef = null;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:86: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String caseRef = null;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String traceId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String traceId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:90: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String traceId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:235: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog screen(@Nullable String screen) {
+                              ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:235: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog screen(@Nullable String screen) {
+                              ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:235: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog screen(@Nullable String screen) {
+                              ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:247: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getScreen() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:247: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getScreen() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:247: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getScreen() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:252: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setScreen(@Nullable String screen) {
+                         ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:252: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setScreen(@Nullable String screen) {
+                         ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:252: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setScreen(@Nullable String screen) {
+                         ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:256: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog caseRef(@Nullable String caseRef) {
+                               ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:256: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog caseRef(@Nullable String caseRef) {
+                               ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:256: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog caseRef(@Nullable String caseRef) {
+                               ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:268: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getCaseRef() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:268: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getCaseRef() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:268: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getCaseRef() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:273: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCaseRef(@Nullable String caseRef) {
+                          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:273: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCaseRef(@Nullable String caseRef) {
+                          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:273: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setCaseRef(@Nullable String caseRef) {
+                          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:299: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog traceId(@Nullable String traceId) {
+                               ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:299: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog traceId(@Nullable String traceId) {
+                               ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:299: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public PiiAccessLog traceId(@Nullable String traceId) {
+                               ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:311: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTraceId() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:311: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTraceId() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:311: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTraceId() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:316: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setTraceId(@Nullable String traceId) {
+                          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:316: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setTraceId(@Nullable String traceId) {
+                          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:316: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setTraceId(@Nullable String traceId) {
+                          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:414: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:414: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/PiiAccessLog.java:414: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private String toIndentedString(@Nullable Object o) {
+                                   ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:48: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String reason;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvalRef = null;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvalRef = null;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:50: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String approvalRef = null;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:52: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:52: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:52: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String requestId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:54: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String traceId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:54: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String traceId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:54: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable String traceId;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Map<String, Object> before;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Map<String, Object> before;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:58: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Map<String, Object> before;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:60: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Map<String, Object> after;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:60: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Map<String, Object> after;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:60: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable Map<String, Object> after;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable AuditEntryInputCompensation compensation;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable AuditEntryInputCompensation compensation;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:62: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable AuditEntryInputCompensation compensation;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:64: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> evidenceRefs;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:64: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> evidenceRefs;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:64: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  private @Nullable List<String> evidenceRefs;
+           ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:175: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput reason(@Nullable String reason) {
+                                 ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:175: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput reason(@Nullable String reason) {
+                                 ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:175: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput reason(@Nullable String reason) {
+                                 ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:187: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:187: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:187: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getReason() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:192: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:192: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:192: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setReason(@Nullable String reason) {
+                         ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:196: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput approvalRef(@Nullable String approvalRef) {
+                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:196: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput approvalRef(@Nullable String approvalRef) {
+                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:196: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput approvalRef(@Nullable String approvalRef) {
+                                      ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:208: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getApprovalRef() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:208: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getApprovalRef() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:208: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getApprovalRef() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:213: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setApprovalRef(@Nullable String approvalRef) {
+                              ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:213: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setApprovalRef(@Nullable String approvalRef) {
+                              ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:213: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setApprovalRef(@Nullable String approvalRef) {
+                              ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:217: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput requestId(@Nullable String requestId) {
+                                    ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:217: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput requestId(@Nullable String requestId) {
+                                    ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:217: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput requestId(@Nullable String requestId) {
+                                    ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:229: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getRequestId() {
+          ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:234: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:234: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:234: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public void setRequestId(@Nullable String requestId) {
+                            ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:238: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput traceId(@Nullable String traceId) {
+                                  ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:238: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput traceId(@Nullable String traceId) {
+                                  ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:238: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public AuditEntryInput traceId(@Nullable String traceId) {
+                                  ^
+/work/pmart-backend-orig/services/audit-service/build/generated/openapi/src/main/java/com/pmart/audit/api/generated/model/AuditEntryInput.java:250: warning: [deprecation] Nullable in org.springframework.lang has been deprecated
+  public @Nullable String getTraceId() {
+          ^
+Note: Some input files additionally use or override a deprecated API.
+100 warnings
+
+> Task :services:audit-service:classes
+
+> Task :services:audit-service:jibBuildTar
+
+Containerizing application to file at '/work/pmart-backend-orig/services/audit-service/build/jib-image.tar'...
+Getting manifest for base image eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Building dependencies layer...
+Building project dependencies layer...
+Building resources layer...
+Building classes layer...
+Building jvm arg files layer...
+The base image requires auth. Trying again for eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a...
+Using base image with digest: sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a
+
+Container entrypoint set to [java, -XX:MaxRAMPercentage=75.0, -XX:+ExitOnOutOfMemoryError, -Djava.security.egd=file:/dev/./urandom, -Dfile.encoding=UTF-8, -Duser.timezone=UTC, -cp, @/app/jib-classpath-file, com.pmart.audit.AuditServiceApplication]
+Building image to tar file...
+
+Built image tarball at /work/pmart-backend-orig/services/audit-service/build/jib-image.tar
+
+[Incubating] Problems report is available at: file:///work/pmart-backend-orig/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.4.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 33s
+26 actionable tasks: 5 executed, 21 up-to-date
