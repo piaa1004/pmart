@@ -306,7 +306,7 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 | `octomo-api-key.txt` | customer-service · rider-service | 휴대폰 번호 확인(OCTOMO 문자) — 고객·라이더 같은 키 | 번호 확인 단계 실패(월 무료 한도 1만 건 — 시험 때 아낀다) | 씀 |
 | `*-firebase-adminsdk-*.json` | notification-service | 앱 푸시(FCM 서비스 계정) | 푸시만 안 감 | 씀 |
 | `rag-db-embedding-password` | embedding-service | RAG 벡터 DB 계정 | — | RAG 앱을 넣을 때부터 |
-| `rag-docs-github-token` · `rag-docs-webhook-secret` · `rag-docs-smee-url` | integration-service | 문서 저장소(GitHub) 웹훅 → RAG 문서 갱신 | 문서 자동 갱신만 안 됨 | RAG 앱을 넣을 때부터 |
+| `rag-docs-github-token` · `rag-docs-webhook-secret` · `rag-docs-smee-url` | integration-service | 문서 저장소(GitHub) 웹훅 → RAG 문서 갱신 | 문서 자동 갱신만 안 됨 | **안 씀**(2026-12-07) — 웹훅 대신 `launcher/8-rag-docs.sh` 로 손으로 색인. 한 저장소에 smee 웹훅을 걸면 모든 코드 push 가 공개 중계를 지나서 쓰지 않는다 |
 
 - 받는 법: 12개 모두 `launcher/1-keys-fetch.sh`(드라이브 묶음). 값이 바뀌면 그 파일을 지우고 다시 받는다(이미 있는 파일은 덮어쓰지 않는다). 자세히 `launcher/README.md` "키는 어디서 오나".
 - **쓰지 않아 뺀 것**(2026-12-01, 사용자 "실제로 쓰는 것 기준으로, 기존 내용은 복사본 폴더에"): `es-search-*-password` 9개(LAN 검색 ES 계정 — 로컬 ES 는 인증을 켜지 않아 안 씀, 드라이브 묶음에 없고 PC 1 이 직접 옮겨 준 것)와 PC1 설명서 `README-pmart-key-pc6-ver3.md`. 정리 전 폴더 전체(22개)는 **`D:\pmart-keys-old-2026-12-01\`** 에 그대로 있다(해시 대조 일치). 로컬 ES 인증을 켜게 되면 거기서 다시 가져온다 — **복사본 폴더는 지우지 않는다.**

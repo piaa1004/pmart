@@ -5,7 +5,7 @@
 #       ops/run-vm.sh ip            지금 임시 IP
 #       ops/run-vm.sh release-static 예전 고정 IP VM 을 임시 IP 로 바꾸고 예약 IP 반납(되돌릴 수 없음 — yes 확인)
 #       ops/run-vm.sh myip          방화벽의 "내 IP" 를 지금 IP 로(집·카페가 바뀌었을 때). PMART_MY_IP=<IP> 로 줄 수도 있다
-#       ops/run-vm.sh upload        pmart-native(+ pmart-seed 가 있으면)를 tar 로 올린다(VM 에서 clone 하지 않는다)
+#       ops/run-vm.sh upload        pmart-native(+ pmart-seed·pmart-all-docs 가 있으면)를 tar 로 올린다(VM 에서 clone 하지 않는다)
 #       ops/run-vm.sh ssh [명령]     VM 접속(OpenSSH)
 #       ops/run-vm.sh tunnel        SSH 터널 — 공개하지 않는 포트를 PC localhost 로: 게이트웨이 HTTP 18080 · Keycloak 관리 18180 ·
 #                                   Prometheus 19090 · Alertmanager 19095 · Zipkin 19411 · 웹메일 18190 · 시뮬레이터 15180~15182 (Ctrl+C 로 끝)
@@ -51,7 +51,7 @@ case "${1:-}" in
     g compute addresses delete "$ADDR" --region="$REGION" --quiet
     echo "새 임시 IP: $(vm_ip)"; g compute firewall-rules update "$FW" --allow="$PORTS" --source-ranges="$(sources)" >/dev/null; g compute addresses list;;
   myip) g compute firewall-rules update "$FW" --allow="$PORTS" --source-ranges="$(sources)"; echo "방화벽 허용: $(sources)";;
-  upload) dirs=pmart-native; [ -d "$PROJ/pmart-seed" ] && dirs="$dirs pmart-seed"; upload "$(vm_ip)" $dirs;;
+  upload) dirs=pmart-native; for d in pmart-seed pmart-all-docs; do [ -d "$PROJ/$d" ] && dirs="$dirs $d"; done; upload "$(vm_ip)" $dirs;;
   ssh) shift; sshv "$(vm_ip)" "$@";;
   tunnel)
     echo "터널: localhost 18080 18180 19090 19095 19411 18190 15180 15181 15182 → VM (Ctrl+C 로 끝)"

@@ -22,6 +22,7 @@ cd ~/pmart/pmart-native/launcher
 | `5-seed.sh` · `6-seed-all.sh` | 처음 한 번 | 작은/전체 시험 데이터 |
 | `7-web.sh up`·`down`·`status` | 필요할 때 | 백오피스 웹 5개 + Swagger UI(nginx 하나, 정적만) → `https://<IP>` · `:8444`~`:8447` · `:8090` |
 | `7-sim.sh up`·`down`·`status` | 필요할 때 | 시뮬레이터 컨테이너(MFC·라이더·CDC) → VM 127.0.0.1:15180~15182(PC 에서는 터널로) |
+| `8-rag-docs.sh` | 문서를 고쳤을 때 | RAG 문서(`pmart-all-docs`)를 chunking-service 로 보내 색인(웹훅 대신, 다시 돌려도 됨). 먼저 PC 에서 `ops/run-vm.sh upload`, VM 에서 `./2-up.sh ai` |
 | `9-down.sh` | 끌 때 | 전부 끄기(데이터 남음) |
 | `_common.sh` | — | 경로·공통 확인(직접 부르지 않음) |
 | `app-connect.md` | — | 폰 앱 연결 안내(PC 의 `ops/app.sh`) |
