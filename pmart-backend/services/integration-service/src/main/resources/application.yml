@@ -1,5 +1,5 @@
 # 부트스트랩만 둔다. 나머지 설정은 config-server 가 준다(ADR-0029):
-#   code-and-pick/pmart-config 의 application.yml · application-<프로필>.yml · integration-service.yml · integration-service-<프로필>.yml
+#   piaa1004/pmart 의 pmart-config/ 폴더 application.yml · application-<프로필>.yml · integration-service.yml · integration-service-<프로필>.yml
 # 프로필(SPRING_PROFILES_ACTIVE): local(개발자 PC, config-server 를 local 프로필로 띄움) · lan · prod
 spring:
   application:

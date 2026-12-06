@@ -1,5 +1,6 @@
 # config-server (ADR-0027·0029). Spring 앱들이 부팅할 때 GET /{application}/{프로필} 로 설정을 받는다(프로필: local·lan·prod).
-# - 설정 저장소: GitHub code-and-pick/pmart-config (private). 저장소 최상위의 application(-<프로필>).yml·<앱>(-<프로필>).yml 이 정본(ADR-0029).
+# - 설정 저장소: GitHub piaa1004/pmart (private, 한 저장소)의 pmart-config/ 폴더(search-paths). 그 폴더의 application(-<프로필>).yml·<앱>(-<프로필>).yml 이 정본(ADR-0029).
+#   2026-12-07 code-and-pick/pmart-config(저장소 루트)에서 옮김 — 예전 저장소를 쓰려면 PMART_CONFIG_GIT_URI 를 그 주소로, PMART_CONFIG_GIT_SEARCH_PATHS 는 비운다.
 # - 비밀값은 '{cipher}…'(AES, encrypt.key·salt)로 저장소에 두고 여기서 복호화해 내려준다(server-side decryption).
 # - 서버 자신의 비밀(encrypt.key·salt, Basic 인증 비밀번호, GitHub Deploy key)은 파일 디렉터리로 받는다(configtree,
 #   파일 이름 = 속성 이름). 여러 줄 PEM 키를 환경변수로 넘기지 않기 위해서다. 저장소·이미지·application.yml 에 두지 않는다.
@@ -43,7 +44,9 @@ spring:
         encrypt:
           enabled: true
         git:
-          uri: ${PMART_CONFIG_GIT_URI:git@github.com:code-and-pick/pmart-config.git}
+          uri: ${PMART_CONFIG_GIT_URI:git@github.com:piaa1004/pmart.git}
+          # 저장소 루트와 함께 찾을 폴더(Spring Cloud Config 는 루트를 늘 먼저 본다 — 루트에 설정 yml 을 두지 않는다)
+          search-paths: ${PMART_CONFIG_GIT_SEARCH_PATHS:pmart-config}
           default-label: main
           clone-on-start: true # 저장소에 닿지 못하면 기동 실패(조용히 빈 설정을 주지 않는다)
           force-pull: true # 로컬 사본이 더러워져도 원격 기준

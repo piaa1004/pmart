@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param repository 저장소(owner/name)
  * @param commit 내용을 읽은 커밋
- * @param path 저장소 안 경로(문서 식별자)
+ * @param path 문서 식별자 — 문서 저장소 기준 경로(저장소 안 경로에서 문서 폴더 접두어 {@code pmart.integration.docs.path-prefix}
+ *     를 뗀 것)
  * @param status ADDED·MODIFIED·REMOVED
  * @param title 첫 줄 {@code # 제목}(마크다운일 때, 없으면 null)
  * @param content 추출한 본문(UTF-8 글, 줄바꿈 LF)

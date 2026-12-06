@@ -20,6 +20,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param chunkingUrl 청킹 서비스 받는 주소(POST). 없으면 추출만 하고 기록을 남긴다(받는 서비스가 생기기 전)
  * @param timeout GitHub·청킹 서비스 호출 시간 제한
  * @param retries 일시 실패 다시 시도 횟수
+ * @param pathPrefix 저장소 안 문서 폴더(예 {@code pmart-all-docs/}, 한 저장소 piaa1004/pmart). 이 폴더 밖 파일은 건너뛰고,
+ *     문서 식별자(청킹 서비스로 넘기는 경로)는 이 접두어를 뗀 경로({@code operator/…}·{@code customer/…})다. 없으면 저장소 루트
  */
 @ConfigurationProperties("pmart.integration.docs")
 public record DocsProperties(
@@ -33,7 +35,8 @@ public record DocsProperties(
     int maxBytes,
     @Nullable String chunkingUrl,
     Duration timeout,
-    int retries) {
+    int retries,
+    @Nullable String pathPrefix) {
 
   public DocsProperties {
     if (branch == null || branch.isBlank()) {
@@ -54,10 +57,30 @@ public record DocsProperties(
     if (retries < 0) {
       retries = 0;
     }
+    pathPrefix = normalizePrefix(pathPrefix);
   }
 
-  /** 이 경로의 내용을 추출하는가(확장자·제외 이름). */
+  private static String normalizePrefix(@Nullable String prefix) {
+    if (prefix == null || prefix.isBlank()) {
+      return "";
+    }
+    String p = prefix.strip();
+    while (p.startsWith("/")) {
+      p = p.substring(1);
+    }
+    return p.isEmpty() || p.endsWith("/") ? p : p + "/";
+  }
+
+  /** 문서 식별자 = 저장소 안 경로에서 {@link #pathPrefix} 를 뗀 것. 접두어 밖 경로는 그대로. */
+  public String documentPath(String path) {
+    return path.startsWith(pathPrefix) ? path.substring(pathPrefix.length()) : path;
+  }
+
+  /** 이 경로(저장소 안 경로)의 내용을 추출하는가(문서 폴더·확장자·제외 이름). */
   public boolean included(String path) {
+    if (!path.startsWith(pathPrefix)) {
+      return false;
+    }
     String name = path.substring(path.lastIndexOf('/') + 1);
     return !excludeFileNames.contains(name) && includeExtensions.stream().anyMatch(path::endsWith);
   }
