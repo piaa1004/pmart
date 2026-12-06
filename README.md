@@ -140,6 +140,7 @@ flowchart LR
 | [pmart-rider-simulation](pmart-rider-simulation) | 라이더 배달 시뮬레이터 |
 | [pmart-native](pmart-native) | GCP VM 실행 · Native 이미지 빌드(개인 개발 환경) |
 | [pmart-all-docs](pmart-all-docs) | 문서(RAG 원본) |
+| [pmart-native-check](pmart-native-check) | Native 이미지 크기·실행 검증 기록(2026-11-06 실측, pmart-native 빌더·패치의 출발점) |
 
 ## 🚀 시작하기
 
@@ -216,6 +217,7 @@ npm install && npm run dev -w web/backoffice                        # 백오피�
 | `pmart-config/` | piaa1004/pmart-config (`main`) | config-server 설정(예전 `pmart-backend/deploy/lan/.config-repo`) |
 | `pmart-mfc-simulation/`, `pmart-rider-simulation/`, `pmart-cdc-simulation/` | piaa1004/pmart-*-simulation (`main`) | 시뮬레이터 |
 | `pmart-all-docs/` | piaa1004/pmart-all-docs (`main`) | 문서(RAG 원본) |
+| `pmart-native-check/` | code-and-pick/pmart-native-check (`main`, 2026-12-07) | Native 검증 기록 |
 
 - 합치지 않은 예전 브랜치는 `archive/<폴더>/<브랜치>` 로 보관했습니다(폴더 없이 예전 저장소 모양 그대로).
 - 팀 저장소(code-and-pick) 변경 받기: `pmart-native/ops/upstream-pull.sh <폴더>` (`git subtree pull`, `--squash` 쓰지 않음).

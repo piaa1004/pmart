@@ -7,7 +7,7 @@
 set -eu
 TOP="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 ORG="${PMART_UPSTREAM_ORG:-code-and-pick}"
-FOLDERS="pmart-native pmart-backend pmart-clients pmart-config pmart-mfc-simulation pmart-rider-simulation pmart-cdc-simulation pmart-all-docs"
+FOLDERS="pmart-native pmart-backend pmart-clients pmart-config pmart-mfc-simulation pmart-rider-simulation pmart-cdc-simulation pmart-all-docs pmart-native-check"
 if [ "${1:-}" = "--list" ]; then
   for f in $FOLDERS; do printf '%-24s %s\n' "$f" "$(git ls-remote "https://github.com/$ORG/$f.git" refs/heads/main 2>/dev/null | cut -c1-9 || echo '?')"; done; exit 0
 fi
