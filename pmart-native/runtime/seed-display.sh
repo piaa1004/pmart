@@ -11,5 +11,5 @@ SEED_DIR="${PMART_SEED_DIR:-$(cd "$W/.." && pwd)/pmart-seed}"
 [ -f "$SEED_DIR/display/layout-v18.json" ] || { echo "없다: $SEED_DIR/display/layout-v18.json"; exit 1; }
 [ -f "$W/out/seed-products/idmap.json" ] || { echo "없다: out/seed-products/idmap.json — 상품을 먼저 넣는다(launcher/6-seed-all.sh)"; exit 1; }
 docker run --rm --network container:$NETNS -e PYTHONIOENCODING=utf-8 -e STEPS="${STEPS:-layout,promotions}" \
-  -v "$(winpath "$SEED_DIR"):/seed:ro" -v "$(winpath "$W/out/seed-products"):/ids:ro" -v "$(winpath "$W/runtime/seed-display.py"):/s/seed-display.py:ro" \
+  -v "$SEED_DIR:/seed:ro" -v "$W/out/seed-products:/ids:ro" -v "$W/runtime/seed-display.py:/s/seed-display.py:ro" \
   python:3.12-alpine python -I /s/seed-display.py /seed/display /seed/products/lan-sku-map.json /ids/idmap.json
