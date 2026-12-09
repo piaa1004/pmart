@@ -22,6 +22,7 @@ PMart 팀 프로젝트(code-and-pick)의 저장소들을 폴더로 합친 **개�
 - 반영 대상은 **`piaa1004/pmart` main** 하나. 팀(code-and-pick) 저장소에는 푸시·PR 하지 않는다. 팀 변경을 받을 때만 `pmart-native/ops/upstream-pull.sh <폴더>`(git subtree pull).
 - 커밋은 해도 되지만 **푸시는 사용자가 시킬 때만**. 푸시 전에 비밀값 검사를 따로 한다(`docker run zricethezav/gitleaks … git /repo --redact --log-opts=<origin/main..HEAD>`).
 - 커밋하지 않는 것: `pmart-clients/contracts.lock`(로컬 수정), `pmart-native/colab/`. 비밀값(`.pmart-vault/`·`.env`·토큰·키)은 Git·채팅·문서·명령 인자에 넣지 않는다.
+- 자동 시험(CI): `.github/workflows/ci.yml`(2026-12-10 — GitHub Actions 가 이 위치만 읽어 루트 새 폴더의 예외). main 푸시·PR 마다 웹 5종+공용(타입 생성·typecheck·lint·vitest)과 백엔드(spotless·단위 시험). 통합 시험(Testcontainers)·이미지 빌드·배포는 하지 않는다.
 - 작업 일지: `pmart-native/docs/worklog/YYYY-MM-DD.md`(규칙 `pmart-native/docs/worklog/README.md`) — 커밋할 때 같은 커밋에. 폴더별 `docs/worklog/` 는 예전 팀 기록.
 - 이 저장소는 code-and-pick 에서 아무것도 불러오지 않는다(그림·파일은 저장소 안에, 루트에 새 폴더를 만들지 않는다). 큰 파일은 둘 곳을 먼저 묻는다.
 
