@@ -511,7 +511,6 @@ export const messages = {
     systemNumbers: '시스템 번호',
     system: { orderId: '주문', deliveryId: '배송', riderId: '라이더', customerId: '고객' },
     /** 고객번호(customer CU-3) 전 — 고객 ID 는 상세 시스템 번호 칸에서만 */
-    customerPending: '고객 (고객번호 준비 중)',
   },
 
   /** 개인정보 기본 가림 */
@@ -2226,8 +2225,8 @@ export const messages = {
     commentLabel: '의견(선택)',
     decided: '결정을 기록했어요. 심사 결과는 아래 상태로, 반영 결과는 해당 등록 화면에서 확인해요.',
     executionWaiting: '원래 정보에 반영됐는지 확인하고 있어요',
-    // 반영 회신(Receipt)이 백엔드에 아직 없어 이 화면의 반영 상태는 바뀌지 않는다(BR-45 회신 2026-11-04). 결과는 각 등록 화면에서 본다.
-    executionTimeout: '반영 결과는 해당 등록 화면(상품·가격·콘텐츠 일괄 등록)에서 확인해 주세요. 이 화면의 반영 상태는 아직 바로 바뀌지 않아요.',
+    // 반영 회신은 각 정본 서비스가 Kafka(platform.approval-receipt.v1)로 보내 승인 서비스가 기록한다 — 기다림이 끝나도 안 바뀌면 늦어지는 것(2026-12-10 문구 고침)
+    executionTimeout: '반영 확인이 늦어지고 있어요. 다시 확인하거나 해당 등록 화면(상품·가격·콘텐츠)에서 결과를 봐 주세요.',
     selfApproval: '자기 요청은 승인할 수 없어요',
     grantToSelf: '내 권한을 주는 요청이에요 — 자기 권한 요청은 승인·반려할 수 없어요. 다른 관리자가 처리해요.',
     requestApproval: '승인 요청',
@@ -3382,7 +3381,7 @@ export const messages = {
       hint: '최근 7일 · 서버 지표',
       soon: '준비 중',
       shortage: '결품률',
-      shortageNote: '줄 단위·사유별 — MFC 쪽 분모 준비 중',
+      shortageNote: '줄 단위 · 피킹한 줄 중 결품 줄',
       onTime: '정시 배송률',
       onTimeNote: '약속 시각까지 전달된 비율',
       onTimeOutside: (pending: number | null, unjudged: number | null) =>
