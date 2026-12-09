@@ -88,6 +88,7 @@ const NewPriceImportPage = lazy(() => import('../features/prices/PriceImportPage
 const PriceImportPage = lazy(() => import('../features/prices/PriceImportPage').then((x) => ({ default: x.PriceImportPage })));
 const PricePage = lazy(() => import('../features/prices/PricePage').then((x) => ({ default: x.PricePage })));
 const ProductDetailPage = lazy(() => import('../features/products/ProductDetailPage').then((x) => ({ default: x.ProductDetailPage })));
+const ProductDraftListPage = lazy(() => import('../features/products/ProductDraftListPage').then((x) => ({ default: x.ProductDraftListPage })));
 const NewProductDraftPage = lazy(() => import('../features/products/ProductDraftPage').then((x) => ({ default: x.NewProductDraftPage })));
 const ProductDraftPage = lazy(() => import('../features/products/ProductDraftPage').then((x) => ({ default: x.ProductDraftPage })));
 const NewProductImportPage = lazy(() => import('../features/products/ProductImportPage').then((x) => ({ default: x.NewProductImportPage })));
@@ -388,6 +389,7 @@ const routes: RouteObject[] = [
       { path: 'views/approval-inbox', element: <Navigate to="/approvals" replace /> },
       { path: 'categories', element: guarded(<CategoryTreePage />) },
       { path: 'products', element: guarded(<ProductListPage />) },
+      { path: 'products/drafts', element: guarded(<ProductDraftListPage />) }, // 등록 진행 중(product 0.8.0, 2026-12-10)
       { path: 'products/drafts/new', element: guarded(<NewProductDraftPage />) },
       { path: 'products/drafts/:draftId', element: guarded(<ProductDraftPage />) },
       { path: 'imports', element: guarded(<ImportsPage />) }, // 일괄 등록 한 메뉴(2026-11-19)

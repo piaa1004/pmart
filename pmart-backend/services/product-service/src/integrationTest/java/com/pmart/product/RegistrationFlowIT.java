@@ -1315,4 +1315,40 @@ class RegistrationFlowIT extends PostgresKafkaContainerSupport {
     String requestId = soldOut.body().path("requestId").asString();
     assertThat(get(path + "/" + requestId).body().path("status").asString()).isEqualTo("APPLIED");
   }
+
+  /** 0.8.0: 초안 목록 — 최근 바뀐 순, 상태 거르기, 커서, 배치 행은 기본 제외. */
+  @Test
+  void draftListShowsIndividualDraftsNewestFirst() throws Exception {
+    ensureTree();
+    String first = post("/product-drafts", water(randomGtin13())).body().path("draftId").asString();
+    String second =
+        post("/product-drafts", water(randomGtin13())).body().path("draftId").asString();
+
+    JsonNode page = get("/product-drafts?state=DRAFT&size=200").body();
+    List<String> ids = new java.util.ArrayList<>();
+    page.path("items").forEach(n -> ids.add(n.path("draftId").asString()));
+    assertThat(ids).contains(first, second);
+    assertThat(ids.indexOf(second)).isLessThan(ids.indexOf(first)); // 나중에 만든 것이 위
+    JsonNode row = page.path("items").get(ids.indexOf(second));
+    assertThat(row.path("state").asString()).isEqualTo("DRAFT");
+    assertThat(row.path("internalName").asString()).isNotBlank();
+    assertThat(row.path("batchId").isNull() || row.path("batchId").isMissingNode()).isTrue();
+    // 배치 행은 기본 목록에 없다
+    page.path("items")
+        .forEach(
+            n ->
+                assertThat(n.path("batchId").isNull() || n.path("batchId").isMissingNode())
+                    .isTrue());
+
+    // 커서: 한 줄씩 넘겨도 같은 순서
+    JsonNode one = get("/product-drafts?state=DRAFT&size=1").body();
+    assertThat(one.path("items")).hasSize(1);
+    String cursor = one.path("page").path("nextCursor").asString();
+    JsonNode two = get("/product-drafts?state=DRAFT&size=1&cursor=" + cursor).body();
+    assertThat(two.path("items").get(0).path("draftId").asString())
+        .isNotEqualTo(one.path("items").get(0).path("draftId").asString());
+
+    assertThat(get("/product-drafts?state=NOPE").status()).isEqualTo(400);
+    assertThat(get("/product-drafts?cursor=not-base64!").status()).isEqualTo(400);
+  }
 }

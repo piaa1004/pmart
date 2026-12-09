@@ -171,6 +171,70 @@ public class DraftStore {
         .findFirst();
   }
 
+  /** 초안 목록 한 줄(0.8.0) — 입력 jsonb 에서 관리용 명칭·수정 대상만 꺼낸다. */
+  public record SummaryRow(
+      String draftId,
+      String state,
+      String validationState,
+      int problemCount,
+      @Nullable String internalName,
+      @Nullable String targetProductId,
+      @Nullable String batchId,
+      @Nullable String approvalId,
+      @Nullable String resultProductId,
+      String createdBy,
+      int version,
+      Instant updatedAt) {}
+
+  /** 최근 바뀐 순(updated_at·draft_id 내림차순) keyset 목록. includeBatch=false 면 배치 행은 뺀다. */
+  public List<SummaryRow> summaries(
+      List<String> states,
+      boolean includeBatch,
+      @Nullable Instant afterUpdatedAt,
+      @Nullable String afterDraftId,
+      int limit) {
+    StringBuilder sql =
+        new StringBuilder(
+            "SELECT draft_id, state, validation_state, jsonb_array_length(problems) AS problem_count,"
+                + " input -> 'product' ->> 'internalName' AS internal_name, input ->> 'targetProductId' AS target_product_id,"
+                + " batch_id, approval_id, result_product_id, created_by, version, updated_at"
+                + " FROM product_draft WHERE 1 = 1");
+    List<Object> args = new java.util.ArrayList<>();
+    if (!states.isEmpty()) {
+      sql.append(" AND state IN (")
+          .append(String.join(",", java.util.Collections.nCopies(states.size(), "?")))
+          .append(")");
+      args.addAll(states);
+    }
+    if (!includeBatch) {
+      sql.append(" AND batch_id IS NULL");
+    }
+    if (afterUpdatedAt != null && afterDraftId != null) {
+      sql.append(" AND (updated_at, draft_id) < (?, ?)");
+      args.add(Timestamp.from(afterUpdatedAt));
+      args.add(afterDraftId);
+    }
+    sql.append(" ORDER BY updated_at DESC, draft_id DESC LIMIT ?");
+    args.add(limit);
+    return jdbc.query(
+        sql.toString(),
+        (rs, n) ->
+            new SummaryRow(
+                rs.getString("draft_id"),
+                rs.getString("state"),
+                rs.getString("validation_state"),
+                rs.getInt("problem_count"),
+                rs.getString("internal_name"),
+                rs.getString("target_product_id"),
+                rs.getString("batch_id"),
+                rs.getString("approval_id"),
+                rs.getString("result_product_id"),
+                rs.getString("created_by"),
+                rs.getInt("version"),
+                rs.getTimestamp("updated_at").toInstant()),
+        args.toArray());
+  }
+
   public List<DraftRow> ofBatch(String batchId) {
     return jdbc.query(
         "SELECT * FROM product_draft WHERE batch_id = ? ORDER BY created_at, draft_id",

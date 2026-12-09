@@ -170,6 +170,7 @@ export const messages = {
     approvals: '승인함',
     categories: '카테고리 트리',
     productNew: '상품 등록',
+    productDrafts: '등록 진행 중',
     promotions: '행사 목록',
     promotionNew: '행사 만들기',
     productImport: '상품 일괄 등록',
@@ -2353,6 +2354,22 @@ export const messages = {
   },
 
   products: {
+    /** 상품 등록 진행 중(product 0.8.0 GET /product-drafts, 2026-12-10) */
+    draftList: {
+      title: '등록 진행 중',
+      open: '등록 진행 중',
+      state: { DRAFT: '작성 중', SUBMITTED: '승인 대기', APPLIED: '반영됨', REJECTED: '반려' } as Readonly<Record<string, string>>,
+      all: '전체',
+      col: { name: '관리용 명칭', kind: '구분', check: '검증', state: '상태', updatedAt: '바뀐 때' },
+      kindNew: '새 상품',
+      kindEdit: '정보 수정',
+      valid: '통과',
+      problems: (n: number) => `문제 ${n}개`,
+      noName: '이름 없음',
+      empty: '이 상태의 상품 초안이 없어요.',
+      more: '더 보기',
+      newDraft: '상품 등록(개별)',
+    },
     // 2026-11-20 AWS 개편 — 만들기 화면 오른쪽 요약·구역 접기
     summary: { title: '요약', chosen: '고름', notYet: '아직 안 고름', count: (n: number) => `${n}개` },
     collapse: '이 구역 접기',
@@ -2677,7 +2694,7 @@ export const messages = {
     formCategoryHint: '대표 1개와 노출 카테고리를 골라요',
     formSkuHint: '판매 단위마다 SKU 하나예요',
     nextTitle: '다음 단계',
-    openDraftHint: '초안 목록이 아직 없어 초안 ID 로 열어요.',
+    openDraftHint: '작성 중인 초안은 "등록 진행 중" 메뉴에서 골라 열 수 있어요. 초안 ID 를 알면 여기서 바로 열어요.',
     // 2026-11-18 사용자 "직관적이지 않다": 코드 이름·제목·다음 할 일
     validationName: { VALID: '검증 통과', INVALID: '검증 오류' } as Readonly<Record<string, string>>,
     unnamed: '이름 없음',
@@ -2763,7 +2780,7 @@ export const messages = {
       card: { all: '전체 상품', published: '게시됨', missing: '미게시', missingHint: '고객 앱에 사진·설명이 안 보여요' },
       guideTitle: '콘텐츠 조회 안내',
       guide: [
-        '게시된 콘텐츠만 보여요. 작성 중·승인 대기 초안 목록은 서버에 아직 없어 "콘텐츠 등록"의 "초안 ID로 열기"로 열어요.',
+        '게시된 콘텐츠만 보여요. 작성 중·승인 대기 초안은 "콘텐츠 초안"에서 봐요.',
         '콘텐츠를 바꾸려면 "수정"을 눌러 새 초안을 만들고 승인을 거쳐 게시해요.',
         '숫자는 불러온 상품 기준이에요(넘치면 +).',
       ] as const,

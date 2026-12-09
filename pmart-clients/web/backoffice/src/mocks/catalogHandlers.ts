@@ -257,6 +257,31 @@ export const catalogHandlers = [
   }),
 
   // ---------- 상품 초안 ----------
+  // 목록(product 0.8.0, 2026-12-10) — 최근 바뀐 순, 기본은 배치에 속하지 않은 초안만
+  http.get(`${API_BASE}/product-drafts`, ({ request }) => {
+    if (!operator(request)) return unauthorized();
+    const url = new URL(request.url);
+    const states = url.searchParams.getAll('state').flatMap((s) => s.split(',')).filter(Boolean);
+    const includeBatch = url.searchParams.get('includeBatch') === 'true';
+    const items = [...db.productDrafts.values()]
+      .filter((d) => (states.length === 0 || states.includes(d.state)) && (includeBatch || !d.batchId))
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || b.draftId.localeCompare(a.draftId))
+      .map((d) => ({
+        draftId: d.draftId,
+        state: d.state,
+        validationState: d.validationState,
+        problemCount: (d.problems ?? []).length,
+        internalName: d.input?.product.internalName ?? null,
+        targetProductId: d.input?.targetProductId ?? null,
+        batchId: d.batchId ?? null,
+        approvalId: d.approvalId ?? null,
+        resultProductId: d.resultProductId ?? null,
+        createdBy: 'op-md-1',
+        version: d.version,
+        updatedAt: d.updatedAt ?? new Date().toISOString(),
+      }));
+    return HttpResponse.json({ items, page: { nextCursor: null, size: items.length } });
+  }),
   http.post(`${API_BASE}/product-drafts`, async ({ request }) => {
     if (!operator(request)) return unauthorized();
     const input = (await request.json()) as ProductDraftInput;

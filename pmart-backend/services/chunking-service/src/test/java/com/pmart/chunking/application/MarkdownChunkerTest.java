@@ -103,8 +103,7 @@ class MarkdownChunkerTest {
         | 신선식품 | 24시간 이내 |
         """;
     var body = chunker.chunk("d.md", "h", doc, "정책").get(0).content();
-    assertThat(body)
-        .contains("| 경우 | 접수 기한 |\n|---|---|\n| 일반 | 7일 이내 |\n| 신선식품 | 24시간 이내 |");
+    assertThat(body).contains("| 경우 | 접수 기한 |\n|---|---|\n| 일반 | 7일 이내 |\n| 신선식품 | 24시간 이내 |");
   }
 
   @Test

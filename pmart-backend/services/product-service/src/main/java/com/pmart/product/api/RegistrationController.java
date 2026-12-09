@@ -8,18 +8,24 @@ import com.pmart.product.api.generated.model.CategoryTreeDraftRequest;
 import com.pmart.product.api.generated.model.CategoryTreeVersion;
 import com.pmart.product.api.generated.model.IdMap;
 import com.pmart.product.api.generated.model.ImportBatch;
+import com.pmart.product.api.generated.model.ListProductDrafts200Response;
+import com.pmart.product.api.generated.model.ListProducts200ResponsePage;
 import com.pmart.product.api.generated.model.ProductDraft;
 import com.pmart.product.api.generated.model.ProductDraftInput;
+import com.pmart.product.api.generated.model.ProductDraftSummary;
 import com.pmart.product.api.generated.model.SubmissionResult;
 import com.pmart.product.application.CategoryTreeService;
 import com.pmart.product.application.CategoryTreeService.AdditionCreated;
 import com.pmart.product.application.CategoryTreeService.DraftCreated;
 import com.pmart.product.application.Operator;
+import com.pmart.product.application.ProductDraftListing;
 import com.pmart.product.application.ProductDraftService;
 import com.pmart.product.domain.CategoryTree;
 import com.pmart.product.infrastructure.CategoryStore.VersionRow;
+import com.pmart.product.infrastructure.DraftStore;
 import com.pmart.product.infrastructure.DraftStore.BatchRow;
 import java.io.IOException;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,16 +46,54 @@ public class RegistrationController implements RegistrationApi {
   private final ProductDraftService drafts;
   private final RegistrationMapping mapping;
   private final ObjectMapper mapper;
+  private final ProductDraftListing listing;
 
   public RegistrationController(
       CategoryTreeService trees,
       ProductDraftService drafts,
       RegistrationMapping mapping,
-      ObjectMapper mapper) {
+      ObjectMapper mapper,
+      ProductDraftListing listing) {
     this.trees = trees;
     this.drafts = drafts;
     this.mapping = mapping;
     this.mapper = mapper;
+    this.listing = listing;
+  }
+
+  /** 0.8.0: 초안 목록(최근 바뀐 순) — 백오피스 "등록 진행 중". */
+  @Override
+  public ResponseEntity<ListProductDrafts200Response> listProductDrafts(
+      @Nullable List<String> state,
+      @Nullable Boolean includeBatch,
+      Integer size,
+      @Nullable String cursor) {
+    ProductDraftListing.Page page =
+        listing.list(state, Boolean.TRUE.equals(includeBatch), size == null ? 50 : size, cursor);
+    ListProductDrafts200Response out =
+        new ListProductDrafts200Response()
+            .page(
+                new ListProducts200ResponsePage()
+                    .size(page.rows().size())
+                    .nextCursor(page.nextCursor()));
+    for (DraftStore.SummaryRow r : page.rows()) {
+      out.addItemsItem(
+          new ProductDraftSummary()
+              .draftId(r.draftId())
+              .state(ProductDraftSummary.StateEnum.fromValue(r.state()))
+              .validationState(
+                  ProductDraftSummary.ValidationStateEnum.fromValue(r.validationState()))
+              .problemCount(r.problemCount())
+              .internalName(r.internalName())
+              .targetProductId(r.targetProductId())
+              .batchId(r.batchId())
+              .approvalId(r.approvalId())
+              .resultProductId(r.resultProductId())
+              .createdBy(r.createdBy())
+              .version(r.version())
+              .updatedAt(r.updatedAt().atOffset(ZoneOffset.UTC)));
+    }
+    return ResponseEntity.ok(out);
   }
 
   @Override

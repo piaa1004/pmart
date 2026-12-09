@@ -33,7 +33,7 @@
 | BR-23 | 높음 | 라이더 | 포장 QR 원문 형식이 계약에 없어 스캔한 QR 에서 경로의 packageId 를 얻을 수 없음 | RESOLVED(회신 2026-11-14 `clients/rider-app/2026-11-14-reply-br23-br24-qr-and-drop-info.md`): MFC 형식 `PKG:<packageId>:<packageVersion>`(마지막 `:` 로 나눔, 원문 그대로 `scannedCode`). 라이더앱 반영(2026-11-16 일지, `packageIdFromQr`) |
 | BR-24 | 높음 | 라이더 | 라이더가 볼 전달지(주소·상세·출입 안내·요청사항·연락)를 주는 계약 경로가 없음 | RESOLVED(회신 2026-11-14 `clients/rider-app/2026-11-14-reply-br23-br24-qr-and-drop-info.md`): `GET /deliveries/{id}/drop-info`(delivery-execution, 픽업 뒤~전달 완료 전, 연락처는 고객 번호 그대로 — 안심번호 없음). 라이더앱 반영(2026-11-16 일지, `0bf6d58`). LAN 배포됨, 라이더 토큰 실서버 확인은 아직 |
 | BR-25 | 중간 | 관리자 웹 | 인증이 필요한 상품 이미지(`GET /content-images/{imageId}`)를 `<img>` 로 표시할 방식 미정 | OPEN(백엔드 인지, handoff 2026-10-30 §0-3) |
-| BR-26 | 낮음 | 관리자 웹 | 상품·콘텐츠 초안 목록 조회 API 없음(ID 를 알아야만 다시 열 수 있음) | OPEN |
+| BR-26 | 낮음 | 관리자 웹 | 상품·콘텐츠 초안 목록 조회 API 없음(ID 를 알아야만 다시 열 수 있음) | RESOLVED(2026-12-10 product 0.8.0 `GET /product-drafts` — 콘텐츠는 product-content 0.4.0) |
 | BR-27 | 낮음 | 고객 | 이용 불가 계정 오류: 계약 422 `ACCOUNT_NOT_PURCHASABLE` vs 안내 403 `ACCOUNT_NOT_AVAILABLE` | SENT 준비(`docs/handoff/archive/2026-10-30-backend-customer-google-login.md`) |
 | BR-28 | 높음 | 고객 | 비회원 둘러보기: `/categories/tree`·`/product-contents/**`·`/prices/**` 가 공개 경로가 아니고 비회원 장바구니 식별 방법 없음 | **RESOLVED**(2026-10-30): 둘러보기 공개(백엔드 `clients-notice-public-browse-and-test-data`), 비회원 장바구니 = 게스트 토큰(ADR-0022, `clients-notice-cart-and-guest-token`). 고객앱 비회원 토큰 반영됨 |
 | BR-29 | 높음 | 고객 | 주소 좌표(`AddressInput.geo`)의 출처: 앱에 주소 검색(좌표 제공)이 없어 회원 주소 판정이 늘 UNKNOWN | **RESOLVED**(2026-10-31): 우편번호 검색 + 서버 좌표 변환(BR-30) + 카카오 지도 핀. 판정은 서버가 도로명으로(핀은 배달 위치 참고) |
@@ -308,6 +308,7 @@
 - 현황: 개별 입력 초안은 만든 직후 화면을 벗어나면 ID 를 알아야만 다시 열 수 있다. 승인 상세의 행(`lineKey` = draftId)으로 거슬러 찾을 수는 있다.
 - 요청: `GET /product-drafts?state=&validationState=&cursor=`·`GET /content-drafts?state=&cursor=` 같은 목록(작성자·상태 필터).
 - 클라이언트 처리(회신 전): 초안 ID 입력으로 연다.
+- 해결(2026-12-10): 콘텐츠 초안 목록은 product-content 0.4.0 `GET /content-drafts`(2026-11-20), 상품 초안 목록은 product 0.8.0 `GET /product-drafts`(상태 거르기·keyset 커서, 기본은 배치 밖 초안) — 백오피스 메뉴 "등록 진행 중"(`/products/drafts`).
 
 ## BR-27 고객 로그인 이용 불가 계정 오류 코드
 - 근거: 계약 auth-service `POST /auth/social-logins` 422 `REQUIRED_CONSENT_MISSING / ACCOUNT_NOT_PURCHASABLE`, 백엔드 안내 `2026-10-30-clients-notice-customer-google-login.md` §4 의 403 `ACCOUNT_NOT_AVAILABLE`.

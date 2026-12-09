@@ -107,8 +107,8 @@ public class MarkdownChunker {
       java.util.regex.Pattern.compile("^\\s*\\|(\\s*:?-{2,}:?\\s*\\|)+\\s*$");
 
   /**
-   * 리더가 줄바꿈을 지워 한 줄로 붙인 표를 줄로 되돌린다("…입니다.| 경우 | 기한 | |---|---| | 일반 | 7일 |" → 앞 문장·표 줄들·뒤 문장).
-   * 화면이 마크다운 표로 그리게 하려는 것. 줄마다 따로 본다.
+   * 리더가 줄바꿈을 지워 한 줄로 붙인 표를 줄로 되돌린다("…입니다.| 경우 | 기한 | |---|---| | 일반 | 7일 |" → 앞 문장·표 줄들·뒤 문장). 화면이
+   * 마크다운 표로 그리게 하려는 것. 줄마다 따로 본다.
    */
   static String unflattenTables(String text) {
     StringBuilder out = new StringBuilder();

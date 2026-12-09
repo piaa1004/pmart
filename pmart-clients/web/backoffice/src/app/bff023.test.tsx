@@ -88,7 +88,8 @@ describe('대시보드 — 결품 많은 상품(BR-73 SK-2)', () => {
   it('장애(503)면 "확인 못 함" — 0건으로 보이지 않는다', async () => {
     server.use(http.get(`${BFF_BASE}/views/metrics/shortage-by-sku`, unavailable));
     renderAt('/?tab=sales', as.admin);
-    expect(await screen.findByTestId('dash-shortage-top-failed', {}, { timeout: 5000 })).toHaveTextContent('확인 못 함');
+    // 503 은 pmartFetch 가 몇 번 다시 묻고 나서야 실패로 끝난다 — 느린 PC 에서 5초를 넘겨 흔들렸다(2026-12-10)
+    expect(await screen.findByTestId('dash-shortage-top-failed', {}, { timeout: 12000 })).toHaveTextContent('확인 못 함');
     expect(screen.queryByText('이 기간에 결품이 보고된 상품이 없어요.')).not.toBeInTheDocument();
-  });
+  }, 15000);
 });

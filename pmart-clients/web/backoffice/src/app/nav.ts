@@ -43,7 +43,9 @@ export const navGroups: readonly NavGroup[] = [
     // 일괄 등록 셋은 한 메뉴(탭). 옛 주소는 그대로 열리고 also 로 그 메뉴가 켜진다. "등록 진행 중"은 초안 목록 API 가 없어 아직(handoff product-flow-questions)
     items: [
       { to: '/products', label: m.nav.products, also: ['/prices', '/contents'] },
-      { to: '/products/drafts/new', label: m.nav.productNew, also: ['/products/drafts', '/contents/drafts'] },
+      { to: '/products/drafts/new', label: m.nav.productNew, also: ['/contents/drafts'] },
+      // 등록 진행 중(product 0.8.0 GET /product-drafts, 2026-12-10) — 개별·수정 초안 목록, 상세(/products/drafts/:id)도 이 메뉴
+      { to: '/products/drafts', label: m.nav.productDrafts },
       { to: '/imports', label: m.nav.imports, also: ['/products/import', '/contents/import', '/prices/import'] },
       { to: '/categories', label: m.nav.categories },
       // 홈 진열 편성(storefront 0.7.0, ADR-0075 ② — 배너·상품 테마, 편성 MD·OPERATOR_ADMIN, 승인 DISPLAY_APPROVER)

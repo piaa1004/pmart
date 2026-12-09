@@ -54,6 +54,7 @@ export type CategoryTreeVersion = P['CategoryTreeVersion'];
 export type CategoryAdditionRequest = P['CategoryAdditionRequest'];
 export type ProductDraftInput = P['ProductDraftInput'];
 export type ProductDraft = P['ProductDraft'];
+export type ProductDraftSummary = P['ProductDraftSummary'];
 export type ImportBatch = P['ImportBatch'];
 export type SubmissionResult = P['SubmissionResult'];
 export type IdMap = P['IdMap'];
