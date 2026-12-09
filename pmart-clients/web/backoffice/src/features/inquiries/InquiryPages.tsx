@@ -79,24 +79,9 @@ const codeOf = (map: Readonly<Record<string, string>>, v: string | null | undefi
 /** 상태 꼬리표 색(표시만) */
 const statusTone = (s: string | undefined): Tone => (s === 'RECEIVED' ? 'warning' : s === 'ANSWERED' ? 'info' : 'ghost');
 
-/** 문의 종류 꼬리표 색(표시만 — 모르는 값은 회색) */
-const CATEGORY_STYLE: Readonly<Record<string, string>> = {
-  ORDER: 'bg-info/10 text-info',
-  DELIVERY: 'bg-accent/15 text-accent',
-  PAYMENT: 'bg-warning/15 text-warning',
-  REFUND: 'bg-error/10 text-error',
-  PRODUCT: 'bg-secondary/10 text-secondary',
-  ACCOUNT: 'bg-primary/10 text-primary',
-  SETTLEMENT: 'bg-warning/15 text-warning',
-  APP_ERROR: 'bg-error/10 text-error',
-};
-
+/** 문의 종류 — 색 칩 없이 글자만(2026-12-10 라이더 백오피스처럼: 색은 문제·주의·진행 중에만, 종류는 그냥 글자) */
 function CategoryTag({ value }: { readonly value: string | null | undefined }) {
-  return (
-    <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${(value && CATEGORY_STYLE[value]) || 'bg-base-200 text-base-content/70'}`}>
-      {codeOf(m.inquiries.categoryName, value)}
-    </span>
-  );
+  return <span className="whitespace-nowrap text-sm">{codeOf(m.inquiries.categoryName, value)}</span>;
 }
 
 /** 시각 두 줄 — 위 "N분 전", 아래 정확한 시각 */

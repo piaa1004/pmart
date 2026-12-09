@@ -150,3 +150,26 @@ body {
     --size: 2.25rem;
   }
 }
+
+/* ── 작은 상태 꼬리표(badge-soft)를 라이더 백오피스처럼 "● 글자"로(2026-12-10 사용자 "라이더 백오피스 UI 에 통일") ──
+   바탕색 알약(분홍·빨강 칸)이 줄마다 여러 개 붙어 어수선했다. 바탕·테두리를 없애고 앞에 같은 색 점 하나. 글자 색은 daisyUI 색 그대로 */
+main .badge.badge-soft.badge-soft {
+  background: transparent;
+  background-color: transparent;
+  border-color: transparent;
+  padding-inline: 0;
+  height: auto;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+main .badge.badge-soft.badge-soft::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+main .badge.badge-soft.badge-soft.badge-ghost {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
