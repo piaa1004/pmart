@@ -37,7 +37,7 @@
 | `../pmart-backend` | `CLAUDE.md`, `docs/architecture/service-map.md`, `docs/adr/`, `gradle/libs.versions.toml`, `build-logic/`, `deploy/local/`, `deploy/lan/` |
 | `../pmart-clients` | `CLAUDE.md`, 앱이 부르는 게이트웨이 경로·포트 |
 | `../pmart-config` | config-server 설정(빌드 고정 판 `runtime/versions.env` CONFIG_SHA) |
-| Native 검증 `pmart-native-check` | 이 저장소에 없음(팀 저장소·`_old-git/github-backup-2026-12-05/pmart-native-check.bundle`). 2026-11-06 백엔드 `3b97707` 기준 실측 — 빌더·패치·스크립트의 출발점 |
+| Native 검증 `../pmart-native-check` | 같은 저장소 폴더(2026-12-07 subtree add — 팀 code-and-pick/pmart-native-check main). 2026-11-06 백엔드 `3b97707` 기준 실측 — 빌더·패치·스크립트의 출발점 |
 
 - 백엔드·앱을 고친 결과를 서버에 반영하는 순서는 루트 `CLAUDE.md`. 빌드는 고정 커밋(`runtime/versions.env`)을 쓰므로 백엔드를 고치면 그 값도 올린다.
 - Native 전용 변경은 지금처럼 `patches/`·`native-config/`(볼륨 안 복사본)로 하고, 백엔드 소스에 넣을지는 사용자에게 묻는다.

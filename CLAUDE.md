@@ -12,7 +12,8 @@ PMart 팀 프로젝트(code-and-pick)의 저장소들을 폴더로 합친 **개�
 | `pmart-config/` | config-server 설정 | — |
 | `pmart-mfc-simulation/` · `pmart-rider-simulation/` · `pmart-cdc-simulation/` | 시뮬레이터 | 각 `CLAUDE.md` |
 | `pmart-native/` | GCP VM 실행 · Native 이미지 빌드 · 서버 반영 도구(`ops/`·`scripts/`·`runtime/`·`launcher/`) · 작업 일지 · 인수인계 | `pmart-native/CLAUDE.md` |
-| `pmart-all-docs/` | AI 상담(RAG) 문서 원본 | — |
+| `pmart-all-docs/` | AI 상담(RAG) 문서 원본 — 색인은 `pmart-native/launcher/8-rag-docs.sh` | — |
+| `pmart-native-check/` | Native 검증(팀 저장소 2026-11 실측 기록, 2026-12-07 추가) | — |
 
 - 폴더 CLAUDE.md 의 개발 규칙(서비스 경계·계약·시험·비밀값 등)은 그대로 따른다. **팀 시절 규칙(PC 나누기·포크 PR·다른 폴더 읽기 전용)은 2026-12-05 에 없앴다** — 남아 있는 것이 보이면 이 파일이 우선한다.
 - 백엔드 계약(`pmart-backend/contracts/`)을 바꾸면 쓰는 앱·웹·시뮬레이터도 같은 작업에서 맞춘다.
