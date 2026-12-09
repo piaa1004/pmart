@@ -17,7 +17,7 @@ import { CouponRecords } from './CouponRecords';
 import { useSession } from '../../app/SessionContext';
 import { RequestApproval } from '../approvals/RequestApproval';
 import { Person } from '../lookup/parts';
-import { Caret, DataTable, expandRowProps, FieldList, InlineDetail, ListHeader, listCount, PageHeader, refreshOf, Section, StatusBadge, type Tone, useInlineOpen } from '../../shared/admin';
+import { Caret, DataTable, expandRowProps, FieldList, InlineDetail, ListHeader, listCount, PageHeader, PropertyFilter, refreshOf, Section, StatusBadge, type Tone, useInlineOpen } from '../../shared/admin';
 import { CommandFeedback, FailureAlert } from '../../shared/Feedback';
 import { LeaveGuard } from '../../shared/LeaveGuard';
 import { messages } from '../../shared/messages';
@@ -73,12 +73,6 @@ export function PromotionListPage() {
   });
   const items = query.data?.pages.flatMap((p) => p.items ?? []) ?? [];
   const inline = useInlineOpen();
-  const setParam = (k: string, v: string) => {
-    const next = new URLSearchParams(params);
-    if (v) next.set(k, v);
-    else next.delete(k);
-    setParams(next);
-  };
   return (
     <section className="space-y-4">
       <ListHeader
@@ -93,32 +87,29 @@ export function PromotionListPage() {
           )
         }
       />
-      <p className="text-xs text-base-content/60" data-testid="promotion-stage-note">
-        {m.stageNote}
-      </p>
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-box border border-base-300 bg-base-100 px-4 py-3" role="group" aria-label={m.filters}>
-        <label className="flex flex-col gap-1 text-xs font-medium text-base-content/60">
-          {m.col.kind}
-          <select className="select select-sm w-40" aria-label={m.col.kind} value={kind ?? ''} onChange={(e) => setParam('kind', e.target.value)}>
-            <option value="">{m.all}</option>
-            {PROMOTION_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {m.kindName[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-base-content/60">
-          {m.col.state}
-          <select className="select select-sm w-36" aria-label={m.col.state} value={state ?? ''} onChange={(e) => setParam('state', e.target.value)}>
-            <option value="">{m.all}</option>
-            {PROMOTION_STATES.map((s) => (
-              <option key={s} value={s}>
-                {m.stateName[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+      {/* 찾기 한 줄(2026-12-10 라이더 백오피스로 통일 — 예전 이름 붙은 고르기 칸 판): [필터: 종류·상태][조건 칩] … 쿠폰 안내는 오른쪽 작게 */}
+      <div className="rounded-box border border-base-300 bg-base-100 px-5 py-3" data-list-part="top">
+        <PropertyFilter
+          props={[
+            { key: 'kind', label: m.col.kind, options: PROMOTION_KINDS.map((k) => ({ value: k, label: m.kindName[k] ?? k })) },
+            { key: 'state', label: m.col.state, options: PROMOTION_STATES.map((st) => ({ value: st, label: m.stateName[st] ?? st })) },
+          ]}
+          value={{ kind, state }}
+          onChange={(patch) => {
+            const next = new URLSearchParams(params);
+            for (const [k, v] of Object.entries(patch)) {
+              if (v) next.set(k, v);
+              else next.delete(k);
+            }
+            setParams(next);
+          }}
+          testId="promotion-filter"
+          aside={
+            <span className="text-xs text-base-content/55" data-testid="promotion-stage-note">
+              {m.stageNote}
+            </span>
+          }
+        />
       </div>
       <QueryState state={toUiState(query, () => items.length === 0)} onRetry={() => void query.refetch()} emptyText={m.empty}>
         {() => (
