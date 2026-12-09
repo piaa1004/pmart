@@ -15,7 +15,7 @@ import { ApprovalTypes, LiveSummary, RiskPanel } from './DashboardSections';
 import { Insight, LineChart, Meter } from './Charts';
 import { ActionQueue, OrderFlow, StatusHeadline, useActionItems } from './DashboardOverview';
 import { DisplayNumber } from '../shared/displayNumber';
-import { ActivityFeed, LiveStat, MetricsPanel, OrdersWeekChart, SalesPanel, ShortageTop, TopProducts, WorkCountsPanel, useWorkCounts, type WorkSum, RefreshBar, SlaStat, StatusDonut, TodayOrdersStat, slaQuery } from './DashboardWidgets';
+import { ActivityFeed, LiveStat, MetricsPanel, OrdersWeekChart, SalesPanel, ShortageTop, TopProducts, WorkCountsPanel, useWorkCounts, type WorkSum, RefreshBar, SlaStat, StatusDonut, slaQuery } from './DashboardWidgets';
 import { visibleGroups } from './nav';
 import { useSession } from './SessionContext';
 import { slaText } from '../features/cases/CaseSlaPage';
@@ -187,7 +187,7 @@ export function DashboardPage() {
 
   // 한눈에 숫자 카드(오른쪽 세로) — Eum 숫자 카드 + 오늘 주문은 어제 대비·7일 추세선
   const stats: ReactNode[] = [];
-  if (can('/orders')) stats.push(<TodayOrdersStat key="orders" days={days} />);
+  // 오늘 주문 건수는 흐름 막대 맨 앞 칸 + 7일 그래프에 있어 숫자 카드에서 뺐다(2026-12-10 세 번째 판 — 같은 숫자 세 번)
   if (can('/live-delivery')) stats.push(<LiveStat key="live" />);
   if (can('/case-sla')) stats.push(<SlaStat key="sla" from={weekFrom} to={today} />);
 
@@ -252,22 +252,18 @@ export function DashboardPage() {
       )}
 
       {tab === 'overview' && (
-        <div role="tabpanel" aria-label={m.tabs.overview} className={`grid items-start gap-5 ${actionItems.length > 0 && (can('/orders') || stats.length > 0) ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(20rem,1fr)]' : ''}`}>
-          {/* 왼쪽 ②③④ 지금 처리할 일 — 오른쪽 ⑤ 오늘 주문 흐름 + 지표(지난 기간과 비교). 2026-12-10 두 번째 판: 한 줄을 화면 끝까지 펴지 않는다 */}
-          {actionItems.length > 0 && <ActionQueue items={actionItems} />}
+        <div role="tabpanel" aria-label={m.tabs.overview} className="space-y-4">
+          {/* 2026-12-10 세 번째 판(사용자 "글자 많고 자잘하다 — 숫자로 그래프로 딱, 급한 건 위로, 라이더 시뮬레이터처럼"):
+              급한 일 띠(탭 위) → 할 일 숫자 카드 한 줄 → 오늘 주문 흐름 막대 → 7일 주문 그래프 | 지표 카드 */}
+          <ActionQueue items={actionItems} />
+          {can('/orders') && <OrderFlow today={today} />}
           {(can('/orders') || stats.length > 0) && (
-            <div className="min-w-0 space-y-5">
-              {can('/orders') && <OrderFlow today={today} />}
+            <div className={`grid items-stretch gap-4 ${can('/orders') && stats.length > 0 ? 'lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]' : ''}`}>
+              {can('/orders') && <OrdersWeekChart days={days} admin={admin} />}
               {stats.length > 0 && (
-                <section aria-labelledby="dash-kpi-title" className="overflow-hidden rounded-box border border-base-300 bg-base-100">
-                  <h2 id="dash-kpi-title" className="flex items-baseline justify-between gap-2 border-b border-base-300 px-5 py-3 text-base font-bold">
-                    {m.overview.kpiTitle}
-                    <span className="text-xs font-normal text-base-content/55">{m.overview.kpiNote}</span>
-                  </h2>
-                  <div className="pm-stat-strip grid gap-px bg-base-300" aria-label={m.glance} data-testid="dash-glance">
-                    {stats}
-                  </div>
-                </section>
+                <div className="pm-stat-strip grid gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 [&>*]:h-full" aria-label={m.overview.kpiTitle} data-testid="dash-glance">
+                  {stats}
+                </div>
               )}
             </div>
           )}

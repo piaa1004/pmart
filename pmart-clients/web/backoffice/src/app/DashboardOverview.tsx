@@ -36,8 +36,6 @@ export interface ActionItem {
   readonly more: boolean;
   /** 가장 오래 기다린 것의 시작 시각 */
   readonly oldest?: string | null | undefined;
-  /** 기다림 말("가장 오래된 것 …" 대신 쓸 말 — 늦은 배송은 "가장 많이 늦은 것") */
-  readonly waitLabel?: (ago: string) => string;
   /** 대표 건 한 줄(서버 순서의 첫 건) */
   readonly example?: string | null | undefined;
   readonly to: string;
@@ -112,7 +110,6 @@ export function useActionItems(can: (path: string) => boolean, claimsCases: bool
       count: state(live, () => late.length),
       more: false,
       oldest: oldestOf(late.map((i) => i.promisedAt)),
-      waitLabel: m.actions.lateBy,
       example: first ? m.lateExample(first.deliveryNumber ?? first.orderNumber ?? '', first.mfcId ?? '') : null,
       to: '/live-delivery?focus=late',
     });
@@ -159,139 +156,98 @@ export function useActionItems(can: (path: string) => boolean, claimsCases: bool
   });
 }
 
-const TONE: Record<Severity, { readonly dot: string; readonly text: string }> = {
-  critical: { dot: 'bg-error', text: 'text-error' },
-  warning: { dot: 'bg-warning', text: 'text-warning' },
-  info: { dot: 'bg-info', text: 'text-base-content' },
+/** 기다린 시간 짧게 — "2시간 전" → "2시간째", 늦은 배송은 "23일 늦음" */
+const waited = (i: ActionItem): string | null => {
+  const a = ago(i.oldest);
+  if (!a) return null;
+  return i.id === 'late' ? m.late(a.replace(/ 전$/, '')) : a.replace(/ 전$/, '째');
 };
-const SEVERITIES: readonly Severity[] = ['critical', 'warning', 'info'];
+const countText = (i: ActionItem) => (i.count === null ? '?' : i.count === undefined ? '…' : `${i.count}${i.more ? '+' : ''}`);
 
-/** 등급별 건수 합(못 읽은 줄 수·더 있음 함께) — 상단 숫자 칸은 "항목 수"가 아니라 실제 건수 */
-const tally = (items: readonly ActionItem[], s: Severity) => {
-  const xs = items.filter((i) => i.severity === s);
-  return {
-    present: xs.length > 0,
-    sum: xs.reduce((n, i) => n + (i.count ?? 0), 0),
-    more: xs.some((i) => i.more && (i.count ?? 0) > 0),
-    failed: xs.filter((i) => i.count === null).length,
-    loading: xs.some((i) => i.count === undefined),
-  };
-};
-
-/** ① 지금 운영 상황 — 판단 한 칸 + 긴급·주의·확인 건수 칸(라이더 대시보드 "오늘의 할 일" 모양). 못 읽은 곳은 정상으로 보지 않는다 */
+/** ① 급한 일 띠(라이더 시뮬레이터 "확인할 일" 바 모양) — 탭 위 늘. 긴급(약속을 이미 넘긴 일)만 알약으로, 누르면 그 화면.
+ *  없으면 얇은 초록 줄. 못 읽은 곳이 있으면 정상이라 하지 않는다 */
 export function StatusHeadline({ items }: { readonly items: readonly ActionItem[] }) {
-  const open = items.filter((i) => (i.count ?? 0) > 0);
-  const critical = open.filter((i) => i.severity === 'critical');
-  const warning = open.filter((i) => i.severity === 'warning');
+  const urgent = items.filter((i) => i.severity === 'critical' && (i.count === null || (i.count ?? 0) > 0));
+  const critical = urgent.filter((i) => (i.count ?? 0) > 0);
   const failed = items.filter((i) => i.count === null).length;
   const loading = items.some((i) => i.count === undefined);
-  const tone = critical.length > 0 ? 'critical' : warning.length > 0 ? 'warning' : failed > 0 ? 'unknown' : loading ? 'loading' : 'ok';
+  const warnSum = items.filter((i) => i.severity === 'warning').reduce((n, i) => n + (i.count ?? 0), 0);
+  const tone = critical.length > 0 ? 'critical' : failed > 0 ? 'unknown' : loading ? 'loading' : warnSum > 0 ? 'warning' : 'ok';
+  const sum = critical.reduce((n, i) => n + (i.count ?? 0), 0);
   const look = {
-    critical: { dot: 'bg-error', text: 'text-error', title: m.headline.critical },
-    warning: { dot: 'bg-warning', text: 'text-warning', title: m.headline.warning },
-    unknown: { dot: 'bg-warning', text: 'text-warning', title: m.headline.unknown(failed) },
-    loading: { dot: 'bg-base-content/30', text: '', title: m.headline.loading },
-    ok: { dot: 'bg-success', text: 'text-success', title: m.headline.ok },
+    critical: { box: 'border-error', dot: 'bg-error', text: 'text-error', title: m.headline.critical(sum) },
+    unknown: { box: 'border-warning', dot: 'bg-warning', text: 'text-warning', title: m.headline.unknown(failed) },
+    loading: { box: 'border-base-300', dot: 'bg-base-content/30', text: 'text-base-content/60', title: m.headline.loading },
+    warning: { box: 'border-base-300', dot: 'bg-success', text: 'text-base-content', title: m.headline.warning(warnSum) },
+    ok: { box: 'border-base-300', dot: 'bg-success', text: 'text-base-content', title: m.headline.ok },
   }[tone];
-  const base = tone === 'critical' ? m.headline.criticalSub(critical.map((i) => i.title)) : tone === 'warning' ? m.headline.warningSub : tone === 'ok' ? m.headline.okSub : tone === 'unknown' ? m.headline.unknownSub : '';
-  const sub = failed > 0 && (tone === 'critical' || tone === 'warning') ? `${base} ${m.headline.alsoUnknown(failed)}` : base;
-  const tiles = SEVERITIES.map((s) => ({ s, t: tally(items, s) })).filter((x) => x.t.present);
   return (
-    <section className="grid overflow-hidden rounded-box border border-base-300 bg-base-100 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" aria-live="polite" data-testid="dash-headline" data-tone={tone}>
-      <div className="flex items-start gap-3 px-5 py-4">
-        <span className="relative mt-1.5 flex h-3 w-3 shrink-0" aria-hidden="true">
-          {tone === 'critical' && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-50 ${look.dot}`} />}
-          <span className={`relative inline-flex h-3 w-3 rounded-full ${look.dot}`} />
+    <section className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border bg-base-100 px-4 py-2.5 ${look.box}`} aria-live="polite" aria-label={m.headline.label} data-testid="dash-headline" data-tone={tone}>
+      <span className={`flex items-center gap-2 font-bold ${look.text}`}>
+        <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          {tone === 'critical' && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${look.dot}`} />}
+          <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${look.dot}`} />
         </span>
-        <div className="min-w-0">
-          <p className={`text-lg font-bold ${look.text}`}>{look.title}</p>
-          {sub && <p className="mt-0.5 text-sm text-base-content/65">{sub}</p>}
-        </div>
-      </div>
-      {tiles.map(({ s, t }) => (
-        <div key={s} className="border-t border-base-300 px-5 py-4 md:border-l md:border-t-0" data-testid={`dash-headline-${s}`}>
-          <p className="flex items-center gap-1.5 text-sm text-base-content/70">
-            <span className={`h-2 w-2 rounded-full ${TONE[s].dot}`} aria-hidden="true" />
-            {m.severity[s]}
-          </p>
-          <p className={`mt-1 text-3xl font-bold tabular-nums ${t.sum > 0 && s !== 'info' ? TONE[s].text : t.sum === 0 ? 'text-base-content/35' : ''}`}>
-            {t.loading && t.sum === 0 ? '…' : `${t.sum}${t.more ? '+' : ''}`}
-            <span className="ml-0.5 text-base font-medium text-base-content/55">{m.actions.unit}</span>
-          </p>
-          <p className={`text-xs ${t.failed > 0 ? 'text-warning' : 'text-base-content/55'}`}>{t.failed > 0 ? m.headline.tileFailed(t.failed) : m.severityNote[s]}</p>
-        </div>
-      ))}
+        {look.title}
+      </span>
+      {urgent.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {urgent.map((i) => {
+            const w = waited(i);
+            return (
+              <li key={i.id} data-testid="dash-action" data-id={i.id} data-severity={i.severity}>
+                <Link to={i.to} title={i.example ?? undefined} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-base-200 ${i.count === null ? 'border-warning/60' : 'border-error/50'}`}>
+                  <span>{i.title}</span>
+                  <b className={`tabular-nums ${i.count === null ? 'text-warning' : 'text-error'}`} data-testid="dash-action-count">
+                    {countText(i)}
+                  </b>
+                  {w && i.count !== null && <span className="text-xs text-error/80">{w}</span>}
+                  <span className="text-base-content/40" aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
 
-/** ②③④ 지금 처리할 일 — 등급별로 묶고(긴급 → 주의 → 확인), 같은 등급은 많은 순. 0 건은 줄을 그리지 않는다.
- *  한 줄 = 건수(왼쪽, 눈이 먼저 닿는 곳) · 할 일 이름·영역 · 얼마나 기다렸나·대표 건 — 화면 끝까지 흩어지지 않게 좁은 칸에 */
+/** ②③④ 할 일 — 큰 숫자 카드 한 줄(라이더 백오피스 "오늘의 할 일" 모양). 긴급은 위 띠에 있으니 여기엔 주의·확인만.
+ *  숫자 아래는 가장 오래 기다린 시간 하나만. 누르면 그 일만 모은 화면 */
 export function ActionQueue({ items }: { readonly items: readonly ActionItem[] }) {
-  const rows = items
-    .filter((i) => i.count !== 0)
+  const cards = items
+    .filter((i) => i.severity !== 'critical')
     .slice()
-    .sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || (b.count ?? -1) - (a.count ?? -1));
-  const groups = SEVERITIES.map((s) => ({ s, rows: rows.filter((r) => r.severity === s) })).filter((g) => g.rows.length > 0);
+    .sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
+  if (cards.length === 0) return null;
   return (
     <section className="overflow-hidden rounded-box border border-base-300 bg-base-100" aria-labelledby="dash-actions-title" data-testid="dash-actions">
-      <header className="flex items-baseline justify-between gap-3 border-b border-base-300 px-5 py-3">
-        <h2 id="dash-actions-title" className="text-base font-bold">
-          {m.actions.title}
-        </h2>
-        <span className="text-xs text-base-content/55">{m.actions.sortNote}</span>
-      </header>
-      {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-base-content/60" data-testid="dash-actions-empty">
-          {m.actions.empty}
-        </p>
-      ) : (
-        groups.map((g) => (
-          <div key={g.s} data-testid={`dash-group-${g.s}`}>
-            <h3 className="flex items-center gap-2 border-b border-base-300 bg-base-200/40 px-5 py-1.5 text-xs font-semibold text-base-content/70">
-              <span className={`h-2 w-2 rounded-full ${TONE[g.s].dot}`} aria-hidden="true" />
-              {m.severity[g.s]}
-              <span className="font-normal text-base-content/50">{m.severityNote[g.s]}</span>
-            </h3>
-            <ul className="divide-y divide-base-300 border-b border-base-300 last:border-b-0">
-              {g.rows.map((i) => {
-                const t = TONE[i.severity];
-                const wait = ago(i.oldest);
-                return (
-                  <li key={i.id} data-testid="dash-action" data-id={i.id} data-severity={i.severity}>
-                    <Link to={i.to} className="group grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-5 py-3 transition-colors hover:bg-base-200/50">
-                      <span className={`text-2xl font-bold tabular-nums ${t.text}`} data-testid="dash-action-count">
-                        {i.count === null ? '?' : i.count === undefined ? '…' : `${i.count}${i.more ? '+' : ''}`}
-                        <span className="ml-0.5 text-sm font-medium text-base-content/55">{m.actions.unit}</span>
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-baseline gap-2">
-                          <span className="truncate font-semibold">{i.title}</span>
-                          <span className="shrink-0 text-xs text-base-content/50">{i.area}</span>
-                        </span>
-                        <span className="mt-0.5 block truncate text-sm text-base-content/60">
-                          {i.count === null ? (
-                            <span className="text-warning">{m.actions.failed}</span>
-                          ) : (
-                            <>
-                              {wait && <span className={i.severity === 'critical' ? 'font-medium text-error' : 'text-base-content/80'}>{(i.waitLabel ?? m.actions.oldest)(wait)}</span>}
-                              {wait && i.example && <span className="mx-1.5 text-base-content/30">·</span>}
-                              {i.example}
-                            </>
-                          )}
-                        </span>
-                      </span>
-                      <span className="whitespace-nowrap text-sm text-base-content/40 group-hover:text-primary">
-                        {m.actions.go} ›
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))
-      )}
+      <h2 id="dash-actions-title" className="border-b border-base-300 px-5 py-2.5 text-sm font-bold">
+        {m.actions.title}
+      </h2>
+      <ul className="flex flex-wrap gap-px bg-base-300">
+        {cards.map((i) => {
+          const w = waited(i);
+          const hot = i.severity === 'warning' && (i.count ?? 0) > 0;
+          return (
+            <li key={i.id} className="min-w-[10rem] flex-1 bg-base-100" data-testid="dash-action" data-id={i.id} data-severity={i.severity}>
+              <Link to={i.to} title={i.example ?? undefined} className="group block h-full px-5 py-4 transition-colors hover:bg-base-200/50">
+                <span className="flex items-center gap-1.5 text-sm text-base-content/70">
+                  {hot && <span className="h-2 w-2 rounded-full bg-warning" aria-hidden="true" />}
+                  {i.title}
+                </span>
+                <span className={`mt-1 block text-[30px] font-semibold leading-tight tabular-nums group-hover:text-primary ${i.count === 0 ? 'text-base-content/30' : hot ? 'text-warning' : ''}`} data-testid="dash-action-count">
+                  {countText(i)}
+                </span>
+                <span className={`block text-xs ${i.count === null ? 'text-warning' : 'text-base-content/50'}`}>{i.count === null ? m.actions.failed : (i.count ?? 0) > 0 && w ? w : '\u00a0'}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -305,42 +261,43 @@ const FLOW: ReadonlyArray<{ readonly key: string; readonly statuses: readonly st
 ];
 const ordersOf = (status: string, day: string) => `/orders?status=${status}&from=${day}&to=${day}`;
 
-/** ⑤ 오늘 주문 흐름 — 오늘 확정된 주문이 지금 어느 단계에 있는지(막대 = 오늘 주문 중 몫). 주문 찾기 첫 쪽 50건 기준, 넘으면 밝힌다 */
+/** ⑤ 오늘 주문 흐름 막대(라이더 시뮬레이터 "흐름 막대" 모양) — [오늘 주문 N] | 단계 › 단계 › … | 취소·만료. 큰 숫자, 누르면 그 상태 주문 */
 export function OrderFlow({ today }: { readonly today: string }) {
   const api = useApi();
   const q = useQuery(dayQuery(api, today));
   const by = q.data?.byStatus ?? {};
   const sum = (ss: readonly string[]) => ss.reduce((n, s) => n + (by[s] ?? 0), 0);
   const stopped = sum(['CANCELLED', 'EXPIRED']);
-  const total = q.data?.n ?? 0;
   const cell = (n: number): ReactNode => (q.data ? n : q.isError ? '?' : '…');
-  const row = (key: string, name: string, n: number, to: string, bar: string, muted = false) => (
-    <li key={key} data-testid={`dash-flow-${key}`}>
-      <Link to={to} className="grid grid-cols-[7.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-field px-2 py-1.5 transition-colors hover:bg-base-200/60">
-        <span className={`truncate text-sm ${muted ? 'text-base-content/55' : ''}`}>{name}</span>
-        <span className="h-2 overflow-hidden rounded-full bg-base-200" aria-hidden="true">
-          <span className={`block h-full rounded-full ${bar}`} style={{ width: `${total > 0 ? Math.round((n / total) * 100) : 0}%` }} />
-        </span>
-        <span className={`text-right font-bold tabular-nums ${muted ? 'text-base-content/55' : ''}`}>{cell(n)}</span>
-      </Link>
-    </li>
-  );
+  const num = (n: number, extra = '') => <b className={`block text-2xl font-semibold leading-tight tabular-nums ${q.data && n === 0 ? 'text-base-content/30' : extra}`}>{cell(n)}</b>;
   return (
-    <section className="rounded-box border border-base-300 bg-base-100" aria-labelledby="dash-flow-title" data-testid="dash-flow">
-      <header className="flex items-baseline justify-between gap-2 border-b border-base-300 px-5 py-3">
-        <h2 id="dash-flow-title" className="text-base font-bold">
-          {m.flow.title(q.data ? `${q.data.n}${q.data.more ? '+' : ''}` : '…')}
-        </h2>
-        <Link to="/orders" className="text-sm text-primary hover:underline">
-          {m.flow.open} ›
-        </Link>
-      </header>
-      <ol className="space-y-0.5 px-3 py-3">
-        {FLOW.map((f) => row(f.key, m.flow.step[f.key as keyof typeof m.flow.step], sum(f.statuses), ordersOf(f.link, today), f.key === 'done' ? 'bg-success' : 'bg-primary'))}
-        <li aria-hidden="true" className="mx-2 my-1 border-t border-dashed border-base-300" />
-        {row('stopped', m.flow.stopped, stopped, ordersOf('CANCELLED', today), 'bg-base-content/30', true)}
+    <section className="flex flex-wrap items-stretch gap-2" aria-label={m.flow.label} data-testid="dash-flow">
+      <Link to="/orders" className="min-w-[9rem] rounded-box border-2 border-primary bg-base-100 px-4 py-2.5 transition-colors hover:bg-primary/5">
+        <span className="block text-xs text-base-content/65">{m.flow.total}</span>
+        <b className="block text-2xl font-semibold leading-tight tabular-nums text-primary">{q.data ? `${q.data.n}${q.data.more ? '+' : ''}` : q.isError ? '?' : '…'}</b>
+      </Link>
+      <ol className="flex min-w-0 flex-[1_1_32rem] items-stretch rounded-box border border-base-300 bg-base-100 p-1">
+        {FLOW.map((f, idx) => (
+          <li key={f.key} className="flex min-w-0 flex-1 items-center" data-testid={`dash-flow-${f.key}`}>
+            <Link to={ordersOf(f.link, today)} className="min-w-0 flex-1 rounded-field px-3 py-1.5 transition-colors hover:bg-base-200/60">
+              <span className="block truncate text-xs text-base-content/65">{m.flow.step[f.key as keyof typeof m.flow.step]}</span>
+              {num(sum(f.statuses), f.key === 'done' ? 'text-success' : '')}
+            </Link>
+            {idx < FLOW.length - 1 && (
+              <span className="px-0.5 text-lg text-base-content/30" aria-hidden="true">
+                ›
+              </span>
+            )}
+          </li>
+        ))}
       </ol>
-      {q.data?.more && <p className="px-5 pb-3 text-xs text-base-content/55">{m.flow.capped}</p>}
+      <div className="flex min-w-[8rem] rounded-box border border-base-300 bg-base-100 p-1" data-testid="dash-flow-stopped">
+        <Link to={ordersOf('CANCELLED', today)} className="flex-1 rounded-field px-3 py-1.5 transition-colors hover:bg-base-200/60">
+          <span className="block text-xs text-base-content/65">{m.flow.stopped}</span>
+          {num(stopped)}
+        </Link>
+      </div>
+      {q.data?.more && <p className="w-full text-xs text-base-content/55">{m.flow.capped}</p>}
     </section>
   );
 }

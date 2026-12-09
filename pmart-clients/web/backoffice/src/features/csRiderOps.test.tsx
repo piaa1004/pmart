@@ -62,7 +62,7 @@ describe('메뉴 묶음 — 역할로 보이고(합집합) 접고 편다', () =>
   it('첫 화면은 대시보드 — 상담원은 오늘 주문·고객 문의, 라이더 운영은 기한 넘긴 접수 건·라이더 문의(처리할 일 줄, 2026-12-10)', async () => {
     renderAt('/', as.cs);
     expect(await screen.findByTestId('dashboard')).toBeInTheDocument();
-    expect(await screen.findByTestId('dash-kpi-orders')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-flow')).toBeInTheDocument();
     expect(await actionRow('inquiries')).toBeInTheDocument();
     expect(document.querySelector('[data-testid="dash-action"][data-id="overdue"]')).toBeNull(); // 상담원은 접수 건을 맡지 않는다
     cleanup();

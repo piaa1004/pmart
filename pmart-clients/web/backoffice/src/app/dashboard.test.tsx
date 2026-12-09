@@ -19,13 +19,13 @@ describe('대시보드', () => {
     expect(view.sent.some((r) => new URL(r.url).pathname.endsWith('/cases'))).toBe(false);
   });
 
-  it('관리자: 지금 상황 = 상태 한 줄·처리할 일(서버 건수)·오늘 주문 흐름·지표, 매출·통계 탭 = 7일 주문 막대·최근 주문, 운영 상세 탭 = 처리 기한 지킴', async () => {
+  it('관리자: 지금 상황 = 급한 일 띠·할 일 숫자 카드(서버 건수)·오늘 주문 흐름·7일 주문 그래프·지표, 매출·통계 탭 = 7일 주문 막대·최근 주문, 운영 상세 탭 = 처리 기한 지킴', async () => {
     const user = userEvent.setup();
     renderAt('/', as.admin);
     expect(await screen.findByRole('heading', { name: /좋은 아침이에요|오늘도 수고 많아요|오늘 하루 고생 많았어요/ })).toBeInTheDocument();
     expect(screen.getByTestId('dash-headline')).toBeInTheDocument();
-    expect(await screen.findByTestId('dash-kpi-orders')).toBeInTheDocument();
     expect(await screen.findByTestId('dash-flow')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-orders-week')).toBeInTheDocument(); // 2026-12-10 세 번째 판: 7일 주문 그래프를 첫 화면에도
     for (const id of ['overdue', 'pending', 'inquiries', 'riderInquiries']) expect(await actionRow(id)).toBeInTheDocument();
     // 관리자가 지금 심사할 수 있는 것(bff 0.16.0 DECIDABLE_BY_ME) — 목 심사 대기 3 중 직원 권한 1(자기 권한·가격은 못 함)
     expect(await actionCount('approvals')).toBe('1');
@@ -51,9 +51,10 @@ describe('대시보드', () => {
     server.use(http.get(`${API_BASE}/orders/lookups`, () => forbidden()));
     const user = userEvent.setup();
     renderAt('/', as.admin);
-    // 한눈에: 오늘 주문 카드 "?"
-    expect(await within(await screen.findByTestId('dash-kpi-orders')).findByText('?')).toBeInTheDocument();
-    expect(within(screen.getByTestId('dash-kpi-orders')).queryByTestId('dash-sparkline')).not.toBeInTheDocument(); // 못 읽은 날을 0 으로 잇지 않는다
+    // 지금 상황: 오늘 주문 흐름 칸이 모두 "?"(0 아님)
+    const flow = await screen.findByTestId('dash-flow');
+    expect((await within(flow).findAllByText('?')).length).toBeGreaterThanOrEqual(5);
+    expect(within(flow).queryByText('0')).not.toBeInTheDocument();
     // 매출·통계: 막대·최근 주문·도넛
     await user.click(screen.getByRole('tab', { name: '매출·통계' }));
     expect(await within((await screen.findAllByTestId('dash-day'))[0]!).findByText('?')).toBeInTheDocument();
@@ -73,7 +74,7 @@ describe('대시보드', () => {
     renderAt('/', as.approver);
     expect(await actionRow('approvals')).toBeInTheDocument();
     expect(screen.getAllByTestId('dash-action')).toHaveLength(1);
-    expect(screen.queryByTestId('dash-kpi-orders')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dash-flow')).not.toBeInTheDocument();
     expect(screen.queryByTestId('dash-sla')).not.toBeInTheDocument();
     expect(screen.queryByTestId('dash-orders-week')).not.toBeInTheDocument();
   });

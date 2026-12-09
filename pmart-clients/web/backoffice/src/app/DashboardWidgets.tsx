@@ -50,7 +50,6 @@ export function slaQuery(api: Api, from: string, to: string, center = '') {
   };
 }
 
-const countText = (n: number, more: boolean, size: number) => (more ? `${size}+` : String(n));
 
 // ───────────────────────── 자동 갱신 표시 ─────────────────────────
 
@@ -112,28 +111,16 @@ function StatCard({ icon, tone, label: title, value, sub, to, testId, children, 
   );
 }
 
-/** 7일 미니 추세선(SVG) — 못 읽은 날이 있으면 그리지 않는다(빈 값을 0 으로 잇지 않는다) */
-function Sparkline({ values }: { readonly values: ReadonlyArray<number | null> }) {
-  if (values.some((v) => v === null) || values.length < 2) return null;
-  return <TrendLine values={values} testId="dash-sparkline" className="mb-1 h-10 w-24" />;
-}
-
-/** 오늘 주문 — 어제 대비 증감 + 7일 추세선 */
-export function TodayOrdersStat({ days }: { readonly days: readonly string[] }) {
-  const api = useApi();
-  const qs = useQueries({ queries: days.map((d) => dayQuery(api, d)) });
-  const t = qs.at(-1)!;
-  const y = qs.at(-2);
-  const value = t.data ? countText(t.data.n, t.data.more, ORDER_SIZE) : t.isError ? '?' : '…';
-  let sub: ReactNode = m.toOrders;
-  if (t.data && y?.data && !t.data.more && !y.data.more) {
-    const d = t.data.n - y.data.n;
-    sub = <span className={d > 0 ? 'text-success' : d < 0 ? 'text-error' : ''}>{m.vsYesterday(d)}</span>;
-  }
+/** 비율 원 그래프(라이더 시뮬레이터 완료율 원) — 색은 칸 색 기준과 같다. 판정된 건이 없으면 그리지 않는다 */
+function Ring({ ratio, tone }: { readonly ratio: number | null; readonly tone: string }) {
+  if (ratio === null) return null;
+  const r = 18;
+  const c = 2 * Math.PI * r;
   return (
-    <StatCard icon="cart" tone="primary" label={m.todayOrders} value={value} sub={sub} to="/orders" testId="dash-kpi-orders" failed={t.isError}>
-      <Sparkline values={qs.map((q) => (q.data && !q.data.more ? q.data.n : null))} />
-    </StatCard>
+    <svg viewBox="0 0 44 44" className="mb-1 h-14 w-14 -rotate-90" aria-hidden="true" data-testid="dash-ring">
+      <circle cx="22" cy="22" r={r} fill="none" stroke="currentColor" strokeWidth="5" className="text-base-300" />
+      <circle cx="22" cy="22" r={r} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * Math.min(1, Math.max(0, ratio))} ${c}`} className={tone} />
+    </svg>
   );
 }
 
@@ -202,7 +189,9 @@ export function SlaStat({ from, to }: { readonly from: string; readonly to: stri
       to="/case-sla"
       testId="dash-stat-sla"
       failed={q.isError}
-    />
+    >
+      <Ring ratio={ratio} tone={ratio === null ? '' : ratio >= 0.9 ? 'text-success' : ratio >= 0.7 ? 'text-warning' : 'text-error'} />
+    </StatCard>
   );
 }
 

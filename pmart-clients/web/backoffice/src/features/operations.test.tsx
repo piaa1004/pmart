@@ -114,7 +114,7 @@ describe('이동', () => {
     await user.click(screen.getByRole('link', { name: 'PMart 백오피스 홈으로' }));
     expect(await screen.findByTestId('dashboard')).toBeInTheDocument();
     expect(await actionRow('approvals')).toBeInTheDocument();
-    expect(screen.queryByTestId('dash-kpi-orders')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dash-flow')).not.toBeInTheDocument();
   });
 
   it('상품 상세의 "콘텐츠·이미지 등록"은 상품 ID 를 채운 콘텐츠 등록으로 가고 이미지 안내를 보인다', async () => {

@@ -29,7 +29,7 @@ describe('대시보드에는 개별 건 보드가 없다(2026-12-10 — 현황�
     );
     renderAt('/', as.approver);
     expect(await actionCount('approvals')).toBe('?');
-    expect(within(await actionRow('approvals')).getByText(/0건이 아니에요/)).toBeInTheDocument();
+    expect(within(await actionRow('approvals')).getByText(/0건 아님/)).toBeInTheDocument();
   });
 });
 

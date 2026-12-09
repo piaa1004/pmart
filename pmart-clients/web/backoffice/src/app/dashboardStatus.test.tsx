@@ -9,22 +9,21 @@ import { as, renderAt } from '../test/render';
 import { server } from '../test/server';
 
 describe('대시보드 상태 한 줄·처리할 일', () => {
-  it('지원센터: 기한 넘긴 접수 건이 있으면 긴급 — 그 줄은 맨 위, 누르면 기한 넘김 목록', async () => {
+  it('지원센터: 기한 넘긴 접수 건이 있으면 맨 위 급한 일 띠에 — 띠의 건수는 알약 건수의 합, 누르면 기한 넘김 목록', async () => {
     renderAt('/', as.riderOps);
     const headline = await screen.findByTestId('dash-headline');
     await waitFor(() => expect(headline).toHaveAttribute('data-tone', 'critical'));
-    expect(headline).toHaveTextContent('약속을 넘긴 일이 있어요');
-    // 긴급 칸 = 항목 수가 아니라 긴급 줄 건수의 합(2026-12-10 두 번째 판 — "주의 4건"이 실제 16건이던 것 바로잡음)
+    // 띠의 "급한 일 N건" = 항목 수가 아니라 알약 건수의 합(2026-12-10 — "주의 4건"이 실제 16건이던 것 바로잡음)
     await waitFor(() => {
-      const rows = screen.getAllByTestId('dash-action').filter((r) => r.dataset['severity'] === 'critical');
-      const sum = rows.reduce((n, r) => n + (Number.parseInt(within(r).getByTestId('dash-action-count').firstChild?.textContent ?? '', 10) || 0), 0);
+      const chips = within(headline).getAllByTestId('dash-action');
+      const sum = chips.reduce((n, r) => n + (Number.parseInt(within(r).getByTestId('dash-action-count').textContent ?? '', 10) || 0), 0);
       expect(sum).toBeGreaterThan(0);
-      expect(screen.getByTestId('dash-headline-critical')).toHaveTextContent(`긴급${sum}건`);
+      expect(headline).toHaveTextContent(`급한 일 ${sum}건`);
     });
     const overdue = await actionRow('overdue');
     expect(overdue.dataset['severity']).toBe('critical');
     expect(overdue.querySelector('a')).toHaveAttribute('href', '/cases?tab=overdue');
-    expect(overdue).toHaveTextContent(/가장 오래된 것/);
+    expect(overdue).toHaveTextContent(/째$|째›/); // 기다린 시간 짧게("2시간째")
     expect(screen.getAllByTestId('dash-action')[0]!.dataset['severity']).toBe('critical'); // 급한 순
   });
 

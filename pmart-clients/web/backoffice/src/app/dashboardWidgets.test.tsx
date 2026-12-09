@@ -15,24 +15,25 @@ afterEach(() => vi.useRealTimers());
 const forbidden = () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 403, code: 'FORBIDDEN', traceId: 't' }, { status: 403, headers: { 'content-type': 'application/problem+json' } });
 
 describe('대시보드 2판', () => {
-  it('관리자: 운영 지표 셋(오늘 주문·진행 중 배송·처리 기한 지킴), 오늘 주문은 어제 대비와 7일 추세선 — 처리 대기·결제 불명은 처리할 일 줄로(2026-12-10)', async () => {
+  it('관리자: 지표 카드 둘(진행 중 배송·처리 기한 지킴 + 원 그래프) — 오늘 주문 건수는 흐름 막대·7일 그래프에(같은 숫자 세 번 없앰, 2026-12-10 세 번째 판), 결제 불명은 급한 일 띠', async () => {
     renderAt('/', as.admin);
     const glance = await screen.findByTestId('dash-glance');
-    for (const id of ['dash-kpi-orders', 'dash-stat-live', 'dash-stat-sla']) expect(within(glance).getByTestId(id)).toBeInTheDocument();
+    for (const id of ['dash-stat-live', 'dash-stat-sla']) expect(within(glance).getByTestId(id)).toBeInTheDocument();
+    expect(within(glance).queryByTestId('dash-kpi-orders')).not.toBeInTheDocument();
     expect(within(glance).queryByTestId('dash-stat-risk')).not.toBeInTheDocument();
-    expect(await within(screen.getByTestId('dash-kpi-orders')).findByText(/^(±0건|\d+건 [▲▼])$/)).toBeInTheDocument();
-    expect(await within(screen.getByTestId('dash-kpi-orders')).findByTestId('dash-sparkline')).toBeInTheDocument();
+    expect(await within(screen.getByTestId('dash-stat-sla')).findByTestId('dash-ring')).toBeInTheDocument();
     expect(await actionCount('payment')).toBe('1');
-    expect((await actionRow('payment')).dataset['severity']).toBe('critical');
+    const pay = await actionRow('payment');
+    expect(pay.dataset['severity']).toBe('critical');
+    expect(within(screen.getByTestId('dash-headline')).getByText('결제 결과 불명')).toBeInTheDocument(); // 급한 일은 위 띠에
   });
 
-  it('탭(사용자 2026-11-18 "스크롤을 내려야 할 만큼 많다"): 첫 화면 = 숫자 카드 → 내 할 일, 7일 막대는 매출·통계 탭 — 고른 탭은 주소에', async () => {
+  it('탭(사용자 2026-11-18 "스크롤을 내려야 할 만큼 많다"): 첫 화면 = 급한 일 띠 → 할 일 카드, 고른 탭은 주소에', async () => {
     const user = userEvent.setup();
     renderAt('/', as.admin);
     const headline = await screen.findByTestId('dash-headline');
     const actions = await screen.findByTestId('dash-actions');
-    expect(headline.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 상태 한 줄이 맨 위, 처리할 일이 그 아래
-    expect(screen.queryByTestId('dash-orders-week')).not.toBeInTheDocument();
+    expect(headline.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 급한 일 띠가 맨 위, 할 일 카드가 그 아래
     expect(screen.getByRole('tab', { name: '지금 상황' })).toHaveAttribute('aria-selected', 'true');
 
     await user.click(screen.getByRole('tab', { name: '매출·통계' }));

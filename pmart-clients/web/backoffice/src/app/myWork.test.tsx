@@ -10,10 +10,9 @@ describe('지금 처리할 일(첫 화면)', () => {
   it('상담원: 접수 건 줄은 없고, 답변 기다리는 고객 문의를 누르면 "접수" 탭이 골라진 목록', async () => {
     const user = userEvent.setup();
     renderAt('/', as.cs);
-    await actionCount('inquiries'); // 건수를 읽은 뒤 — 하루 넘은 문의가 있으면 줄이 "주의" 묶음으로 옮겨 다시 그려진다(2026-12-10 등급별 묶음)
     const inq = await actionRow('inquiries');
     expect(screen.queryByTestId('dash-actions')?.querySelector('[data-id="overdue"]')).toBeNull(); // 상담원은 접수 건을 맡지 않는다
-    expect(inq).toHaveTextContent('고객센터');
+    expect(inq).toHaveTextContent('고객 문의');
     await user.click(within(inq).getByRole('link'));
     expect(await screen.findByRole('radio', { name: '접수', checked: true })).toBeInTheDocument();
   });
