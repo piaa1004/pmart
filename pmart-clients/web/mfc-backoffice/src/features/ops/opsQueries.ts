@@ -9,7 +9,7 @@ import type { Api } from '../../api/client';
 import { useApi } from '../../app/ApiContext';
 import { DUE_SOON_MINUTES, OPEN_TASK_STATES, TASK_MAX_PAGES, TASK_PAGE_SIZE, type TaskSummary } from './opsRules';
 
-export const OPS_REFRESH_MS = 60_000;
+export const OPS_REFRESH_MS = 15_000; // 2026-12-10: 1분 → 15초(DC·라이더 백오피스와 같게 — PDA 작업이 바로 보이게)
 
 async function readOpenTasks(api: Api, mfcId: string) {
   const items: TaskSummary[] = [];

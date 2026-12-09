@@ -26,7 +26,7 @@ const when = (iso: string | null | undefined) => (iso ? formatSeoul(iso) : none)
 
 const SHIPMENT_STATES = ['PREPARING', 'READY', 'PARTIALLY_HANDED_OVER', 'HANDED_OVER', 'CANCELLED', 'CLOSED_PARTIAL'] as const;
 const PAGE_SIZE = 50;
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 15_000; // 2026-12-10: 15초로 맞춤
 
 type View = paths['/views/packing-handover']['get']['responses'][200]['content']['application/json'];
 type Item = NonNullable<View['items']>[number];

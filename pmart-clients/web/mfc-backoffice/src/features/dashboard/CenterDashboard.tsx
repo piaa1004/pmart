@@ -478,6 +478,7 @@ function Dashboard({ mfcId }: { readonly mfcId: string }) {
         {/* 지표 칸 넷 — 오늘 */}
         <Kpi
           testId="kpi-picked"
+          to={centerPath(mfcId, 'tasks')}
           label={m.kpi.picked}
           icon={ICON.pick}
           q={picking}
@@ -487,6 +488,7 @@ function Dashboard({ mfcId }: { readonly mfcId: string }) {
         />
         <Kpi
           testId="kpi-short-rate"
+          to={`${centerPath(mfcId, 'ops')}?type=picking`}
           label={m.kpi.shortRate}
           icon={ICON.short}
           q={picking}
@@ -496,6 +498,7 @@ function Dashboard({ mfcId }: { readonly mfcId: string }) {
         />
         <Kpi
           testId="kpi-on-time"
+          to={centerPath(mfcId, 'deliveries')}
           label={m.kpi.onTime}
           icon={ICON.clock}
           q={onTime}
@@ -505,6 +508,7 @@ function Dashboard({ mfcId }: { readonly mfcId: string }) {
         />
         <Kpi
           testId="kpi-open-tasks"
+          to={centerPath(mfcId, 'tasks')}
           label={m.kpi.openTasks}
           icon={ICON.tasks}
           q={tasks}
@@ -830,6 +834,20 @@ function PriorityChip({ to, label, n, failed, tone }: { readonly to: string; rea
 }
 
 /** 지표 칸 — 이름·아이콘 / 큰 숫자 / 아랫줄 / 미니 추이(14일) 또는 진행 막대(0~1) */
+const KPI_BOX = 'col-span-12 flex min-h-28 flex-col rounded-box border border-base-300 bg-base-100 px-4 pt-3 pb-3 @md:col-span-6 @5xl:col-span-3';
+
+function KpiBox({ to, testId, children }: { readonly to?: string | undefined; readonly testId: string; readonly children: ReactNode }) {
+  return to ? (
+    <Link to={to} className={`${KPI_BOX} transition-colors hover:border-primary/50 hover:bg-primary/5`} data-testid={testId}>
+      {children}
+    </Link>
+  ) : (
+    <article className={KPI_BOX} data-testid={testId}>
+      {children}
+    </article>
+  );
+}
+
 function Kpi({
   testId,
   label,
@@ -842,7 +860,10 @@ function Kpi({
   trio,
   trioLabels,
   stack,
+  to,
 }: {
+  /** 누르면 갈 목록(2026-12-10 — 숫자를 보고 바로 그 건들로) */
+  readonly to?: string;
   readonly testId: string;
   readonly label: string;
   readonly icon: ReactNode;
@@ -862,7 +883,7 @@ function Kpi({
   // 숫자와 단위를 나눠 단위는 작게(레퍼런스 "428 UPH") — 글자 전체는 그대로
   const [, num = value, unit = ''] = /^([\d.,—-]+)(.*)$/.exec(value) ?? [];
   return (
-    <article className="col-span-12 flex min-h-28 flex-col rounded-box border border-base-300 bg-base-100 px-4 pt-3 pb-3 @md:col-span-6 @5xl:col-span-3" data-testid={testId}>
+    <KpiBox to={to} testId={testId}>
       <p className="flex items-center justify-between gap-2 text-sm font-semibold text-base-content/80">
         <span className="truncate">{label}</span>
         <span className="grid h-8 w-8 place-items-center rounded-field border border-primary/25 bg-primary/15 text-primary">{ic}</span>
@@ -916,7 +937,7 @@ function Kpi({
           )}
         </>
       )}
-    </article>
+    </KpiBox>
   );
 }
 

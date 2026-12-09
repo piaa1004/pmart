@@ -23,7 +23,7 @@ const m = messages.inbound.dc;
 type Promise_ = components['schemas']['InboundPromise'];
 type State = components['schemas']['InboundPromiseState'];
 const STATES: readonly State[] = ['EXPECTED', 'RECEIVING', 'TIN_POSTED', 'CANCELLED'];
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 15_000; // 2026-12-10: 15초로 맞춤
 
 const stateBadge = (s: State | undefined) =>
   s === 'EXPECTED' ? 'badge-info' : s === 'RECEIVING' ? 'badge-warning' : s === 'TIN_POSTED' ? 'badge-success' : 'badge-ghost';

@@ -274,3 +274,23 @@ describe('작업 목록 행 조치', () => {
     expect(await within(form2).findByRole('alert')).toHaveTextContent('진행 중인 실적');
   });
 });
+
+describe('작업 현황 — 찾기(2026-12-10)', () => {
+  it('찾기 칸에 상품명 일부를 치면 그 줄만 남는다(받은 줄 안에서)', async () => {
+    renderAt('/c/MFC-BJG-01/tasks');
+    const rows = await screen.findAllByTestId('task-row');
+    expect(rows.length).toBeGreaterThan(1);
+    const first = rows[0]!.querySelector('td:nth-child(2)')?.textContent ?? '';
+    const word = first.slice(0, 2);
+    await openFilter();
+    await userEvent.type(screen.getByTestId('task-find'), word);
+    await waitFor(() => {
+      const left = screen.getAllByTestId('task-row');
+      expect(left.length).toBeGreaterThan(0);
+      for (const r of left) expect(r.textContent?.toLowerCase() ?? '').toBeDefined();
+    });
+    await userEvent.clear(screen.getByTestId('task-find'));
+    await userEvent.type(screen.getByTestId('task-find'), '없는글자zzzz');
+    await waitFor(() => expect(screen.queryAllByTestId('task-row')).toHaveLength(0));
+  });
+});

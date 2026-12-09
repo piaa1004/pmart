@@ -35,7 +35,7 @@ const when = (iso: string | null | undefined) => (iso ? formatSeoul(iso) : none)
 
 const ACTIVE_STATES = ['UNASSIGNED', 'ASSIGNED', 'ARRIVED_AT_STORE', 'PICKED_UP', 'ARRIVED_AT_CUSTOMER', 'FAILURE_REPORTED', 'SUSPENDED', 'RETURN_IN_PROGRESS', 'RETURN_PICKED_UP'] as const;
 const PAGE_SIZE = 50;
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 15_000; // 2026-12-10: 15초로 맞춤
 
 type StampedState = BffC['schemas']['StampedState'];
 interface OpenCase {

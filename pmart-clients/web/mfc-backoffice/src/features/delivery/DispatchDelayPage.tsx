@@ -22,7 +22,7 @@ import { useNow } from '../../shared/motion';
 import { DispatchCancelButton } from './DispatchCancel';
 
 const m = messages.dispatchDelays;
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 15_000; // 2026-12-10: 15초로 맞춤
 const BATCH = 50;
 /** 약속 + 30분에 라이더가 없으면 dispatch 가 자동 취소한다(claim 0.9.1, 설정 pmart.dispatch.auto-cancel-after — 화면은 기본값만 안내) */
 const AUTO_CANCEL_MIN = 30;

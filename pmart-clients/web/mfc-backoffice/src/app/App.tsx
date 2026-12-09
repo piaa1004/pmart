@@ -2,6 +2,7 @@ import { AppLauncher, UiTextProvider } from '@pmart/web-ui';
 import { AccountMenu, ConsoleBreadcrumb, ConsoleShell, RoleText, type ConsoleNavGroup } from '@pmart/web-ui/console';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentType, ReactNode } from 'react';
+import { useState } from 'react';
 import { createBrowserRouter, createMemoryRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router';
 
 import { env } from '../env';
@@ -32,7 +33,7 @@ import { messages as m } from '../shared/messages';
 import { allMenus, centerPath, isWorkerOnly, navGroups, type MenuItem, type MenuKey } from './nav';
 import { ConnectionBanner, ShortcutHelp, TaskAlertBadge, useDocumentTitle, useSlashToSearch } from './PageChrome';
 import { RequireSession, SessionProvider, useSession } from './SessionContext';
-import { LiveClock } from './LiveClock';
+import { LastReadStamp, LiveClock } from './LiveClock';
 import { groupIcon, useMenuCollapsed } from './sideMenu';
 import { ThemeToggle } from './ThemeToggle';
 import { useMfcCenters } from './mfcCenters';
@@ -118,7 +119,12 @@ function Layout() {
       }
       locationAside={
         // 역할은 단추·꼬리표 모양 없이 글자로(2026-11-23 통합 백오피스와 같은 공용 RoleText)
-        session && session.roles.length > 0 ? <RoleText roles={session.roles.map((r) => m.roleName[r] ?? r)} /> : undefined
+        session && session.roles.length > 0 ? (
+          <span className="flex items-center gap-3">
+            <LastReadStamp everyMs={LIVE_REFRESH_MS} />
+            <RoleText roles={session.roles.map((r) => m.roleName[r] ?? r)} />
+          </span>
+        ) : undefined
       }
       banner={
         <>
@@ -280,13 +286,16 @@ const routes = [
   },
 ];
 
-/** 재시도는 pmartFetch(429·retryable) 규칙만 따른다. TanStack Query 의 자동 재시도는 끈다. */
-export function createQueryClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+/** 따로 정하지 않은 조회의 다시 읽기 간격(2026-12-10 — 작업·입고·재고 화면도 PDA 작업이 바로 보이게. 창이 숨으면 쉰다) */
+export const LIVE_REFRESH_MS = 15_000;
+
+/** 재시도는 pmartFetch(429·retryable) 규칙만 따른다. TanStack Query 의 자동 재시도는 끈다. live 면 모든 조회를 15초마다 다시 읽는다. */
+export function createQueryClient({ live = false }: { readonly live?: boolean } = {}) {
+  return new QueryClient({ defaultOptions: { queries: { retry: false, ...(live ? { refetchInterval: LIVE_REFRESH_MS } : {}) }, mutations: { retry: false } } });
 }
 
 export function App({
-  queryClient = createQueryClient(),
+  queryClient: given,
   memory = false,
   initialPath = '/',
   initialToken,
@@ -298,6 +307,8 @@ export function App({
   readonly initialToken?: string;
 }) {
   const router = memory ? createMemoryRouter(routes, { initialEntries: [initialPath] }) : createBrowserRouter(routes);
+  // 시험(memory)은 자동 다시 읽기 없이 — 요청 수를 세는 시험이 흔들리지 않게
+  const [queryClient] = useState(() => given ?? createQueryClient({ live: !memory }));
   return (
     <QueryClientProvider client={queryClient}>
       <UiTextProvider problem={m.problem} reason={m.reason}>

@@ -22,7 +22,7 @@ import { messages } from '../../shared/messages';
 const m = messages.returnHandovers;
 const ex = messages.centerDelivery;
 const sys = messages.displayNumber.system;
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 15_000; // 2026-12-10: 15초로 맞춤
 
 type ReturnHandover = components['schemas']['ReturnHandover'];
 

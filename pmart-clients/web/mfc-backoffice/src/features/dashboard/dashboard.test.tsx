@@ -233,3 +233,12 @@ describe('대시보드 계산', () => {
     expect(lastDays('2026-03-01', 3)).toEqual(['2026-02-27', '2026-02-28', '2026-03-01']);
   });
 });
+
+describe('센터 대시보드 — 숫자 칸을 누르면 그 목록(2026-12-10)', () => {
+  it('끝나지 않은 작업 칸은 작업 현황, 정시 배송 칸은 배송 현황으로 간다', async () => {
+    renderAt('/c/MFC-BJG-01/dashboard');
+    expect(await screen.findByTestId('kpi-open-tasks')).toHaveAttribute('href', '/c/MFC-BJG-01/tasks');
+    expect(screen.getByTestId('kpi-on-time')).toHaveAttribute('href', '/c/MFC-BJG-01/deliveries');
+    expect(screen.getByTestId('kpi-short-rate')).toHaveAttribute('href', '/c/MFC-BJG-01/ops?type=picking');
+  });
+});

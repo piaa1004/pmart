@@ -117,7 +117,12 @@ function TaskListPage({ mfcId }: { readonly mfcId: string }) {
     setParams(next, { replace: true });
   };
   // 늦음·멈춤을 위로(빼앗을 대상을 찾기 쉽게 — 백엔드 알림 2026-11-19 §3), 나머지는 서버 순서 그대로
-  const rows = (query.data?.pages ?? []).flatMap((p) => p.items ?? []).sort((a, b) => Number(!!(b.late || b.idle)) - Number(!!(a.late || a.idle)));
+  // 번호·상품 찾기(2026-12-10) — 서버 조건이 없어 받은 줄 안에서(작업 번호·상품명·작업자·출고 등 줄의 모든 글자)
+  const text = (params.get('q') ?? '').trim().toLowerCase();
+  const rows = (query.data?.pages ?? [])
+    .flatMap((p) => p.items ?? [])
+    .filter((t) => text === '' || JSON.stringify(t).toLowerCase().includes(text))
+    .sort((a, b) => Number(!!(b.late || b.idle)) - Number(!!(a.late || a.idle)));
   const ids = rows.map((t) => t.taskId ?? '').filter(Boolean);
   const [open, setOpen] = useState<{ readonly taskId: string; readonly action: TaskAction } | null>(null);
   const asOf = query.data?.pages[0]?.asOf?.asOf;
@@ -180,6 +185,18 @@ function TaskListPage({ mfcId }: { readonly mfcId: string }) {
               </option>
             ))}
           </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          {m.ui.findLabel}
+          <input
+            type="search"
+            className="input input-sm w-56"
+            placeholder={m.ui.findHint}
+            aria-label={m.ui.findLabel}
+            defaultValue={params.get('q') ?? ''}
+            onChange={(e) => setFilter('q', e.target.value.trim())}
+            data-testid="task-find"
+          />
         </label>
       </SearchBar>
       <SavedViews listKey={`tasks.${mfcId}`} />
