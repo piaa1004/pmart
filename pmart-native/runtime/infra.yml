@@ -3,10 +3,10 @@
 # 서비스 이름으로 적힌 주소(예 http://mfc-inventory-service:8301)는 gen-apps.sh 가 netns 의 extra_hosts 로 127.0.0.1 에 묶는다.
 # 이미지 태그는 앱마다 images.env — config-server 는 up.sh·gen-compose.sh 가 CONFIG_SERVER_TAG 로 넘긴다.
 # 인프라는 늘 켠다(42GB — 끄는 옵션 없음). profile 은 앱 묶음(profiles.txt)과, 덧붙여 켜는 web·sim-* 만 고른다.
-# 브라우저 입구는 HTTPS 뿐(VM 고정 공개 IP = runtime/.env 의 PMART_PUBLIC_HOST, 인증서 = runtime/tls/tls.sh 가 만든 VM 전용 사설 CA).
+# 브라우저 입구는 HTTPS 뿐(주소 = runtime/.env 의 PMART_PUBLIC_HOST = DuckDNS 도메인, 인증서 = runtime/tls/tls.sh public 이 받은 Let's Encrypt — DNS-01, 하루 한 번 renew. 2026-12-02 의 VM 전용 사설 CA 는 private-ca-backup/ 에만).
 # 공개 포트는 GCP 방화벽이 사용자 IP 만 받는다(ops/run-vm.sh). 나머지 포트는 127.0.0.1 에만 — PC 에서 SSH 터널로(ops/run-vm.sh tunnel).
 name: pmart-home
-x-tls: &tls "${PMART_TLS_DIR:-../../.pmart-tls}/server:/etc/pmart-tls:ro"   # cert.pem·key.pem·ca.crt (runtime/tls/tls.sh issue)
+x-tls: &tls "${PMART_TLS_DIR:-../../.pmart-tls}/server:/etc/pmart-tls:ro"   # cert.pem·key.pem·ca.crt (runtime/tls/tls.sh public — Let's Encrypt)
 services:
   netns:
     image: busybox:1.37
@@ -157,7 +157,7 @@ services:
     # config-home 의 ${PMART_PUBLIC_HOST} 는 config-server 가 그대로 내려주고 앱이 자기 환경변수(gen-apps.sh)로 푼다
     environment:
       PMART_CONFIG_LOCAL_DIR: /config-repo
-      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: "file:/config-ollama/,file:/config-repo/,file:/config-home/"   # config-ollama 가 먼저(이긴다) — Colab Ollama 를 쓸 때만 내용이 있다(.env PMART_OLLAMA=on)
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: "file:/config-repo/,file:/config-home/,file:/config-ollama/"   # 뒤에 둔 곳이 이긴다(2026-12-09 실측 — 앞에 둔 config-ollama 가 config-home 의 같은 이름 파일에 졌다: hybrid-query 답 생성 꺼짐). config-ollama 는 맨 뒤 — Ollama 를 쓸 때만 내용이 있다(.env PMART_OLLAMA=embed|on)
       SPRING_CLOUD_CONFIG_SERVER_NATIVE_ORDER: "2"
       # Vault 백엔드(ADR-0101) — 같은 netns 안이라 TLS 없음. AppRole role-id·secret-id 는 configtree 파일
       PMART_VAULT_HOST: localhost

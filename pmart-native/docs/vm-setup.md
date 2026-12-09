@@ -9,7 +9,7 @@ LAN 에 있던 것(앱 53개, DB·Kafka·Vault·Keycloak·ES, 감시·로그·AP
 | 빌드 VM | `pmart-build` — 기본 c3-highcpu-22(22 vCPU·44GB, 약 $0.40/h) · 디스크 100GB(`PMART_BUILD_DISK`), **기본 Spot**. **빌드할 때만 만들고 끝나면 지운다**(`ops/build-vm.sh`) |
 | GCP | 프로젝트 `pmart-123`(`PMART_GCP_PROJECT`), SSH 사용자 `SEO`(`PMART_VM_USER`), 키 `~/.ssh/google_compute_engine` |
 | 이미지 | `docker.io/piaa73/pmart-native-<앱>`(사용자 본인 Docker Hub 계정) |
-| 접속 | VM **고정 공개 IP + HTTPS**(VM 전용 사설 CA). GCP 방화벽은 **사용자 IP 만**(+ VM 자기 IP) |
+| 접속 | **DuckDNS 도메인 + HTTPS(Let's Encrypt, DNS-01 발급·하루 한 번 갱신)** — 공개 IP 는 임시(켤 때마다 바뀜). 기기 Tailscale 을 켜야 열림. 2026-12-02 의 고정 IP·VM 전용 사설 CA 는 쓰지 않음(아래 "임시 IP + DuckDNS 도메인 + Let's Encrypt") |
 | 운영 스크립트 | 개발자 PC(Windows Git Bash)에서 `ops/`, VM 안에서 `launcher/`·`runtime/` |
 
 ## 0. 노트북 seo 에서 — 무료 크레딧 전에는 0원으로 (2026-12-02)
