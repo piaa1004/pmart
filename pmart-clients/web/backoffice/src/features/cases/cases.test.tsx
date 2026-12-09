@@ -72,7 +72,7 @@ describe('지원센터 사건', () => {
   it('사가·결제 이상(case 0.5.0): 관리자에게만 종류·사건이 보이고, 상세는 처리 대기로 안내', async () => {
     const view = renderAt('/cases', as.admin);
     const list = await rows();
-    const order = list.find((r) => r.textContent?.includes('결과 불일치 확인'))!;
+    const order = list.find((r) => r.textContent?.includes('보상 해제 실패'))!; // 종류 칸은 뺐다(2026-12-10) — 요약으로 찾는다
     expect(order).toBeTruthy();
     expect(within(order).getByRole('link', { name: '주문 74939259' })).toHaveAttribute('href', '/orders/ORD-MOCK-1004');
     expect(within(order).getByText('주문 처리')).toBeInTheDocument(); // 사가 ID 는 글자로 안 보인다(ADR-0070 덧붙임)

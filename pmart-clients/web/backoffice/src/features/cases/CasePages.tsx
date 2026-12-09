@@ -578,7 +578,7 @@ export function CaseListPage() {
                       )}
                       <th className="w-12">{m.cases.priority}</th>
                       <th>{m.cases.summary}</th>
-                      <th>{m.cases.kind}</th>
+                      {/* 종류 칸은 뺐다(2026-12-10) — 요약 맨 앞이 같은 종류 이름이고, 표가 화면보다 넓어졌다. 종류는 위 "종류" 거르기로 */}
                       <th>{m.cases.refs}</th>
                       <th>{m.cases.linked}</th>
                       <th>{m.cases.sla}</th>
@@ -605,7 +605,7 @@ export function CaseListPage() {
                         <td>
                           <PriorityBadge p={c.priority} />
                         </td>
-                        <td className="max-w-md">
+                        <td className="max-w-sm">
                           {/* 줄을 누르면 오른쪽 미리보기(2026-11-20), 요약(이름)은 바로 상세(2026-11-24 사용자 결정). 미리보기 "상세 열기"·Enter 도 그대로 */}
                           {/* 2026-11-20 AWS 한 줄 줄: 요약 · 화면 번호 · 맡기를 한 줄에(번호는 ADR-0070 화면 번호 — 시스템 ID 는 보이지 않는다) */}
                           <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
@@ -628,18 +628,16 @@ export function CaseListPage() {
                             {c.caseId && canPickCase(c, roles) && <QuickPick caseId={c.caseId} caseNumber={c.caseNumber ?? null} />}
                           </span>
                         </td>
-                        <td>
-                          <KindBadge kind={c.kind} />
-                        </td>
                         <td className="text-xs">
                           {/* 화면 번호(bff 0.14.0, ADR-0070 — main #137) */}<ListRefs c={c} riderFailed={riderSourceFailed(r.unavailableSources)} />
                         </td>
                         {/* 연결 상태·담당·상태 칸이 좁아 한 글자씩 꺾이던 것(2026-11-20 화면 점검) — 최소 폭·줄바꿈 막기 */}
-                        <td className="min-w-40">
+                        {/* 2026-12-10: 연결 상태를 가로 한 줄로 펴서 표가 화면보다 넓어졌다(처리 기한·담당·상태가 잘리고 메뉴가 눌림) — 세로로 쌓는다 */}
+                        <td className="min-w-32">
                           {(c.linked ?? []).length === 0 ? (
                             <span className="opacity-70">{m.none}</span>
                           ) : (
-                            <ul className="flex items-center gap-x-3 whitespace-nowrap text-xs">
+                            <ul className="flex flex-col gap-0.5 whitespace-nowrap text-xs">
                               {(c.linked ?? []).map((l) => (
                                 <LinkedState
                                   key={`${l.kind ?? ''}:${l.id ?? ''}`}
