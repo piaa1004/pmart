@@ -12,7 +12,8 @@
 
 <a href="#-팀"><img src="https://img.shields.io/badge/%ED%8C%80%EC%9B%90_%C2%B7_%EB%8B%B4%EB%8B%B9-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="팀원 · 담당"></a> <a href="pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="#-가상-현장-시뮬레이터"><img src="https://img.shields.io/badge/%EC%8B%9C%EB%AE%AC%EB%A0%88%EC%9D%B4%ED%84%B0-2B3150?style=for-the-badge&logo=threedotjs&logoColor=white" alt="시뮬레이터"></a>
 
-<sub>개발 기간 2026.10.23 ~ 2026.12.04</sub>
+<sub>개발 기간 2026.10.23 ~ 2026.12.04</sub><br>
+<a href=".github/workflows/ci.yml"><img src="https://github.com/piaa1004/pmart/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 
 <br>
 
@@ -22,8 +23,6 @@
 
 <img src="pmart-native/docs/images/readme/org-hero.webp" width="820" alt="MFC 3D 가상 현장과 고객 앱">
 
-<!-- 시연 영상이 올라가면 아래 줄의 주석을 풀고 주소를 넣는다 -->
-<!-- <br>▶ <a href="https://youtu.be/영상주소"><b>시연 영상 보기</b></a> -->
 
 </div>
 
@@ -142,42 +141,52 @@ flowchart LR
 | [pmart-all-docs](pmart-all-docs) | 문서(RAG 원본) |
 | [pmart-native-check](pmart-native-check) | Native 이미지 크기·실행 검증 기록(2026-11-06 실측, pmart-native 빌더·패치의 출발점) |
 
-## 🚀 시작하기
+## 🚀 실행해 보기
 
-**필요한 것** — JDK 21 · Docker · Flutter 3.47 이상 · Node.js 22.12 이상
+**1️⃣ 화면만 보기 — 서버 없이 가짜 데이터로** (Node.js 22.12 이상)
 
-**1️⃣ 서버 띄우기**
-
-```bash
-git clone https://github.com/piaa1004/pmart.git && cd pmart/pmart-backend          # 모든 폴더가 한 저장소에
-export PMART_CONFIG_LOCAL_DIR="$(cd ../pmart-config && pwd)"                      # 설정은 옆 폴더 pmart-config
-docker compose -f deploy/local/docker-compose.yml up -d                              # DB · Kafka · Redis
-./gradlew :platform-services:config-server:bootRun --args='--spring.profiles.active=local'
-./gradlew :services:order-service:bootRun --args='--spring.profiles.active=local'   # 띄울 서비스마다
-```
-
-**2️⃣ 앱 · 웹 띄우기** — 서버 없이 가짜 데이터로도 돌아갑니다
+백오피스 웹 5종은 브라우저 안의 가짜 서버(MSW)로 모든 화면이 돌아갑니다. 로그인 화면에서 시험 계정을 고르면 됩니다.
 
 ```bash
-cd pmart/pmart-clients                                       # 1️⃣ 에서 받은 같은 저장소
-cd apps/customer_app && flutter run --dart-define=PMART_ENV=mock   # 고객 앱
-npm install && npm run dev -w web/backoffice                        # 백오피스 웹
+git clone https://github.com/piaa1004/pmart.git && cd pmart/pmart-clients
+npm install && npm install --prefix tools/web-tools
+npm run gen:api -w web/rider-backoffice      # 계약(pmart-backend/contracts) → 화면 타입
+npm run dev -w web/backoffice                # 통합 백오피스 http://localhost:5173
+#  다른 웹: -w web/mfc-backoffice(5175) · web/rider-backoffice(5176) · web/cdc-backoffice(5177) · web/hr-backoffice(5174)
 ```
 
-<sub>더 자세한 방법은 폴더마다 README 에 있습니다.</sub>
+시뮬레이터(MFC·DC 3D, 라이더 관제)도 MOCK 모드로 서버 없이 돌아갑니다 — 각 폴더 README.
 
-## 🤝 함께 일하는 방식
+**2️⃣ 서버 하나 시험하기** (JDK 21 · Docker)
 
-- 🌿 작업은 **브랜치를 만들어 PR 로** 합칩니다. main 에 바로 올리지 않습니다.
-- 📜 서버 API 를 바꿀 때는 **규격 문서부터** 고치고 코드를 맞춥니다.
-- ✍️ 커밋 메시지는 `feat(order-service): …` · `fix(…)` · `docs(…)` 처럼 씁니다.
-- 📮 다른 팀 서비스에 필요한 게 생기면 **요청서**로 남깁니다.
-<!-- 문의 채널이 정해지면 여기에 한 줄: - 문의: (채널 링크) -->
+```bash
+cd pmart/pmart-backend
+./gradlew :services:delivery-execution-service:check   # 단위 + 통합(Testcontainers PostgreSQL·Kafka) + 계약 검사
+```
+
+**3️⃣ 전체 실행 — 서버 50여 개 + DB·Kafka·ES·Keycloak**
+
+한 대에 모두 띄우는 개인 실행 환경(GCP VM 42GB, GraalVM Native 이미지)은 [pmart-native](pmart-native) — 실행 순서는 [docs/vm-setup.md](pmart-native/docs/vm-setup.md).
+
+## 🧭 범위 — 일부러 넣지 않은 것
+
+| 빠진 것 | 이유 |
+|---|---|
+| 공급사 → DC 입고(발주·ASN·검수) | 업무 범위 결정: DC 는 개시 재고에서 출발해 MFC 공급만 다룬다([WMS 업무 로직](pmart-backend/docs/business/WMS-business-logic.md)) |
+| DC 수동 보충 지시 | 피킹 선반 최소·목표로 자동 보충만 — 사람이 따로 보충 작업을 만들지 않는다 |
+| 반품 "심사 결정" 단계 | 상담원이 접수하며 자격을 확인하고, 회수 → MFC 검수 수량만큼 환불(심사 단계를 두지 않기로 결정) |
+| 간선 기사 앱·실시간 차량 위치 | 운행 상태는 DC 직원·시뮬레이터가 넣고, 예상 도착은 서버가 계산 |
+| iOS 앱 | Android 만(Flutter) |
+
+## 🤝 일하는 방식
+
+- 📜 서버 API 를 바꿀 때는 **규격(OpenAPI) 부터** 고치고, 서버·앱·웹·게이트웨이 허용 목록을 같은 작업에서 맞춥니다.
+- 🧪 [CI](.github/workflows/ci.yml) 가 푸시마다 웹 5종(타입·lint·시험)과 백엔드(형식·단위 시험)를 돌립니다.
+- 🗂️ 결정은 ADR(`*/docs/adr/`), 매일 한 일은 작업 일지(`*/docs/worklog/`)로 남깁니다.
+- 팀 시절(2026.10~12)에는 저장소마다 브랜치 → PR 로 합쳤고, 다른 팀 서비스에 필요한 것은 요청서(`docs/handoff/`)로 주고받았습니다.
 
 ## 👥 팀
 
-<!-- [사진 자리 5] 팀 사진(선택) — profile/images/team.png 를 올린 뒤 아래 줄의 주석을 푼다 -->
-<!-- <p align="center"><img src="pmart-native/docs/images/readme/team.png" width="820" alt="팀 사진"></p> -->
 
 ### 비즈니스 로직
 
@@ -196,7 +205,7 @@ npm install && npm run dev -w web/backoffice                        # 백오피�
 <tr><th width="80">이름</th><th>담당</th></tr>
 <tr><td align="center">배희지</td><td>플랫폼(로그인·인증, 인사, 승인, API 게이트웨이, 공통 라이브러리, LAN 배포)과 커머스·주문·결제·검색 서비스, 고객 앱, RAG</td></tr>
 <tr><td align="center">오화실</td><td>AI 상담(RAG): 운영자·고객 상담 서비스, 지식 색인과 평가</td></tr>
-<tr><td align="center">윤서영</td><td>라스트마일 배송(배송 지역·배차·배송·추적·라이더) 서비스, 라이더 앱·라이더 백오피스 웹, CDC(중앙 물류센터) 서비스, MFC 시뮬레이터</td></tr>
+<tr><td align="center">윤서영</td><td>라스트마일 배송(배송 지역·배차·배송·추적·라이더) 서비스, CDC(중앙 물류센터)·간선 운송(운송 계획·운행·차량) 서비스, 라이더 앱, 라이더·DC 백오피스 웹, MFC·DC 3D·라이더 관제 시뮬레이터, 개인 실행 환경(GCP VM·Native 이미지)</td></tr>
 <tr><td align="center">이유현</td><td>MFC 서비스(재고·피킹/포장·입고·작업 배정·위치·품질), MFC 앱, MFC 백오피스 웹</td></tr>
 <tr><td align="center">이종근</td><td>백오피스 서버(backoffice-bff)·상담/사건 서비스, 통합·인사 백오피스 웹, 웹 공통 코드, Vault</td></tr>
 <tr><td align="center">전소영</td><td>AI 상담(RAG): 운영자·고객 상담 서비스, 지식 색인과 평가</td></tr>
