@@ -14,7 +14,9 @@ describe('상품 목록 — 콘텐츠 게시 상태', () => {
     renderAt('/products', as.md);
     await waitFor(() => expect(within(rowOf('사과 1.5kg')).getByTestId('product-content-state')).toHaveTextContent('게시됨'));
     expect(within(rowOf('소고기 미역국')).getByTestId('product-content-state')).toHaveTextContent('미게시');
-    await user.selectOptions(screen.getByRole('combobox', { name: '콘텐츠' }), 'missing');
+    // 찾기 한 줄의 필터 팝업(2026-12-10 라이더 백오피스로 통일)
+    await user.click(screen.getByTestId('filter-toggle'));
+    await user.click(within(screen.getByRole('radiogroup', { name: '콘텐츠' })).getByRole('radio', { name: '미게시만' }));
     await waitFor(() => expect(screen.getAllByTestId('product-row')).toHaveLength(1));
     expect(screen.getByTestId('product-row')).toHaveTextContent('소고기 미역국');
   });
@@ -22,7 +24,7 @@ describe('상품 목록 — 콘텐츠 게시 상태', () => {
   it('옛 주소 /contents?view=missing 은 상품 목록 미게시 거르기로', async () => {
     renderAt('/contents?view=missing', as.md);
     await waitFor(() => expect(screen.getAllByTestId('product-row')).toHaveLength(1));
-    expect(screen.getByRole('combobox', { name: '콘텐츠' })).toHaveValue('missing');
+    expect(screen.getByTestId('filter-chip')).toHaveTextContent('콘텐츠미게시만');
   });
 });
 

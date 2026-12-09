@@ -33,13 +33,14 @@ describe('상품 조회', () => {
     await waitFor(() => expect(within(rowOf('소고기 미역국')).getByTestId('product-price')).toHaveTextContent('가격 미설정'));
   });
 
-  it('상품명은 서버 찾기(잠깐 멈추면 반영), 카테고리는 경로로 쳐서 고른다(주소에 categoryId)', async () => {
+  it('상품명은 서버 찾기(찾기 칸 + 조회·Enter — 2026-12-10 라이더 백오피스처럼), 카테고리는 경로로 쳐서 고른다(주소에 categoryId)', async () => {
     const user = userEvent.setup();
     renderAt('/products', as.md);
     await waitFor(() => expect(screen.getAllByTestId('product-row')).toHaveLength(2));
-    await user.type(screen.getByRole('textbox', { name: '상품명' }), '미역');
+    await user.type(screen.getByRole('searchbox', { name: '찾기 칸' }), '미역{Enter}');
     await waitFor(() => expect(screen.getAllByTestId('product-row')).toHaveLength(1));
-    await user.clear(screen.getByRole('textbox', { name: '상품명' }));
+    await user.clear(screen.getByRole('searchbox', { name: '찾기 칸' }));
+    await user.click(screen.getByRole('button', { name: '조회' }));
     await waitFor(() => expect(screen.getByRole('combobox', { name: '카테고리' })).toBeEnabled());
     await pick(user, '카테고리', '국·탕·찌개 > 국·국밥', '국밥');
     await waitFor(() => expect(screen.getAllByTestId('product-row').every((r) => r.textContent?.includes('국·탕·찌개'))).toBe(true));
@@ -70,7 +71,7 @@ describe('상품 조회 — 사진·이름 찾기(2026-11-19)', () => {
     const user = userEvent.setup();
     const view = renderAt('/products', as.md);
     await waitFor(() => expect(within(rowOf('사과 1.5kg')).getByTestId('product-thumb').querySelector('img')).not.toBeNull());
-    await user.type(screen.getByRole('textbox', { name: '상품명' }), '사과');
+    await user.type(screen.getByRole('searchbox', { name: '찾기 칸' }), '사과{Enter}');
     await waitFor(() => expect(screen.getAllByTestId('product-row')).toHaveLength(1));
     expect(view.sent.some((r) => r.method === 'GET' && new URL(r.url).pathname.endsWith('/products') && new URL(r.url).searchParams.get('q') === '사과')).toBe(true);
   });

@@ -4,19 +4,17 @@
 // 표(관리용 명칭 굵게·상품 ID 작게, 판매 상태 점 배지, 버전) → 아래 표시 수·더 보기. 머리말 오른쪽에 등록 버튼.
 import { AuthedImage } from '../contents/AuthedImage';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 
-import { PmartFailure } from '@pmart/web-core';
 import { SALE_STATES, type SaleState } from '../../api/models';
 import { request } from '@pmart/web-core';
 import { useApi } from '../../app/ApiContext';
-import { FailureAlert } from '../../shared/Feedback';
 import { SavedViews } from '../../shared/SavedViews';
 import { messages as m } from '../../shared/messages';
 import { QueryState } from '@pmart/web-ui';
 import { toUiState } from '@pmart/web-ui';
-import { countCell, StatCard, StatStrip, StatusBadge, type Tone, ListHeader, listCount, refreshOf } from '../../shared/admin';
+import { countCell, PropertyFilter, StatCard, StatStrip, StatusBadge, type FilterProp, type Tone, ListHeader, listCount, refreshOf } from '../../shared/admin';
 import { SearchSelect } from '../../shared/SearchSelect';
 import { formatKrw } from '@pmart/web-ui';
 import { useProductPrices } from '../prices/productPrices';
@@ -32,51 +30,6 @@ export const SALE_TONE: Readonly<Record<SaleState, Tone>> = {
   SALE_STOPPED: 'error',
 };
 
-function Lookup() {
-  const api = useApi();
-  const navigate = useNavigate();
-  const [value, setValue] = useState('');
-  const [failure, setFailure] = useState<PmartFailure | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const find = async (by: 'sku' | 'barcode') => {
-    const v = value.trim();
-    if (!v) return;
-    setBusy(true);
-    setFailure(null);
-    try {
-      const productId =
-        by === 'sku'
-          ? (await request('GET', api.product.GET('/skus/{sku}', { params: { path: { sku: v } } }))).productId
-          : (await request('GET', api.product.GET('/barcodes/{barcode}', { params: { path: { barcode: v } } }))).productId;
-      if (productId) void navigate(`/products/${encodeURIComponent(productId)}`);
-    } catch (e) {
-      if (e instanceof PmartFailure) setFailure(e);
-      else throw e;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="min-w-0 space-y-2">
-      <div className="text-xs font-medium text-base-content/55">{m.products.quickFind}</div>
-      <div className="join">
-        <label className="input input-sm join-item flex items-center gap-2">
-          <LineIcon name="search" className="h-4 w-4 text-base-content/40" />
-          <input aria-label={m.products.skuLookup} className="grow" placeholder="E-00000001 / 8801234567890" value={value} onChange={(e) => setValue(e.target.value)} />
-        </label>
-        <button type="button" className="btn btn-sm join-item" disabled={busy} onClick={() => void find('sku')}>
-          {m.products.skuLookup}
-        </button>
-        <button type="button" className="btn btn-sm join-item" disabled={busy} onClick={() => void find('barcode')}>
-          {m.products.barcodeLookup}
-        </button>
-      </div>
-      {failure && <FailureAlert failure={failure} />}
-    </div>
-  );
-}
 
 /** 판매 상태별 수(카드) — 상태마다 한 번씩 묻는다(서버가 전체를 세 주지 않아 COUNT_SIZE 까지 세고 넘으면 "N+") */
 const COUNT_SIZE = 200;
@@ -113,7 +66,6 @@ export function ProductListPage() {
   const cursor = params.get('cursor') ?? undefined;
   // 찾기(product 0.5.0 PD-4, 2026-11-20): 서버 q — 관리용 명칭 부분 일치·SKU·바코드 완전 일치. 주소에 두고(내 보기·뒤로 가기) 입력은 잠깐 멈추면 반영
   const qParam = params.get('q') ?? '';
-  const [text, setText] = useState(qParam);
   const [sort, setSort] = useState<Sort>('server');
   const counts = useSaleCounts();
 
@@ -156,15 +108,22 @@ export function ProductListPage() {
     if (k !== 'cursor') next.delete('cursor');
     setParams(next);
   };
-  // 찾기 칸 → 주소 q(잠깐 멈추면, 50자까지 — 계약 maxLength)
-  useEffect(() => {
-    const v = text.trim().slice(0, 50);
-    if (v === qParam) return;
-    const t = setTimeout(() => setParam('q', v), 300);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, qParam]);
-  const filtered = saleState !== undefined || categoryId !== '' || qParam !== '' || contentFilter !== undefined || priceFilter !== undefined;
+  // 찾기 한 줄(2026-12-10 라이더 백오피스로 통일 — 예전 회색 필터 판 + "바로 찾기" 칸): [상품명·SKU·바코드][조회] | [필터: 콘텐츠·판매가] … [카테고리]
+  // 서버 q 가 관리용 명칭·SKU·바코드를 모두 받아(PD-4) SKU·바코드 "바로 찾기" 칸은 합쳤다
+  const filterProps: FilterProp[] = [
+    { key: 'q', label: l.name, text: { maxLength: 50, hint: l.nameHint } },
+    { key: 'content', label: l.col.content, options: [{ value: 'published', label: l.contentPublished }, { value: 'missing', label: l.contentMissingOnly }] },
+    { key: 'price', label: l.col.price, options: [{ value: 'notSet', label: l.priceNotSetOnly }] },
+  ];
+  const setFilter = (patch: Readonly<Record<string, string | null>>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, k === 'q' ? v.slice(0, 50) : v);
+      else next.delete(k);
+    }
+    next.delete('cursor');
+    setParams(next);
+  };
   const stateName = saleState ? m.products.saleStateName[saleState] : l.all;
 
   return (
@@ -212,57 +171,25 @@ export function ProductListPage() {
           );
         })}
       </StatStrip>
-      {/* 내 보기(2026-11-18 Saleor 참고) — 지금 주소 조건을 이름 붙여 저장 */}
-      <SavedViews listKey="products" />
-
-      {/* 회색 검색 띠: 상품명(이 쪽 안에서 바로) · 카테고리(경로로 찾기) · SKU·바코드 바로 찾기 · 초기화 */}
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-box bg-base-300/40 px-4 py-3" role="group" aria-label={l.filters}>
-        <label className="flex min-w-56 flex-col gap-1 text-xs font-medium text-base-content/60">
-          {l.name}
-          <span className="input input-sm flex w-full items-center gap-2 bg-base-100 sm:w-64">
-            <LineIcon name="search" className="h-4 w-4 text-base-content/40" />
-            <input className="grow" aria-label={l.name} placeholder={l.nameHint} value={text} onChange={(e) => setText(e.target.value)} />
-          </span>
-        </label>
-        <div className="flex flex-col gap-1 text-xs font-medium text-base-content/60">
-          <span>{l.category}</span>
-          <SearchSelect
-            label={l.category}
-            className="w-full sm:w-72"
-            value={categoryId}
-            allowEmpty={l.allCategories}
-            options={(tree.data?.nodes ?? []).map((n) => ({ value: n.categoryId, label: n.path ?? n.name }))}
-            loading={tree.isPending}
-            onChange={(v) => setParam('categoryId', v)}
-          />
-        </div>
-        <label className="flex flex-col gap-1 text-xs font-medium text-base-content/60">
-          {l.col.content}
-          <select className="select select-sm w-36 bg-base-100" aria-label={l.col.content} value={contentFilter ?? ''} onChange={(e) => setParam('content', e.target.value)}>
-            <option value="">{l.all}</option>
-            <option value="published">{l.contentPublished}</option>
-            <option value="missing">{l.contentMissingOnly}</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-base-content/60">
-          {l.col.price}
-          <select className="select select-sm w-36 bg-base-100" aria-label={l.col.price} value={priceFilter ?? ''} onChange={(e) => setParam('price', e.target.value)}>
-            <option value="">{l.all}</option>
-            <option value="notSet">{l.priceNotSetOnly}</option>
-          </select>
-        </label>
-        <Lookup />
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost text-base-content/60"
-          disabled={!filtered}
-          onClick={() => {
-            setText('');
-            setParams({});
-          }}
-        >
-          {l.reset} ⟳
-        </button>
+      <div className="rounded-box border border-base-300 bg-base-100 px-5 py-3" data-list-part="top">
+        <PropertyFilter
+          props={filterProps}
+          value={{ q: qParam || undefined, content: contentFilter, price: priceFilter }}
+          onChange={setFilter}
+          testId="product-filter"
+          lead={<SavedViews listKey="products" />}
+          aside={
+            <SearchSelect
+              label={l.category}
+              className="w-full sm:w-72"
+              value={categoryId}
+              allowEmpty={l.allCategories}
+              options={(tree.data?.nodes ?? []).map((n) => ({ value: n.categoryId, label: n.path ?? n.name }))}
+              loading={tree.isPending}
+              onChange={(v) => setParam('categoryId', v)}
+            />
+          }
+        />
       </div>
 
       <QueryState state={toUiState(query, (d) => (d.items?.length ?? 0) === 0)} onRetry={() => void query.refetch()} emptyText={m.products.listEmpty}>
@@ -295,34 +222,32 @@ export function ProductListPage() {
             sort === 'name' ? [...items].sort(byName) : sort === 'nameDesc' ? [...items].sort((x, y) => byName(y, x)) : sort === 'priceAsc' ? [...items].sort(byPrice(1)) : sort === 'priceDesc' ? [...items].sort(byPrice(-1)) : items;
           return (
             <>
-              {/* 목록 머리줄: 이름 · 총 N개 | 정렬 칩 · 표시 수 */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 pb-3">
-                <div className="flex flex-wrap items-center gap-3 text-sm">
+              {/* 목록 머리 한 줄(2026-12-10 라이더 백오피스처럼): 상태 · 총 N개 · 등록이 덜 된 것(누르면 그것만) … 정렬 */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <h2 className="text-base font-bold">{stateName}</h2>
                   <span className="text-base-content/60">{l.total(rows.length, Boolean(d.page?.nextCursor))}</span>
-                </div>
-              </div>
-              {/* 등록이 덜 된 상품(2026-11-19) — 눌러서 그것만 보기. 수는 불러온 쪽 기준, 더 있으면 "+" */}
-              {(noPhoto !== 0 || noPrice !== 0) && (
-                <div className="flex flex-wrap items-center gap-2 rounded-box border border-warning/30 bg-warning/5 px-3 py-2 text-sm" data-testid="product-missing">
-                  <span className="font-medium">{l.missing.title}</span>
-                  {noPhoto !== 0 && (
-                    <button type="button" className="btn btn-xs rounded-full border-warning/40 bg-base-100" aria-pressed={contentFilter === 'missing'} onClick={() => setParam('content', contentFilter === 'missing' ? '' : 'missing')} data-testid="missing-photo">
-                      {l.missing.photo(noPhoto === undefined ? (cards.isError ? '?' : '…') : `${noPhoto}${more ? '+' : ''}`)}
-                    </button>
+                  {(noPhoto !== 0 || noPrice !== 0) && (
+                    <span className="ml-2 flex flex-wrap items-center gap-1.5" data-testid="product-missing" title={l.missing.basis}>
+                      <span className="text-xs text-base-content/60">{l.missing.title}</span>
+                      {noPhoto !== 0 && (
+                        <button type="button" className={`rounded-full border px-2.5 py-0.5 text-xs ${contentFilter === 'missing' ? 'border-warning font-semibold text-warning' : 'border-base-300 hover:border-warning/60'}`} aria-pressed={contentFilter === 'missing'} onClick={() => setParam('content', contentFilter === 'missing' ? '' : 'missing')} data-testid="missing-photo">
+                          <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-warning align-middle" aria-hidden="true" />
+                          {l.missing.photo(noPhoto === undefined ? (cards.isError ? '?' : '…') : `${noPhoto}${more ? '+' : ''}`)}
+                        </button>
+                      )}
+                      {noPrice !== 0 && (
+                        <button type="button" className={`rounded-full border px-2.5 py-0.5 text-xs ${priceFilter === 'notSet' ? 'border-warning font-semibold text-warning' : 'border-base-300 hover:border-warning/60'}`} aria-pressed={priceFilter === 'notSet'} onClick={() => setParam('price', priceFilter ? '' : 'notSet')} data-testid="missing-price">
+                          <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-warning align-middle" aria-hidden="true" />
+                          {l.missing.price(noPrice === undefined ? '…' : `${noPrice}${more ? '+' : ''}`)}
+                        </button>
+                      )}
+                    </span>
                   )}
-                  {noPrice !== 0 && (
-                    <button type="button" className="btn btn-xs rounded-full border-warning/40 bg-base-100" aria-pressed={priceFilter === 'notSet'} onClick={() => setParam('price', priceFilter ? '' : 'notSet')} data-testid="missing-price">
-                      {l.missing.price(noPrice === undefined ? '…' : `${noPrice}${more ? '+' : ''}`)}
-                    </button>
-                  )}
-                  <span className="text-xs text-base-content/50">{l.missing.basis}</span>
                 </div>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label={l.sortLabel}>
                   {SORTS.map((s) => (
-                    <button key={s} type="button" className={`btn btn-xs rounded-full ${sort === s ? 'btn-primary btn-outline' : 'btn-ghost border border-base-300'}`} aria-pressed={sort === s} onClick={() => setSort(s)}>
+                    <button key={s} type="button" className={`rounded-full px-2.5 py-1 ${sort === s ? 'bg-primary/10 font-semibold text-primary' : 'text-base-content/60 hover:text-base-content'}`} aria-pressed={sort === s} onClick={() => setSort(s)}>
                       {l.sort[s]}
                     </button>
                   ))}
@@ -351,7 +276,7 @@ export function ProductListPage() {
                         <tr>
                           <td colSpan={5} className="py-12 text-center text-sm text-base-content/60" data-testid="product-empty">
                             {l.noMatch}{' '}
-                            <button type="button" className="link link-primary" onClick={() => setText('')}>
+                            <button type="button" className="link link-primary" onClick={() => setParam('q', '')}>
                               {l.showAll}
                             </button>
                           </td>

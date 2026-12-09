@@ -18,7 +18,7 @@ describe('상품 목록 — 등록이 덜 된 상품', () => {
     await user.click(within(box).getByTestId('missing-price'));
     await waitFor(() => expect(screen.getAllByTestId('product-row')).toHaveLength(1));
     expect(screen.getByTestId('product-row')).toHaveTextContent('소고기 미역국');
-    expect(screen.getByRole('combobox', { name: '판매가' })).toHaveValue('notSet');
+    expect(screen.getByTestId('filter-chip')).toHaveTextContent('판매가미설정만'); // 찾기 줄에 조건 칩
   });
 
   it('게시 카드를 못 읽으면 사진 수는 "?" — 0 으로 바꾸지 않는다', async () => {

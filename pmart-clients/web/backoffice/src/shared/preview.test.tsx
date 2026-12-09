@@ -53,7 +53,7 @@ describe('미리보기 칸(상품 조회 — 남긴 곳)', () => {
     const user = userEvent.setup();
     renderAt('/products?preview=P-00000001', as.md);
     await screen.findByTestId('preview-drawer');
-    const input = screen.getByRole('textbox', { name: '상품명' });
+    const input = screen.getByRole('searchbox', { name: '찾기 칸' });
     await user.click(input);
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.getByTestId('preview-drawer')).toBeInTheDocument();
