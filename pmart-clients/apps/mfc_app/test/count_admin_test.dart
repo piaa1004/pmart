@@ -108,7 +108,7 @@ void main() {
     );
   });
 
-  testWidgets('실사 시작: 칸을 찍고 시작하면 그 실사로 간다(계수 중 — 차이 없음)', (t) async {
+  testWidgets('실사 시작: 칸을 찍고 시작하면 그 실사로 간다(계수 중. 차이 없음)', (t) async {
     await pump(t);
     await tap(t, 'new-count');
     expect(

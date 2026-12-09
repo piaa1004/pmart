@@ -237,7 +237,8 @@ class _CdcAreaTile extends StatelessWidget {
                         width: 44,
                         height: 44,
                         decoration: const BoxDecoration(
-                          color: PdaColors.softer,
+                          color: Colors
+                              .transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -256,10 +257,12 @@ class _CdcAreaTile extends StatelessWidget {
                               cdcAreaText(l10n, area),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              // 2026-12-10 사용자 "피킹·분배패킹·검품·상차 같은 중요한 단추 글자가 너무 작다" — 16 → 22
                               style: const TextStyle(
                                 color: PdaColors.ink,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
                               ),
                             ),
                             if (numbers.isNotEmpty)
@@ -270,20 +273,11 @@ class _CdcAreaTile extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: PdaColors.primary,
-                                  fontSize: 13,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                 ),
-                              )
-                            else if (height >= 68)
-                              Text(
-                                cdcAreaDesc(l10n, area),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: PdaColors.muted,
-                                  fontSize: 13,
-                                ),
                               ),
+                            // 단추 밑 회색 설명은 뺐다(2026-12-10 사용자 "작고 길어서 뒤가 안 보이는데 왜 길게 적었냐") — 설명은 들어가서 안내 화면에
                           ],
                         ),
                       ),
@@ -422,7 +416,8 @@ class _CdcAreaFlight extends StatelessWidget {
                     height: d,
                     child: Container(
                       decoration: const BoxDecoration(
-                        color: PdaColors.softer,
+                        color: Colors
+                            .transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
                         shape: BoxShape.circle,
                       ),
                       child: Icon(

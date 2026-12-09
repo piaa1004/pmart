@@ -88,10 +88,10 @@ final class ApiIssueReporter implements IssueReporter {
   bool supports(String area) => area == 'putaway' || area == 'move';
 
   static ib.TaskExceptionRequestReasonEnum reason(FieldIssue i) => switch (i) {
-    FieldIssue.sourceEmpty || FieldIssue.sourceShort =>
-      ib.TaskExceptionRequestReasonEnum.SHORT,
-    FieldIssue.targetUnusable || FieldIssue.locationBlocked =>
-      ib.TaskExceptionRequestReasonEnum.BLOCKED,
+    FieldIssue.sourceEmpty ||
+    FieldIssue.sourceShort => ib.TaskExceptionRequestReasonEnum.SHORT,
+    FieldIssue.targetUnusable ||
+    FieldIssue.locationBlocked => ib.TaskExceptionRequestReasonEnum.BLOCKED,
     FieldIssue.damaged => ib.TaskExceptionRequestReasonEnum.DAMAGED,
     FieldIssue.temperature ||
     FieldIssue.expired => ib.TaskExceptionRequestReasonEnum.SPOILED,

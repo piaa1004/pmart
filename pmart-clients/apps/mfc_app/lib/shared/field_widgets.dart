@@ -232,82 +232,137 @@ class StepHeader extends ConsumerWidget {
 
 /// 지금 할 일 — 시안의 큰 제목(예 "장바구니를 스캔하세요") + 한 줄 설명(진한 글씨, 한 줄에 들어가게 짧게).
 class ScanPrompt extends StatelessWidget {
-  const ScanPrompt({super.key, required this.text, this.detail, this.icon});
+  const ScanPrompt({
+    super.key,
+    required this.text,
+    this.detail,
+    this.icon,
+    this.confirmed,
+  });
 
   final String text;
   final String? detail;
 
+  /// 바로 앞 스캔이 맞았다는 초록 줄(예: "위치 확인됨 CDC01-…") — 제목 위에 ✓ 와 함께 크게.
+  /// 2026-12-10 사용자 "위치 바코드를 찍고 나서 제대로 됐는지 표시가 부족해 넘어갔는지 모르겠다".
+  final String? confirmed;
+
   /// 제목 옆 배지 그림 — 비우면 문구로 고른다(스캔·이동·담기·세기·확인).
   final IconData? icon;
-
-  static IconData _guess(String t) {
-    if (t.contains('스캔') || t.contains('찍')) {
-      return Icons.qr_code_scanner_rounded;
-    }
-    if (t.contains('이동') || t.contains('위치') || t.contains('칸')) {
-      return Icons.place_rounded;
-    }
-    if (t.contains('담') || t.contains('넣')) {
-      return Icons.shopping_basket_rounded;
-    }
-    if (t.contains('세') || t.contains('수량')) return Icons.calculate_rounded;
-    if (t.contains('고르') || t.contains('선택')) return Icons.touch_app_rounded;
-    if (t.contains('확인') || t.contains('검')) return Icons.fact_check_rounded;
-    return Icons.inventory_2_rounded;
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // 지금 할 일 한 줄 — 크고 굵게, 위아래 넉넉히(2026-12-10 사용자 "검품할 BOX 를 스캔하세요는 굵고 크게, 간격이 좁아 답답하다").
+    // 제목 옆 그림 배지는 뺐다("PPT 느낌"). 설명은 보조 글씨가 아니라 본문 진하기로.
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 12),
-      // 할 일이 바뀌면 새 제목이 살짝 올라오며 나타난다(같은 제목이면 그대로).
+      padding: const EdgeInsets.only(top: 12, bottom: 18),
       child: EnterFade(
         key: ValueKey(text),
         offset: 8,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PopIn(
-              child: GradientBadge(
-                icon: icon ?? _guess(text),
-                size: 34,
-                radius: 10,
-              ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    text,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      height: 1.3,
+            if (confirmed case final c?)
+              Container(
+                key: const ValueKey('scan-confirmed'),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: PdaColors.okSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: PdaColors.ok,
+                      size: 24,
                     ),
-                  ),
-                  if (detail case final d?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      // 설명은 짧게 — 최대 2줄(사용자 2026-11-26 "긴 글 줄줄 적어 놓은 부분 없게")
+                    const SizedBox(width: 8),
+                    Expanded(
                       child: Text(
-                        d,
-                        maxLines: 2,
+                        c,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: PdaColors.muted,
-                          fontWeight: FontWeight.w500,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: PdaColors.okInk,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                ],
+                  ],
+                ),
+              ),
+            Text(
+              text,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                height: 1.3,
+                color: PdaColors.ink,
               ),
             ),
+            if (detail case final d?)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  d,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: PdaColors.body,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 되돌릴 수 없는 일 경고 — 빨간 ⚠ + 굵은 글자(2026-12-10 사용자 "경고를 누가 작은 회색 글씨로 하냐").
+/// 확인 창 본문 아래에 따로 한 줄로 둔다.
+class IrreversibleNote extends StatelessWidget {
+  const IrreversibleNote({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('irreversible-note'),
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: PdaColors.dangerSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            color: theme.colorScheme.error,
+            size: 24,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.error,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1225,13 +1280,14 @@ class _CountQtyFieldState extends State<CountQtyField> {
           ),
         ),
         const SizedBox(width: 8),
+        // "+1개" 글자만(2026-12-10 사용자 "+ 1개 칸에 + 가 왜 두 개") — + 그림을 뺐다
         SizedBox(
           height: 64,
-          child: FilledButton.tonalIcon(
+          child: FilledButton.tonal(
             key: ValueKey('${widget.id}-add'),
             onPressed: widget.value < widget.max ? widget.onAdd : null,
-            icon: const Icon(Icons.add),
-            label: Text(widget.addLabel),
+            style: FilledButton.styleFrom(minimumSize: const Size(96, 64)),
+            child: Text(widget.addLabel),
           ),
         ),
       ],

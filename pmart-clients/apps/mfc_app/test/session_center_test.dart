@@ -76,7 +76,7 @@ void main() {
     return adapter;
   }
 
-  testWidgets('센터가 하나면 그 센터·본인 운영자 ID 로 본인 조회 — 목 값을 쓰지 않는다', (t) async {
+  testWidgets('센터가 하나면 그 센터·본인 운영자 ID 로 본인 조회. 목 값을 쓰지 않는다', (t) async {
     final http = await pump(t, worker(['MFC-SEED-01']));
     expect(
       http.requests.map((r) => r.uri.path),
@@ -104,7 +104,7 @@ void main() {
     expect(find.byKey(const ValueKey('center-notice')), findsNothing);
   });
 
-  testWidgets('센터가 여럿이면 앞의 것을 고르지 않고 고르게 한다 — 고른 센터로만 부른다, 위 바꾸기로 다시', (
+  testWidgets('센터가 여럿이면 앞의 것을 고르지 않고 고르게 한다. 고른 센터로만 부른다, 위 바꾸기로 다시', (
     t,
   ) async {
     final http = await pump(t, worker(['MFC-SEED-01', 'MFC-SEED-02']));

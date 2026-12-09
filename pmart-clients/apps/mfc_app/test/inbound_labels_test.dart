@@ -36,7 +36,7 @@ void main() {
     expect(v.matchesBarcode('8801115114155'), isFalse);
   });
 
-  test('입고 작업: 상품명·바코드가 없거나 비면(옛 상품·조회 실패) SKU 로 — 대조할 바코드 없음', () {
+  test('입고 작업: 상품명·바코드가 없거나 비면(옛 상품·조회 실패) SKU 로. 대조할 바코드 없음', () {
     for (final extra in [
       <String, dynamic>{},
       {'productName': '  ', 'barcodes': <String>[]},
@@ -48,7 +48,7 @@ void main() {
     }
   });
 
-  test('입고 작업 판정 기준(0.11.0, BR-52 R18): 최소 잔여일·제조 후 경과일·보관 유형 — 없으면 null(0·무제한 아님)', () {
+  test('입고 작업 판정 기준(0.11.0, BR-52 R18): 최소 잔여일·제조 후 경과일·보관 유형. 없으면 null(0·무제한 아님)', () {
     final v = inboundTaskFromContract(
       task({
         'storageType': 'CHILLED',
@@ -67,7 +67,7 @@ void main() {
     expect(tempZoneFromWire('SOMETHING'), isNull);
   });
 
-  test('송장 라벨 TRF:{trfId}:{version} — trfId 만 꺼낸다, 형식이 아니면 null', () {
+  test('송장 라벨 TRF:{trfId}:{version}. trfId 만 꺼낸다, 형식이 아니면 null', () {
     expect(trfIdFromLabel('TRF:TRF-MOCK-001:1'), 'TRF-MOCK-001');
     expect(trfIdFromLabel(' TRF:TRF-MOCK-001:7 '), 'TRF-MOCK-001');
     expect(trfIdFromLabel('TRF:a:b:3'), 'a:b');

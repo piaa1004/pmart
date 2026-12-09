@@ -115,7 +115,7 @@ void main() {
     expect(find.textContaining('T261126001'), findsOneWidget);
     expect(find.byKey(const ValueKey('step-0')), findsOneWidget);
     // 피킹 방식마다 담는 곳 안내(C-01) — DPS 는 불 켜진 칸
-    expect(find.text('DPS — 불 켜진 칸에서 집어요'), findsOneWidget);
+    expect(find.text('DPS. 불 켜진 칸에서 집어요'), findsOneWidget);
     await scan(t, 'cdc-loc-scan', 'CDC01-Z-9-99-99-9-9');
     expect(find.byKey(const ValueKey('cdc-scan-error')), findsOneWidget);
     await scan(t, 'cdc-loc-scan', 'CDC01-C-5-61-03-2-1');
@@ -144,7 +144,7 @@ void main() {
     await tap(t, 'cdc-area-pick');
     await tap(t, 'cdc-guide-ok');
     expect(find.textContaining('T261126002'), findsOneWidget);
-    expect(find.text('라인용 — 상품 박스에 담아요'), findsOneWidget);
+    expect(find.text('라인용. 상품 박스에 담아요'), findsOneWidget);
     await scan(t, 'cdc-loc-scan', 'CDC01-G-5-63-01-3-1');
     await scan(t, 'cdc-item-scan', 'SKU-2001');
     await setQty(t, '6');
@@ -196,14 +196,14 @@ void main() {
     expect(find.byKey(const ValueKey('cdc-scan-error')), findsNothing);
   });
 
-  testWidgets('부족 보고 — 큰 사유 칸을 고르면 그 줄은 끝, 완료 화면에 부족 수', (t) async {
+  testWidgets('부족 보고. 큰 사유 칸을 고르면 그 줄은 끝, 완료 화면에 부족 수', (t) async {
     await pump(t);
     await tap(t, 'cdc-guide-ok');
     await scan(t, 'cdc-loc-scan', 'CDC01-C-5-61-03-2-1');
     await scan(t, 'cdc-item-scan', 'SKU-1001');
     await setQty(t, '20');
     await tap(t, 'cdc-short');
-    expect(find.text('4개가 모자라요 — 사유를 고르세요'), findsOneWidget);
+    expect(find.text('4개가 모자라요. 사유를 고르세요'), findsOneWidget);
     await tap(t, 'cdc-short-NOT_FOUND');
     await scan(t, 'cdc-loc-scan', 'CDC01-C-5-61-04-1-2');
     await tap(t, 'cdc-short');
@@ -230,7 +230,7 @@ void main() {
     expect(find.byKey(const ValueKey('cdc-pull')), findsOneWidget);
   });
 
-  testWidgets('들고 있던 작업이 있으면 그 작업을 이어서 — 위치 단계부터', (t) async {
+  testWidgets('들고 있던 작업이 있으면 그 작업을 이어서. 위치 단계부터', (t) async {
     await pump(
       t,
       before: (repo) async {

@@ -30,7 +30,7 @@ void main() {
       zone: TempZone.chilled,
     );
 
-    test('기준 미달은 격리로 고정 — 기한 부족·제조일 초과·온도 이탈', () {
+    test('기준 미달은 격리로 고정. 기한 부족·제조일 초과·온도 이탈', () {
       expect(
         forcedReason(
           const InspectRow(expiry: '2026-11-12'),
@@ -277,7 +277,7 @@ void main() {
     },
   );
 
-  testWidgets('두부: 제조일 필수, 온도 이탈이면 전부 격리(사진) — 응답을 잃어도 같은 키로 한 번', (t) async {
+  testWidgets('두부: 제조일 필수, 온도 이탈이면 전부 격리(사진). 응답을 잃어도 같은 키로 한 번', (t) async {
     await t.runAsync(
       () => quality.inspect('TSK-INS-mock-1', const [
         InspectionResult(qty: 12, quarantined: true),
@@ -287,7 +287,7 @@ void main() {
     await open(t, 'TSK-INS-mock-2');
     await testScan(t, 'inspect-loc-scan', 'RCV-C-02');
     await testScan(t, 'inspect-product-scan', '8801007001101');
-    expect(find.text('제조 3일 이내만 정상 — 제조일 필수'), findsOneWidget);
+    expect(find.text('제조 3일 이내만 정상. 제조일 필수'), findsOneWidget);
 
     await t.tap(find.text('온도 이탈'));
     await t.pumpAndSettle();
@@ -304,7 +304,7 @@ void main() {
     expect(quality.task('TSK-INS-mock-2')!.doneQty, 16);
   });
 
-  testWidgets('반품 검사: 상품 정보로 자동 판정 — 상온은 재판매, 냉장은 폐기(사진 필수)', (t) async {
+  testWidgets('반품 검사: 상품 정보로 자동 판정. 상온은 재판매, 냉장은 폐기(사진 필수)', (t) async {
     await t.runAsync(() async {
       for (final (id, qty) in [
         ('TSK-INS-mock-1', 12),

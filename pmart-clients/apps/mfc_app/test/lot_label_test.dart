@@ -21,7 +21,7 @@ void main() {
       expect(c.sameProduct(['8809999999999']), isFalse);
     });
 
-    test('스캐너 원문 — ]C1, 가변 길이 뒤 GS', () {
+    test('스캐너 원문. ]C1, 가변 길이 뒤 GS', () {
       final c = parseLotCode(
         ']C10108801115220015\u001d10L261105001\u001d17261105',
       );

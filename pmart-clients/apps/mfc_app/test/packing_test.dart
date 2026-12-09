@@ -150,7 +150,7 @@ void main() {
       expect(c.read(packingProvider('task-mock-2')).sealUnknown, isFalse);
     });
 
-    test('이미 올린 같은 랙을 또 찍어도 다시 보내지 않고 그대로 — 패킹 끝 단추가 꺼지지 않는다', () async {
+    test('이미 올린 같은 랙을 또 찍어도 다시 보내지 않고 그대로. 패킹 끝 단추가 꺼지지 않는다', () async {
       var s = await shipment();
       ctl.scan(task, s, MockTaskRepository.yogurtBarcode);
       await ctl.seal(task, s);
@@ -167,7 +167,7 @@ void main() {
       expect(packing.stageCalls.length, calls);
     });
 
-    test('재포장 결과를 모르면 같은 사유로 다시 눌러도 같은 키 — 새 포장이 두 번 생기지 않는다', () async {
+    test('재포장 결과를 모르면 같은 사유로 다시 눌러도 같은 키. 새 포장이 두 번 생기지 않는다', () async {
       var s = await shipment();
       ctl.scan(task, s, MockTaskRepository.yogurtBarcode);
       await ctl.seal(task, s);
@@ -273,7 +273,7 @@ void main() {
       expect(tasks.sentPayloads, isEmpty);
     });
 
-    test('응답을 잃으면 확인 중 — 다시 확인은 같은 키·같은 분', () async {
+    test('응답을 잃으면 확인 중. 다시 확인은 같은 키·같은 분', () async {
       packing.loseNextDispatchResponse = true;
       final id = (await shipment()).shipmentId;
       await ctl.requestDispatch(id, 7);
@@ -735,7 +735,7 @@ void main() {
     await closeLabel(t);
     await closeLabel(t);
     expect(find.byKey(const ValueKey('label-preview')), findsNothing);
-    expect(find.text('봉투 2개로 나눴어요 — 새 라벨을 붙여요'), findsOneWidget);
+    expect(find.text('봉투 2개로 나눴어요. 새 라벨을 붙여요'), findsOneWidget);
 
     expect(packing.regroupCalls, 1);
     final s = await t.runAsync(() => packing.shipment('shp-2'));
@@ -774,7 +774,7 @@ void main() {
     }
 
     await splitOne('pkg-1');
-    expect(find.text('나눈 결과를 몰라요 — 같은 수량으로 다시'), findsOneWidget);
+    expect(find.text('나눈 결과를 몰라요. 같은 수량으로 다시'), findsOneWidget);
     final c = ProviderScope.containerOf(t.element(find.byType(MfcApp)));
     final ctl = c.read(packingProvider('task-mock-2').notifier);
     final s0 = await t.runAsync(() => packing.shipment('shp-2'));

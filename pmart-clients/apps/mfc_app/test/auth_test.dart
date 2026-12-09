@@ -279,7 +279,7 @@ void main() {
     });
 
     test(
-      '티켓 교환 응답에 refresh token 이 없으면(COOKIE — PDA 설정 오류) 토큰을 보관하지 않고 일시 오류',
+      '티켓 교환 응답에 refresh token 이 없으면(COOKIE. PDA 설정 오류) 토큰을 보관하지 않고 일시 오류',
       () async {
         final adapter = FakeAdapter(
           (_, _) async => FakeReply(
@@ -309,7 +309,7 @@ void main() {
     DeviceIdProvider device() => DeviceIdProvider(MemoryKeyValueStore());
 
     test(
-      'POST /employee-auth/tokens/refresh — 기기 ID·멱등키를 싣고 새 토큰 쌍으로 바꾼다',
+      'POST /employee-auth/tokens/refresh. 기기 ID·멱등키를 싣고 새 토큰 쌍으로 바꾼다',
       () async {
         final adapter = FakeAdapter(
           (_, _) async => FakeReply(200, body: _pair(refresh: 'rt-2')),
@@ -353,7 +353,7 @@ void main() {
       },
     );
 
-    test('401 이면 세션 종료(null) — 갱신 거절은 "만료"로 남긴다(정지·퇴사도 TOKEN_INVALID 로 온다). 네트워크 오류는 세션 종료가 아니다', () async {
+    test('401 이면 세션 종료(null). 갱신 거절은 "만료"로 남긴다(정지·퇴사도 TOKEN_INVALID 로 온다). 네트워크 오류는 세션 종료가 아니다', () async {
       Future<(AuthTokens?, SessionEnd?)> run(FakeReply reply) async {
         final ended = SessionEndRecorder();
         final refresh = employeeAuthRefresher(
@@ -605,7 +605,7 @@ void main() {
       expect(await offline.tokens.readRefreshToken(), 'rt-1');
     });
 
-    test('로그아웃: Bearer 로 POST /employee-auth/logouts(allDevices=false) 뒤 토큰 삭제 — 서버가 실패해도 지운다', () async {
+    test('로그아웃: Bearer 로 POST /employee-auth/logouts(allDevices=false) 뒤 토큰 삭제. 서버가 실패해도 지운다', () async {
       for (final reply in [
         const FakeReply(200, body: <String, Object?>{}),
         const FakeReply(500),
@@ -669,7 +669,7 @@ void main() {
 
     // 임시(목 전용): 실서버 Keycloak 화면 자리에 앱 안 시험용 로그인 화면(사용자 2026-11-17 "목 앱도 실서버처럼").
     // 계약에 없어 서버로 보내는 것이 없다.
-    testWidgets('목 앱 로그인 화면도 버튼 하나 — 누르면 시험용 로그인 화면, 둘 다 넣어야 켜지고 맞으면 메인', (
+    testWidgets('목 앱 로그인 화면도 버튼 하나. 누르면 시험용 로그인 화면, 둘 다 넣어야 켜지고 맞으면 메인', (
       t,
     ) async {
       final repo = MockPasswordAuthRepository();
@@ -712,7 +712,7 @@ void main() {
       expect(c.read(employeeSessionProvider)!.operatorId, 'OP-mock-mfcw-pp-01');
     });
 
-    testWidgets('시험용 로그인 화면: 시험 작업자 아이디가 아니면 그 화면에서 알리고 머문다 — 비밀번호 칸은 비운다', (
+    testWidgets('시험용 로그인 화면: 시험 작업자 아이디가 아니면 그 화면에서 알리고 머문다. 비밀번호 칸은 비운다', (
       t,
     ) async {
       await pump(t, MockPasswordAuthRepository());
@@ -766,7 +766,7 @@ void main() {
       expect(find.byKey(const ValueKey('employee-login')), findsOneWidget);
     });
 
-    testWidgets('로그인 실패는 이유를 안내하고 로그인 화면에 머문다 — 다시 누르면 다시 시도', (t) async {
+    testWidgets('로그인 실패는 이유를 안내하고 로그인 화면에 머문다. 다시 누르면 다시 시도', (t) async {
       final repo = MockAuthRepository(signedIn: false)
         ..nextLoginError = LoginError.accountNotAvailable;
       await pump(t, repo);
@@ -782,7 +782,7 @@ void main() {
       expect(find.byKey(const ValueKey('menu-handover')), findsOneWidget);
     });
 
-    testWidgets('로그아웃: 확인을 거쳐 서버 세션을 끝내고 로그인 화면으로 — 취소하면 그대로', (t) async {
+    testWidgets('로그아웃: 확인을 거쳐 서버 세션을 끝내고 로그인 화면으로. 취소하면 그대로', (t) async {
       final repo = MockAuthRepository();
       await pump(t, repo);
       await t.tap(find.byKey(const ValueKey('logout')));
@@ -805,7 +805,7 @@ void main() {
       expect(find.byKey(const ValueKey('session-ended')), findsNothing);
     });
 
-    testWidgets('세션이 끝나면(갱신 거절) 어느 화면에 있든 로그인 화면으로 — 이유를 안내한다', (t) async {
+    testWidgets('세션이 끝나면(갱신 거절) 어느 화면에 있든 로그인 화면으로. 이유를 안내한다', (t) async {
       final c = await pump(t, MockAuthRepository());
       c.read(sessionEndRecorderProvider).record(SessionEnd.accountBlocked);
       c.read(authControllerProvider.notifier).sessionExpired();

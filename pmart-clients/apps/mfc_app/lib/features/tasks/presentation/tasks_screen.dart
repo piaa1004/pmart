@@ -535,7 +535,7 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
               body.add(
                 ScanPrompt(
                   text: l10n.pickTakeTitle(stop.qty),
-                  detail: l10n.pickLocConfirmed(picking.at!),
+                  confirmed: l10n.pickLocConfirmed(picking.at!),
                 ),
               );
             }

@@ -86,7 +86,7 @@ void main() {
     expect(find.byKey(const ValueKey('center-task-task-mock-1')), findsNothing);
   });
 
-  testWidgets('센터 관리자: 작업자 현황 — 근무·휴게·정지', (t) async {
+  testWidgets('센터 관리자: 작업자 현황. 근무·휴게·정지', (t) async {
     await pump(t, supervisor);
     await tap(t, 'manage-workers');
     expect(find.text('근무 3명 · 휴게 1명'), findsOneWidget);

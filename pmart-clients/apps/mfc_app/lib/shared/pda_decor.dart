@@ -1,5 +1,4 @@
 import 'dart:io' show Platform;
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -10,47 +9,18 @@ import 'pda_theme.dart';
 /// 화면 꾸밈 요소(사용자 2026-11-27 "PPT 처럼 글자만 — 다양한 디자인 요소·애니메이션, 부드럽고 세련되게, 보라 유지").
 /// 그라데이션·아이콘 배지·성공 표시·은은한 빛. 새 패키지 없이 Flutter 기본만.
 abstract final class PdaGradients {
-  /// 주 보라 — 왼쪽 위 밝게 → 오른쪽 아래 깊게.
-  static const primary = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF8E6BE8), Color(0xFF5E3BB2)],
+  // 2026-12-10 사용자 "아이콘이랑 배경 색 때문에 PPT 로 만든 UI 느낌" — 그라데이션을 모두 단색(기본 보라)으로.
+  // 이름은 부르는 곳을 그대로 두려고 남긴다.
+  static const _flat = LinearGradient(
+    colors: [PdaColors.primary, PdaColors.primary],
   );
-
-  /// 홈 머리 카드 — 보라에서 남보라로.
-  static const hero = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF7C5CE0), Color(0xFF5B3CB0), Color(0xFF4A3496)],
-    stops: [0, 0.6, 1],
-  );
-
-  /// 업무마다 다른 결의 보라 계열(구분은 되고 튀지 않게).
-  static const violet = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF9A7BF0), Color(0xFF6B45C9)],
-  );
-  static const indigo = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF7D8BF5), Color(0xFF5059D6)],
-  );
-  static const orchid = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFC07CE8), Color(0xFF8E48C4)],
-  );
-  static const lavenderBlue = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF8FA6FF), Color(0xFF6274E6)],
-  );
-  static const plum = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFB58CF5), Color(0xFF7A4FD0)],
-  );
+  static const primary = _flat;
+  static const hero = _flat;
+  static const violet = _flat;
+  static const indigo = _flat;
+  static const orchid = _flat;
+  static const lavenderBlue = _flat;
+  static const plum = _flat;
 
   static const all = [violet, indigo, orchid, lavenderBlue, plum];
 
@@ -89,55 +59,15 @@ class GradientBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = enabled
-        ? gradient
-        : const LinearGradient(colors: [Color(0xFFD9D7E0), Color(0xFFBFBCC9)]);
-    return Container(
+    // 2026-12-10 사용자 "아이콘이랑 배경 색 때문에 PPT 로 만든 UI 느낌" — 그라데이션 칸·반짝임·그림자를 빼고 그림만(보라, 꺼지면 회색).
+    // 속성(gradient·radius·circle)은 부르는 곳을 그대로 두려고 받기만 한다.
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        gradient: g,
-        shape: circle ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: circle
-            ? null
-            : BorderRadius.circular(radius ?? size * 0.32),
-        boxShadow: [
-          BoxShadow(
-            color: PdaGradients.tail(g).withValues(alpha: 0.30),
-            blurRadius: size * 0.32,
-            offset: Offset(0, size * 0.12),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // 위쪽 반짝임 — 평평한 색면이 아니게.
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: size * 0.5,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: circle
-                    ? BorderRadius.vertical(top: Radius.circular(size / 2))
-                    : BorderRadius.vertical(
-                        top: Radius.circular(radius ?? size * 0.32),
-                      ),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.22),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Icon(icon, size: iconSize ?? size * 0.52, color: Colors.white),
-        ],
+      child: Icon(
+        icon,
+        size: iconSize ?? size * 0.72,
+        color: enabled ? PdaColors.primary : const Color(0xFFB5B2BF),
       ),
     );
   }
@@ -362,29 +292,7 @@ class BubblesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = Colors.white.withValues(alpha: 0.08);
-    canvas
-      ..drawCircle(Offset(size.width * 0.92, size.height * 0.08), 70, p)
-      ..drawCircle(Offset(size.width * 0.78, size.height * 1.05), 52, p)
-      ..drawCircle(
-        Offset(size.width * 0.55, -10),
-        28,
-        p..color = Colors.white.withValues(alpha: 0.06),
-      );
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = Colors.white.withValues(alpha: 0.12);
-    canvas.drawArc(
-      Rect.fromCircle(
-        center: Offset(size.width * 0.95, size.height * 0.85),
-        radius: 46,
-      ),
-      math.pi,
-      math.pi,
-      false,
-      ring,
-    );
+    // 2026-12-10 꾸밈 거품·고리를 그리지 않는다(사용자 "PPT 로 만든 UI 느낌") — 부르는 곳은 그대로
   }
 
   @override

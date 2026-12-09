@@ -137,7 +137,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('피킹: 카메라 스캔도 같은 대조 — 다른 상품은 거절 안내, 맞는 상품은 담김', (t) async {
+  testWidgets('피킹: 카메라 스캔도 같은 대조. 다른 상품은 거절 안내, 맞는 상품은 담김', (t) async {
     camera = FakeCameraScanner([
       MockTaskRepository.milkBarcode,
       MockTaskRepository.yogurtBarcode,
@@ -208,7 +208,7 @@ void main() {
     expect(find.byKey(const ValueKey('stale-label')), findsNothing);
   });
 
-  testWidgets('테스트 값 드롭다운은 목 모드에서만 — 고르면 실제 스캔과 같은 처리', (t) async {
+  testWidgets('테스트 값 드롭다운은 목 모드에서만. 고르면 실제 스캔과 같은 처리', (t) async {
     final got = <String>[];
     Widget app(PmartEnv env) => ProviderScope(
       overrides: [envProvider.overrideWithValue(env)],
@@ -243,7 +243,7 @@ void main() {
   });
 
   testWidgets(
-    '스캔 받는 자리는 타이핑 칸이 아니다 — 화면 키보드·커서·붙여넣기 없음, 스캐너(글자 + Enter)는 그대로 받는다',
+    '스캔 받는 자리는 타이핑 칸이 아니다. 화면 키보드·커서·붙여넣기 없음, 스캐너(글자 + Enter)는 그대로 받는다',
     (t) async {
       final got = <String>[];
       await t.pumpWidget(

@@ -450,7 +450,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       body.add(
         ScanPrompt(
           text: l10n.cdcPickTake(line.remaining - n),
-          detail: l10n.pickLocConfirmed(line.locationCode),
+          confirmed: l10n.pickLocConfirmed(line.locationCode),
         ),
       );
       body.add(

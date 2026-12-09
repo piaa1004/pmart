@@ -53,7 +53,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('시작 메뉴: 로그인 · 기기 설정 · 재고 확인 — 로그인은 로그인 화면으로, 뒤로 오면 다시 시작 메뉴', (
+  testWidgets('시작 메뉴: 로그인 · 기기 설정 · 재고 확인. 로그인은 로그인 화면으로, 뒤로 오면 다시 시작 메뉴', (
     t,
   ) async {
     await pump(t, openSetup: false);

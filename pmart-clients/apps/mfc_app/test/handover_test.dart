@@ -291,7 +291,7 @@ void main() {
     expect(find.textContaining('rider-mock'), findsNothing);
   });
 
-  testWidgets('라이더 표기 조회 실패는 "라이더 조회 실패" — ID 를 대신 보이지 않는다', (t) async {
+  testWidgets('라이더 표기 조회 실패는 "라이더 조회 실패". ID 를 대신 보이지 않는다', (t) async {
     handovers.failRiderLabels = true;
     t.view
       ..physicalSize = const Size(800, 2400)

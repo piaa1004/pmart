@@ -281,7 +281,7 @@ base class MockTaskRepository implements TaskRepository {
             'visitSeq': 2,
             'pickStatus': 'PARTIAL',
             'unallocatedQty': 1,
-            'notice': '1개는 칸을 못 정했어요 — 다른 칸 확인',
+            'notice': '1개는 칸을 못 정했어요. 다른 칸 확인',
             'locations': [
               {'locationCode': 'C-S1-02-2-05', 'qty': 1, 'allocatedQty': 1},
               {'locationCode': 'C-S2-04-1-10', 'qty': 3, 'allocatedQty': 0},

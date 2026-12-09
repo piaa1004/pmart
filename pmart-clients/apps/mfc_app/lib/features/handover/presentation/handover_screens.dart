@@ -79,13 +79,25 @@ class HandoverCheckButtons extends ConsumerWidget {
   /// 같은 화면 라이더를 한 번에 묻는 키([riderKey]) — 목록이면 목록 전체 키를 넘겨 조회를 한 번으로.
   final String? riderIds;
 
-  Future<bool> _confirm(BuildContext context, String title, String body) async {
+  Future<bool> _confirm(
+    BuildContext context,
+    String title,
+    String body, {
+    bool irreversible = false,
+  }) async {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Text(body),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(body),
+            if (irreversible) IrreversibleNote(text: l10n.irreversible),
+          ],
+        ),
         actions: [
           TextButton(
             key: const ValueKey('confirm-cancel'),
@@ -212,6 +224,7 @@ class HandoverCheckButtons extends ConsumerWidget {
                             context,
                             l10n.confirmTakenTitle,
                             l10n.confirmTakenBody(rider),
+                            irreversible: true,
                           )) {
                             if (!context.mounted) return;
                             await _send(

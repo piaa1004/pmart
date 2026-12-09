@@ -28,8 +28,11 @@ final cdcFlowRepositoryProvider = Provider<CdcFlowRepository>(
   },
 );
 
-String _contents(CdcLpn l) =>
-    l.contents.map((c) => '${c.sku} ${c.qty}').join(' · ');
+/// BOX 줄 아래 — 상품 번호(SKU) 대신 모두 몇 개인지만(2026-12-10 사용자 "상차 등록할 때 E-0000172 가 왜 따로 뜨나").
+String? _contents(AppLocalizations l10n, CdcLpn l) {
+  final n = l.contents.fold<int>(0, (a, c) => a + c.qty);
+  return n == 0 ? null : l10n.cdcBoxQty(n); // 내용 없는 회수 상자는 "0개"를 보이지 않는다
+}
 
 /// 피킹 끝난 TRF 고르기(분배·검품·상차 첫 단계)
 /// 분배·패킹 TRF 목록 표시(저장소 [CdcFlowRepository.sortTransfers] — 덜 담은 INSPECTED 도 넣는다)
@@ -580,7 +583,8 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
               qty: i.remaining - n,
               qtyLabel: l10n.cdcLeftUnit,
               footer: n > 0 ? l10n.cdcSortInBox(n) : null,
-              emphasize: _last == i.key,
+              emphasize: _last == i.key && i.remaining - n > 0,
+              doneLabel: i.remaining - n == 0 ? l10n.cdcSortItemDone : null,
             ),
           ),
         );
@@ -630,10 +634,24 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
         if (resendButton(context) case final b?)
           b
         else
+          // 담을 것이 남았으면 봉인은 흰 보조 단추(스캔이 주 단추) — 다 담으면 보라 주 단추(2026-12-10 사용자
+          // "봉인 등록을 눌러야 하는지 상품 스캔을 계속해야 하는지 모르겠다"). 남은 게 있어도 BOX 가 차면 닫을 수는 있다
           FilledButton(
             key: const ValueKey('cdc-sort-go'),
+            style: allIn
+                ? null
+                : FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: PdaColors.primary,
+                    side: const BorderSide(
+                      color: PdaColors.primary,
+                      width: 1.5,
+                    ),
+                  ),
             onPressed: inBox == 0 || busy ? null : () => _seal(items),
-            child: Text(l10n.cdcSortSeal(inBox)),
+            child: Text(
+              allIn ? l10n.cdcSortSeal(inBox) : l10n.cdcSortSealEarly(inBox),
+            ),
           ),
       ]);
     }
@@ -1079,13 +1097,16 @@ class _BoxLine extends StatelessWidget {
                 Text(
                   lpn.lpn,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
                   ),
                 ),
                 Text(
-                  [?trfNumber, _contents(lpn)].join(' · '),
-                  style: const TextStyle(color: PdaColors.muted),
+                  [
+                    ?trfNumber,
+                    ?_contents(AppLocalizations.of(context), lpn),
+                  ].join(' · '),
+                  style: const TextStyle(color: PdaColors.body, fontSize: 15),
                 ),
               ],
             ),
@@ -1323,7 +1344,14 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
         builder: (context) => AlertDialog(
           key: const ValueKey('cdc-load-confirm-dialog'),
           title: Text(l10n.cdcLoadConfirmTitle),
-          content: Text(l10n.cdcLoadConfirmBody(boxes, all.length)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.cdcLoadConfirmBody(boxes, all.length)),
+              IrreversibleNote(text: l10n.irreversible),
+            ],
+          ),
           actions: [
             TextButton(
               key: const ValueKey('cdc-load-confirm-cancel'),

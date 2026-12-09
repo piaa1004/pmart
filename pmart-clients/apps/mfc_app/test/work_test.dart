@@ -119,7 +119,7 @@ void main() {
     work.countTime = true;
     await pumpApp(t);
     expect(find.byKey(const ValueKey('count-time-band')), findsOneWidget);
-    expect(find.text('지금은 재고 실사 시간이에요 — 재고 실사 업무를 고르세요'), findsOneWidget);
+    expect(find.text('지금은 재고 실사 시간이에요. 재고 실사 업무를 고르세요'), findsOneWidget);
     // 다섯 업무 칸은 그대로 다 보인다(띠만큼 칸이 줄어든다)
     for (final a in WorkArea.values) {
       expect(find.byKey(ValueKey('area-${a.name}')), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
     expect(find.byKey(const ValueKey('count-time-band')), findsNothing);
   });
 
-  testWidgets('메인은 공통 — 작업 목록 없음, 권한 없는 업무·메뉴는 "권한이 없어요"', (t) async {
+  testWidgets('메인은 공통. 작업 목록 없음, 권한 없는 업무·메뉴는 "권한이 없어요"', (t) async {
     work = MockWorkRepository(
       tasks: tasks,
       latency: Duration.zero,
@@ -299,7 +299,7 @@ void main() {
   });
 
   testWidgets(
-    '시작이 VERSION_CONFLICT 면 상세를 다시 읽어 내 배정의 새 버전으로 한 번 더 — "배정이 바뀌었어요" 안 뜸',
+    '시작이 VERSION_CONFLICT 면 상세를 다시 읽어 내 배정의 새 버전으로 한 번 더. "배정이 바뀌었어요" 안 뜸',
     (t) async {
       await pumpApp(t);
       final c = ProviderScope.containerOf(t.element(find.byType(MfcApp)));
@@ -357,7 +357,7 @@ void main() {
     expect(work.nextCalls, 2);
   });
 
-  testWidgets('응답을 못 받으면 확인 중 — 다시 확인하면 들고 있는 작업', (t) async {
+  testWidgets('응답을 못 받으면 확인 중. 다시 확인하면 들고 있는 작업', (t) async {
     work.loseNextResponse = true;
     await pumpApp(t);
     await tapKey(t, 'area-pickPack');
@@ -373,7 +373,7 @@ void main() {
     await tapKey(t, 'break-pin-ok');
   }
 
-  testWidgets('휴게는 관리자 번호 4자리 — 틀리면 휴게 안 됨, 맞으면 휴게 중, 끝은 번호 없이', (t) async {
+  testWidgets('휴게는 관리자 번호 4자리. 틀리면 휴게 안 됨, 맞으면 휴게 중, 끝은 번호 없이', (t) async {
     await pumpApp(t);
     await tapKey(t, 'menu-break');
     expect(find.byKey(const ValueKey('break-pin-dialog')), findsOneWidget);
@@ -407,7 +407,7 @@ void main() {
     expect(work.onBreak, isFalse);
   });
 
-  testWidgets('관리자 번호 5번 틀리면 잠김 — 창은 더 받지 않는다', (t) async {
+  testWidgets('관리자 번호 5번 틀리면 잠김. 창은 더 받지 않는다', (t) async {
     await pumpApp(t);
     await tapKey(t, 'menu-break');
     for (var i = 0; i < 5; i++) {
@@ -423,7 +423,7 @@ void main() {
     expect(work.onBreak, isFalse);
   });
 
-  testWidgets('정해진(자동) 휴게는 본인이 끝낼 수 없다 — 안내, 휴게 그대로', (t) async {
+  testWidgets('정해진(자동) 휴게는 본인이 끝낼 수 없다. 안내, 휴게 그대로', (t) async {
     work
       ..onBreak = true
       ..autoBreak = true;
@@ -556,7 +556,7 @@ void main() {
       },
     );
 
-    test('본인 조회: 서버가 준 workAreas 가 고를 수 있는 업무 — 작업 유형으로 넓히지 않는다', () async {
+    test('본인 조회: 서버가 준 workAreas 가 고를 수 있는 업무. 작업 유형으로 넓히지 않는다', () async {
       Future<WorkerProfile> me(Map<String, Object?> extra) => repo(
         FakeAdapter(
           (_, _) async => FakeReply(

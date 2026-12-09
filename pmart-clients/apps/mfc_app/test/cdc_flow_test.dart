@@ -232,7 +232,7 @@ void main() {
   });
 
   group('실서버 요청', () {
-    test('분배: /sorting-results — Wave·TRF·작업자·BOX(SEALED) 내용, 멱등 키', () async {
+    test('분배: /sorting-results. Wave·TRF·작업자·BOX(SEALED) 내용, 멱등 키', () async {
       final a = FakeAdapter(
         (_, _) async => const FakeReply(
           202,

@@ -101,7 +101,7 @@ void main() {
     Future<PrintOutcome> print() =>
         c.read(labelPrintServiceProvider).print(label);
 
-    test('기본은 미리보기 — 프린터로 보내지 않는다', () async {
+    test('기본은 미리보기. 프린터로 보내지 않는다', () async {
       expect(await print(), isA<PrintPreview>());
       expect(sent, isEmpty);
     });

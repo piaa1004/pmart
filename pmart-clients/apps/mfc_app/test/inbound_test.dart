@@ -236,7 +236,7 @@ void main() {
     await tapKey(t, 'run-task');
   }
 
-  testWidgets('하차는 입고 안 — 아래 도구 줄에 없고, 입고 안내 화면에 "먼저 도착 차량 하차"', (t) async {
+  testWidgets('하차는 입고 안. 아래 도구 줄에 없고, 입고 안내 화면에 "먼저 도착 차량 하차"', (t) async {
     await pumpApp(t);
     expect(find.byKey(const ValueKey('menu-unload')), findsNothing);
     await tapKey(t, 'area-inbound');
@@ -245,7 +245,7 @@ void main() {
     expect(find.byType(UnloadScreen), findsOneWidget);
   });
 
-  testWidgets('하다 만 입고(RECEIVING)는 입고 안내에 "이어서 하기" — 누르면 그 송장으로', (t) async {
+  testWidgets('하다 만 입고(RECEIVING)는 입고 안내에 "이어서 하기". 누르면 그 송장으로', (t) async {
     await pumpApp(t);
     await tapKey(t, 'area-inbound');
     expect(
@@ -273,7 +273,7 @@ void main() {
   );
 
   testWidgets(
-    '입고(박스 목록 없음 — 계약 그대로): 도착 등록 → 상품별 계수(스캔·격리 사유) → 확인 → 수령 등록 → 반영 → 다음 입고',
+    '입고(박스 목록 없음. 계약 그대로): 도착 등록 → 상품별 계수(스캔·격리 사유) → 확인 → 수령 등록 → 반영 → 다음 입고',
     (t) async {
       await openInbound(t);
 
@@ -377,7 +377,7 @@ void main() {
     },
   );
 
-  testWidgets('수령 응답을 잃으면 확인 중 — 다시 확인은 같은 키(수령 하나)', (t) async {
+  testWidgets('수령 응답을 잃으면 확인 중. 다시 확인은 같은 키(수령 하나)', (t) async {
     inbound.loseNextReceiptResponse = true;
     await openInbound(t);
     await tapKey(t, 'inbound-arrive');
@@ -397,7 +397,7 @@ void main() {
     expect(inbound.peek('TRF-MOCK-001').receipts, hasLength(1));
   });
 
-  testWidgets('반영이 늦으면 반영 대기 — 접수만으로 완료라고 하지 않는다', (t) async {
+  testWidgets('반영이 늦으면 반영 대기. 접수만으로 완료라고 하지 않는다', (t) async {
     inbound.applyPolls = 10;
     await openInbound(t);
     await tapKey(t, 'inbound-arrive');
@@ -516,7 +516,7 @@ void main() {
       expect(t.takeException(), isNull);
       // 다 셌으면 스캔 단추는 빠지고 [확인 단계로]만
       expect(find.byKey(const ValueKey('box-open-scan')), findsNothing);
-      expect(find.text('박스를 다 셌어요 — 확인 단계로 넘어가세요'), findsOneWidget);
+      expect(find.text('박스를 다 셌어요. 확인 단계로 넘어가세요'), findsOneWidget);
       await tapKey(t, 'box-to-review');
 
       // 4단계: 상품별 합계 — 우유 = 11 + (파손 12 격리) + 28×12, 샐러드 1박스 미도착.
@@ -547,7 +547,7 @@ void main() {
   );
 
   test(
-    '섞인 박스(한 LPN 에 상품 셋) — 박스 1개로 세고, 상품마다 센다, 수령은 입고칸과 함께(시뮬레이터 C-5·C-6)',
+    '섞인 박스(한 LPN 에 상품 셋). 박스 1개로 세고, 상품마다 센다, 수령은 입고칸과 함께(시뮬레이터 C-5·C-6)',
     () async {
       final repo = MockInboundRepository(latency: Duration.zero);
       final c = ProviderContainer(

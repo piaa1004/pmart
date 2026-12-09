@@ -7,6 +7,7 @@ import 'package:pmart_core/pmart_core.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/field_widgets.dart';
+import '../../../shared/lot_code.dart';
 import '../../../shared/pda_motion.dart';
 import '../../../shared/pda_theme.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -180,7 +181,7 @@ class CdcAreaHero extends StatelessWidget {
                 width: 84,
                 height: 84,
                 decoration: const BoxDecoration(
-                  color: PdaColors.softer,
+                  color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -227,7 +228,7 @@ class _GuideStep extends StatelessWidget {
             height: 23,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
-              color: PdaColors.softer,
+              color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -320,7 +321,11 @@ class CdcItemCard extends StatelessWidget {
     this.qtyLabel,
     this.footer,
     this.emphasize = false,
+    this.doneLabel,
   });
+
+  /// 다 끝난 줄(예: 이 BOX 에 다 담음)이면 흐리게 + 오른쪽에 ✓ 와 이 글자(2026-12-10 사용자 "다 한 건지 표가 안 난다")
+  final String? doneLabel;
 
   final String name;
   final String sku;
@@ -333,8 +338,9 @@ class CdcItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // 강조(지금 스캔하는 상품)는 테두리가 부드럽게 바뀐다
-    return AnimatedContainer(
+    final done = doneLabel;
+    // 강조(지금 스캔하는 상품)는 테두리가 부드럽게 바뀐다. 다 끝난 줄은 흐리게
+    final card = AnimatedContainer(
       duration: PdaMotion.of(context, PdaMotion.slow),
       curve: PdaMotion.standard,
       margin: const EdgeInsets.only(bottom: 10),
@@ -364,9 +370,12 @@ class CdcItemCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   // 상품명이 없으면(BOX 내용) 이름 자리에 SKU — 아래 줄은 LOT 만
+                  // LOT 은 짧게(SKU 접두·UUID 를 떼고 — shortLot, 2026-12-10)
                   name == sku
-                      ? (lot == null ? '' : 'LOT $lot')
-                      : (lot == null ? sku : '$sku · LOT $lot'),
+                      ? (lot == null ? '' : 'LOT ${shortLot(lot!)}')
+                      : (lot == null
+                            ? sku
+                            : '$sku · LOT ${shortLot(lot!, sku: sku)}'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: PdaColors.muted,
                   ),
@@ -409,6 +418,34 @@ class CdcItemCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (done == null) return card;
+    return Stack(
+      children: [
+        Opacity(opacity: 0.45, child: card),
+        Positioned(
+          right: 14,
+          top: 10,
+          child: Row(
+            key: const ValueKey('item-done'),
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: PdaColors.ok,
+                size: 22,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                done,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: PdaColors.okInk,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -697,7 +734,7 @@ class CdcBarIcon extends StatelessWidget {
       height: 34,
       margin: const EdgeInsets.only(right: 10),
       decoration: const BoxDecoration(
-        color: PdaColors.softer,
+        color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
         shape: BoxShape.circle,
       ),
       child: Icon(cdcAreaIcon(area), size: 20, color: PdaColors.primary),
@@ -738,7 +775,8 @@ HeroFlightShuttleBuilder cdcIconShuttle(CdcWorkArea area) =>
                   width: d,
                   height: d,
                   decoration: const BoxDecoration(
-                    color: PdaColors.softer,
+                    color:
+                        Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
                     shape: BoxShape.circle,
                   ),
                   child: Icon(

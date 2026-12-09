@@ -165,7 +165,7 @@ void main() {
       );
     });
 
-    test('결품 사유는 본문에 그대로 — 변질은 SPOILED(0.22.0), 결품(SHORT)로 바뀌지 않는다', () {
+    test('결품 사유는 본문에 그대로. 변질은 SPOILED(0.22.0), 결품(SHORT)로 바뀌지 않는다', () {
       for (final (r, wire) in [
         (ShortageReason.short, 'SHORT'),
         (ShortageReason.damaged, 'DAMAGED'),
@@ -254,7 +254,7 @@ void main() {
     });
 
     test(
-      '실행 전송: 재고가 거절(REJECTED)하면 실행을 한 번 조회해 거절 코드(E1) — 조회가 안 되면 일반 거절',
+      '실행 전송: 재고가 거절(REJECTED)하면 실행을 한 번 조회해 거절 코드(E1). 조회가 안 되면 일반 거절',
       () async {
         QueueItem item() => QueueItem(
           id: 'k-r',
@@ -357,7 +357,7 @@ void main() {
   });
 
   test(
-    '다음 칸은 서버 방문 순서(visitSeq) — 한 줄의 조각 사이에 다른 줄이 끼면 그 줄 먼저(시뮬레이터 바코드 판과 같게)',
+    '다음 칸은 서버 방문 순서(visitSeq). 한 줄의 조각 사이에 다른 줄이 끼면 그 줄 먼저(시뮬레이터 바코드 판과 같게)',
     () {
       PickInstruction piece(
         String lot,
@@ -485,7 +485,7 @@ void main() {
       return (pick, task);
     }
 
-    test('칸을 먼저 — 칸 확인 전 상품 스캔·다른 칸은 받지 않는다', () async {
+    test('칸을 먼저. 칸 확인 전 상품 스캔·다른 칸은 받지 않는다', () async {
       final pick = await startedPicking();
       final task = await detail('task-mock-1');
       expect(
@@ -495,19 +495,19 @@ void main() {
       expect(
         pick.scanLocation(task, 'C-S1-02-2-05'),
         PickLocScan.wrongPlace,
-        reason: '우유 칸 — 지금은 요거트 칸',
+        reason: '우유 칸. 지금은 요거트 칸',
       );
       expect(pick.scanLocation(task, 'hello'), PickLocScan.notLocation);
       expect(pick.scanLocation(task, 'C-S1-01-1-01'), PickLocScan.ok);
     });
 
-    test('LOT 라벨(GS1-128)로 집기 — 지시 LOT 번호면 담고, 다른 LOT·다른 상품은 막는다', () async {
+    test('LOT 라벨(GS1-128)로 집기. 지시 LOT 번호면 담고, 다른 LOT·다른 상품은 막는다', () async {
       final (pick, task) = await atStop();
       const gtin = '08801115220015';
       expect(
         pick.scan(task, '(01)$gtin(17)261105(10)L261105999'),
         ScanResult.wrongLot,
-        reason: '같은 상품 다른 LOT — 선입선출',
+        reason: '같은 상품 다른 LOT. 선입선출',
       );
       expect(
         pick.scan(
@@ -529,7 +529,7 @@ void main() {
       expect(c.read(pickingProvider('task-mock-1')).capturedFor('ol-1'), 1);
     });
 
-    test('LOT 라벨이 아직 없는 재고 — 상품 바코드도 받는다(기존 재고 갱신 전)', () async {
+    test('LOT 라벨이 아직 없는 재고. 상품 바코드도 받는다(기존 재고 갱신 전)', () async {
       final (pick, task) = await atStop();
       expect(
         pick.scan(task, MockTaskRepository.yogurtStoreBarcode),
@@ -537,7 +537,7 @@ void main() {
       );
     });
 
-    test('칸 몫을 다 담으면 바로 보낸다 — 실행 본문은 스캔한 칸·지시 LOT, 다음 칸으로', () async {
+    test('칸 몫을 다 담으면 바로 보낸다. 실행 본문은 스캔한 칸·지시 LOT, 다음 칸으로', () async {
       final (pick, task) = await atStop();
       pick.scan(task, MockTaskRepository.yogurtBarcode);
       await pick.submitIfFull(task);
@@ -557,7 +557,7 @@ void main() {
       expect(c.read(pickingProvider('task-mock-1')).at, isNull);
     });
 
-    test('수량: 첫 개는 스캔, 그다음 스캔·+·수기 — 지시 수량에 닿으면 보낸다', () async {
+    test('수량: 첫 개는 스캔, 그다음 스캔·+·수기. 지시 수량에 닿으면 보낸다', () async {
       // 요거트 줄을 3개로(이 시험만).
       final line =
           ((repo.taskJson('task-mock-1')['lines']! as List).first
@@ -595,7 +595,7 @@ void main() {
       );
     });
 
-    test('칸 몫을 채운 뒤 같은 상품을 또 찍으면 수량 초과 안내만 — 칸 단계로 튕기지 않는다', () async {
+    test('칸 몫을 채운 뒤 같은 상품을 또 찍으면 수량 초과 안내만. 칸 단계로 튕기지 않는다', () async {
       final (pick, task) = await atStop();
       expect(
         pick.scan(task, MockTaskRepository.yogurtBarcode),
@@ -630,7 +630,7 @@ void main() {
       expect(pick.scan(task, '0000000000000'), ScanResult.wrongItem);
     });
 
-    test('장바구니를 안 찍고 보낸 실적은 목도 실서버처럼 거절 — 화면에 사유', () async {
+    test('장바구니를 안 찍고 보낸 실적은 목도 실서버처럼 거절. 화면에 사유', () async {
       await startTask('task-mock-1');
       final res = await repo.sendExecution(
         QueueItem(

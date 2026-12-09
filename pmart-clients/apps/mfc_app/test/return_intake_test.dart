@@ -55,7 +55,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('대기 목록은 종류·도착 시각·상품 × 수량 — 시스템 ID 는 보이지 않는다', (t) async {
+  testWidgets('대기 목록은 종류·도착 시각·상품 × 수량. 시스템 ID 는 보이지 않는다', (t) async {
     await open(t, '/return-arrivals');
     expect(find.text('고객 반품 회수'), findsOneWidget);
     expect(find.text('오배송 회수'), findsOneWidget);
@@ -80,7 +80,7 @@ void main() {
     final body = repo.receivedBodies.values.single;
     expect(body.arrivalId, 'ARR-mock-1');
     expect(body.to, 'RTN-A-01');
-    expect(body.lines, isNull, reason: '대기 수량 그대로면 줄 생략 — 서버가 채운다');
+    expect(body.lines, isNull, reason: '대기 수량 그대로면 줄 생략. 서버가 채운다');
     expect(repo.arrivals.map((a) => a.arrivalId), ['ARR-mock-2']);
   });
 
@@ -116,7 +116,7 @@ void main() {
     expect(find.text('다른 직원이 이미 반입했어요'), findsOneWidget);
   });
 
-  testWidgets('결과를 모르면 다시 확인 — 같은 키로 한 번만 반입된다', (t) async {
+  testWidgets('결과를 모르면 다시 확인. 같은 키로 한 번만 반입된다', (t) async {
     repo.loseNextReturnResponse = true;
     await open(t, '/return-arrivals/ARR-mock-1');
     await scanTo(t, 'ri-scan', 'RTN-A-01');
@@ -126,10 +126,10 @@ void main() {
     expect(find.text('다시 확인'), findsOneWidget);
     await tap(t, 'ri-submit');
     expect(find.byKey(const ValueKey('ri-done')), findsOneWidget);
-    expect(repo.receivedBodies, hasLength(1), reason: '같은 키 — 반입 한 번');
+    expect(repo.receivedBodies, hasLength(1), reason: '같은 키. 반입 한 번');
   });
 
-  testWidgets('한 화면 — 상품을 먼저 찍어도 되고, 반입은 반품 칸을 찍어야 켜진다', (t) async {
+  testWidgets('한 화면. 상품을 먼저 찍어도 되고, 반입은 반품 칸을 찍어야 켜진다', (t) async {
     await open(t, '/return-arrivals/ARR-mock-1');
     // 반품 칸과 상품 목록이 같은 화면에 있다(단계를 넘기지 않는다).
     expect(find.byKey(const ValueKey('ri-location-needed')), findsOneWidget);

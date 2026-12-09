@@ -1373,7 +1373,7 @@ class _GuideStep extends StatelessWidget {
             height: 24,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
-              color: PdaColors.softer,
+              color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
               shape: BoxShape.circle,
             ),
             child: Text(

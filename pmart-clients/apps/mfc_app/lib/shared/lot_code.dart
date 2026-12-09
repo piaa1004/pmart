@@ -90,3 +90,25 @@ Map<String, String>? _parseRaw(String c) {
   // 숫자만인 상품 바코드(880…)가 우연히 AI 처럼 읽히지 않게 (01)+(10) 꼴만 받는다.
   return out.containsKey('01') && out.containsKey('10') ? out : null;
 }
+
+/// 화면에 보일 짧은 LOT(2026-12-10 사용자 "E-00000172 LOT E-00000172-A 처럼 길게", "LOT-3c1b54dc-… 너무 길다").
+/// 저장·전송 값은 그대로 두고 보이는 글자만 줄인다:
+///   SKU 로 시작하면 SKU 를 뗀 나머지(`E-00000172-A` → `A`),
+///   `LOT-` + UUID 면 UUID 앞 6자리 대문자(`LOT-3c1b54dc-…` → `3C1B54`),
+///   그 밖 32자 넘는 값은 앞 8자 + `…`.
+String shortLot(String lot, {String? sku}) {
+  var v = lot.trim();
+  if (sku != null &&
+      sku.isNotEmpty &&
+      v.length > sku.length &&
+      v.startsWith(sku)) {
+    final rest = v.substring(sku.length).replaceFirst(RegExp(r'^[-_.\s]+'), '');
+    if (rest.isNotEmpty) return rest;
+  }
+  final uuid = RegExp(
+    r'^(?:LOT[-_:]?)?([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  ).firstMatch(v);
+  if (uuid != null) return uuid.group(1)!.substring(0, 6).toUpperCase();
+  if (v.length > 32) v = '${v.substring(0, 8)}…';
+  return v;
+}

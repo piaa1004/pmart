@@ -116,10 +116,10 @@ abstract final class PdaTheme {
       labelMedium: m3.labelMedium!.copyWith(fontSize: 13, fontWeight: w6),
       labelSmall: m3.labelSmall!.copyWith(fontSize: 12, fontWeight: w6),
     );
-    // 글자 전체를 조금 작게(사용자 2026-11-27 "글자 크기 부담스럽다")
+    // 글자 크기: 2026-11-27 "부담스럽다"로 0.92 로 줄였다가 2026-12-10 사용자 "주 단추·안내 글자가 너무 작다" — 1.06 으로 키움
     final base = Typography.englishLike2021
         .merge(base0)
-        .apply(fontSizeFactor: 0.92);
+        .apply(fontSizeFactor: 1.06);
     final bold = base.labelLarge!.copyWith(fontWeight: FontWeight.w700);
     return ThemeData(
       colorScheme: scheme,
@@ -149,9 +149,9 @@ abstract final class PdaTheme {
       cardTheme: CardThemeData(
         color: Colors.white,
         surfaceTintColor: Colors.transparent,
-        // 옅은 테두리 + 아주 옅은 그림자(참고 화면)
-        elevation: 3,
-        shadowColor: const Color(0x245E3BB2),
+        // 그림자 없이 흰 카드(2026-12-10 사용자 "PPT 로 만든 느낌" — 떠 보이는 그림자·보라 빛을 뺌)
+        elevation: 0,
+        shadowColor: Colors.transparent,
         margin: const EdgeInsets.only(top: 12),
         // 테두리 없이 둥근 흰 카드 — 연회색 바탕 위에 떠 보이게
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -159,15 +159,15 @@ abstract final class PdaTheme {
       dividerTheme: const DividerThemeData(color: PdaColors.line, space: 1),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 46),
+          minimumSize: const Size(64, 52),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
           // 스캔 단추와 같은 글자 — 20·700(단추 높이 56~58 에 맞는 비율, 사용자 2026-11-20 "글자가 작다").
           textStyle: bold.copyWith(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
           ),
         ),

@@ -44,7 +44,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('DC 작업자 — DC 업무 다섯 가지, MFC 업무·도구 없음', (t) async {
+  testWidgets('DC 작업자. DC 업무 다섯 가지, MFC 업무·도구 없음', (t) async {
     await pump(
       t,
       const EmployeeSession(
@@ -107,7 +107,7 @@ void main() {
     expect(find.byKey(const ValueKey('area-pickPack')), findsOneWidget);
   });
 
-  test('목 로그인 — DC 시험 계정은 DC 역할·센터', () async {
+  test('목 로그인. DC 시험 계정은 DC 역할·센터', () async {
     final repo = MockPasswordAuthRepository();
     final w = await repo.loginWithPassword(
       loginId: 'cdcw-fk-03',
@@ -167,7 +167,7 @@ void main() {
     expect(find.byKey(const ValueKey('cdc-home')), findsOneWidget);
   });
 
-  testWidgets('DC·MFC 두 권한이면 작업장부터 고른다 — DC/MFC 홈, 위 바꾸기로 다시 고르기', (t) async {
+  testWidgets('DC·MFC 두 권한이면 작업장부터 고른다. DC/MFC 홈, 위 바꾸기로 다시 고르기', (t) async {
     await pump(
       t,
       const EmployeeSession(
@@ -193,7 +193,7 @@ void main() {
     expect(find.byKey(const ValueKey('switch-workplace')), findsOneWidget);
   });
 
-  test('목 로그인 dcmfc-all — DC·MFC 두 권한·두 센터', () async {
+  test('목 로그인 dcmfc-all. DC·MFC 두 권한·두 센터', () async {
     final s = await MockPasswordAuthRepository().loginWithPassword(
       loginId: MockPasswordAuthRepository.bothAccount,
       password: 'x',

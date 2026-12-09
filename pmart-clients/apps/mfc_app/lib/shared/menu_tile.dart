@@ -76,19 +76,13 @@ class MenuTile extends StatelessWidget {
                               maxLines: 1,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: fg,
-                                fontSize: roomy ? 18 : 16,
-                                fontWeight: FontWeight.w700,
+                                // 2026-12-10 사용자 "중요한 단추 글자가 너무 작다" — 18/16 → 22/19.
+                                // 밑의 회색 설명(hint)은 뺐다("작고 길어서 뒤가 안 보인다") — 받기만 한다
+                                fontSize: roomy ? 22 : 19,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
                               ),
                             ),
-                            if (roomy && hint != null)
-                              Text(
-                                hint!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: PdaColors.muted,
-                                ),
-                              ),
                           ],
                         ),
                       ),

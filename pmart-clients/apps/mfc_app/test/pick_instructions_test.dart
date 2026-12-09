@@ -41,7 +41,7 @@ void main() {
                 'visitSeq': 2,
                 'unallocatedQty': 3,
                 'pickStatus': 'NOT_FOUND',
-                'notice': '어느 칸에서도 못 찾음 — 센터 관리자 확인',
+                'notice': '어느 칸에서도 못 찾음. 센터 관리자 확인',
                 'locations': <Object>[],
               },
             ],
@@ -53,7 +53,7 @@ void main() {
     expect(p.status, PickStatus.notFound);
     expect(p.visitSeq, 2);
     expect(p.unallocatedQty, 3);
-    expect(p.notice, '어느 칸에서도 못 찾음 — 센터 관리자 확인');
+    expect(p.notice, '어느 칸에서도 못 찾음. 센터 관리자 확인');
     expect(p.locations, isEmpty);
 
     final list = taskListFromContract(
@@ -118,7 +118,7 @@ void main() {
 
     expect(find.textContaining('2번째'), findsOneWidget);
     expect(find.text('일부만 칸이 정해졌어요'), findsOneWidget);
-    expect(find.text('1개는 칸을 못 정했어요 — 다른 칸 확인'), findsOneWidget);
+    expect(find.text('1개는 칸을 못 정했어요. 다른 칸 확인'), findsOneWidget);
     expect(
       t.widget<Text>(find.byKey(const ValueKey('pick-location'))).data,
       'C-S1-02-2-05',
