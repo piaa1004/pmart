@@ -9,14 +9,15 @@ import { server } from '../../test/server';
 import { as, renderAt } from '../../test/render';
 
 describe('배송 상태별 수 띠', () => {
-  it('진행 중·끝남 두 줄에 모든 상태 수(0 포함), 칸을 누르면 그 상태로 거르고 다시 누르면 풀린다', async () => {
+  it('진행 중 전체 · 진행 단계(라이더 백오피스와 같은 이름) · 확인할 것 · 끝남에 모든 상태 수(0 포함), 칸을 누르면 그 상태로 거르고 다시 누르면 풀린다', async () => {
     const user = userEvent.setup();
     const view = renderAt('/deliveries', as.riderOps);
     const strip = await screen.findByTestId('delivery-counts');
-    expect(strip).toHaveTextContent('진행 중');
-    expect(strip).toHaveTextContent('끝남');
+    expect(strip).toHaveTextContent('진행 중 전체');
+    for (const name of ['진행 단계', '확인할 것', '끝남']) expect(within(strip).getByRole('region', { name })).toBeInTheDocument();
     const unassigned = within(strip).getByTestId('delivery-count-UNASSIGNED');
-    await waitFor(() => expect(unassigned).toHaveTextContent(/미배정\d+/));
+    await waitFor(() => expect(unassigned).toHaveTextContent(/라이더 찾는 중\d+/));
+    expect(unassigned).toHaveAttribute('title', '미배정'); // 표의 수행 상태 이름은 그대로
     expect(within(strip).getByTestId('delivery-count-CANCELLED')).toHaveTextContent(/취소\d+/);
     expect(view.sent.some((r) => new URL(r.url).pathname.endsWith('/deliveries/counts'))).toBe(true);
 

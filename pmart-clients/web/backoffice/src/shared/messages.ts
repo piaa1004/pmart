@@ -1921,8 +1921,14 @@ export const messages = {
     recordComplaint: '이 배송으로 라이더 컴플레인 기록',
     /** 상태별 수 띠(2026-11-20 DE-7) */
     countsLabel: '상태별 배송 수',
-    countsActive: '진행 중',
     countsDone: '끝남',
+    // 라이더 백오피스·시뮬레이터 배송 관제와 같은 단계 이름(2026-12-10 통일)
+    flow: {
+      all: '진행 중 전체',
+      title: '진행 단계',
+      check: '확인할 것',
+      name: { UNASSIGNED: '라이더 찾는 중', ASSIGNED: '가게로', ARRIVED_AT_STORE: '가게 대기', PICKED_UP: '고객에게', ARRIVED_AT_CUSTOMER: '고객 앞' },
+    },
     countsFailed: '상태별 수를 읽지 못했어요 — 0 건이 아니에요.',
     executionState: {
       UNASSIGNED: '미배정',

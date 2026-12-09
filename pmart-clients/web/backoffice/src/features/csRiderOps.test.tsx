@@ -427,10 +427,8 @@ describe('라이더 상세(보기만 — 라이더 운영 묶음은 2026-11-18 �
     expect(view.sent.some((r) => new URL(r.url).pathname.endsWith('/deliveries') && new URL(r.url).searchParams.get('riderId') === 'RID-MOCK-1')).toBe(true);
   });
 
-  it('배송 확인: "전달 실패 확정 대기" = state=FAILURE_REPORTED&sort=OLDEST', async () => {
-    const user = userEvent.setup();
-    const view = renderAt('/deliveries', as.riderOps);
-    await user.click((await screen.findByRole('button', { name: '전달 실패 확정 대기' })));
+  it('배송 확인: 전달 실패 확정 대기 주소(state=FAILURE_REPORTED&sort=OLDEST)를 그대로 묻는다 — 빠른 보기 단추는 2026-12-10 뺌(흐름 막대 "전달 실패 등록" 칸 + 오래된 것부터)', async () => {
+    const view = renderAt('/deliveries?state=FAILURE_REPORTED&sort=OLDEST', as.riderOps);
     const rows = await screen.findAllByTestId('delivery-row');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent('D74939002'); // 화면 배송 번호(ADR-0070) — 시스템 ID DLV-MOCK-2 는 링크에만

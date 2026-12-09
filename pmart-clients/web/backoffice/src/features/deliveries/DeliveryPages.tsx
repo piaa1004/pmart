@@ -21,7 +21,6 @@ import { CommandFeedback } from '../../shared/Feedback';
 import { DisplayNumber, RiderLabel, SystemNumbers } from '../../shared/displayNumber';
 import { RiderCard } from '../riders/RiderCard';
 import { PreviewDrawer, PreviewFacts, usePreview } from '../../shared/Preview';
-import { StartGuide } from '../../shared/StartGuide';
 import { useSession } from '../../app/SessionContext';
 import { DeliveryStartActions } from '../../shared/StartActions';
 import { useCenterScope } from '../../shared/centerScope';
@@ -142,48 +141,76 @@ export function DeliveryTable({ rows, preview }: { readonly rows: readonly Staff
   );
 }
 
-/** 진행 중(9)·끝남(4) — 상태가 13개라 두 줄로 나눈다. 순서는 계약 ExecutionState 흐름 순 */
-const ACTIVE_STATES: readonly ExecutionState[] = ['UNASSIGNED', 'ASSIGNED', 'ARRIVED_AT_STORE', 'PICKED_UP', 'ARRIVED_AT_CUSTOMER', 'FAILURE_REPORTED', 'SUSPENDED', 'RETURN_IN_PROGRESS', 'RETURN_PICKED_UP'];
+/** 진행 단계(라이더 백오피스·시뮬레이터 배송 관제와 같은 흐름·이름) — 나머지 상태는 오른쪽 "확인할 것"·"끝남" 칸 */
+const FLOW_STATES: readonly ExecutionState[] = ['UNASSIGNED', 'ASSIGNED', 'ARRIVED_AT_STORE', 'PICKED_UP', 'ARRIVED_AT_CUSTOMER'];
+const ACTIVE_STATES: readonly ExecutionState[] = [...FLOW_STATES, 'FAILURE_REPORTED', 'SUSPENDED', 'RETURN_IN_PROGRESS', 'RETURN_PICKED_UP'];
+const CHECK_STATES: readonly ExecutionState[] = ['FAILURE_REPORTED', 'SUSPENDED', 'RETURN_IN_PROGRESS', 'RETURN_PICKED_UP'];
 const DONE_STATES: readonly ExecutionState[] = ['COMPLETED', 'FAILED', 'RETURNED_TO_STORE', 'CANCELLED'];
 
 /**
- * 배송 상태별 수 띠(2026-11-20, DE-7) — 칸을 누르면 그 상태로 거르고, 다시 누르면 풀린다. 못 읽으면 칸마다 "?"(0 아님).
- * 색은 뜻만: 전달 실패 등록이 있으면 빨강(확정 대기), 0 은 흐리게. 숫자 띠(pm-stat-strip) 모양, 칸은 작게(pm-compact).
+ * 배송 상태별 수(2026-11-20, DE-7 → 2026-12-10 라이더 백오피스 모양으로 통일):
+ *   [진행 중 전체] | 라이더 찾는 중 › 가게로 › 가게 대기 › 고객에게 › 고객 앞 | 확인할 것(실패 신고·중지·회수) | 끝남(완료·실패·반납·취소)
+ * 칸을 누르면 그 상태로 거르고, 다시 누르면 풀린다. 못 읽으면 칸마다 "?"(0 아님). 0 은 흐리게, 실패 신고가 있으면 빨강.
  */
 function DeliveryCounts({ stateCount, failed, active, onPick }: { readonly stateCount: (st: string) => string | undefined; readonly failed: boolean; readonly active: string; readonly onPick: (st: ExecutionState) => void }) {
-  const row = (title: string, states: readonly ExecutionState[]) => (
-    <div className="flex items-stretch gap-3">
-      <span className="w-14 shrink-0 pt-2.5 text-xs font-medium text-base-content/60">{title}</span>
-      <div className="pm-stat-strip pm-compact flex flex-1 flex-wrap gap-px overflow-hidden rounded-box border border-base-300 bg-base-300">
-        {states.map((st) => {
-          const v = stateCount(st);
-          const n = v === undefined ? null : Number.parseInt(v, 10);
-          return (
-            <button
-              key={st}
-              type="button"
-              className="pm-stat bg-base-100 px-3 py-2 text-left transition-colors"
-              aria-current={active === st ? 'true' : undefined}
-              onClick={() => onPick(st)}
-              data-testid={`delivery-count-${st}`}
-              title={failed ? m.deliveries.countsFailed : undefined}
-            >
-              <span className="block truncate text-xs text-base-content/70">{label(m.deliveries.executionState, st)}</span>
-              <span className={`pm-stat-value block text-xl font-semibold leading-tight tracking-tight ${n === null ? 'text-base-content/45' : n === 0 ? 'text-base-content/45' : st === 'FAILURE_REPORTED' ? 'text-error' : ''}`}>
-                {v ?? (failed ? '?' : '…')}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+  const num = (st: ExecutionState) => {
+    const v = stateCount(st);
+    return { v: v ?? (failed ? '?' : '…'), n: v === undefined ? null : Number.parseInt(v, 10) };
+  };
+  const total = ACTIVE_STATES.reduce<number | null>((sum, st) => {
+    const { n } = num(st);
+    return sum === null || n === null || Number.isNaN(n) ? null : sum + n;
+  }, 0);
+  const tile = (st: ExecutionState, name: string, strong = false) => {
+    const { v, n } = num(st);
+    const on = active === st;
+    return (
+      <button
+        type="button"
+        className={`flex min-w-[6.5rem] flex-1 flex-col justify-between rounded-[calc(var(--radius-box)-4px)] px-3 py-2 text-left transition-colors ${on ? 'bg-primary/10 ring-1 ring-primary' : 'bg-base-100 hover:bg-base-200/60'}`}
+        aria-current={on ? 'true' : undefined}
+        onClick={() => onPick(st)}
+        data-testid={`delivery-count-${st}`}
+        title={failed ? m.deliveries.countsFailed : label(m.deliveries.executionState, st)}
+      >
+        <span className={`truncate text-sm ${strong ? 'font-semibold' : 'text-base-content/70'}`}>{name}</span>
+        <span className={`mt-1 text-2xl font-bold tabular-nums ${n === null || n === 0 ? 'text-base-content/35' : st === 'FAILURE_REPORTED' ? 'text-error' : st === 'UNASSIGNED' ? 'text-warning' : ''}`}>{v}</span>
+      </button>
+    );
+  };
+  const box = (title: string, children: ReactNode, testId?: string) => (
+    <section aria-label={title} className="min-w-0" data-testid={testId}>
+      <div className="flex h-full flex-wrap items-stretch gap-1 rounded-box border border-base-300 bg-base-200/60 p-1.5">{children}</div>
+    </section>
   );
   return (
     <section aria-label={m.deliveries.countsLabel} className="space-y-2" data-testid="delivery-counts">
-      {row(m.deliveries.countsActive, ACTIVE_STATES)}
-      {row(m.deliveries.countsDone, DONE_STATES)}
+      <div className="grid gap-3 xl:grid-cols-[10rem_minmax(0,1fr)]">
+        <div className="flex flex-col justify-between rounded-box border-2 border-primary bg-base-100 px-4 py-2.5" data-testid="delivery-count-all">
+          <span className="text-sm font-semibold">{m.deliveries.flow.all}</span>
+          <span className="text-3xl font-bold tabular-nums text-primary">{total ?? (failed ? '?' : '…')}</span>
+        </div>
+        {box(
+          m.deliveries.flow.title,
+          FLOW_STATES.map((st, i) => (
+            <span key={st} className="flex min-w-0 flex-1 items-stretch">
+              {tile(st, m.deliveries.flow.name[st as keyof typeof m.deliveries.flow.name], true)}
+              {i < FLOW_STATES.length - 1 && (
+                <span className="flex items-center px-0.5 text-base-content/30" aria-hidden="true">
+                  ›
+                </span>
+              )}
+            </span>
+          )),
+          'delivery-flow',
+        )}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {box(m.deliveries.flow.check, CHECK_STATES.map((st) => <span key={st} className="flex flex-1">{tile(st, label(m.deliveries.executionState, st))}</span>))}
+        {box(m.deliveries.countsDone, DONE_STATES.map((st) => <span key={st} className="flex flex-1">{tile(st, label(m.deliveries.executionState, st))}</span>))}
+      </div>
       {failed && (
-        <p className="pl-[4.25rem] text-xs text-warning" data-testid="delivery-counts-failed">
+        <p className="text-xs text-warning" data-testid="delivery-counts-failed">
           {m.deliveries.countsFailed}
         </p>
       )}
@@ -227,7 +254,6 @@ export function DeliveryOpenPage() {
   };
   // 머리줄 센터 고르기(2026-11-23) — execution deliveries·counts 의 mfcId
   const mfcId = useCenterScope();
-  const searched = applied.orderId !== '' || applied.riderId !== '' || applied.orderNumber !== '' || applied.riderNumber !== '' || applied.state !== '' || params.has('q');
   // 2026-11-20 AWS 개편: 속성 필터가 고친 조건(지금 조건 + 바뀐 것)으로 바로 go — 번호는 go 가 그대로 판정
   const now = { order: applied.orderNumber || applied.orderId, rider: applied.riderNumber || applied.riderId, state: applied.state, oldest: applied.oldest };
   /** 찾기 조건 — 라이더 번호는 rider 조회로 라이더 ID 로 바꾼다(없는 번호면 null = 결과 없음) */
@@ -263,7 +289,6 @@ export function DeliveryOpenPage() {
   const key = JSON.stringify({ applied, mfcId });
   const query = useQuery({
     queryKey: ['deliveries', 'search', applied, mfcId],
-    enabled: searched,
     queryFn: async () => {
       const q = await baseQuery();
       // 없는 라이더 번호 — 서버에 물을 것이 없다(그 번호의 배송 없음)
@@ -338,18 +363,6 @@ export function DeliveryOpenPage() {
           </form>
         }
       />
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={m.deliveries.quickViews}>
-        <span className="text-xs font-medium text-base-content/55">{m.deliveries.quickViews}</span>
-        <button
-          type="button"
-          aria-pressed={applied.state === 'FAILURE_REPORTED' && applied.oldest && !applied.orderId && !applied.riderId && !applied.orderNumber && !applied.riderNumber}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${applied.state === 'FAILURE_REPORTED' && applied.oldest && !applied.orderId && !applied.riderId && !applied.orderNumber && !applied.riderNumber ? 'border-warning bg-warning/15 font-semibold text-warning' : 'border-base-300 bg-base-100 hover:border-warning/60'}`}
-          onClick={() => go({ order: '', rider: '', state: 'FAILURE_REPORTED', oldest: true })}
-        >
-          <Icon name="alert" className="h-3.5 w-3.5" />
-          {m.deliveries.failureQueue}
-        </button>
-      </div>
       {counts.data !== null && (
         <DeliveryCounts
           stateCount={stateCount}
@@ -384,8 +397,8 @@ export function DeliveryOpenPage() {
           }
         />
       </div>
-      {searched ? (
-        <QueryState state={toUiState(query, (r) => (r.items ?? []).length === 0)} onRetry={() => void query.refetch()} emptyText={m.deliveries.empty}>
+      {/* 들어오면 바로 최근 배송 목록(2026-12-10 라이더 백오피스처럼 — 예전엔 찾기 전 빈 안내) */}
+      <QueryState state={toUiState(query, (r) => (r.items ?? []).length === 0)} onRetry={() => void query.refetch()} emptyText={m.deliveries.empty}>
           {(r) => {
             const rows = [...(r.items ?? []), ...more.rows];
             return (
@@ -422,10 +435,6 @@ export function DeliveryOpenPage() {
             );
           }}
         </QueryState>
-      ) : (
-        // 찾기 전(2026-11-18): 넣을 번호 모양 + 최근 본 배송
-        <StartGuide recentKinds={['delivery']} />
-      )}
     </section>
   );
 }
