@@ -252,22 +252,24 @@ export function DashboardPage() {
       )}
 
       {tab === 'overview' && (
-        <div role="tabpanel" aria-label={m.tabs.overview} className="space-y-5">
-          {/* ②③④ 지금 처리할 일 — 심각도·영역·건수·가장 오래된 것·대표 건·처리 화면 */}
+        <div role="tabpanel" aria-label={m.tabs.overview} className={`grid items-start gap-5 ${actionItems.length > 0 && (can('/orders') || stats.length > 0) ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(20rem,1fr)]' : ''}`}>
+          {/* 왼쪽 ②③④ 지금 처리할 일 — 오른쪽 ⑤ 오늘 주문 흐름 + 지표(지난 기간과 비교). 2026-12-10 두 번째 판: 한 줄을 화면 끝까지 펴지 않는다 */}
           {actionItems.length > 0 && <ActionQueue items={actionItems} />}
-          {/* ⑤ 오늘 주문 흐름 */}
-          {can('/orders') && <OrderFlow today={today} />}
-          {/* 지표 — 지난 기간과 비교(값만 따로 보이지 않게) */}
-          {stats.length > 0 && (
-            <section aria-label={m.overview.kpiTitle} className="space-y-2">
-              <h2 className="flex items-baseline gap-2 text-base font-bold">
-                {m.overview.kpiTitle}
-                <span className="text-xs font-normal text-base-content/55">{m.overview.kpiNote}</span>
-              </h2>
-              <div className="pm-stat-strip grid gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 md:grid-cols-3 [&>*]:h-full" aria-label={m.glance} data-testid="dash-glance">
-                {stats}
-              </div>
-            </section>
+          {(can('/orders') || stats.length > 0) && (
+            <div className="min-w-0 space-y-5">
+              {can('/orders') && <OrderFlow today={today} />}
+              {stats.length > 0 && (
+                <section aria-labelledby="dash-kpi-title" className="overflow-hidden rounded-box border border-base-300 bg-base-100">
+                  <h2 id="dash-kpi-title" className="flex items-baseline justify-between gap-2 border-b border-base-300 px-5 py-3 text-base font-bold">
+                    {m.overview.kpiTitle}
+                    <span className="text-xs font-normal text-base-content/55">{m.overview.kpiNote}</span>
+                  </h2>
+                  <div className="pm-stat-strip grid gap-px bg-base-300" aria-label={m.glance} data-testid="dash-glance">
+                    {stats}
+                  </div>
+                </section>
+              )}
+            </div>
           )}
           {actionItems.length === 0 && stats.length === 0 && <p className="text-sm text-base-content/60">{m.nothing}</p>}
         </div>

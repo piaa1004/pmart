@@ -1,5 +1,5 @@
 // 대시보드 상태 한 줄(2026-12-10 — "지금 운영 상황은 정상인가"에 먼저 답한다). 판정은 서버 값만, 못 읽은 곳은 정상으로 보지 않는다.
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -13,7 +13,14 @@ describe('대시보드 상태 한 줄·처리할 일', () => {
     renderAt('/', as.riderOps);
     const headline = await screen.findByTestId('dash-headline');
     await waitFor(() => expect(headline).toHaveAttribute('data-tone', 'critical'));
-    expect(headline).toHaveTextContent(/긴급 \d+건/);
+    expect(headline).toHaveTextContent('약속을 넘긴 일이 있어요');
+    // 긴급 칸 = 항목 수가 아니라 긴급 줄 건수의 합(2026-12-10 두 번째 판 — "주의 4건"이 실제 16건이던 것 바로잡음)
+    await waitFor(() => {
+      const rows = screen.getAllByTestId('dash-action').filter((r) => r.dataset['severity'] === 'critical');
+      const sum = rows.reduce((n, r) => n + (Number.parseInt(within(r).getByTestId('dash-action-count').firstChild?.textContent ?? '', 10) || 0), 0);
+      expect(sum).toBeGreaterThan(0);
+      expect(screen.getByTestId('dash-headline-critical')).toHaveTextContent(`긴급${sum}건`);
+    });
     const overdue = await actionRow('overdue');
     expect(overdue.dataset['severity']).toBe('critical');
     expect(overdue.querySelector('a')).toHaveAttribute('href', '/cases?tab=overdue');

@@ -3467,9 +3467,9 @@ export const messages = {
     /** 지금 상황 탭(2026-12-10 — 상태 한 줄 → 처리할 일 → 오늘 주문 흐름 → 지표) */
     overview: {
       headline: {
-        critical: (c: number, w: number) => `긴급 ${c}건${w > 0 ? ` · 주의 ${w}건` : ''} — 지금 처리할 일이 있어요`,
-        criticalSub: (titles: readonly string[]) => `약속을 이미 넘긴 일: ${titles.join(' · ')}`,
-        warning: (w: number) => `주의 ${w}건 — 늦어지기 전에 봐 주세요`,
+        critical: '약속을 넘긴 일이 있어요 — 먼저 처리해 주세요',
+        criticalSub: (titles: readonly string[]) => titles.join(' · '),
+        warning: '늦어지기 전에 봐 주세요',
         warningSub: '아직 약속을 넘긴 일은 없어요.',
         unknown: (n: number) => `${n}곳을 확인하지 못했어요`,
         unknownSub: '못 읽은 곳은 정상으로 보지 않아요. 잠시 뒤 다시 읽어요.',
@@ -3477,8 +3477,10 @@ export const messages = {
         loading: '운영 상황을 확인하는 중…',
         ok: '정상 — 급한 일이 없어요',
         okSub: '기한 넘긴 접수·늦은 배송·결제 불명·처리 대기가 모두 0건이에요.',
+        tileFailed: (n: number) => `${n}곳 못 읽음 — 0건이 아니에요`,
       },
       severity: { critical: '긴급', warning: '주의', info: '확인' },
+      severityNote: { critical: '약속을 이미 넘긴 일', warning: '늦어지기 전에 볼 일', info: '확인만 하면 되는 일' },
       area: { support: '지원센터', delivery: '배송', payment: '결제·주문', fulfillment: 'MFC·주문 처리', cs: '고객센터', approval: '승인' },
       item: {
         overdueCases: '기한 넘긴 접수 건',
@@ -3493,7 +3495,7 @@ export const messages = {
       lateExample: (no: string, mfc: string) => `배송 ${no}${mfc ? ` · ${mfc}` : ''}`,
       actions: {
         title: '지금 처리할 일',
-        sortNote: '급한 순 · 누르면 그 일만 모은 화면',
+        sortNote: '누르면 그 일만 모은 화면으로 가요',
         empty: '지금 처리할 일이 없어요.',
         failed: '읽지 못했어요 — 0건이 아니에요',
         oldest: (ago: string) => `가장 오래된 것 ${ago}`,
@@ -3502,7 +3504,7 @@ export const messages = {
         go: '처리하기',
       },
       flow: {
-        title: (n: string) => `오늘 주문 ${n}건은 지금`,
+        title: (n: string) => `오늘 주문 ${n}건 흐름`,
         step: { confirm: '결제·주문 확정', prepare: 'MFC 상품 준비', deliver: '배송 중', done: '완료' },
         stopped: '취소·만료',
         open: '주문 조회',
