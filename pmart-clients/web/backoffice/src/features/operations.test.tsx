@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { db } from '../mocks/db';
+import { actionRow } from '../test/dashboard';
 import { as, renderAt } from '../test/render';
 
 describe('판매 상태', () => {
@@ -107,12 +108,12 @@ describe('센터 취급', () => {
 
 describe('이동', () => {
   // 2026-11-18: 홈 = 대시보드(예전엔 역할 첫 메뉴로 바로 갔다)
-  it('상단 PMart 로고를 누르면 대시보드 — 승인자는 심사 대기 승인 카드, 주문 카드는 없다', async () => {
+  it('상단 PMart 로고를 누르면 대시보드 — 승인자는 심사할 승인 줄, 주문 카드는 없다', async () => {
     const user = userEvent.setup();
     renderAt('/prices', as.approver);
     await user.click(screen.getByRole('link', { name: 'PMart 백오피스 홈으로' }));
     expect(await screen.findByTestId('dashboard')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-kpi-approvals')).toBeInTheDocument();
+    expect(await actionRow('approvals')).toBeInTheDocument();
     expect(screen.queryByTestId('dash-kpi-orders')).not.toBeInTheDocument();
   });
 

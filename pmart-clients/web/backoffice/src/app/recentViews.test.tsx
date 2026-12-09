@@ -18,7 +18,7 @@ describe('최근 본 항목', () => {
     renderAt('/deliveries/DLV-MOCK-1', as.csRider);
     await screen.findByTestId('execution-panel');
     await user.click(screen.getByTestId('nav-dashboard'));
-    await screen.findByTestId('dash-my-work');
+    await screen.findByTestId('dash-headline');
     expect(screen.queryByTestId('dash-recent')).not.toBeInTheDocument();
   });
 

@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { API_BASE, BFF_BASE } from '../api/client';
+import { actionRow } from '../test/dashboard';
 import { as, renderAt } from '../test/render';
 import { server } from '../test/server';
 import { filterBy } from '../test/filter';
@@ -58,17 +59,17 @@ describe('메뉴 묶음 — 역할로 보이고(합집합) 접고 편다', () =>
   });
 
   // 2026-11-18 사용자: 첫 화면 = 대시보드(예전엔 역할 첫 메뉴로 바로 갔다). 숫자 카드는 역할로 보이는 메뉴의 것만.
-  it('첫 화면은 대시보드 — 상담원은 오늘 주문·답변 대기 고객 문의, 라이더 운영은 기한 지난 접수 건·답변 대기 라이더 문의', async () => {
+  it('첫 화면은 대시보드 — 상담원은 오늘 주문·고객 문의, 라이더 운영은 기한 넘긴 접수 건·라이더 문의(처리할 일 줄, 2026-12-10)', async () => {
     renderAt('/', as.cs);
     expect(await screen.findByTestId('dashboard')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-kpi-orders')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-kpi-inquiries')).toBeInTheDocument();
-    expect(screen.queryByTestId('dash-kpi-casesOverdue')).not.toBeInTheDocument(); // 상담원은 접수 건을 맡지 않는다
+    expect(await screen.findByTestId('dash-kpi-orders')).toBeInTheDocument();
+    expect(await actionRow('inquiries')).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="dash-action"][data-id="overdue"]')).toBeNull(); // 상담원은 접수 건을 맡지 않는다
     cleanup();
     renderAt('/', as.riderOps);
-    expect(await screen.findByTestId('dash-kpi-casesOverdue')).toBeInTheDocument();
-    expect(screen.getByTestId('dash-kpi-riderInquiries')).toBeInTheDocument();
-    expect(screen.queryByTestId('dash-kpi-inquiries')).not.toBeInTheDocument();
+    expect(await actionRow('overdue')).toBeInTheDocument();
+    expect(await actionRow('riderInquiries')).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="dash-action"][data-id="inquiries"]')).toBeNull();
   });
 });
 

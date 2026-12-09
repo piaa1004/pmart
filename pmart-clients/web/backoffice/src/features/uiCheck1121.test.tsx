@@ -59,8 +59,8 @@ describe('홈 편성 — 빈 칸', () => {
 });
 
 describe('대시보드 새로 들어온 일', () => {
-  it('접수 건이 많아도 문의·승인이 종류마다 남는다', async () => {
-    renderAt('/', as.admin);
+  it('접수 건이 많아도 문의·승인이 종류마다 남는다(운영 상세 탭, 2026-12-10)', async () => {
+    renderAt('/?tab=ops', as.admin);
     await waitFor(() => {
       const t = screen.getAllByTestId('dash-activity-item').map((i) => i.textContent ?? '');
       expect(t).toHaveLength(8);

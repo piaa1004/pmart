@@ -9,14 +9,13 @@ import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { ProblemFailure, request } from '@pmart/web-core';
-import { AllCentersTag, useCenterScope, CenterName } from '../shared/centerScope';
+import { useCenterScope, CenterName } from '../shared/centerScope';
 import { useApi } from './ApiContext';
-import { ALERT_SIZE, useAlertCount, type AlertKey } from './MenuAlerts';
 import { ApprovalTypes, LiveSummary, RiskPanel } from './DashboardSections';
 import { Insight, LineChart, Meter } from './Charts';
-import { DashboardStatus } from './DashboardStatus';
+import { ActionQueue, OrderFlow, StatusHeadline, useActionItems } from './DashboardOverview';
 import { DisplayNumber } from '../shared/displayNumber';
-import { ActivityFeed, LiveStat, MetricsPanel, OrdersWeekChart, SalesPanel, ShortageTop, TopProducts, WorkCountsPanel, useWorkCounts, workText, type WorkSum, RefreshBar, RiskStat, SlaStat, StatusDonut, TodayOrdersStat, slaQuery } from './DashboardWidgets';
+import { ActivityFeed, LiveStat, MetricsPanel, OrdersWeekChart, SalesPanel, ShortageTop, TopProducts, WorkCountsPanel, useWorkCounts, type WorkSum, RefreshBar, SlaStat, StatusDonut, TodayOrdersStat, slaQuery } from './DashboardWidgets';
 import { visibleGroups } from './nav';
 import { useSession } from './SessionContext';
 import { slaText } from '../features/cases/CaseSlaPage';
@@ -25,49 +24,11 @@ import { messages } from '../shared/messages';
 import { addSeoulDays, label, seoulDayEnd, seoulDayStart, seoulToday, when, won } from '../shared/ops';
 import { DataTable, Section, StatusBadge } from '../shared/admin';
 import { DashboardLayoutProvider, ResetLayout, Widget } from '../shared/WidgetMenu';
-import { DashboardBoard } from './DashboardBoard';
 
 const m = messages.dashboard;
 const DAYS = 7;
 
-const countText = (n: number, more: boolean, size: number) => (more ? `${size}+` : String(n));
 
-/**
- * 내 할 일 한 줄(2026-11-18 사용자 작업 따라 해 보기 — "첫 화면에서 내가 할 일이 안 보인다", BO-28 "로그인·내 할 일").
- * 개수는 메뉴 알림과 같은 서버 조회(캐시 공유) — 0 이면 "없음", 못 읽으면 "?"(0 이 아님). 누르면 그 일만 걸러 둔 목록으로.
- */
-function TaskRow({ alert, title, to, tone, group, exact }: { readonly alert: AlertKey; readonly title: string; readonly to: string; readonly tone: 'error' | 'warning' | 'info'; readonly group: string; readonly exact?: { readonly sum: WorkSum | null | undefined } }) {
-  const alertQ = useAlertCount(alert);
-  // exact 가 있으면(관리자) bff work-counts 의 정확한 지금 건수 — 쪽 상한에 걸리면 "N건 이상", 원천 실패 "?".
-  // 없으면 메뉴 알림과 같은 첫 쪽 셈(50 넘으면 "50+").
-  const sum = exact?.sum;
-  const n = exact ? (sum ? sum.value : null) : (alertQ.data?.n ?? null);
-  const failed = exact ? sum === null : alertQ.isError;
-  const has = n !== null && n > 0;
-  const text = exact ? (sum ? workText(sum) : sum === null ? '?' : '…') : alertQ.data ? countText(alertQ.data.n, alertQ.data.more, ALERT_SIZE) : alertQ.isError ? '?' : '…';
-  // 2026-11-20 AWS 개편(대시보드 숫자 칸): 한 상자 안에 칸 사이 세로 선, 회색 이름 + 큰 숫자(점선 밑줄 링크). 색은 숫자에만
-  const num = has ? { error: 'text-error', warning: 'text-[color-mix(in_oklab,var(--color-warning)_60%,var(--color-base-content))]', info: 'text-base-content' }[tone] : 'text-base-content/40';
-  return (
-    <Link
-      to={to}
-      data-testid={`dash-kpi-${alert}`}
-      data-tone={has ? tone : 'none'}
-      data-group={group}
-      className="pm-row-link group flex min-w-0 flex-col gap-1 px-5 py-1"
-    >
-      {/* 칸 이름은 굵고 진하게(공지 §12-8, 라이더 숫자 칸 기준 — PC5 대조 2026-11-25) */}
-      <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-base-content">
-        {has && tone !== 'info' && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone === 'error' ? 'bg-error' : 'bg-warning'}`} aria-hidden="true" />}
-        {title}
-      </span>
-      <span className={`flex items-center self-start text-[28px] font-semibold leading-tight tracking-tight group-hover:text-primary ${num}`} {...(failed ? { title: m.failed } : {})}>
-        {n === 0 ? '0' : text}
-        {sum?.allCenters && <AllCentersTag />}
-      </span>
-      <span className="text-xs text-base-content/50">{failed ? m.failedShort : n === 0 ? m.noneLeft : ' '}</span>
-    </Link>
-  );
-}
 
 function SlaCard({ from, to, days }: { readonly from: string; readonly to: string; readonly days: readonly string[] }) {
   const api = useApi();
@@ -220,27 +181,25 @@ export function DashboardPage() {
   // 지금 일 건수(bff 0.15.0 work-counts) — 관리자만(그 밖 403이라 부르지 않는다)
   const admin = roles.includes('OPERATOR_ADMIN');
   const wc = useWorkCounts(admin);
-  const exact = (sum: WorkSum | null | undefined) => (admin ? { sum } : undefined);
   const today = seoulToday();
   const days = Array.from({ length: DAYS }, (_, i) => addSeoulDays(today, i - (DAYS - 1)));
   const weekFrom = days[0]!;
-
-  // 내 할 일 — 급한 것부터(기한 넘김 → 아무도 안 맡음 → 처리 대기 → 답변 대기 → 심사 대기). 역할로 보이는 메뉴만.
-  const tasks: ReactNode[] = [];
-  if (can('/cases') && claimsCases) tasks.push(<TaskRow key="overdue" alert="casesOverdue" title={m.casesOverdue} to="/cases?tab=overdue" tone="error" group="support" {...(exact(wc.sum('CASES', 'OVERDUE')) ? { exact: exact(wc.sum('CASES', 'OVERDUE'))! } : {})} />);
-  if (can('/cases') && claimsCases) tasks.push(<TaskRow key="unassigned" alert="casesUnassigned" title={m.casesUnassigned} to="/cases?tab=unassigned" tone="warning" group="support" {...(exact(wc.sum('CASES', 'UNASSIGNED')) ? { exact: exact(wc.sum('CASES', 'UNASSIGNED'))! } : {})} />);
-  if (can('/pending')) tasks.push(<TaskRow key="pending" alert="pending" title={m.pending} to="/pending" tone="warning" group="pending" {...(exact(wc.sum('PENDING_WORK', 'COUNT')) ? { exact: exact(wc.sum('PENDING_WORK', 'COUNT'))! } : {})} />);
-  if (can('/inquiries')) tasks.push(<TaskRow key="inq" alert="inquiries" title={m.inquiries} to="/inquiries?status=RECEIVED" tone="info" group="cs" {...(exact(wc.sum('INQUIRIES', 'AWAITING_ANSWER', 'CUSTOMER')) ? { exact: exact(wc.sum('INQUIRIES', 'AWAITING_ANSWER', 'CUSTOMER'))! } : {})} />);
-  if (can('/rider-inquiries')) tasks.push(<TaskRow key="rinq" alert="riderInquiries" title={m.riderInquiries} to="/rider-inquiries?status=RECEIVED" tone="info" group="support" {...(exact(wc.sum('INQUIRIES', 'AWAITING_ANSWER', 'RIDER')) ? { exact: exact(wc.sum('INQUIRIES', 'AWAITING_ANSWER', 'RIDER'))! } : {})} />);
-  if (can('/approvals')) tasks.push(<TaskRow key="apv" alert="approvals" title={m.approvals} to="/approvals?reviewState=REVIEW_PENDING" tone="info" group="approval" {...(exact(wc.sum('APPROVALS', 'DECIDABLE_BY_ME')) ? { exact: exact(wc.sum('APPROVALS', 'DECIDABLE_BY_ME'))! } : {})} />);
 
   // 한눈에 숫자 카드(오른쪽 세로) — Eum 숫자 카드 + 오늘 주문은 어제 대비·7일 추세선
   const stats: ReactNode[] = [];
   if (can('/orders')) stats.push(<TodayOrdersStat key="orders" days={days} />);
   if (can('/live-delivery')) stats.push(<LiveStat key="live" />);
   if (can('/case-sla')) stats.push(<SlaStat key="sla" from={weekFrom} to={today} />);
-  if (can('/pending')) stats.push(<RiskStat key="risk" />);
 
+  // 관리자는 서버가 정확히 센 지금 건수(work-counts)로 — 그 밖 역할은 목록 첫 쪽 셈(50 넘으면 "50+")
+  const EXACT: Record<string, () => WorkSum | null | undefined> = {
+    overdue: () => wc.sum('CASES', 'OVERDUE'),
+    unassigned: () => wc.sum('CASES', 'UNASSIGNED'),
+    inquiries: () => wc.sum('INQUIRIES', 'AWAITING_ANSWER', 'CUSTOMER'),
+    riderInquiries: () => wc.sum('INQUIRIES', 'AWAITING_ANSWER', 'RIDER'),
+    approvals: () => wc.sum('APPROVALS', 'DECIDABLE_BY_ME'),
+  };
+  const actionItems = useActionItems(can, claimsCases, admin ? (id) => EXACT[id]?.() : undefined);
   const activity = { approvals: can('/approvals'), cases: can('/cases'), inquiries: can('/inquiries') };
   const hasActivity = activity.approvals || activity.cases || activity.inquiries;
 
@@ -251,10 +210,6 @@ export function DashboardPage() {
   // 볼 것이 없는 탭은 숨긴다. 고른 탭은 주소(?tab=)에 — 안 보이는 탭 주소면 한눈에. 고른 탭의 덩어리만 그려서 그 조회만 부른다.
   const showOps = can('/live-delivery') || can('/approvals') || can('/pending') || can('/case-sla') || admin;
   const showSales = can('/orders') || admin;
-  // 보드(2026-11-20 사용자 "보드로 보기") — 내 할 일과 같은 서버 조회로 칸, 볼 일이 하나라도 있는 역할만.
-  // 2026-11-21 사용자 "한눈에탭 밑에다가 보드 내용 그대로 붙이고 보드탭은 없애" — 탭을 없애고 한눈에 숫자 칸 아래에 붙인다(옛 ?tab=board 주소는 한눈에로).
-  const board = { cases: can('/cases') && claimsCases, inquiries: can('/inquiries'), riderInquiries: can('/rider-inquiries'), approvals: can('/approvals') };
-  const showBoard = board.cases || board.inquiries || board.riderInquiries || board.approvals;
   const tabs = [{ id: 'overview', label: m.tabs.overview }, ...(showOps ? [{ id: 'ops', label: m.tabs.ops }] : []), ...(showSales ? [{ id: 'sales', label: m.tabs.sales }] : [])] as const;
   const [params, setParams] = useSearchParams();
   const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview';
@@ -272,19 +227,8 @@ export function DashboardPage() {
         </div>
       </header>
 
-      {/* 숫자 띠(2026-11-19 사용자가 보여 준 배송 관제 화면 참고 — 탭과 상관없이 늘 맨 위, 급한 것부터). 누르면 그 일만 모은 목록 */}
-      {tasks.length > 0 && (
-        <section aria-labelledby="dash-my-work" data-testid="dash-my-work" className="rounded-box border border-base-300 bg-base-100 pb-4 pt-4">
-          <h2 id="dash-my-work" className="px-5 pb-3 text-lg font-bold">
-            {m.myWork}
-          </h2>
-          {/* 칸 사이 세로 선(AWS 리소스 숫자 칸) */}
-          <div className="grid grid-cols-2 gap-y-4 md:grid-cols-3 2xl:grid-cols-6 [&>a]:border-l [&>a]:border-base-300">{tasks}</div>
-        </section>
-      )}
-
-      {/* 이상 없음 / 이상 N — 기한 지난 접수 건·약속 넘긴 배송(서버 숫자), 못 읽으면 "확인 못 함" */}
-      <DashboardStatus cases={can('/cases') && claimsCases} live={can('/live-delivery')} />
+      {/* ① 지금 운영 상황 — 탭과 상관없이 맨 위(2026-12-10: 예전 "내 할 일" 숫자 칸·"이상 N" 띠를 판단 한 줄로 합침) */}
+      <StatusHeadline items={actionItems} />
 
       {/* 가운데 = 탭 내용, 오른쪽 = 최근 활동(넓은 화면에서 붙어 있음) */}
       {/* 한눈에 탭은 오른쪽 칸 없이 위→아래(숫자 → 보드 → 새로 들어온 일) — 2026-12-10: 숫자 줄 옆에 긴 목록을 붙이면 아래가 크게 비었다 */}
@@ -309,16 +253,23 @@ export function DashboardPage() {
 
       {tab === 'overview' && (
         <div role="tabpanel" aria-label={m.tabs.overview} className="space-y-5">
-          {/* 숫자 카드(가로) — 누르면 그 화면으로 */}
+          {/* ②③④ 지금 처리할 일 — 심각도·영역·건수·가장 오래된 것·대표 건·처리 화면 */}
+          {actionItems.length > 0 && <ActionQueue items={actionItems} />}
+          {/* ⑤ 오늘 주문 흐름 */}
+          {can('/orders') && <OrderFlow today={today} />}
+          {/* 지표 — 지난 기간과 비교(값만 따로 보이지 않게) */}
           {stats.length > 0 && (
-            <div className="pm-stat-strip flex flex-wrap gap-px overflow-hidden rounded-box border border-base-300 bg-base-300" aria-label={m.glance} data-testid="dash-glance">
-              {stats}
-            </div>
+            <section aria-label={m.overview.kpiTitle} className="space-y-2">
+              <h2 className="flex items-baseline gap-2 text-base font-bold">
+                {m.overview.kpiTitle}
+                <span className="text-xs font-normal text-base-content/55">{m.overview.kpiNote}</span>
+              </h2>
+              <div className="pm-stat-strip grid gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 md:grid-cols-3 [&>*]:h-full" aria-label={m.glance} data-testid="dash-glance">
+                {stats}
+              </div>
+            </section>
           )}
-
-          {/* 최근 본 항목 줄은 뺐다(2026-11-20 사용자 "대시보드가 메인인데 없어 보이게 떠 있어야 하니") — 통합 조회·배송 확인 빈 화면에만 */}
-
-          {tasks.length === 0 && stats.length === 0 && !hasActivity && !showBoard && <p className="text-sm text-base-content/60">{m.nothing}</p>}
+          {actionItems.length === 0 && stats.length === 0 && <p className="text-sm text-base-content/60">{m.nothing}</p>}
         </div>
       )}
 
@@ -389,13 +340,7 @@ export function DashboardPage() {
       )}
       </div>
 
-      {/* 보드 — 지금 처리할 건(2026-11-21 보드 탭을 한눈에로). 오른쪽 최근 활동 칸 옆에선 다섯 칸이 다 안 보여 그 아래 전체 폭으로 */}
-      {tab === 'overview' && showBoard && <DashboardBoard {...board} />}
-      {tab === 'overview' && hasActivity && (
-        <aside data-testid="dash-side">
-          <ActivityFeed {...activity} />
-        </aside>
-      )}
+      {/* 개별 티켓 보드·새로 들어온 일은 "지금 상황"에서 뺐다(2026-12-10 — 현황과 처리 목록이 섞였다). 보드는 접수 건 화면 "보드", 새로 들어온 일은 운영 상세 탭 */}
     </section>
     </DashboardLayoutProvider>
   );

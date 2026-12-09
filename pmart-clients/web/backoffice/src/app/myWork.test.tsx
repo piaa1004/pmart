@@ -3,29 +3,28 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { actionCount, actionRow } from '../test/dashboard';
 import { as, renderAt } from '../test/render';
 
-describe('내 할 일(첫 화면)', () => {
-  it('상담원: 통계(한눈에 카드)가 위, 내 할 일은 그 아래(사용자 2026-11-18) — 답변 대기 문의를 누르면 "접수" 탭이 골라진 목록', async () => {
+describe('지금 처리할 일(첫 화면)', () => {
+  it('상담원: 접수 건 줄은 없고, 답변 기다리는 고객 문의를 누르면 "접수" 탭이 골라진 목록', async () => {
     const user = userEvent.setup();
     renderAt('/', as.cs);
-    const work = await screen.findByTestId('dash-my-work');
-    expect(within(work).getByRole('heading', { name: '내 할 일' })).toBeInTheDocument();
-    // 숫자 띠(2026-11-19 사용자가 보여 준 관제 화면 — 탭과 상관없이 맨 위): 내 할 일 띠가 오늘 주문 카드보다 앞
-    const orders = screen.queryByTestId('dash-kpi-orders');
-    if (orders) expect(orders.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    // 상담원은 접수 건을 맡지 않으므로 접수 건 할 일은 없다
-    expect(within(work).queryByTestId('dash-kpi-casesOverdue')).not.toBeInTheDocument();
-    await user.click(within(work).getByTestId('dash-kpi-inquiries'));
+    const inq = await actionRow('inquiries');
+    expect(screen.queryByTestId('dash-actions')?.querySelector('[data-id="overdue"]')).toBeNull(); // 상담원은 접수 건을 맡지 않는다
+    expect(inq).toHaveTextContent('고객센터');
+    await user.click(within(inq).getByRole('link'));
     expect(await screen.findByRole('radio', { name: '접수', checked: true })).toBeInTheDocument();
   });
 
-  it('지원센터: 기한 넘김 → 아무도 안 맡음 순서, 개수는 서버 조회 그대로', async () => {
+  it('지원센터: 급한 순(긴급 → 주의), 기한 넘김 건수는 서버 조회 그대로', async () => {
     renderAt('/', as.riderOps);
-    const work = await screen.findByTestId('dash-my-work');
-    const ids = [...work.querySelectorAll('[data-testid^="dash-kpi-"]')].map((e) => e.getAttribute('data-testid'));
-    expect(ids.slice(0, 2)).toEqual(['dash-kpi-casesOverdue', 'dash-kpi-casesUnassigned']);
-    expect(await within(screen.getByTestId('dash-kpi-casesOverdue')).findByText('1')).toBeInTheDocument();
+    await actionRow('unassigned');
+    await waitFor(() => {
+      const sev = screen.getAllByTestId('dash-action').map((r) => r.dataset['severity']);
+      expect(sev).toEqual([...sev].sort((a, b) => ['critical', 'warning', 'info'].indexOf(a!) - ['critical', 'warning', 'info'].indexOf(b!)));
+    });
+    expect(await actionCount('overdue')).toBe('1');
   });
 });
 

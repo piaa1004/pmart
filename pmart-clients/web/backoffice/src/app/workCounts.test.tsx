@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { BFF_BASE } from '../api/client';
+import { actionCount } from '../test/dashboard';
 import { as, renderAt } from '../test/render';
 import { server } from '../test/server';
 
@@ -17,7 +18,7 @@ describe('지금 일 건수(관리자)', () => {
     expect(await within(screen.getByTestId('dash-work-cases-open')).findByText(/^\d+$/)).toBeInTheDocument();
   });
 
-  it('내 할 일 숫자는 work-counts 값 — 다 못 셌으면 "N건 이상"', async () => {
+  it('처리할 일 건수는 work-counts 값 — 다 못 셌으면 "N+"', async () => {
     server.use(
       http.get(`${BFF_BASE}/views/work-counts`, () =>
         view([
@@ -28,8 +29,8 @@ describe('지금 일 건수(관리자)', () => {
       ),
     );
     renderAt('/', as.admin);
-    expect(await within(await screen.findByTestId('dash-kpi-approvals')).findByText('2000건 이상')).toBeInTheDocument();
-    expect(within(screen.getByTestId('dash-kpi-casesOverdue')).getByText('7')).toBeInTheDocument(); // 종류별 합
+    expect(await actionCount('approvals')).toBe('2000+');
+    expect(await actionCount('overdue')).toBe('7'); // 종류별 합
   });
 
   it('원천이 실패한 묶음은 "확인 못 함"/"?" — 0 으로 보이지 않는다(줄 없는 묶음은 0)', async () => {
@@ -37,14 +38,14 @@ describe('지금 일 건수(관리자)', () => {
     renderAt('/?tab=ops', as.admin);
     expect(await within(await screen.findByTestId('dash-work-evidence')).findByText('확인 못 함')).toBeInTheDocument();
     expect(within(screen.getByTestId('dash-work-handovers')).getByText('0')).toBeInTheDocument(); // case-service 는 읽었고 줄이 없음 = 0
-    // 한눈에 탭의 심사 대기 숫자도 0 이 아니라 "?"
-    await userEvent.setup().click(screen.getByRole('tab', { name: '한눈에' }));
-    expect(await within(await screen.findByTestId('dash-kpi-approvals')).findByText('?')).toBeInTheDocument();
+    // 지금 상황 탭의 심사할 승인도 0 이 아니라 "?"
+    await userEvent.setup().click(screen.getByRole('tab', { name: '지금 상황' }));
+    expect(await actionCount('approvals')).toBe('?');
   });
 
   it('관리자가 아니면 부르지 않는다(403 역할)', async () => {
     const v = renderAt('/', as.riderOps);
-    await screen.findByTestId('dash-my-work');
+    await screen.findByTestId('dash-actions');
     expect(screen.queryByTestId('dash-work')).not.toBeInTheDocument();
     expect(v.sent.some((r) => r.url.includes('/views/work-counts'))).toBe(false);
   });

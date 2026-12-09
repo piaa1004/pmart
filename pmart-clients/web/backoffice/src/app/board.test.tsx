@@ -4,47 +4,32 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { API_BASE } from '../api/client';
+import { API_BASE, BFF_BASE } from '../api/client';
+import { actionCount, actionRow } from '../test/dashboard';
 import { server } from '../test/server';
 import { as, renderAt } from '../test/render';
 
-describe('대시보드 보드(한눈에 아래, 2026-11-21 보드 탭 없앰)', () => {
-  it('보드 탭은 없고, 한눈에에서 보드가 바로 보인다(전체 폭) — 옛 ?tab=board 주소도 한눈에, 다른 탭에선 안 보임', async () => {
-    const user = userEvent.setup();
-    renderAt('/?tab=board', as.admin);
-    expect(await screen.findByRole('tab', { name: '한눈에' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('tab', { name: '보드' })).not.toBeInTheDocument();
-    expect(await screen.findByTestId('dash-board')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: '운영' }));
+describe('대시보드에는 개별 건 보드가 없다(2026-12-10 — 현황과 처리 목록을 나눔)', () => {
+  it('옛 ?tab=board 주소도 지금 상황, 보드 대신 처리할 일 줄(같은 서버 조회 조건)', async () => {
+    const view = renderAt('/?tab=board', as.admin);
+    expect(await screen.findByRole('tab', { name: '지금 상황' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByTestId('dash-actions')).toBeInTheDocument();
     expect(screen.queryByTestId('dash-board')).not.toBeInTheDocument();
-  });
-
-  it('관리자: 기한 넘김·아무도 안 맡음·내가 맡음·답변 대기 문의·내가 심사할 승인 칸, 카드를 누르면 상세', async () => {
-    const view = renderAt('/', as.admin);
-    const board = await screen.findByTestId('dash-board');
-    for (const id of ['overdue', 'unassigned', 'mine', 'inquiries', 'approvals']) expect(within(board).getByTestId(`board-col-${id}`)).toBeInTheDocument();
-    // 서버 조회 조건 — 메뉴 알림과 같은 조건
     await waitFor(() => {
       const urls = view.sent.map((r) => new URL(r.url));
       expect(urls.some((u) => u.pathname.endsWith('/cases') && u.searchParams.get('overdue') === 'true')).toBe(true);
       expect(urls.some((u) => u.pathname.endsWith('/approvals') && u.searchParams.get('decidableByMe') === 'true' && u.searchParams.get('reviewState') === 'REVIEW_PENDING')).toBe(true);
     });
-    const overdue = within(board).getByTestId('board-col-overdue');
-    const card = (await within(overdue).findAllByTestId('board-card'))[0]!;
-    expect(card.getAttribute('href')).toMatch(/^\/cases\//);
-    // 기한 넘긴 건은 "아무도 안 맡음" 칸에 겹쳐 나오지 않는다
-    const href = card.getAttribute('href');
-    expect(within(within(board).getByTestId('board-col-unassigned')).queryAllByTestId('board-card').some((c) => c.getAttribute('href') === href)).toBe(false);
   });
 
-  it('한 칸을 못 읽으면 그 칸만 "?"와 다시 — 0 이나 빈 칸으로 보이지 않는다', async () => {
-    server.use(http.get(`${API_BASE}/approvals`, () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 503 }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
-    const user = userEvent.setup();
-    renderAt('/', as.admin);
-    const col = await screen.findByTestId('board-col-approvals');
-    await waitFor(() => expect(within(col).getByTestId('board-count-approvals')).toHaveTextContent('?'));
-    expect(within(col).getByRole('alert')).toHaveTextContent('못 읽었어요');
-    await user.click(within(col).getByRole('button', { name: '다시' }));
+  it('승인을 못 읽으면 그 줄만 "?" — 0 이나 빈 줄로 보이지 않는다', async () => {
+    server.use(
+      http.get(`${API_BASE}/approvals`, () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 403, code: 'FORBIDDEN', traceId: 't' }, { status: 403, headers: { 'content-type': 'application/problem+json' } })),
+      http.get(`${BFF_BASE}/views/work-counts`, () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 403, code: 'FORBIDDEN', traceId: 't' }, { status: 403, headers: { 'content-type': 'application/problem+json' } })),
+    );
+    renderAt('/', as.approver);
+    expect(await actionCount('approvals')).toBe('?');
+    expect(within(await actionRow('approvals')).getByText(/0건이 아니에요/)).toBeInTheDocument();
   });
 });
 

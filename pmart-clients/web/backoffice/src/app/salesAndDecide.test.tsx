@@ -38,7 +38,7 @@ describe('매출·환불·상품별 판매(관리자)', () => {
 
   it('관리자가 아니면 매출 칸이 없다', async () => {
     renderAt('/', as.riderOps);
-    await screen.findByTestId('dash-my-work');
+    await screen.findByTestId('dash-headline');
     expect(screen.queryByTestId('dash-sales')).not.toBeInTheDocument();
   });
 });

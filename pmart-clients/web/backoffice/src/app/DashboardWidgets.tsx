@@ -184,6 +184,7 @@ export function SlaStat({ from, to }: { readonly from: string; readonly to: stri
   const sub = q.data ? (
     <>
       {t.count}
+      <span className="ml-1.5 text-base-content/50">{m.slaTarget}</span>
       {diff !== null && (
         <span className={`ml-1.5 ${diff > 0 ? 'text-success' : diff < 0 ? 'text-error' : ''}`} data-testid="dash-sla-vs-prev">
           {m.vsPrevWeek(diff)}
