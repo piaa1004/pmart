@@ -85,8 +85,7 @@ export function DashboardPage({ cdcId }: { readonly cdcId: string }) {
               />
             </div>
             <p className="text-xs text-base-content/55">
-              {s.asOf ? `${t.asOf(formatSeoul(s.asOf))} · ` : ''}
-              {t.noInbound}
+              {s.asOf ? t.asOf(formatSeoul(s.asOf)) : ''}
             </p>
           </>
         )}

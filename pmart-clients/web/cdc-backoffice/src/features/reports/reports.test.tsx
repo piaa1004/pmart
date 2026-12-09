@@ -6,17 +6,17 @@ import { describe, expect, it } from 'vitest';
 import { renderAt } from '../../test/render';
 
 describe('리포트·KPI', () => {
-  it('운영 확인 기준 6항목 — 계산된 것은 값·잠정, 원천 없는 것은 N/A 와 사유', async () => {
+  it('운영 확인 기준 — 계산된 것은 값·잠정 카드, 원천 없는 것(N/A)은 카드 없이 아래 한 줄(2026-12-10)', async () => {
     const view = renderAt('/c/CDC01/reports?from=2026-11-20&to=2026-11-26');
     const cards = await screen.findAllByTestId('metric-card');
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(3);
+    expect(cards.every((c) => c.getAttribute('data-status') !== 'NA')).toBe(true);
     expect(within(cards[0]!).getByTestId('metric-value')).toHaveTextContent('76.7%');
     expect(within(cards[0]!).getByText('잠정')).toBeInTheDocument();
-    expect(cards[1]).toHaveAttribute('data-status', 'NA');
-    expect(within(cards[1]!).getByTestId('metric-value')).toHaveTextContent('N/A');
-    expect(cards[1]).toHaveTextContent('원천 자료 없음');
-    expect(cards[5]).toHaveTextContent('피킹 부족');
-    expect(within(cards[5]!).getByTestId('metric-value')).toHaveTextContent('7건');
+    expect(screen.getByTestId('metrics-na')).toHaveTextContent('원천 자료가 없어 계산하지 않은 지표');
+    const last = cards[cards.length - 1]!;
+    expect(last).toHaveTextContent('피킹 부족');
+    expect(within(last).getByTestId('metric-value')).toHaveTextContent('7건');
     const q = new URL(view.gets('/operating-metrics')[0]!.url).searchParams;
     expect([q.get('from'), q.get('to')]).toEqual(['2026-11-20', '2026-11-26']);
   });

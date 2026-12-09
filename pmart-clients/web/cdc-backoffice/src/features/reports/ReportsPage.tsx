@@ -96,12 +96,18 @@ function MetricsView({ cdcId, from, to, mfcId }: { readonly cdcId: string; reado
   return (
     <QueryState state={toUiState(query, () => false)} onRetry={() => void query.refetch()}>
       {(data) => (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
+          {data.items.some((m) => m.status === 'NA') && (
+            <p className="order-last text-xs text-base-content/50" data-testid="metrics-na">
+              {t.naHidden(data.items.filter((m) => m.status === 'NA').map((m) => t.metric[m.key] ?? m.label ?? m.key))}
+            </p>
+          )}
           <p className="text-xs text-base-content/60" data-testid="metrics-meta">
             {t.definition(data.definitionVersion, data.evaluatedTrfCount ?? 0)} · {t.asOf(formatSeoul(data.asOf))}
           </p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="metric-cards">
-            {data.items.map((m) => {
+            {/* 원천이 없어 계산 못 한 지표(N/A)는 카드로 그리지 않고 아래 한 줄로(2026-12-10 — 빈 카드 세 장이 미완성처럼 보였다) */}
+            {data.items.filter((m) => m.status !== 'NA').map((m) => {
               const na = m.status === 'NA';
               const count = m.unit === 'COUNT';
               const value = na ? t.na : count ? t.count(m.value ?? 0) : m.unit === 'MINUTES' ? t.minutes(m.value ?? 0) : pct(m.value);

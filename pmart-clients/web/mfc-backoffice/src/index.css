@@ -190,3 +190,9 @@ html[data-theme='pmart-dark'] {
   --pm-cat-4: #c98500;
   --pm-cat-5: #d55181;
 }
+
+/* 한국어 줄바꿈은 낱말 단위(2026-12-10 — 카드 안 설명이 "준/비"처럼 글자 중간에서 끊겼다). 띄어쓰기 없는 긴 번호는 아무 데서나 끊는다 */
+body {
+  word-break: keep-all;
+  overflow-wrap: break-word; /* anywhere 는 표 칸 최소 폭까지 줄여 표가 찌그러진다 */
+}

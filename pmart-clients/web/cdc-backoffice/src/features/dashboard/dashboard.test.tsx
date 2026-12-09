@@ -17,7 +17,7 @@ describe('대시보드', () => {
     expect(within(screen.getByTestId('dash-trf-states')).getByRole('link', { name: /피킹 중/ })).toHaveAttribute('href', '/c/CDC01/trf-wave?state=PICKING');
     expect(within(screen.getByTestId('dash-waves')).getByRole('link', { name: /계획/ })).toHaveAttribute('href', '/c/CDC01/trf-wave?view=waves&state=PLANNED');
     expect(screen.getByTestId('dash-tasks')).toHaveTextContent('피킹 · 진행 중');
-    expect(screen.getByText(/입고 현황은 입고 서비스가 아직 없어/)).toBeInTheDocument();
+    expect(screen.queryByText(/입고 서비스가 아직 없어/)).not.toBeInTheDocument(); // 2026-12-10: 없는 것을 알리는 줄은 뺐다
   });
 
   it('날짜를 바꾸면 그 날짜로 묻는다', async () => {

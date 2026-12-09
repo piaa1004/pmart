@@ -119,7 +119,7 @@ export const messages = {
   /** TRF(승인 이관 요청) — cdc-outbound 0.11.0 직원 조회 */
   trf: {
     title: 'TRF 목록',
-    lead: '이 DC 가 받은 승인 TRF 예요. 방금 처리한 것이 위로 오게 최근 바뀐 순이 기본이에요. 줄을 누르면 아래에 상품·받는 MFC·진행이 펼쳐져요.',
+    lead: '최근 바뀐 순 · 줄을 누르면 상품·받는 MFC·진행이 펼쳐져요.',
     empty: '조건에 맞는 TRF 가 없어요.',
     sort: '순서',
     sortRecent: '최근 바뀐 순',
@@ -211,7 +211,7 @@ export const messages = {
     /** Wave 가 묶은 것(2026-11-26) */
     contents: {
       title: (n: number) => `묶은 TRF ${n}건`,
-      lead: 'Wave 는 MFC 들이 요청해 승인된 출고 요청(TRF)을 함께 피킹·출고하려고 묶은 단위예요. 릴리스하면 이 TRF 들의 피킹 작업이 만들어져요.',
+      lead: 'Wave = 승인된 TRF 를 함께 피킹하려고 묶은 단위 · 릴리스하면 피킹 작업이 생겨요.',
       mfcs: '받는 MFC',
       due: '기한',
       unknown: '확인 불가',
@@ -525,7 +525,6 @@ export const messages = {
     waves: 'Wave 상태별',
     tasks: '작업 종류·상태별',
     empty: '없음',
-    noInbound: '입고 현황은 입고 서비스가 아직 없어 보이지 않아요.',
     attention: '주의할 일',
     attn: {
       shortages: '부족 재할당',
@@ -549,7 +548,7 @@ export const messages = {
   /** 오늘 흐름 — DC → MFC 일곱 칸(사용자 2026-11-27 "백오피스로 내용이나 실시간 흐름을 파악하기가 너무 어렵다" → 1·2·4) */
   flowBoard: {
     title: '오늘 흐름 — MFC 가 요청한 물건이 지금 어디에',
-    lead: '칸마다 지금 그 단계에 있는 요청(TRF) 수예요. 칸을 누르면 그 요청들이 아래에 나오고, 요청을 누르면 처음부터 끝까지 따라가 볼 수 있어요. 15초마다 새로 읽어요.',
+    lead: '칸을 누르면 그 단계의 요청이, 요청을 누르면 처음부터 끝까지가 보여요 · 15초마다 새로 읽어요.',
     steps: {
       RECEIVED: '① 요청 접수',
       ALLOCATED: '② 재고 확보',
@@ -590,7 +589,7 @@ export const messages = {
   /** 지금 손봐야 할 것 — 사람이 봐야 하는 일만(서버 목록의 건수) */
   todo: {
     title: '지금 손봐야 할 것',
-    lead: '사람이 확인하거나 처리해야 하는 것만 모았어요. 줄을 누르면 처리하는 화면으로 가요.',
+    lead: '줄을 누르면 처리하는 화면으로 가요.',
     allClear: '지금 손볼 것이 없어요.',
     clearTitle: '문제 없음',
     loading: '…',
@@ -682,7 +681,7 @@ export const messages = {
 
   /** 피킹·분배 — 진행 중 Wave 의 피킹 작업, 통로 피킹 방식별 */
   picking: {
-    lead: '진행 중인 Wave(릴리스·진행 중, 최근 20개)의 피킹 작업이에요. 통로 피킹 방식별로 나눠 봐요. 배정·착수·실적은 현장 PDA 에서 해요.',
+    lead: '진행 중 Wave 의 피킹 작업 · 배정·착수·실적은 현장 PDA 에서 해요.',
     method: '피킹 방식',
     methods: { ALL: '전체', FC: 'FC', DPS: 'DPS(냉동)', BOX_PICK: '박스 피킹', DISTRIBUTION: '분배', LINE: '라인(DAS)', NONE: '팔레트 랙' } as Readonly<Record<string, string>>,
     methodHint: {
@@ -703,7 +702,7 @@ export const messages = {
   /** 재고관리 > 품질 — cdc-quality 0.3.0 보류·해제·폐기·리콜. 상태는 서버 값(APPLYING·UNKNOWN_RESULT 는 "반영 중"으로, 성공으로 보이지 않음) */
   quality: {
     views: { holds: '품질 보류', disposals: '폐기', recalls: '리콜' } as Readonly<Record<string, string>>,
-    lead: '보류는 그 LOT 를 출고에서 빼요(걸린 예약은 늦은 할당부터 풀려요). 해제·폐기는 요청 → 다른 관리자가 결정해요(본인 결정 안 됨). 금액·수량이 본사 기준을 넘으면 본사 승인 번호가 있어야 해요.',
+    lead: '보류하면 그 LOT 는 출고에서 빠져요 · 해제·폐기는 다른 관리자가 결정해요.',
     holdState: {
       APPLYING: '반영 중',
       UNKNOWN_RESULT: '결과 확인 중',
@@ -824,7 +823,7 @@ export const messages = {
   /** 피킹 부족 재할당(cdc-outbound 0.19.0 shortages) */
   shortages: {
     title: '피킹 부족 재할당',
-    lead: 'PDA 가 부족을 올리면 서버가 그 칸을 재계수 대기로 빼고 다른 칸에서 다시 할당해 새 작업을 만들어요. 서버가 진행해요.',
+    lead: 'PDA 가 부족을 올리면 서버가 다른 칸에서 다시 할당해요.',
     stateFilter: '상태',
     all: '전체',
     state: { PENDING: '재할당 중', RELEASED: '재할당 중(해제됨)', DONE: '끝', FAILED: '재할당 실패' } as Readonly<Record<string, string>>,
@@ -975,7 +974,7 @@ export const messages = {
 
   /** 출하·운송 — TMS 1단계 transport-planning·transport-execution 0.2.0(운행·배차·잔여 물량·노선) */
   transport: {
-    lead: '오늘 이 DC 에서 출발하는 간선 운행과 배차예요. 기사 앱이 아직 없어 입차·상차·출차·인계는 직원이 대신 넣거나 시뮬레이터가 넣어요. 실시간 위치(GPS)는 없고, 예상 도착은 서버가 계산해요.',
+    lead: '오늘 이 DC 에서 출발하는 간선 운행과 배차 · 예상 도착은 서버가 계산해요.',
     views: { trips: '운행', orders: '배차', docks: '도크', requests: '이관요청서', routes: '노선', fleet: '차량·기사' } as const,
     shipDate: '출고일',
     all: '전체',
@@ -1209,7 +1208,7 @@ export const messages = {
 
   /** 재고 이동 이력 — cdc-inventory 0.20.0 stock-movements(원장 줄) */
   movements: {
-    lead: '재고가 언제·왜·누가 바뀌었는지 원장 한 줄씩 보여요(최신 순). 상품(SKU) 또는 칸 하나는 넣어야 해요. 바뀐 뒤 수량은 서버가 주지 않아요 — 지금 수량은 재고 현황·칸별 재고에서 봐요.',
+    lead: '재고가 언제·왜·누가 바뀌었는지(최신 순) · 상품(SKU)이나 칸으로 찾아요.',
     link: '이력',
     sku: '상품(SKU)',
     lot: 'LOT',
@@ -1251,7 +1250,7 @@ export const messages = {
 
   /** 리포트·KPI — cdc-outbound 0.27.0~0.28.0(KP-1 운영 확인 기준·KP-2 일별 출고·WF-1 작업자 실적) */
   reports: {
-    lead: '운영자가 원천 사건을 점검하는 확인 항목이에요(WMS CDC-F-034). BI 대시보드나 목표 수치가 아니고, 계산은 서버가 해요.',
+    lead: '원천 사건으로 서버가 계산한 운영 확인 지표예요.',
     views: { metrics: '운영 확인 기준', daily: '일별 출고', workers: '작업자 실적' } as const,
     from: '시작일',
     to: '끝일',
@@ -1277,6 +1276,7 @@ export const messages = {
       EXCEPTION_VOLUME: '출발 불일치·피킹 부족·운송 중 미정산 등 건수',
     } as Readonly<Record<string, string>>,
     na: 'N/A',
+    naHidden: (names: readonly string[]) => `원천 자료가 없어 계산하지 않은 지표: ${names.join(' · ')}`,
     provisional: '잠정',
     reason: {
       SOURCE_UNAVAILABLE: '원천 자료 없음',
@@ -1339,7 +1339,7 @@ export const messages = {
 
   /** 작업자·인력 — cdc-outbound 0.29.0 근무조·계획 인원(시뮬레이터 값)·배치·출근 */
   workforce: {
-    lead: '근무조별 계획 인원 대비 배치·출근 현황이에요. 계획 인원은 시뮬레이터에서 정한 참고값이라 넘거나 모자라도 배치를 막지 않아요.',
+    lead: '근무조별 계획 대비 배치·출근 · 계획 인원은 참고값이에요.',
     date: '근무일',
     shift: '근무조',
     floor: '층',
@@ -1394,7 +1394,7 @@ export const messages = {
 
   /** 출하·운송 [이관요청서] — TMS 정본 5장(WMS 가 만들고 TMS 가 받아 V1~V8 검증) */
   transferRequests: {
-    lead: '이관요청서는 DC 출고(WMS)가 만들어 보내고, 운송은 받아서 검증만 해요(TMS D-04). 받은 요청서는 수용·보류·반려·제외로 나뉘고, 수용된 것만 배차에 들어가요.',
+    lead: '수용된 요청서만 배차에 들어가요(보류·반려·제외는 따로).',
     receive: '받기(TRF 가져오기)',
     receiveHint: '이 출고일 TRF 를 가져와 검증해요. 다시 누르면 새·바뀐 것만 반영해요.',
     received: (s: string) => `받았어요 — 이번 요청서: ${s}`,
@@ -1445,7 +1445,7 @@ export const messages = {
 
   /** MFC 재고 이동 — DC → MFC 로 가는 재고(TRF 단계·출발), 15초마다 다시 읽기 */
   mfcFlow: {
-    lead: 'DC 에서 MFC 로 가는 물건이 지금 어디 있는지 — DC 에서 준비 → 차에 실어 출발 → MFC 가 박스를 받아 인계 → MFC 재고에 입고까지. 15초마다 새로 읽어요.',
+    lead: 'DC 준비 → 출발 → MFC 인계 → MFC 입고 · 15초마다 새로 읽어요.',
     asOf: (t: string) => `기준 ${t}`,
     steps: { PREP: 'DC 에서 준비 중', READY: '실을 준비 끝', GOING: '차 타고 가는 중', DONE: 'MFC 도착·인계', STOCKED: 'MFC 입고' } as Readonly<Record<string, string>>,
     goingSub: (n: number) => `DC 재고에서 빠짐 · MFC 받기 전(TRF ${n}건)`,
@@ -1562,7 +1562,7 @@ export const messages = {
   /** 출고관리 — 출발 검증 결과(cdc-outbound 0.16.0 M-3) */
   shipping: {
     title: '출발 검증',
-    lead: '차량이 DC 를 떠날 때, 실은 박스(LPN)가 보내기로 한 TRF 와 맞는지 서버가 맞춰 본 기록이에요. 최신 순. 줄을 누르면 TRF 마다 풀어서 보여요.',
+    lead: '출발할 때 실은 박스(LPN)와 TRF 를 맞춰 본 기록 · 최신 순.',
     story: (vehicle: string, n: number, at: string) => `차량 ${vehicle} 가 TRF ${n}건을 싣고 ${at} 에 출발했어요.`,
     storyResult: {
       MATCHED: '실은 박스가 모두 TRF 와 맞았어요.',
@@ -1663,7 +1663,7 @@ export const messages = {
   /** 실사(cdc-inventory 0.8.0 count-sessions) */
   countSession: {
     tab: '실사',
-    lead: '칸을 골라 시작하면 칸이 잠기고 계수표가 나와요. 칸·상품·LOT 마다 센 수량을 넣고(장부 수량은 보이지 않아요), 다르면 다른 사람이 다시 세고, 그래도 다르면 시작·계수하지 않은 관리자가 결정해요. 현장 PDA 로 세도 같은 실사예요.',
+    lead: '칸을 골라 시작하면 칸이 잠기고 계수표가 나와요 · 다르면 다시 세고, 그래도 다르면 다른 관리자가 결정해요.',
     newOne: '‹ 새 실사 시작으로',
     aisle: '통로',
     aisleAll: '전체',

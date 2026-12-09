@@ -131,7 +131,7 @@ describe('Wave 릴리스', () => {
     expect(summary).toHaveTextContent('94');
     expect(screen.getByText('묶은 TRF 2건')).toBeInTheDocument();
     expect(screen.getAllByTestId('wave-trf-row')).toHaveLength(2);
-    expect(screen.getByText(/함께 피킹·출고하려고 묶은 단위/)).toBeInTheDocument();
+    expect(screen.getByText(/함께 피킹하려고 묶은 단위/)).toBeInTheDocument();
   });
 
   it('진행 중 Wave 는 릴리스 단추가 꺼져 있다', async () => {
