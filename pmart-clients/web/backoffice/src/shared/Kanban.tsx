@@ -72,7 +72,7 @@ function Column({ c }: { readonly c: BoardColumn }) {
         {c.cards.slice(0, SHOW).map((card) => (
           <li key={card.key}>
             <Link to={card.to} className="block rounded-box border border-base-300 bg-base-100 px-3 py-2.5 transition-colors hover:border-primary/60" data-testid="board-card">
-              {card.tag && <span className="block text-xs text-base-content/60">{card.tag}</span>}
+              {card.tag && card.tag !== card.title && <span className="block text-xs text-base-content/60">{card.tag}</span>}
               <span className="block truncate text-sm font-medium" title={card.title}>
                 {card.title}
               </span>

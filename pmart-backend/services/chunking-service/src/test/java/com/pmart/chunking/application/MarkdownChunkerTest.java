@@ -89,6 +89,34 @@ class MarkdownChunkerTest {
   }
 
   @Test
+  void tableKeepsItsLinesInTheChunkBody() {
+    // 리더가 표 줄바꿈을 지워 "…| 경우 | 기한 | |---|---| | …" 한 줄로 내던 것(2026-12-09 업무 도우미 근거 화면) — 표 줄로 되돌린다
+    String doc =
+        """
+        # 정책
+
+        ## 제2조 (기한)
+        기한은 다음과 같습니다.
+        | 경우 | 접수 기한 |
+        |---|---|
+        | 일반 | 7일 이내 |
+        | 신선식품 | 24시간 이내 |
+        """;
+    var body = chunker.chunk("d.md", "h", doc, "정책").get(0).content();
+    assertThat(body)
+        .contains("| 경우 | 접수 기한 |\n|---|---|\n| 일반 | 7일 이내 |\n| 신선식품 | 24시간 이내 |");
+  }
+
+  @Test
+  void unflattenLeavesPlainTextAlone() {
+    assertThat(MarkdownChunker.unflattenTables("그냥 문장 a|b")).isEqualTo("그냥 문장 a|b");
+    assertThat(MarkdownChunker.unflattenTables("| a | b |\n|---|---|"))
+        .isEqualTo("| a | b |\n|---|---|");
+    assertThat(MarkdownChunker.unflattenTables("앞.| x | y | |---|---| | 1 | 2 | 뒤"))
+        .isEqualTo("앞.\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\n뒤");
+  }
+
+  @Test
   void accessScopeByPath() {
     assertThat(AccessScope.of("operator/mfc/01-a.md")).containsExactly(AccessScope.OPERATOR);
     assertThat(AccessScope.of("customer/customer_app/08-order-cancel.md"))

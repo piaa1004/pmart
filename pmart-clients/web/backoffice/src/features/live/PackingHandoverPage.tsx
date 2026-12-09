@@ -110,14 +110,15 @@ export function PackingHandoverPage() {
   const scope = useCenterScope();
   const setScope = useSetCenterScope();
   const urlMfc = params.get('mfcId') ?? '';
-  const mfcId = urlMfc || scope;
+  // 머리줄 센터 고르기와 같은 목록 — 운영 중(ACTIVE) MFC 만(2026-11-24 사용자 "고를 수 있는 센터 수가 다른 이유" — 전에는 준비 중 센터까지)
+  const centers = useScopeCenters();
+  // 아무것도 고르지 않았으면 첫 센터(2026-12-10 — 처음 화면이 "센터를 고르세요"로 비어 있었다)
+  const mfcId = urlMfc || scope || (centers.data?.[0]?.centerId ?? '');
   const state = STATES.find((s) => s === params.get('state')) ?? '';
   const set = (next: { mfcId?: string; state?: string }) => {
     const merged = { mfcId: urlMfc, state, ...next };
     setParams({ ...(merged.mfcId ? { mfcId: merged.mfcId } : {}), ...(merged.state ? { state: merged.state } : {}) });
   };
-  // 머리줄 센터 고르기와 같은 목록 — 운영 중(ACTIVE) MFC 만(2026-11-24 사용자 "고를 수 있는 센터 수가 다른 이유" — 전에는 준비 중 센터까지)
-  const centers = useScopeCenters();
   const query = useInfiniteQuery({
     queryKey: ['bff', 'packing-handover', mfcId, state],
     enabled: mfcId !== '', // 본사 역할은 센터 필수(비우면 400)

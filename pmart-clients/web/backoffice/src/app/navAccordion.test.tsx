@@ -42,3 +42,20 @@ describe('왼쪽 메뉴 — 묶음마다 따로 펼침', () => {
     expect(group('catalog').open).toBe(true);
   });
 });
+
+describe('왼쪽 메뉴 — 저절로 열린 묶음은 쌓이지 않는다(2026-12-10)', () => {
+  it('화면을 옮겨 저절로 열린 묶음은 다른 묶음 화면으로 가면 닫히고, 눌러 연 묶음은 남는다', async () => {
+    const user = userEvent.setup();
+    renderAt('/products', as.admin);
+    await screen.findByTestId('nav-group-catalog');
+    await clickName(user, 'cs'); // 눌러 엶
+    await user.click(within(group('cs')).getByRole('link', { name: '클레임 조회' }));
+    expect(await screen.findByRole('heading', { name: /클레임/ })).toBeInTheDocument();
+    expect(group('catalog').open).toBe(false); // 상품 화면에서 저절로 열렸던 것
+    expect(group('cs').open).toBe(true);
+    await user.click(within(group('approval')).getByRole('link', { name: '승인함', hidden: true }));
+    expect(await screen.findByRole('heading', { name: '승인함' })).toBeInTheDocument();
+    expect(group('approval').open).toBe(true);
+    expect(group('cs').open).toBe(true); // 눌러 연 것은 남는다
+  });
+});

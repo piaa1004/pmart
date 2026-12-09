@@ -131,11 +131,11 @@ export function SkuHandlingPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const type: CenterType = params.get('type') === 'CDC' ? 'CDC' : 'MFC';
-  const centerId = params.get('center') ?? '';
+  const centerParam = params.get('center') ?? '';
   const enabledParam = params.get('enabled');
   const enabled = enabledParam === 'true' ? true : enabledParam === 'false' ? false : undefined;
   const cursor = params.get('cursor') ?? undefined;
-  const [centerInput, setCenterInput] = useState(centerId);
+  const [centerInput, setCenterInput] = useState(centerParam);
   // 고를 센터 — 지금 고른 종류(MFC·CDC) 중 내 담당 센터(세션 centers)만. 서버는 토큰 centers 에 없으면 403 이라
   // 모든 센터를 보이면 고르자마자 "이용할 수 없는 화면"이 됐다(2026-11-24 점검). 이름은 center-master 목록에서.
   const { session } = useSession();
@@ -146,6 +146,8 @@ export function SkuHandlingPage() {
     queryFn: async () => ((await request('GET', api.center.GET('/centers', { params: { query: { type } } }))).items ?? []).filter((c) => c.centerId),
   });
   const myCenters = (centers.data ?? []).filter((c) => c.type === type && mine.includes(c.centerId ?? ''));
+  // 고르지 않았으면 내 담당 센터 첫째(2026-12-10 — 처음 화면이 "센터를 고르세요"로 비어 있었다)
+  const centerId = centerParam || (myCenters[0]?.centerId ?? '');
   const [reason, setReason] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [batchEnabled, setBatchEnabled] = useState(true);

@@ -69,7 +69,6 @@ export function ContentDraftListPage() {
             <StatCard key={s} layout="row" label={d.state[s]} value={countOf(s)} to={to(s)} active={state === s} testId={`content-draft-state-${s}`} />
           ))}
         </StatStrip>
-        <p className="text-xs text-base-content/50">{d.basis}</p>
       </div>
       <QueryState state={toUiState(query, () => items.length === 0)} onRetry={() => void query.refetch()} emptyText={d.empty}>
         {() =>

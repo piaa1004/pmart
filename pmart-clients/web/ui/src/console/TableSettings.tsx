@@ -53,9 +53,10 @@ export function TableSettings({ storeKey, tableId }: { readonly storeKey: string
   // 숨긴 칸·줄 바꿈은 칸마다 element.style 로(2026-11-20 — 실서버 nginx CSP `style-src 'self'` 가 페이지 안 <style> 을 막아
   // 로컬에선 되고 실서버에선 토글이 먹지 않았다. element.style 은 CSSOM 이라 CSP 에 막히지 않는다). 줄이 새로 그려지면 다시 칠한다.
   useEffect(() => {
-    const table = document.getElementById(tableId);
-    if (!table) return;
+    let table: HTMLElement | null = null;
+    let watch: MutationObserver | null = null;
     const apply = () => {
+      if (!table) return;
       for (const row of table.querySelectorAll('tr')) {
         [...row.children].forEach((cell, i) => {
           if (!(cell instanceof HTMLElement)) return;
@@ -66,10 +67,24 @@ export function TableSettings({ storeKey, tableId }: { readonly storeKey: string
         });
       }
     };
-    apply();
-    const watch = new MutationObserver(apply);
-    watch.observe(table, { childList: true, subtree: true });
-    return () => watch.disconnect();
+    // 표가 톱니보다 늦게 그려지거나 다시 그려져도(도구 줄에 톱니를 둔 화면·탭 바꾸기 — 2026-12-10) 지금 표를 찾아 칠한다
+    const attach = () => {
+      const now = document.getElementById(tableId);
+      if (now === table) return;
+      watch?.disconnect();
+      table = now;
+      if (!table) return;
+      apply();
+      watch = new MutationObserver(apply);
+      watch.observe(table, { childList: true, subtree: true });
+    };
+    attach();
+    const page = new MutationObserver(attach);
+    page.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      page.disconnect();
+      watch?.disconnect();
+    };
   }, [saved, tableId]);
   return (
     <div className="relative" ref={box}>

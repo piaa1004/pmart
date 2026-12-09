@@ -17,9 +17,48 @@ const isTableSeparator = (l: string) => /^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(l)
 const cells = (l: string) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
 const listItem = /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/;
 
+const FLAT_SEPARATOR = /\|(?:\s*:?-{2,}:?\s*\|)+/;
+
+/** 다음 n 개 `|` 의 위치(없으면 null) */
+function nextPipes(s: string, n: number): number[] | null {
+  const at: number[] = [];
+  for (let i = 0; i < s.length && at.length < n; i++) if (s[i] === '|') at.push(i);
+  return at.length === n ? at : null;
+}
+
+/**
+ * 한 줄로 붙은 표를 줄로 되돌린다. RAG 색인(chunking)의 문서 읽기가 줄바꿈을 지워
+ * "…입니다.| 경우 | 기한 | |---|---| | 일반 | 7일 |" 처럼 온 본문을 표로 그리려고 쓴다.
+ */
+export function unflattenTables(line: string): string {
+  const sep = FLAT_SEPARATOR.exec(line);
+  if (!sep || isTableSeparator(line)) return line;
+  const cols = (sep[0].match(/-{2,}/g) ?? []).length;
+  const before = line.slice(0, sep.index);
+  const pipes: number[] = [];
+  for (let i = 0; i < before.length; i++) if (before[i] === '|') pipes.push(i);
+  if (pipes.length < cols + 1) return line;
+  const headStart = pipes[pipes.length - (cols + 1)]!;
+  const out = [before.slice(0, headStart).trim(), '', before.slice(headStart).trim(), sep[0].trim()];
+  let rest = line.slice(sep.index + sep[0].length);
+  for (;;) {
+    const t = rest.trimStart();
+    if (!t.startsWith('|')) break;
+    const at = nextPipes(t, cols + 1);
+    if (!at) break;
+    out.push(t.slice(0, at[cols]! + 1));
+    rest = t.slice(at[cols]! + 1);
+  }
+  out.push('', unflattenTables(rest.trim()));
+  return out.filter((l, i) => l !== '' || i > 0).join('\n');
+}
+
 /** 마크다운 글 → 블록 목록(모르는 모양은 문단 글자 그대로). */
 export function parseMarkdown(source: string): Block[] {
-  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const lines = source
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .flatMap((l) => unflattenTables(l).split('\n'));
   const out: Block[] = [];
   let i = 0;
   while (i < lines.length) {

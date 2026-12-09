@@ -85,7 +85,7 @@ public class MarkdownChunker {
           continue;
         }
         int ordinal = out.size();
-        String body = text.strip();
+        String body = unflattenTables(text.strip());
         out.add(
             new Chunk(
                 chunkId(documentId, contentSha256, ordinal),
@@ -98,6 +98,85 @@ public class MarkdownChunker {
       }
     }
     return out;
+  }
+
+  private static final java.util.regex.Pattern FLAT_SEPARATOR =
+      java.util.regex.Pattern.compile("\\|(?:\\s*:?-{2,}:?\\s*\\|)+");
+
+  private static final java.util.regex.Pattern SEPARATOR_LINE =
+      java.util.regex.Pattern.compile("^\\s*\\|(\\s*:?-{2,}:?\\s*\\|)+\\s*$");
+
+  /**
+   * 리더가 줄바꿈을 지워 한 줄로 붙인 표를 줄로 되돌린다("…입니다.| 경우 | 기한 | |---|---| | 일반 | 7일 |" → 앞 문장·표 줄들·뒤 문장).
+   * 화면이 마크다운 표로 그리게 하려는 것. 줄마다 따로 본다.
+   */
+  static String unflattenTables(String text) {
+    StringBuilder out = new StringBuilder();
+    String[] lines = text.split("\n", -1);
+    for (int i = 0; i < lines.length; i++) {
+      if (i > 0) {
+        out.append('\n');
+      }
+      out.append(unflattenLine(lines[i]));
+    }
+    return out.toString();
+  }
+
+  private static String unflattenLine(String line) {
+    java.util.regex.Matcher sep = FLAT_SEPARATOR.matcher(line);
+    if (!sep.find() || SEPARATOR_LINE.matcher(line).matches()) {
+      return line;
+    }
+    int cols = 0;
+    java.util.regex.Matcher dash = java.util.regex.Pattern.compile("-{2,}").matcher(sep.group());
+    while (dash.find()) {
+      cols++;
+    }
+    String before = line.substring(0, sep.start());
+    List<Integer> pipes = new ArrayList<>();
+    for (int i = 0; i < before.length(); i++) {
+      if (before.charAt(i) == '|') {
+        pipes.add(i);
+      }
+    }
+    if (pipes.size() < cols + 1) {
+      return line;
+    }
+    int headStart = pipes.get(pipes.size() - (cols + 1));
+    List<String> out = new ArrayList<>();
+    String lead = before.substring(0, headStart).strip();
+    if (!lead.isEmpty()) {
+      out.add(lead);
+      out.add("");
+    }
+    out.add(before.substring(headStart).strip());
+    out.add(sep.group().strip());
+    String rest = line.substring(sep.end());
+    while (true) {
+      String t = rest.stripLeading();
+      if (!t.startsWith("|")) {
+        break;
+      }
+      int found = 0;
+      int end = -1;
+      for (int i = 0; i < t.length(); i++) {
+        if (t.charAt(i) == '|' && ++found == cols + 1) {
+          end = i;
+          break;
+        }
+      }
+      if (end < 0) {
+        break;
+      }
+      out.add(t.substring(0, end + 1));
+      rest = t.substring(end + 1);
+    }
+    String tail = unflattenLine(rest.strip());
+    if (!tail.isEmpty()) {
+      out.add("");
+      out.add(tail);
+    }
+    return String.join("\n", out);
   }
 
   /** 원문 제목 줄(# … ######) → 단계. 같은 제목이 여럿이면 처음 것. */

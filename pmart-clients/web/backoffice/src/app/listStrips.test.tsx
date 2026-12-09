@@ -6,16 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { as, renderAt } from '../test/render';
 
 describe('목록 숫자 띠', () => {
-  it('접수 건: 안 맡음·기한 지남 — 기본 탭(안 맡음)이 강조, 기한 지남 카드를 누르면 그 탭', async () => {
+  it('접수 건: 숫자 띠 없이 탭 개수만(2026-12-10 정리 — 같은 숫자를 두 번 보이지 않는다), 기한 넘김 탭을 누르면 그 탭', async () => {
     const user = userEvent.setup();
     renderAt('/cases', as.riderOps);
-    const strip = await screen.findByTestId('case-strip');
-    const overdue = within(strip).getByTestId('case-strip-overdue');
-    expect(await within(overdue).findByText(/^\d+\+?$/)).toBeInTheDocument();
-    expect(within(strip).getByTestId('case-strip-unassigned')).toHaveAttribute('aria-current', 'true');
+    const overdue = await screen.findByRole('tab', { name: /기한 넘김/ });
+    expect(screen.queryByTestId('case-strip')).not.toBeInTheDocument();
     await user.click(overdue);
     expect(await screen.findByRole('tab', { name: /기한 넘김/, selected: true })).toBeInTheDocument();
-    expect(screen.getByTestId('case-strip-overdue')).toHaveAttribute('aria-current', 'true');
   });
 
   it('처리 대기: 종류별 5칸(결제 결과 불명은 따로), 숫자는 이 화면이 읽은 목록', async () => {

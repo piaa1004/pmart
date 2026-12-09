@@ -149,14 +149,15 @@ export function DataTable({ children, testId, settingsKey }: { readonly children
   // 표 설정 톱니(settingsKey 를 주면) — 표 위 얇은 줄 오른쪽(2026-11-20: 표 위에 띄우면 가로로 넘치는 표에서 머리 칸 글자를 덮었다)
   const tid = `tbl-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
   return (
-    <div className="rounded-box border border-base-300 bg-base-100" data-testid={testId} data-list-part="table">
+    <div className="relative rounded-box border border-base-300 bg-base-100" data-testid={testId} data-list-part="table">
+      {/* 톱니는 머리 줄 오른쪽 끝에 얹는다(2026-12-10 — 표 위 빈 줄 하나를 없앰). 마지막 머리 칸은 오른쪽을 비워 글자를 덮지 않는다 */}
       {settingsKey && (
-        <div className="flex justify-end border-b border-base-300 px-2 py-0.5">
+        <div className="absolute right-1.5 top-1.5 z-10 rounded bg-base-100">
           <TableSettings storeKey={settingsKey} tableId={tid} />
         </div>
       )}
       <div className="overflow-x-auto">
-        <table id={tid} className="table [&_tbody_td:first-child]:font-medium [&_tbody_tr:hover]:bg-base-200/60 [&_td_a.link]:text-primary [&_td_a.link]:no-underline [&_td_a.link:hover]:underline [&_tbody_td:first-child_a]:text-base-content [&_tbody_td:first-child_a]:underline [&_tbody_td:first-child_a]:decoration-dotted [&_tbody_td:first-child_a]:underline-offset-2">{children}</table>
+        <table id={tid} className={`table ${settingsKey ? '[&_thead_th:last-child]:pr-11' : ''} [&_tbody_td:first-child]:font-medium [&_tbody_tr:hover]:bg-base-200/60 [&_td_a.link]:text-primary [&_td_a.link]:no-underline [&_td_a.link:hover]:underline [&_tbody_td:first-child_a]:text-base-content [&_tbody_td:first-child_a]:underline [&_tbody_td:first-child_a]:decoration-dotted [&_tbody_td:first-child_a]:underline-offset-2`}>{children}</table>
       </div>
     </div>
   );

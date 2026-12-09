@@ -38,10 +38,10 @@ import type { components } from '../../api/generated/case';
 import { useCenterScope } from '../../shared/centerScope';
 import { useApi } from '../../app/ApiContext';
 import { useSession } from '../../app/SessionContext';
-import { CodeLabel, NextAction, Notice, PageHeader, StatCard, StatStrip, StatusBadge, countCell, type Tone, AllDone, ListHeader, listCount, refreshOf, ActionsMenu } from '../../shared/admin';
+import { CodeLabel, NextAction, Notice, PageHeader, StatusBadge, type Tone, AllDone, ListHeader, listCount, refreshOf, ActionsMenu } from '../../shared/admin';
 import { SavedViews } from '../../shared/SavedViews';
 import { useRecordRecent } from '../../shared/recentViews';
-import { TabCount, useAlertCount } from '../../app/MenuAlerts';
+import { TabCount } from '../../app/MenuAlerts';
 import { PreviewDrawer, PreviewFacts, usePreview } from '../../shared/Preview';
 import { messages as m } from '../../shared/messages';
 import { caseSummaryText } from '../../shared/blockReason';
@@ -495,10 +495,6 @@ export function CaseListPage() {
         <CaseBoard kind={kind} />
       ) : (
       <>
-      {/* 숫자 띠(2026-11-19 관제 형식) — 탭 개수와 같은 조회, 종류를 골랐으면 숫자가 달라 숨긴다 */}
-      {!kind && <CaseStrip tab={tab} />}
-      {/* 내 보기(2026-11-18 Saleor 참고) — 지금 주소 조건을 이름 붙여 저장 */}
-      <SavedViews listKey="cases" />
       {/* 한 카드(2026-11-18 이슈 트래커 목록처럼): 밑줄 탭 → 종류 거르기 줄 → 표 → 아래 쪽 넘기기 */}
       <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm" data-testid="case-list-card">
         <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-base-300 px-3">
@@ -519,7 +515,8 @@ export function CaseListPage() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-200/40 px-4 py-2.5">
+        {/* 도구 줄 하나(2026-12-10 정리) — 종류 거르기·내 보기 왼쪽, 고른 줄 작업·출처·표 설정 오른쪽. 탭 개수와 같은 숫자 띠는 뺐다 */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-200/40 px-4 py-2" data-testid="case-toolbar">
           <label className="flex items-center gap-2 text-sm">
             <span className="text-xs font-medium text-base-content/55">{m.cases.kind}</span>
             <select className="select select-sm w-48 bg-base-100" value={kind ?? ''} onChange={(e) => setQuery({ kind: kinds.find((k) => k === e.target.value) ?? '' })}>
@@ -531,6 +528,34 @@ export function CaseListPage() {
               ))}
             </select>
           </label>
+          <SavedViews listKey="cases" />
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {query.isSuccess && ((query.data.sources ?? []).length > 0 || (query.data.unavailableSources ?? []).length > 0) && (
+              <SourceStamps sources={query.data.sources} unavailableSources={query.data.unavailableSources} />
+            )}
+            {pickable.length > 0 && picked.size > 0 && (
+              <div className="flex items-center gap-2 text-sm" data-testid="case-bulk-bar">
+                <span className="text-base-content/60">{m.cases.bulk.picked(picked.size)}</span>
+                <ActionsMenu
+                  testId="case-actions"
+                  busyLabel={bulk.busy ? m.cases.bulk.running(bulk.progress, picked.size) : undefined}
+                  items={[
+                    {
+                      label: `${m.cases.bulk.pick} (${picked.size})`,
+                      disabled: picked.size === 0,
+                      testId: 'case-bulk-pick',
+                      onSelect: () =>
+                        void bulk.run([...picked]).then((done) => {
+                          setPicked(new Set([...picked].filter((id) => !done.includes(id))));
+                        }),
+                    },
+                  ]}
+                />
+              </div>
+            )}
+            {bulk.result && <span role="status" className={bulk.result.failed > 0 ? 'text-warning' : 'text-success'} data-testid="case-bulk-result">{m.cases.bulk.result(bulk.result.done, bulk.result.failed)}</span>}
+            <TableSettings storeKey="cases" tableId="case-table" />
+          </div>
         </div>
         {/* 할 일 탭이 서버 0건이면 "다 처리했어요"(2026-11-19 쿠팡 윙 배송관리 참고) — 처리 끝남 탭·실패·읽는 중에는 그리지 않는다 */}
         {query.isSuccess && (query.data.items ?? []).length === 0 && tab !== 'closed' && (
@@ -542,37 +567,6 @@ export function CaseListPage() {
         <QueryState state={toUiState(query, (r) => (r.items ?? []).length === 0)} onRetry={() => void query.refetch()} emptyText={m.cases.empty}>
           {(r) => (
             <>
-              {((r.sources ?? []).length > 0 || (r.unavailableSources ?? []).length > 0) && (
-                <div className="border-b border-base-300 px-4 py-2">
-                  <SourceStamps sources={r.sources} unavailableSources={r.unavailableSources} />
-                </div>
-              )}
-              {pickable.length > 0 && (
-                <div className="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-2.5 text-sm" data-testid="case-bulk-bar">
-                  <span className="text-base-content/60">{m.cases.bulk.picked(picked.size)}</span>
-                  {/* 작업 ▾(2026-11-20 AWS) — 고른 줄에 할 일을 한 메뉴에. 지금은 "선택한 건 내가 맡기" 하나 */}
-                  <ActionsMenu
-                    testId="case-actions"
-                    busyLabel={bulk.busy ? m.cases.bulk.running(bulk.progress, picked.size) : undefined}
-                    items={[
-                      {
-                        label: `${m.cases.bulk.pick} (${picked.size})`,
-                        disabled: picked.size === 0,
-                        testId: 'case-bulk-pick',
-                        onSelect: () =>
-                          void bulk.run([...picked]).then((done) => {
-                            setPicked(new Set([...picked].filter((id) => !done.includes(id))));
-                          }),
-                      },
-                    ]}
-                  />
-                  {bulk.result && <span role="status" className={bulk.result.failed > 0 ? 'text-warning' : 'text-success'} data-testid="case-bulk-result">{m.cases.bulk.result(bulk.result.done, bulk.result.failed)}</span>}
-                </div>
-              )}
-              {/* 표 설정 톱니(2026-11-20 AWS) — 칸 켜고 끄기·줄 바꿈. 머리·줄 모양은 index.css 토큰(예전 작은 회색 머리·넉넉한 줄 뺌) */}
-              <div className="flex justify-end border-b border-base-300 px-2 py-0.5">
-                <TableSettings storeKey="cases" tableId="case-table" />
-              </div>
               <div className="overflow-x-auto">
                 <table id="case-table" className="table [&_tbody_tr:hover]:bg-base-200/60">
                   <thead>
@@ -1649,18 +1643,5 @@ function Step({ n, title, done, children }: { readonly n: number; readonly title
       </div>
       <div className="space-y-3 px-5 py-4">{children}</div>
     </div>
-  );
-}
-
-/** 접수 건 숫자 띠 — 안 맡음·기한 지남(메뉴 알림·탭 개수와 같은 서버 조회). 누르면 그 탭 */
-function CaseStrip({ tab }: { readonly tab: Tab }) {
-  const unassigned = useAlertCount('casesUnassigned');
-  const overdue = useAlertCount('casesOverdue');
-  const has = (q: typeof unassigned) => (q.data?.n ?? 0) > 0;
-  return (
-    <StatStrip label={m.listStrip.cases} testId="case-strip">
-      <StatCard label={m.cases.tabs.unassigned} value={countCell(unassigned)} tone={has(unassigned) ? 'warning' : undefined} to="/cases?tab=unassigned" active={tab === 'unassigned'} testId="case-strip-unassigned" />
-      <StatCard label={m.cases.tabs.overdue} value={countCell(overdue)} tone={has(overdue) ? 'error' : undefined} to="/cases?tab=overdue" active={tab === 'overdue'} testId="case-strip-overdue" />
-    </StatStrip>
   );
 }

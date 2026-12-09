@@ -206,21 +206,33 @@ function Layout() {
   const { session, signedIn, restoring } = useSession();
   const { pathname } = useLocation();
   const groups = session ? visibleGroups(session.roles, session.centers) : [];
-  // 묶음마다 따로 펼침 — 지금 화면의 묶음이 바뀌면 그 묶음도 연다(이미 연 묶음은 닫지 않는다, 대시보드처럼 묶음 밖이면 그대로)
+  // 묶음마다 따로 펼침 — 내가 눌러 연 묶음은 계속 열려 있고(2026-11-21 "내가 클릭해서 연 건 계속 열려있게"),
+  // 화면을 옮겨 저절로 열린 묶음은 다른 묶음 화면으로 가면 닫힌다(2026-12-10 — 지나온 묶음이 모두 펼쳐져 메뉴가 화면 몇 배로 길어졌다)
   const activeGroup = groups.find((g) => g.items.some((i) => covers(i, pathname)))?.id ?? null;
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set(activeGroup ? [activeGroup] : []));
+  const [manualGroups, setManualGroups] = useState<ReadonlySet<string>>(() => new Set());
   const [seenActive, setSeenActive] = useState(activeGroup);
   if (activeGroup !== seenActive) {
     setSeenActive(activeGroup);
-    if (activeGroup && !openGroups.has(activeGroup)) setOpenGroups(new Set([...openGroups, activeGroup]));
+    const next = new Set([...openGroups].filter((id) => manualGroups.has(id) || id === activeGroup));
+    if (activeGroup) next.add(activeGroup);
+    setOpenGroups(next);
   }
-  const toggleGroup = (id: string) =>
+  const toggleGroup = (id: string) => {
+    const opening = !openGroups.has(id);
     setOpenGroups((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+    setManualGroups((cur) => {
+      const next = new Set(cur);
+      if (opening) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
   const current = currentMenu(groups, pathname);
   // 브라우저 탭 제목 — 화면 이름 + 기한 넘긴 접수 건 수(2026-11-19)
   useDocumentTitle(pathname === '/' && session ? m.chrome.home : (current?.sub ?? current?.menu ?? null));

@@ -69,11 +69,12 @@ describe('접수 건 일괄 맡기', () => {
   it('맡을 수 있는 줄을 골라 "선택한 건 내가 맡기" — 건마다 다시 읽은 version·각자의 Idempotency-Key', async () => {
     const user = userEvent.setup();
     const view = renderAt('/cases?tab=unassigned', as.riderOps);
-    const bar = await screen.findByTestId('case-bulk-bar');
     const boxes = await screen.findAllByRole('checkbox', { name: /고르기$/ });
+    // 고른 줄이 없으면 작업 막대를 그리지 않는다(2026-12-10 정리)
+    expect(screen.queryByTestId('case-bulk-bar')).not.toBeInTheDocument();
     const rows = boxes.filter((b) => b.getAttribute('aria-label') !== '맡을 수 있는 줄 모두 고르기').slice(0, 2);
     for (const b of rows) await user.click(b);
-    expect(bar).toHaveTextContent('2개 선택됨');
+    expect(screen.getByTestId('case-bulk-bar')).toHaveTextContent('2개 선택됨');
     await user.click(screen.getByTestId('case-actions')); // 작업 ▾(2026-11-20 AWS) 펼치고
     await user.click(screen.getByTestId('case-bulk-pick'));
     expect(await screen.findByTestId('case-bulk-result')).toHaveTextContent(/맡았어요/);

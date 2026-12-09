@@ -287,7 +287,8 @@ export function DashboardPage() {
       <DashboardStatus cases={can('/cases') && claimsCases} live={can('/live-delivery')} />
 
       {/* 가운데 = 탭 내용, 오른쪽 = 최근 활동(넓은 화면에서 붙어 있음) */}
-      <div className={`grid items-start gap-5 ${hasActivity ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
+      {/* 한눈에 탭은 오른쪽 칸 없이 위→아래(숫자 → 보드 → 새로 들어온 일) — 2026-12-10: 숫자 줄 옆에 긴 목록을 붙이면 아래가 크게 비었다 */}
+      <div className={`grid items-start gap-5 ${hasActivity && tab !== 'overview' ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
       <div className="min-w-0 space-y-5">
       {tabs.length > 1 && (
         <div role="tablist" aria-label={m.tabs.label} className="flex gap-1 border-b border-base-300" data-testid="dash-tabs">
@@ -381,7 +382,7 @@ export function DashboardPage() {
       )}
       </div>
       {/* 오른쪽 패널 — 최근 활동(승인·접수 건·문의, 최신 순). 넓은 화면에선 내려도 붙어 있다 */}
-      {hasActivity && (
+      {hasActivity && tab !== 'overview' && (
         <aside className="xl:sticky xl:top-4" data-testid="dash-side">
           <ActivityFeed {...activity} />
         </aside>
@@ -390,6 +391,11 @@ export function DashboardPage() {
 
       {/* 보드 — 지금 처리할 건(2026-11-21 보드 탭을 한눈에로). 오른쪽 최근 활동 칸 옆에선 다섯 칸이 다 안 보여 그 아래 전체 폭으로 */}
       {tab === 'overview' && showBoard && <DashboardBoard {...board} />}
+      {tab === 'overview' && hasActivity && (
+        <aside data-testid="dash-side">
+          <ActivityFeed {...activity} />
+        </aside>
+      )}
     </section>
     </DashboardLayoutProvider>
   );

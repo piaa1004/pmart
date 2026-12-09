@@ -57,7 +57,8 @@ export function cleanSearch(search: string): string {
  * 저장한 보기 — 2026-11-20 AWS "저장된 필터 세트 ▾"처럼 한 칸 고르기(펼치면 목록·지우기·지금 조건 저장).
  * 예전엔 목록 위 한 줄을 따로 차지했다 — 속성 필터가 있는 목록은 검색칸 왼쪽(PropertyFilter lead)에 둔다. 이 브라우저에만 기억.
  */
-export function SavedViews({ listKey }: { readonly listKey: string }) {
+/** 예전 "저장한 보기 ▾" 고르기(쓰지 않음 — 아래 SavedViews 가 아무것도 그리지 않는다) */
+export function SavedViewsPicker({ listKey }: { readonly listKey: string }) {
   const { pathname, search } = useLocation();
   const [views, setViews] = useState<SavedView[]>(() => loadViews(listKey));
   const [open, setOpen] = useState(false);
@@ -147,4 +148,13 @@ export function SavedViews({ listKey }: { readonly listKey: string }) {
       )}
     </div>
   );
+}
+
+/**
+ * "저장한 보기" — 그리지 않는다(2026-12-10, 라이더 백오피스 2026-11-24 결정과 같게: 사용자 "저장한 보기가 뭐임?" → "응 일단 없애").
+ * 화면들은 그대로 둬도 아무것도 안 보인다. 조건을 다듬는 함수(cleanSearch·loadViews)는 남긴다.
+ */
+export function SavedViews(props: { readonly listKey: string }) {
+  void props;
+  return null;
 }

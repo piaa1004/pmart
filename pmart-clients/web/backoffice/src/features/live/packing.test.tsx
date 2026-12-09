@@ -8,10 +8,11 @@ import { as, renderAt } from '../../test/render';
 const rowOf = async (text: RegExp) => (await screen.findAllByTestId('packing-row')).find((r) => text.test(r.textContent ?? ''))!;
 
 describe('포장 인계 현황', () => {
-  it('센터를 고르기 전에는 묻지 않는다 — 메뉴는 조회·현황에', async () => {
+  it('센터를 고르지 않았으면 첫 센터로 묻는다(2026-12-10) — 메뉴는 조회·현황에', async () => {
     const view = renderAt('/packing-handover', as.cs);
-    expect(await screen.findByTestId('packing-pick-center')).toBeInTheDocument();
-    expect(view.sent.some((r) => new URL(r.url).pathname.endsWith('/views/packing-handover'))).toBe(false);
+    await screen.findAllByTestId('packing-row');
+    expect(screen.queryByTestId('packing-pick-center')).not.toBeInTheDocument();
+    expect(view.sent.some((r) => new URL(r.url).pathname.endsWith('/views/packing-handover'))).toBe(true);
     const lookup = screen.getByTestId('nav-group-lookup');
     expect(within(lookup).getAllByRole('link', { hidden: true }).map((a) => a.textContent)).toContain('포장 인계 현황');
   });

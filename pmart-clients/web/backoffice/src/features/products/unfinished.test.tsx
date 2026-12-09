@@ -24,7 +24,9 @@ describe('상품 목록 — 등록이 덜 된 상품', () => {
   it('게시 카드를 못 읽으면 사진 수는 "?" — 0 으로 바꾸지 않는다', async () => {
     server.use(http.get(`${API_BASE}/product-contents`, () => HttpResponse.json({ code: 'UNAVAILABLE' }, { status: 503 })));
     renderAt('/products', as.md);
-    expect(await screen.findByTestId('missing-photo')).toHaveTextContent('사진·설명 없음 ?');
+    // 처음엔 읽는 중("…"), 실패가 확정되면 "?"(2026-12-10 — 읽는 중에 바로 비교해 실패하던 것)
+    const photo = await screen.findByTestId('missing-photo');
+    await waitFor(() => expect(photo).toHaveTextContent('사진·설명 없음 ?'), { timeout: 5000 });
   });
 });
 

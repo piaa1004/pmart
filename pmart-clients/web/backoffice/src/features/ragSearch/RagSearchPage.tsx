@@ -78,7 +78,7 @@ function OrderView({ result }: { readonly result: Result }) {
     <>
       <section className="space-y-2 rounded-box border border-base-300 bg-base-100 px-5 py-4 shadow-sm" data-testid="rag-order-answer">
         <h2 className="font-semibold">{m.ragSearch.orderAnswer}</h2>
-        {result.answer && <p className="whitespace-pre-wrap">{result.answer}</p>}
+        {result.answer && <Markdown source={result.answer} />}
         {unavailable && (
           <div role="alert" className="alert alert-warning">
             {claims ? m.ragSearch.claimUnavailable : m.ragSearch.orderUnavailable}
@@ -183,7 +183,7 @@ export function RagAnswer({ result }: { readonly result: Result }) {
                 <h2 className="font-semibold">{m.ragSearch.answer}</h2>
                 <span className="badge badge-sm badge-warning">{m.ragSearch.answerCaution}</span>
               </div>
-              <p className="whitespace-pre-wrap">{result.answer}</p>
+              <Markdown source={result.answer} />
             </section>
           ) : (
             <div role="status" className="alert">

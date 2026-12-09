@@ -135,12 +135,6 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
   return (
     <>
       {withCount && !preview && <ResultBar count={items.length} more={query.hasNextPage} />}
-      {preview && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-base-300 pb-3 text-sm">
-          <h2 className="text-base font-bold">{stage ? cl.stage[stage] : cl.listTitle}</h2>
-          <span className="text-base-content/60">{cl.total(items.length, Boolean(query.hasNextPage))}</span>
-        </div>
-      )}
       <DataTable settingsKey="claims">
         <thead>
           <tr>
@@ -349,7 +343,6 @@ export function ClaimListPage() {
             );
           })}
         </StatStrip>
-        <p className="text-xs text-base-content/50">{cl.basis}</p>
       </div>
       {/* 조건을 건 뒤에는 한 줄 칩으로 접힌다(2026-11-19 쿠팡 윙 반품관리 참고) */}
       <div className="rounded-box border border-base-300 bg-base-100 px-5 py-3" data-list-part="top">

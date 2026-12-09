@@ -125,7 +125,11 @@ describe('직원 표시 묶음 조회', () => {
     const view = renderAt('/approvals?view=all', as.admin);
     const rows = await screen.findAllByTestId('approval-row');
     await waitFor(() => expect(rows.some((r) => r.textContent?.includes('P2026-'))).toBe(true));
-    const label = view.sent.filter((r) => new URL(r.url).pathname.endsWith('/hr/employee-labels'));
+    // 머리줄 내 이름(op-admin-1 하나만 묻는 것)은 빼고 센다 — 그 요청이 먼저·나중에 오느냐에 따라 2·3 으로 흔들렸다(2026-12-10)
+    const label = view.sent.filter((r) => {
+      const u = new URL(r.url);
+      return u.pathname.endsWith('/hr/employee-labels') && u.search !== '?operatorIds=op-admin-1';
+    });
     expect(label.length).toBeLessThanOrEqual(2);
     expect(label.length).toBeLessThan(rows.length + 1);
   });

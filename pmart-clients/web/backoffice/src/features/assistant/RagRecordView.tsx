@@ -31,7 +31,7 @@ export function RagRecordView({ record }: { readonly record: RagRecord }) {
     return (
       <section className="space-y-2 rounded-box border border-base-300 bg-base-100 px-5 py-4 shadow-sm" data-testid="rag-record-order">
         <h2 className="font-semibold">{m.ragSearch.orderAnswer}</h2>
-        {record.answer && <p className="whitespace-pre-wrap">{record.answer}</p>}
+        {record.answer && <Markdown source={record.answer} />}
         {record.orderIds.length > 0 ? (
           <ul className="flex flex-wrap gap-2">
             {record.orderIds.map((id) => (
@@ -67,7 +67,7 @@ export function RagRecordView({ record }: { readonly record: RagRecord }) {
             <h2 className="font-semibold">{m.ragSearch.answer}</h2>
             <span className="badge badge-sm badge-warning">{m.ragSearch.answerCaution}</span>
           </div>
-          <p className="whitespace-pre-wrap">{record.answer}</p>
+          <Markdown source={record.answer} />
         </section>
       ) : (
         <div role="status" className="alert">
