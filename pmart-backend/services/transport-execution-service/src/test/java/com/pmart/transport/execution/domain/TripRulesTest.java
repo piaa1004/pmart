@@ -60,4 +60,48 @@ class TripRulesTest {
     assertThat(a.get(0).estimatedArrival()).isEqualTo(T0.plusSeconds(190 * 60));
     assertThat(a.get(1).estimatedArrival()).isEqualTo(T0.plusSeconds(235 * 60));
   }
+
+  @Test
+  void beforeDepartureCountsFromLaterOfPlanAndNow() {
+    var stops = List.of(new TripRules.StopIn(1, 60, T0.plusSeconds(60 * 60), null, null));
+    // 계획 출차 전에 보면 계획 출차부터
+    var early = TripRules.eta(stops, T0, null, T0.minusSeconds(3600), FAR, false);
+    assertThat(early.get(0).estimatedArrival()).isEqualTo(T0.plusSeconds(60 * 60));
+    // 계획 출차가 지났는데 아직 출차 안 했으면 지금부터(늦어진 만큼 지연)
+    Instant now = T0.plusSeconds(45 * 60);
+    var waiting = TripRules.eta(stops, T0, null, now, FAR, false);
+    assertThat(waiting.get(0).estimatedArrival()).isEqualTo(now.plusSeconds(60 * 60));
+    assertThat(waiting.get(0).delayed()).isTrue();
+  }
+
+  @Test
+  void missingArrivalIsNotEstimatedEarlierThanNowUnlessEnded() {
+    var stops = List.of(new TripRules.StopIn(1, 30, T0.plusSeconds(30 * 60), null, null));
+    Instant now = T0.plusSeconds(90 * 60); // 출차 + 30분 예정이었지만 90분 지나도 도착 기록 없음
+    var live = TripRules.eta(stops, T0, T0, now, FAR, false);
+    assertThat(live.get(0).estimatedArrival()).isEqualTo(now);
+    assertThat(live.get(0).delayed()).isTrue();
+    // 끝난 운행은 지금으로 끌어올리지 않는다
+    var ended = TripRules.eta(stops, T0, T0, now, FAR, true);
+    assertThat(ended.get(0).estimatedArrival()).isEqualTo(T0.plusSeconds(30 * 60));
+  }
+
+  @Test
+  void unloadingStillRunningPushesNextStopFromNow() {
+    // 정차 1 에 도착했지만 아직 출발 기록이 없고 하차 30분이 지났으면 다음 정차는 지금부터
+    var stops =
+        List.of(
+            new TripRules.StopIn(1, 60, T0.plusSeconds(60 * 60), T0.plusSeconds(60 * 60), null),
+            new TripRules.StopIn(2, 10, T0.plusSeconds(100 * 60), null, null));
+    Instant now = T0.plusSeconds(120 * 60);
+    var e = TripRules.eta(stops, T0, T0, now, FAR, false);
+    assertThat(e.get(1).estimatedArrival()).isEqualTo(now.plusSeconds(10 * 60));
+  }
+
+  @Test
+  void duplicateBoxScansCountOnce() {
+    var c = TripRules.compare(List.of("B1", "B1", "B2"), List.of("B2", "B1"));
+    assertThat(c.result()).isEqualTo("MATCHED");
+    assertThat(c.missing()).isEmpty();
+  }
 }

@@ -112,4 +112,18 @@ class ScheduleAndRulesTest {
                 java.time.Instant.parse("2026-11-28T22:30:00Z"))) // 11-29 07:30 KST 딱 — 마감과 같으면 됨
         .isEqualTo(java.time.LocalDate.parse("2026-11-28"));
   }
+
+  @Test
+  void partialAllocationAcceptsOnlyAllocatedQty() {
+    // 부분할당(V6): 승인 10 중 6 만 할당되면 6 만 수용한다 — 승인량으로 배차하지 않는다
+    var v = RequestRules.evaluate(in("ALLOCATED", 10, 6, List.of("CHILLED"), 2), true, 20);
+    assertThat(v.state()).isEqualTo("ACCEPTED");
+    assertThat(v.acceptedQty()).isEqualTo(6);
+    assertThat(v.tempClass()).isEqualTo("CHILLED");
+    // 같은 R/T 면 정규차 최대와 같아도 수용(넘을 때만 보류)
+    assertThat(
+            RequestRules.evaluate(in("ALLOCATED", 10, 10, List.of("CHILLED"), 20), true, 20)
+                .state())
+        .isEqualTo("ACCEPTED");
+  }
 }

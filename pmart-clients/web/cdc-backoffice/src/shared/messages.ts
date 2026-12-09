@@ -402,7 +402,7 @@ export const messages = {
       available: '남은 자리',
       unknown: '모름',
       unitName: { EACH: '개', PLT: '팔레트', BOX: '박스', RT: '롤테이너' } as Readonly<Record<string, string>>,
-      occNote: '점유·남은 자리는 위치 서비스가 아직 계산하지 않아 칸을 뺐어요. 칸에 지금 있는 재고는 위치 코드를 눌러 상세에서 봐요.',
+      occNote: '칸에 지금 있는 재고는 위치 코드를 눌러 상세에서 봐요.',
       onHandHere: '지금 재고(이 칸 현물 합)',
       reservedHere: '그중 예약(출고 몫)',
       more: '다음 쪽',
@@ -869,7 +869,7 @@ export const messages = {
 
   /** 입고관리(적치)·보충관리 — cdc-inbound 0.2.0 putaway-tasks·replenishment-checks */
   putaway: {
-    leadInbound: '칸에서 칸으로 옮기는 적치 지시예요. 지시를 내리면 가상 설비(현장)가 받아 가 옮기고, 옮긴 만큼 재고에 반영돼요. 입고 예정(ASN)·검수는 아직 서버에 없어요.',
+    leadInbound: '칸에서 칸으로 옮기는 적치 지시예요. 지시를 내리면 가상 설비(현장)가 받아 가 옮기고, 옮긴 만큼 재고에 반영돼요.',
     leadRepl: '피킹 선반이 최소 이하로 떨어지면 서버가 랙에서 자동으로 보충 작업을 만들어요. 위는 그 작업(지게차가 옮김), 아래는 선반 칸마다 서버가 계산한 판단이에요. 줄을 누르면 자세히 펼쳐져요.',
     state: {
       CREATED: '만드는 중',
@@ -1196,7 +1196,7 @@ export const messages = {
     emptyRoutes: '노선이 없어요.',
     noDock: '도크 배정 없음',
     dock: '도크',
-    dockLead: '계획완료하면 서버가 그 온도대의 빈 도크를 자동으로 잡아요(상차 시작 ~ 계획 출차). 출차하거나 지시서를 취소하면 풀려요. 사람이 도크를 바꾸는 기능은 아직 없어요.',
+    dockLead: '계획완료하면 서버가 그 온도대의 빈 도크를 자동으로 잡아요(상차 시작 ~ 계획 출차). 출차하거나 지시서를 취소하면 풀려요.',
     dockNone: '이 DC 에 도크 칸이 아직 없어요(위치 배치 전환 전) — 그동안 계획완료는 도크 없이 돼요.',
     dockSummary: (docks: number, reserved: number) => `도크 ${docks}칸 · 지금 잡힌 예약 ${reserved}건`,
     dockFloor: (f: string) => (/^\d+$/.test(f) ? `${f}층` : f || '층 모름'),
@@ -1317,7 +1317,7 @@ export const messages = {
     last: '마지막 끝',
     main: '주 층·구역',
     emptyWorkers: '이 기간에 끝난 작업이 없어요.',
-    workersNote: '끝난 작업(완료·일부 완료)의 담당자별 합이에요. 근무 시간·가동률은 아직 없어요.',
+    workersNote: '끝난 작업(완료·일부 완료)의 담당자별 합이에요.',
     workersOpen: '줄을 누르면 종류별 작업·시간당 처리·그날 근무가 펼쳐져요.',
     dailyNote: '그날 기한인 TRF 의 합이에요. 줄을 누르면 TRF 상태별 수와 MFC 별 승인·피킹·부족이 펼쳐져요.',
     dayStates: 'TRF 상태',
