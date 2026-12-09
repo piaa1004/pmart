@@ -286,7 +286,7 @@ void main() {
     expect(find.text('출발 칸에 물건이 없어요'), findsOneWidget);
     await tapKey(t, 'move-issue-sourceEmpty');
     expect(find.byKey(const ValueKey('move-reported')), findsOneWidget);
-    expect(find.text('문제를 보고했어요. 관리자가 처리해요'), findsOneWidget);
+    expect(find.text('문제를 보고했어요. 센터 관리자가 MFC 백오피스 작업 내역의 문제 보고에서 봐요'), findsOneWidget);
   });
 
   testWidgets('적치: 품질검사가 만든 적치 작업 → 선반 스캔 → 나눠 놓기 → 다 놓으면 끝', (t) async {

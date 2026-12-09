@@ -929,6 +929,23 @@ class _TaskDoneViewState extends State<TaskDoneView> {
           busy: _going,
           onPressed: _next,
         ),
+        // 다음 작업 / 작업 끝내기 둘(2026-12-10 사용자 "다음 작업 누르는 화면에 다음 작업 or 작업 끝내기 단추가 있어야지").
+        // 끝내기는 자동 넘김을 멈추고 홈으로 — 다음 작업을 받지 않는다.
+        if (!_going)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: OutlinedButton(
+              key: const ValueKey('done-finish'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: () {
+                _tick?.cancel();
+                GoRouter.of(context).go('/');
+              },
+              child: Text(l10n.doneFinish),
+            ),
+          ),
       ],
     );
   }

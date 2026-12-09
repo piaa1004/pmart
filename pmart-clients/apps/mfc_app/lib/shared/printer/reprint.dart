@@ -46,13 +46,13 @@ class BarcodeReprintButton extends ConsumerWidget {
       return Tooltip(
         message: l10n.reprintButton,
         child: SizedBox(
-          width: 64,
+          width: 76,
           height: 60,
           child: OutlinedButton(
             key: ValueKey('$id-reprint'),
             style: OutlinedButton.styleFrom(
               padding: EdgeInsets.zero,
-              minimumSize: const Size(64, 60),
+              minimumSize: const Size(76, 60),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -64,9 +64,11 @@ class BarcodeReprintButton extends ConsumerWidget {
               children: [
                 const Icon(Icons.print_outlined, size: 22),
                 const SizedBox(height: 2),
+                // "재출력" → "바코드 다시 뽑기"(2026-12-10 사용자 "재출력 버튼은 뭐야, 뭘 재출력해 주는 건데")
                 Text(
                   l10n.reprintShort,
-                  style: Theme.of(context).textTheme.labelMedium
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],

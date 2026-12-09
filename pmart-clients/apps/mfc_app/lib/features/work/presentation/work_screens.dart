@@ -252,7 +252,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           } ??
           _withManage(
-            ref.watch(employeeSessionProvider)?.isSupervisor ?? false,
+            // 작업자 정보를 읽었으면 관리 메뉴는 업무와 같은 스크롤 안 맨 위(아래 ready) — 위에 고정하지 않는다
+            // (2026-12-10 사용자 "센터 관리자는 위 바가 고정되고 내리면 피패킹·입고 단추가 나와 이상하다").
+            // 작업자로 등록되지 않은 관리자(읽기 실패)만 관리 메뉴를 위에 따로 둔다.
+            (ref.watch(employeeSessionProvider)?.isSupervisor ?? false) &&
+                !ref.watch(meProvider).hasValue,
             UiStateView<WorkerProfile>(
               state: uiStateOf(ref.watch(meProvider)),
               onRetry: () => ref.invalidate(meProvider),
@@ -347,6 +351,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (ref
+                                    .watch(employeeSessionProvider)
+                                    ?.isSupervisor ??
+                                false) ...[
+                              const _ManageMenu(),
+                              const SizedBox(height: 4),
+                            ],
                             EnterFade(child: _HomeHero(me: me)),
                             // 지금 재고 실사 시간대(서버 activeNow)이고 실사 업무가 있으면 안내 띠(백엔드 지침 2026-11-20 §4).
                             // 조회가 안 되면 띠만 안 보인다(다음 작업 받기가 순서를 정하므로 업무에는 영향 없음).
@@ -356,8 +367,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 text: l10n.countTimeBand,
                                 textKey: const ValueKey('count-time-band'),
                               ),
-                            // DC 차량이 도착하면 맨 위에 하차 띠(사용자 2026-11-26 "PDA 에 하차 단계 없는 것 같은데")
-                            if (me.canUse(PdaMenu.unload) &&
+                            // DC 차량이 도착하면 맨 위에 하차 띠(사용자 2026-11-26 "PDA 에 하차 단계 없는 것 같은데").
+                            // 센터 관리자는 관리 메뉴의 하차 단추가 같은 일 — 띠를 또 그리지 않는다(2026-12-10 "하차하기 단추가 왜 위아래로 2개")
+                            if (!(ref
+                                        .watch(employeeSessionProvider)
+                                        ?.isSupervisor ??
+                                    false) &&
+                                me.canUse(PdaMenu.unload) &&
                                 (ref.watch(arrivedTripsProvider).value ?? 0) >
                                     0)
                               Padding(
