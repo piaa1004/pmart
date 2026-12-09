@@ -53,10 +53,10 @@ describe('메뉴 접기(2026-11-19)', () => {
 });
 
 describe('머리줄 맥락(2026-11-19 관제 형식)', () => {
-  it('내 역할 꼬리표(한글)와 시계', async () => {
+  it('시계 — 위치 줄 역할 꼬리표는 없다(2026-12-10 라이더 백오피스로 통일, 역할은 내 정보 메뉴)', async () => {
     renderAt('/employees');
-    expect(await screen.findByTestId('header-roles')).toHaveTextContent('인사팀');
-    expect(screen.getByTestId('header-clock')).toHaveTextContent(/\d{2}:\d{2}:\d{2}/);
+    expect(await screen.findByTestId('header-clock')).toHaveTextContent(/\d{2}:\d{2}:\d{2}/);
+    expect(screen.queryByTestId('header-roles')).not.toBeInTheDocument();
   });
 });
 

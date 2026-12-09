@@ -28,7 +28,7 @@ import { GroupIcon } from './groupIcons';
 import { GroupAlertBadge, MenuAlertLegend, MenuGroupAlert, MenuItemAlerts } from './MenuAlerts';
 import { NavRail } from './NavRail';
 import { AlertsAutoRefresh } from './AlertsAutoRefresh';
-import { LiveClock, RoleChips } from './HeaderContext';
+import { LiveClock } from './HeaderContext';
 import { SectionMenuContext } from '../shared/admin';
 import { WidgetMenuButton } from '../shared/WidgetMenu';
 
@@ -335,10 +335,9 @@ function Layout() {
           {!collapsed && session && <MenuAlertLegend />}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* 위치 줄(AWS 빵부스러기) + 맥락 꼬리표(내 역할) */}
+          {/* 위치 줄(AWS 빵부스러기). 역할 꼬리표는 뺐다(2026-12-10 라이더 백오피스로 통일 — 라이더 2026-11-24 "다 빼", 역할은 내 정보 메뉴에) */}
           <div className="flex h-10 shrink-0 items-center gap-3 px-6">
             <Breadcrumbs current={current} pathname={pathname} />
-            {session && <RoleChips roles={session.roles} />}
             {/* 도움말 열기(화면이 설명을 걸었을 때만, 3단계) */}
             <HelpToggle />
           </div>

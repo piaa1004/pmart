@@ -45,9 +45,10 @@ describe('왼쪽 메뉴 접기', () => {
     expect(screen.queryByTestId('nav-rail-panel')).not.toBeInTheDocument();
   });
 
-  it('머리줄 맥락: 내 역할 꼬리표(한글)와 시계', async () => {
+  it('머리줄 맥락: 시계 — 위치 줄 역할 꼬리표는 없다(2026-12-10 라이더 백오피스로 통일, 역할은 내 정보 메뉴)', async () => {
     renderAt('/', as.admin);
-    expect(await screen.findByTestId('header-roles')).toHaveTextContent('운영 관리자');
+    await screen.findByTestId('header-clock');
+    expect(screen.queryByTestId('header-roles')).not.toBeInTheDocument();
     expect(screen.getByTestId('header-clock')).toHaveTextContent(/\d{2}:\d{2}:\d{2}/);
   });
 

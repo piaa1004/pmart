@@ -18,7 +18,7 @@ import { messages as m } from '../shared/messages';
 import { RequireSession, SessionProvider, useSession } from './SessionContext';
 import { useMenuCollapsed } from '../shared/sideMenu';
 import { HomePage } from './HomePage';
-import { LiveClock, RoleChips } from './HeaderContext';
+import { LiveClock } from './HeaderContext';
 import { MenuCount, MenuLegend } from './MenuCounts';
 import { QuickFind } from './QuickFind';
 import { ThemeToggle } from './ThemeToggle';
@@ -98,7 +98,7 @@ function Layout() {
         expandLabel={m.nav.expand}
         collapseLabel={m.nav.collapse}
         location={<ConsoleBreadcrumb {...(currentGroup?.items[0] ? { group: { label: currentGroup.label, to: currentGroup.items[0].to } } : {})} current={current?.[1]} />}
-        locationAside={session && <RoleChips roles={session.roles} />}
+        // 위치 줄 역할 꼬리표는 뺐다(2026-12-10 라이더 백오피스로 통일 — 역할은 내 정보 메뉴에)
         banner={<ConnectionBanner />}
         tools={
           <>

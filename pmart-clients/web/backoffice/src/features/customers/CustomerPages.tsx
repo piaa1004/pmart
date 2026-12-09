@@ -22,7 +22,6 @@ import { label, text, when, won } from '../../shared/ops';
 import { statusTone } from '../orders/OrderLookupPages';
 import { claimLabel, claimTone } from '../claims/ClaimPages';
 import { useHelp } from '../../shared/HelpPanel';
-import { CopyButton } from '../../shared/CopyButton';
 import { CustomerNotes } from './CustomerNotes';
 import { CustomerRestriction, RestrictionBadge } from './CustomerRestriction';
 import { isCustomerNumber, isOrderNumber } from '../../shared/numberLookups';
@@ -183,8 +182,6 @@ function CustomerDetail({ d }: { readonly d: Detail }) {
         title={`${text(c.nameMasked)} · ${c.customerNumber ?? ''}`}
         badges={
           <>
-            {/* 고객번호 복사(2026-11-20 AWS 값 옆 복사) */}
-            {c.customerNumber && <CopyButton value={c.customerNumber} />}
             <StatusBadge tone={statusToneOf(c.status)}>{label(m.statusName, c.status)}</StatusBadge>
             <RestrictionBadge restriction={c.restriction} until={c.restrictedUntil} />
             {c.socialProvider && <span className="text-sm text-base-content/70">{label(m.providerName, c.socialProvider)}</span>}

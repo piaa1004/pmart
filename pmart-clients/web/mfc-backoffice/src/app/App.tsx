@@ -1,5 +1,5 @@
 import { AppLauncher, UiTextProvider } from '@pmart/web-ui';
-import { AccountMenu, ConsoleBreadcrumb, ConsoleShell, RoleText, type ConsoleNavGroup } from '@pmart/web-ui/console';
+import { AccountMenu, ConsoleBreadcrumb, ConsoleShell, type ConsoleNavGroup } from '@pmart/web-ui/console';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentType, ReactNode } from 'react';
 import { useState } from 'react';
@@ -118,13 +118,8 @@ function Layout() {
         />
       }
       locationAside={
-        // 역할은 단추·꼬리표 모양 없이 글자로(2026-11-23 통합 백오피스와 같은 공용 RoleText)
-        session && session.roles.length > 0 ? (
-          <span className="flex items-center gap-3">
-            <LastReadStamp everyMs={LIVE_REFRESH_MS} />
-            <RoleText roles={session.roles.map((r) => m.roleName[r] ?? r)} />
-          </span>
-        ) : undefined
+        // 역할 글자는 뺐다(2026-12-10 라이더 백오피스로 통일 — 역할은 내 정보 메뉴에). 마지막 읽은 시각만
+        session ? <LastReadStamp everyMs={LIVE_REFRESH_MS} /> : undefined
       }
       banner={
         <>

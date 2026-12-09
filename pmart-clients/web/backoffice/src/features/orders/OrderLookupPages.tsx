@@ -15,7 +15,6 @@ import { useApi } from '../../app/ApiContext';
 import { CodeLabel, DataTable, DetailHeader, NextAction, Notice, PropertyFilter, Section, StatusBadge, type FilterProp, type Tone, ListHeader, listCount, refreshOf, SectionTabs, PagerMini, SortTh, useLocalSort } from '../../shared/admin';
 import { SavedViews } from '../../shared/SavedViews';
 import { OrderProgress, useOrderStepTimes } from './OrderProgress';
-import { CopyButton } from '../../shared/CopyButton';
 import { useRecordRecent } from '../../shared/recentViews';
 import { DisplayNumber, SystemNumbers } from '../../shared/displayNumber';
 import { isOrderNumber } from '../../shared/numberLookups';
@@ -493,14 +492,13 @@ export function OrderDetailPage() {
               back={back}
               // 시스템 번호·이전/다음은 뒤로 가기 줄 오른쪽에(2026-11-23 사용자 "복잡하게 해놨네" — 따로 두 줄 차지하던 것)
               nav={<><SystemNumbers ids={[{ label: m.displayNumber.system.orderId, id: orderId }, { label: m.displayNumber.system.customerId, id: query.data?.customerId }, { label: m.orders.paymentAttemptId, id: query.data?.payment.paymentAttemptId }, { label: m.orders.pgTransactionId, id: query.data?.payment.pgTransactionId }, { label: m.orders.version, id: query.data?.version === undefined ? null : String(query.data.version) }]} /> <QueueNav kind="order" id={orderId} /></>}
+              // 머리(2026-12-10 라이더 백오피스로 통일 — 사용자 "여기 너무 정신 없네"): 한 줄 = "주문 번호 ● 상태", 상품·배송 방식·시각·센터·금액은 아래 회색 한 줄
               title={
                 <>
-                  {firstName ? m.orders.titleOf(firstName, o.lines.length - 1) : m.orders.detailTitle}
-                  {/* 화면 주문번호(ADR-0070, 2026-11-18) — 시스템 ID 는 아래 "시스템 번호" 칸 */}
-                  <span className="ml-2 text-sm font-normal text-base-content/50" data-testid="order-head-number">
+                  {m.orders.detailTitle}{' '}
+                  <span data-testid="order-head-number">
                     <DisplayNumber number={o.orderNumber} systemId={orderId} />
                   </span>
-                  <CopyButton value={o.orderNumber ?? orderId} />
                 </>
               }
               badges={
@@ -508,15 +506,10 @@ export function OrderDetailPage() {
                   <StatusBadge tone={statusTone(o.status)} testId="order-status">
                     {o.status ? <CodeLabel code={o.status} names={m.orders.statusName} /> : m.none}
                   </StatusBadge>
-                  <KindChip icon="truck">{label(m.orders.mode, o.deliveryMode)}</KindChip>
-                  {o.fulfillmentIssues.some((f) => f.state === 'OPEN') && (
-                    <KindChip tone="warning" icon="alert">
-                      {m.orders.issueState.OPEN}
-                    </KindChip>
-                  )}
+                  {openIssues > 0 && <StatusBadge tone="warning">{m.orders.issueState.OPEN}</StatusBadge>}
                 </>
               }
-              summary={<>{when(o.confirmedAt)} · <CenterName id={o.mfcId} /> · {won(o.amounts.approvedAmount)}</>}
+              summary={<>{firstName ? m.orders.titleOf(firstName, o.lines.length - 1) : m.none} · {label(m.orders.mode, o.deliveryMode)} · {when(o.confirmedAt)} · <CenterName id={o.mfcId} /> · {won(o.amounts.approvedAmount)}</>}
               actions={<OrderCancelAction order={o} open={cancelOpen} onOpen={() => setCancelOpen(true)} />}
             />
             {/* 주문 진행 단계(2026-11-18 Refine 참고) — 서버 상태를 계약 상태표 순서대로 — 시각은 확정·픽업·완료만(useOrderStepTimes) */}
