@@ -105,9 +105,9 @@ class CdcTodayCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(22),
           boxShadow: [
             BoxShadow(
-              color: PdaColors.primary.withValues(alpha: 0.22),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: PdaColors.primary.withValues(alpha: 0.18),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -122,7 +122,7 @@ class CdcTodayCard extends ConsumerWidget {
               ref.invalidate(cdcBoardProvider);
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
+              padding: const EdgeInsets.fromLTRB(22, 16, 18, 16),
               child: Row(
                 children: [
                   Expanded(

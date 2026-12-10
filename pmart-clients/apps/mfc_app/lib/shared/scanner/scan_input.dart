@@ -333,11 +333,12 @@ class _ScanButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // 스캐너(총) 그림 대신 바코드 그림(사용자 2026-11-20).
-                  BarcodeIcon(
-                    size: 28,
+                  // 꺾쇠 + 바코드(기준 화면, 2026-12-11)
+                  ScanFrameIcon(
+                    size: 24,
                     color: secondary ? PdaColors.primary : Colors.white,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Flexible(
                     child: Text(
                       label,
@@ -406,4 +407,115 @@ class _BarcodePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarcodePainter old) => old.color != color;
+}
+
+/// 스캔 그림 — 네 귀퉁이 꺾쇠 + 안쪽 바코드 막대(기준 화면 "위치 바코드 스캔" 단추·"스캔하세요" 머리 그림, 2026-12-11).
+class ScanFrameIcon extends StatelessWidget {
+  const ScanFrameIcon({super.key, this.size = 24, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: _ScanFramePainter(color ?? IconTheme.of(context).color ?? Colors.black),
+    ),
+  );
+}
+
+class _ScanFramePainter extends CustomPainter {
+  _ScanFramePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.085
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final a = s * 0.12, b = s * 0.88, l = s * 0.24;
+    for (final (x, y, dx, dy) in [(a, a, 1.0, 1.0), (b, a, -1.0, 1.0), (a, b, 1.0, -1.0), (b, b, -1.0, -1.0)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, y + dy * l)
+          ..lineTo(x, y)
+          ..lineTo(x + dx * l, y),
+        stroke,
+      );
+    }
+    final bar = Paint()..color = color;
+    const xs = [0.32, 0.42, 0.5, 0.6, 0.68];
+    const ws = [0.06, 0.03, 0.06, 0.03, 0.06];
+    for (final (i, x) in xs.indexed) {
+      canvas.drawRect(Rect.fromLTWH(s * x, s * 0.34, s * ws[i], s * 0.32), bar);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScanFramePainter old) => old.color != color;
+}
+
+/// 상자(정육면체) 선 그림 — 기준 화면 "빈 BOX 를 스캔하세요"·"BOX 바코드를 스캔하세요" 머리 그림.
+class CubeIcon extends StatelessWidget {
+  const CubeIcon({super.key, this.size = 24, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: _CubePainter(color ?? IconTheme.of(context).color ?? Colors.black),
+    ),
+  );
+}
+
+class _CubePainter extends CustomPainter {
+  _CubePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.085
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    Offset o(double x, double y) => Offset(s * x, s * y);
+    canvas.drawPath(
+      Path()
+        ..moveTo(o(.5, .12).dx, o(.5, .12).dy)
+        ..lineTo(o(.86, .31).dx, o(.86, .31).dy)
+        ..lineTo(o(.86, .69).dx, o(.86, .69).dy)
+        ..lineTo(o(.5, .88).dx, o(.5, .88).dy)
+        ..lineTo(o(.14, .69).dx, o(.14, .69).dy)
+        ..lineTo(o(.14, .31).dx, o(.14, .31).dy)
+        ..close(),
+      p,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(o(.14, .31).dx, o(.14, .31).dy)
+        ..lineTo(o(.5, .5).dx, o(.5, .5).dy)
+        ..lineTo(o(.86, .31).dx, o(.86, .31).dy)
+        ..moveTo(o(.5, .5).dx, o(.5, .5).dy)
+        ..lineTo(o(.5, .88).dx, o(.5, .88).dy),
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CubePainter old) => old.color != color;
 }

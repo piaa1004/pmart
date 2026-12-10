@@ -223,6 +223,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       _ => l10n.cdcAreaPick,
     };
     return Scaffold(
+      backgroundColor: _phase == _Phase.done ? Colors.white : null, // 끝 화면은 흰 바탕(기준 화면)
       resizeToAvoidBottomInset: false,
       // 작은 회색 "피킹 · T…" + 굵은 단계 제목(2026-12-10 기준 화면 — 피킹은 앱바 그림 없음)
       appBar: AppBar(
@@ -465,7 +466,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       body.add(ScanConfirmed(l10n.pickLocConfirmed(line.locationCode)));
       body.add(
         Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 9),
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -634,7 +635,7 @@ class _PickLineCard extends StatelessWidget {
         children: [
           Padding(
             // 기준 화면 실측: 지금 상품 카드 99dp·다른 상품 84dp, 이름 17.5·수량 27.5·SKU 14·부족 54x32(2026-12-11)
-            padding: const EdgeInsets.fromLTRB(17, 15, 16, 11),
+            padding: const EdgeInsets.fromLTRB(17, 13, 16, 11),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

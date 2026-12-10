@@ -85,11 +85,11 @@ void main() {
       t.widget<FilledButton>(find.byKey(ValueKey(key)));
 
   testWidgets(
-    '패킹(박스 닫기): TRF → 빈 BOX 스캔 → 상품 스캔·수량 → 봉인 등록, 쓴 BOX 는 거절, 다 담으면 끝',
+    '패킹(박스 닫기): TRF → 빈 BOX 스캔 → 상품 스캔·수량 → 봉인 등록, 쓴 BOX는 거절, 다 담으면 끝',
     (t) async {
-      // 분배·패킹 한 메뉴 — MFC 한 곳 몫 묶음은 칸 나누기 없이 바로 BOX 에 담기
+      // 분배·패킹 한 메뉴 — MFC 한 곳 몫 묶음은 칸 나누기 없이 바로 BOX에 담기
       await pump(t, 'distribute');
-      // 나누는 방식은 알약, MFC 는 아래 회색 줄(2026-12-10 기준 화면)
+      // 나누는 방식은 알약, MFC는 아래 회색 줄(2026-12-10 기준 화면)
       expect(find.text('MFC 한 곳 · 바로 BOX에 담아요'), findsOneWidget);
       expect(find.text('MFC-SEJ-01'), findsOneWidget);
       await tap(t, 'cdc-wave-WAV-mock-2');
@@ -106,10 +106,10 @@ void main() {
       expect(find.text('분배 24 / 집음 36'), findsOneWidget);
       // 같은 BOX 번호는 다시 못 쓴다
       await scan(t, 'cdc-box-scan', 'BOX-A1');
-      expect(find.text('이미 등록된 BOX 번호예요. 다른 BOX 를 쓰세요.'), findsOneWidget);
+      expect(find.text('이미 등록된 BOX 번호예요. 다른 BOX를 쓰세요.'), findsOneWidget);
       await scan(t, 'cdc-box-scan', 'BOX-A2');
       await scan(t, 'cdc-sort-item-scan', 'SKU-1001');
-      expect(find.text('이 TRF 에 남은 상품이 아니에요'), findsOneWidget);
+      expect(find.text('이 TRF에 남은 상품이 아니에요'), findsOneWidget);
       for (var i = 0; i < 12; i++) {
         await scan(t, 'cdc-sort-item-scan', 'SKU-1002');
       }
@@ -127,11 +127,11 @@ void main() {
     final repo = await pump(t, 'distribute');
     await tap(t, 'cdc-wave-WAV-mock-1');
     expect(find.text('나눔 10 / 집음 52'), findsOneWidget);
-    // 이미 BOX 에 다 담은 상품은 나눌 것이 없다
+    // 이미 BOX에 다 담은 상품은 나눌 것이 없다
     await scan(t, 'cdc-dist-item-scan', 'SKU-1003');
     expect(find.text('이 묶음에 나눌 것이 남은 상품이 아니에요.'), findsOneWidget);
     await scan(t, 'cdc-dist-item-scan', 'SKU-1001');
-    expect(find.text('칸 1'), findsWidgets); // 칸 번호 네모·MFC 는 따로(2026-12-11 기준 화면)
+    expect(find.text('칸 1'), findsWidgets); // 칸 번호 네모·MFC는 따로(2026-12-11 기준 화면)
     expect(find.text('MFC-BJG-01'), findsWidgets);
     await tap(t, 'cdc-put-TRF-mock-1');
     expect(find.text('나눔 34 / 집음 52'), findsOneWidget);
@@ -143,7 +143,7 @@ void main() {
     // 다 찬 칸은 저절로 BOX 닫기
     expect(find.text('칸 1 BOX 바코드를 스캔하세요'), findsOneWidget);
     await scan(t, 'cdc-dist-box-scan', 'BOX-D1');
-    expect(find.text('칸 1 BOX 를 닫았어요.'), findsOneWidget);
+    expect(find.text('칸 1 BOX를 닫았어요.'), findsOneWidget);
     final box = (await repo.lpns('', 'TRF-mock-1')).single;
     expect([box.lpn, box.qty], ['BOX-D1', 36]);
     await scan(t, 'cdc-dist-item-scan', 'SKU-2001');
@@ -164,7 +164,7 @@ void main() {
     expect(find.text('출고대기 자리 바코드가 아니에요(통로 91).'), findsOneWidget);
     await scan(t, 'cdc-staging-scan', 'CDC01-A-6-91-01-0-1');
     await scan(t, 'cdc-insp-scan', 'BOX-0000');
-    expect(find.text('이 TRF 의 BOX 가 아니에요'), findsOneWidget);
+    expect(find.text('이 TRF의 BOX가 아니에요'), findsOneWidget);
     await scan(t, 'cdc-insp-scan', 'BOX-26112600001');
     expect(find.byKey(const ValueKey('step-3')), findsOneWidget);
     await t.enterText(find.byKey(const ValueKey('cdc-temp')), '9.5');
@@ -188,20 +188,20 @@ void main() {
     expect(find.text('도크 바코드가 아니에요(통로 90).'), findsOneWidget);
     await scan(t, 'cdc-dock-scan', 'CDC01-A-6-90-04-0-1');
     expect(
-      find.text('CDC01-A-6-90-04-0-1 에 상차할 운행이 없어요. 배차 계획완료를 확인해 주세요.'),
+      find.text('CDC01-A-6-90-04-0-1에 상차할 운행이 없어요. 배차 계획완료를 확인해 주세요.'),
       findsOneWidget,
     );
     await scan(t, 'cdc-dock-scan', 'CDC01-A-6-90-01-0-1');
     expect(find.byKey(const ValueKey('cdc-trip-card')), findsOneWidget);
     // 긴 운행 id 대신 실을 TRF 번호, 정차마다 TRF 번호
     expect(find.text('TRF T482913 · T482914'), findsOneWidget);
-    // 들를 MFC 는 번호 원 + MFC 굵게 + 번호 회색(2026-12-10 기준 화면)
+    // 들를 MFC는 번호 원 + MFC 굵게 + 번호 회색(2026-12-10 기준 화면)
     expect(find.textContaining('MFC-BJG-01  T482913', findRichText: true), findsOneWidget);
     await scan(t, 'cdc-vehicle-scan', '대구99사9999');
     expect(find.text('이 운행의 차량이 아니에요.'), findsOneWidget);
     await scan(t, 'cdc-vehicle-scan', '경북12가3456');
     await scan(t, 'cdc-load-scan', 'BOX-0000');
-    expect(find.text('이 운행에 실을 BOX 가 아니에요.'), findsOneWidget);
+    expect(find.text('이 운행에 실을 BOX가 아니에요.'), findsOneWidget);
     await scan(t, 'cdc-load-scan', 'BOX-26112600001');
     await scan(t, 'cdc-load-scan', 'BOX-26112600001');
     expect(find.text('이미 스캔한 BOX 예요'), findsOneWidget);
@@ -210,7 +210,7 @@ void main() {
     expect([l.loaded, l.tripId], [true, 'TRIP-mock-1']);
     // 덜 실었으면 상차완료 전에 확인 — 계속 싣기를 고르면 그대로
     await tap(t, 'cdc-load-complete');
-    expect(find.text('아직 안 실은 BOX 가 1개 있어요'), findsOneWidget);
+    expect(find.text('아직 안 실은 BOX가 1개 있어요'), findsOneWidget);
     await tap(t, 'cdc-load-partial-cancel');
     expect((await repo.trip('TRIP-mock-1')).state, 'CHECKED_IN');
     await scan(t, 'cdc-load-scan', 'RT-26112600001');
@@ -408,7 +408,7 @@ void main() {
     );
 
     test(
-      'DC 홈 현황: 피킹 대기 = 시작한 Wave 의 담당 없는 CREATED 피킹만, 오늘 끝낸 내 작업만 내역',
+      'DC 홈 현황: 피킹 대기 = 시작한 Wave의 담당 없는 CREATED 피킹만, 오늘 끝낸 내 작업만 내역',
       () async {
         Map<String, dynamic> task(
           String id,
@@ -551,7 +551,7 @@ void main() {
       );
     });
 
-    test('MFC 하차 인계: 그 MFC 로 오는 운행에서 정차를 찾아 /stops/{seq}/handovers', () async {
+    test('MFC 하차 인계: 그 MFC로 오는 운행에서 정차를 찾아 /stops/{seq}/handovers', () async {
       final a = FakeAdapter((o, _) async {
         if (o.method == 'GET') {
           return FakeReply(

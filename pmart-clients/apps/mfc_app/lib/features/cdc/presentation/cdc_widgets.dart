@@ -66,7 +66,7 @@ class CdcGuideScreen extends StatelessWidget {
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.white,
       appBar: AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: 60,
         title: Text(
           l10n.guideTitle(cdcAreaText(l10n, area)),
           style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
@@ -78,25 +78,25 @@ class CdcGuideScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
               child: CdcAreaHero(area: area),
             ),
             const Divider(height: 1, color: PdaColors.line),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
                 children: [
                   Text(
                     l10n.guideLead,
                     style: const TextStyle(color: PdaColors.muted, fontSize: 15.5, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 21),
                   for (final (i, (_, text)) in steps.indexed)
                     EnterFade(
                       index: i,
                       child: _GuideStep(n: i + 1, text: text, last: i == steps.length - 1),
                     ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 40),
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
                     decoration: BoxDecoration(
@@ -245,7 +245,7 @@ class _GuideStep extends StatelessWidget {
           Expanded(
             child: Padding(
               // 기준 화면 실측: 단계 사이 67dp(2026-12-11)
-              padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 41),
+              padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 42),
               child: Text.rich(
                 TextSpan(children: _spans(text)),
                 style: const TextStyle(color: PdaColors.body, fontSize: 17, fontWeight: FontWeight.w500, height: 1.35),
@@ -339,8 +339,8 @@ class CdcItemCard extends StatelessWidget {
     return AnimatedContainer(
       duration: PdaMotion.of(context, PdaMotion.slow),
       curve: PdaMotion.standard,
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(17, 13, 16, 13),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(17, 14, 16, 14),
       decoration: BoxDecoration(
         color: done != null
             ? const Color(0xFFF3F0FF)
@@ -352,6 +352,10 @@ class CdcItemCard extends StatelessWidget {
           color: emphasize ? PdaColors.primary : done != null ? PdaColors.lilac : PdaColors.line,
           width: emphasize ? 1.8 : 1,
         ),
+        // 지금 다루는 상품은 살짝 뜬 그림자(기준 화면 분배)
+        boxShadow: emphasize
+            ? [BoxShadow(color: PdaColors.primary.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 4))]
+            : null,
       ),
       child: Row(
         children: [
@@ -467,6 +471,7 @@ class CdcItemCard extends StatelessWidget {
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.8,
+                      height: 1.05,
                     ),
                   ),
                 ),
@@ -677,7 +682,7 @@ Widget cdcStepBody({
     children: [
       if (head.isNotEmpty)
         Container(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
           decoration: const BoxDecoration(
             color: Colors.white,
             border: Border(bottom: BorderSide(color: PdaColors.line)),

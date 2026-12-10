@@ -64,8 +64,8 @@ void main() {
     Directory(_dir).createSync(recursive: true);
     await t.runAsync(_loadFonts);
     t.view
-      ..physicalSize = const Size(1080, 2160)
-      ..devicePixelRatio = 3;
+      ..physicalSize = const Size(780, 1688) // 기준 화면과 같은 390x844 @2x(2026-12-11 — 360 폭에서는 비율이 달라 보였다)
+      ..devicePixelRatio = 2;
     addTearDown(t.view.reset);
     n = 0;
     prefix = p;

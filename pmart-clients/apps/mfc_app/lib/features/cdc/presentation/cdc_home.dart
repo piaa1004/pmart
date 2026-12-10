@@ -75,7 +75,7 @@ class CdcHomeScreen extends ConsumerWidget {
     final centers = session?.cdcCenters ?? const [];
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: 60,
         // "픽PDA" 보라 꼬리표 + 센터 굵게(2026-12-10 기준 화면)
         title: Row(
           key: const ValueKey('cdc-home-title'),

@@ -19,7 +19,7 @@ abstract final class PdaColors {
   static const paper = Colors.white;
 
   /// 화면 바탕(연회색) — 그 위에 테두리 없는 흰 둥근 카드(사용자 2026-11-27 "PPT 처럼 각지다, 부드럽게" — 참고 화면).
-  static const canvas = Color(0xFFF7F7FA);
+  static const canvas = Color(0xFFF4F5F8); // 기준 화면 바탕(2026-12-11)
   // 2026-12-10 사용자 "메인 보라색 이 진한 보라색으로 다 바꿔" — 기준 화면 값 #5B3CDB(주), #4527B8(진한 글씨), #EFEBFF·#F6F4FF(옅은 바탕)
   static const dark = Color(0xFF3A2399);
   static const primary = Color(0xFF5B3CDB);
@@ -206,6 +206,8 @@ abstract final class PdaTheme {
         checkmarkColor: Colors.white,
       ),
       dialogTheme: DialogThemeData(
+        // 뒤 가림막 옅게(기준 화면 확인 창 — 검정 40%)
+        barrierColor: Colors.black.withValues(alpha: 0.4),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),

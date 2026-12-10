@@ -190,7 +190,7 @@ class CdcLocationCard extends StatelessWidget {
           ],
           ExcludeSemantics(
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 15),
               decoration: BoxDecoration(
                 color: PdaColors.softer,
                 borderRadius: BorderRadius.circular(16),
@@ -218,7 +218,7 @@ class CdcLocationCard extends StatelessWidget {
                                   value,
                                   style: const TextStyle(
                                     color: PdaColors.primary,
-                                    fontSize: 28,
+                                    fontSize: 31,
                                     height: 1.15,
                                     fontWeight: FontWeight.w800,
                                     fontFeatures: [FontFeature.tabularFigures()],
