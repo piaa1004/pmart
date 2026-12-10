@@ -68,7 +68,6 @@ import { CaseBoard } from './CaseBoard';
 import { LayoutToggle } from '../../shared/Kanban';
 import { TableSettings } from '../../shared/TableSettings';
 import { useHelp } from '../../shared/HelpPanel';
-import { CopyButton } from '../../shared/CopyButton';
 import { OperatorRefStatus, operatorRefBlocked, useOperatorRef } from '../../shared/operatorRef';
 
 type Case = components['schemas']['Case'];
@@ -1193,7 +1192,6 @@ export function CaseDetailPage() {
             {/* 번호 옆 복사(2026-11-20 AWS 값 옆 복사 아이콘) — 화면 번호만(시스템 ID 아님) */}
             {query.data?.caseNumber && (
               <span className="ml-1 inline-flex align-middle text-base font-normal">
-                <CopyButton value={query.data.caseNumber} />
               </span>
             )}
           </>

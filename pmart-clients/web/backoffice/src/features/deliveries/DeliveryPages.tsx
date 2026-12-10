@@ -26,7 +26,6 @@ import { DeliveryStartActions } from '../../shared/StartActions';
 import { useCenterScope } from '../../shared/centerScope';
 import { deliveryIdOfNumber, isDeliveryNumber, isOrderNumber, isRiderNumber, riderIdOfNumber, useRiderLabels } from '../../shared/numberLookups';
 import { SavedViews } from '../../shared/SavedViews';
-import { CopyButton } from '../../shared/CopyButton';
 import { useRecordRecent } from '../../shared/recentViews';
 import { messages as m } from '../../shared/messages';
 import { label, text, when } from '../../shared/ops';
@@ -929,7 +928,6 @@ export function DeliveryDetailPage() {
                   <DisplayNumber number={d.deliveryNumber} systemId={deliveryId} />
                 </span>
                 {/* 복사(2026-11-18): 화면 번호가 있으면 그 번호, 없으면 시스템 ID */}
-                <CopyButton value={d.deliveryNumber ?? deliveryId} />
               </>
             )}
           </>
