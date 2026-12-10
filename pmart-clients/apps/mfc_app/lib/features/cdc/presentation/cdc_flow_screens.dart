@@ -141,14 +141,14 @@ class _TrfCard extends StatelessWidget {
         child: Material(
           color: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide.none,
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: PdaColors.line),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
               child: Row(
                 children: [
                   Expanded(
@@ -162,9 +162,16 @@ class _TrfCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          '${trf.mfcId} · ${l10n.cdcPickDue(formatSeoulDateTime(trf.dueAt))}',
-                          style: const TextStyle(color: PdaColors.muted),
+                        Text(trf.mfcId, style: const TextStyle(color: PdaColors.muted, fontSize: 14.5)),
+                        const SizedBox(height: 8),
+                        // 기한은 옅은 보라 알약(2026-12-10 기준 화면)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
+                          child: Text(
+                            l10n.cdcPickDue(formatSeoulDateTime(trf.dueAt)),
+                            style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800),
+                          ),
                         ),
                       ],
                     ),
@@ -227,6 +234,7 @@ class _Frame extends StatelessWidget {
       child: Scaffold(
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
+          toolbarHeight: 64,
           title: Row(
             children: [
               CdcBarIcon(area: area),
@@ -234,16 +242,27 @@ class _Frame extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 작은 회색 업무 이름 + 굵은 제목(2026-12-10 기준 화면)
                     if (subtitle != null)
                       Text(
                         title,
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: PdaColors.onBarMuted,
+                          color: PdaColors.muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     Text(
                       subtitle ?? title,
                       key: const ValueKey('cdc-flow-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: PdaColors.ink,
+                      ),
                     ),
                   ],
                 ),
@@ -1007,34 +1026,48 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
             text: l10n.cdcInspectAgain(
               box.passed ? l10n.cdcInspectPassed : l10n.cdcInspectFailed,
             ),
-            warning: true,
           ),
         );
       }
       if (resendButton(context) case final b?) {
         actions.add(b);
       } else {
-        actions.addAll([
-          FilledButton.icon(
-            key: const ValueKey('cdc-pass'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(60),
-            ),
-            onPressed: busy ? null : () => _judge(true),
-            icon: const Icon(Icons.check_circle_outline),
-            label: Text(l10n.cdcInspectPass),
+        // 불합격(보라 테두리, 좁게) | 합격(채운 보라, 넓게) 한 줄(2026-12-10 기준 화면)
+        actions.add(
+          Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('cdc-fail'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                    foregroundColor: PdaColors.primary,
+                    side: const BorderSide(color: PdaColors.primary, width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: busy ? null : () => _judge(false),
+                  icon: const Icon(Icons.error_outline_rounded),
+                  label: Text(l10n.cdcInspectFail),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 5,
+                child: FilledButton.icon(
+                  key: const ValueKey('cdc-pass'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: busy ? null : () => _judge(true),
+                  icon: const Icon(Icons.check_circle_outline_rounded),
+                  label: Text(l10n.cdcInspectPass),
+                ),
+              ),
+            ],
           ),
-          OutlinedButton.icon(
-            key: const ValueKey('cdc-fail'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(60),
-              foregroundColor: PdaColors.danger,
-            ),
-            onPressed: busy ? null : () => _judge(false),
-            icon: const Icon(Icons.report_gmailerrorred),
-            label: Text(l10n.cdcInspectFail),
-          ),
-        ]);
+        );
       }
     }
     if (_scanError case final e?) {
@@ -1060,34 +1093,37 @@ class _BoxLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (text, color) = lpn.loaded
-        ? (l10n.cdcBoxLoaded, PdaColors.primary)
+    // 상태 알약(2026-12-10 기준 화면): 실음 = 진한 보라 + ✓, 합격·검품 완료 = 옅은 보라, 불합격 = 옅은 빨강, 아직 = 회색
+    final (text, bg, fg, tick) = lpn.loaded
+        ? (l10n.cdcBoxLoaded, PdaColors.primary, Colors.white, true)
         : switch (lpn.inspection) {
-            'PASSED' => (l10n.cdcInspectPassed, PdaColors.primary),
-            'FAILED' => (l10n.cdcInspectFailed, PdaColors.danger),
-            _ => (l10n.cdcInspectNone, PdaColors.muted),
+            'PASSED' => (l10n.cdcInspectPassed, PdaColors.lilac, PdaColors.tagInk, false),
+            'FAILED' => (l10n.cdcInspectFailed, PdaColors.dangerSoft, PdaColors.danger, false),
+            _ => (l10n.cdcInspectNone, PdaColors.soft, PdaColors.muted, false),
           };
     return AnimatedContainer(
       key: ValueKey('cdc-lpn-${lpn.lpn}'),
       duration: PdaMotion.of(context, PdaMotion.base),
       curve: PdaMotion.standard,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: checked ? PdaColors.primary : PdaColors.line,
-          width: checked ? 2 : 1,
-        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: PdaColors.line),
       ),
       child: Row(
         children: [
           if (checked)
-            const Padding(
-              padding: EdgeInsets.only(right: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
               child: PopIn(
-                child: Icon(Icons.check_circle, color: PdaColors.primary),
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
+                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 17),
+                ),
               ),
             ),
           Expanded(
@@ -1096,25 +1132,36 @@ class _BoxLine extends StatelessWidget {
               children: [
                 Text(
                   lpn.lpn,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: PdaColors.ink),
+                ),
+                if ([?trfNumber, ?_contents(AppLocalizations.of(context), lpn)].isNotEmpty)
+                  Text(
+                    [
+                      ?trfNumber,
+                      ?_contents(AppLocalizations.of(context), lpn),
+                    ].join(' · '),
+                    style: const TextStyle(color: PdaColors.muted, fontSize: 15),
                   ),
-                ),
-                Text(
-                  [
-                    ?trfNumber,
-                    ?_contents(AppLocalizations.of(context), lpn),
-                  ].join(' · '),
-                  style: const TextStyle(color: PdaColors.body, fontSize: 15),
-                ),
               ],
             ),
           ),
-          Text(
-            text,
-            key: ValueKey('cdc-insp-${lpn.lpn}'),
-            style: TextStyle(color: color, fontWeight: FontWeight.w700),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (tick) ...[
+                  Icon(Icons.check_rounded, size: 16, color: fg),
+                  const SizedBox(width: 3),
+                ],
+                Text(
+                  text,
+                  key: ValueKey('cdc-insp-${lpn.lpn}'),
+                  style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 14.5),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1442,14 +1489,15 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
     ],
   );
 
+  // 흰 카드: 이름|값 줄 → 선 → "들를 MFC" 번호 원 목록(2026-12-10 기준 화면)
   Widget _tripCard(AppLocalizations l10n, CdcTrip t) => Container(
     key: const ValueKey('cdc-trip-card'),
     margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: PdaColors.lilac, width: 1.5),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: PdaColors.line),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1460,12 +1508,65 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
         MetaPair(label: l10n.cdcLoadTemp, value: _zoneText(l10n, t.tempClass)),
         if (t.dockCode case final d?)
           MetaPair(label: l10n.cdcLoadDock, value: d),
-        MetaPair(
-          label: l10n.cdcLoadStops,
-          value: [
-            for (final s in t.stops)
-              ['${s.seq}. ${s.mfcId}', ...s.knownNumbers].join(' · '),
-          ].join('\n'),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Divider(height: 1, color: PdaColors.line),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 88,
+              child: Text(
+                l10n.cdcLoadStops,
+                style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w500),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final s in t.stops)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: PdaColors.lilac, shape: BoxShape.circle),
+                            child: Text(
+                              '${s.seq}',
+                              style: const TextStyle(color: PdaColors.tagInk, fontSize: 12.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: s.mfcId,
+                                    style: const TextStyle(color: PdaColors.ink, fontWeight: FontWeight.w800),
+                                  ),
+                                  if (s.knownNumbers.isNotEmpty)
+                                    TextSpan(
+                                      text: '  ${s.knownNumbers.join(' · ')}',
+                                      style: const TextStyle(color: PdaColors.muted, fontWeight: FontWeight.w500),
+                                    ),
+                                ],
+                              ),
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     ),
@@ -1871,10 +1972,21 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
         text: l10n.cdcDistEmpty,
       );
     }
-    return ListView(
+    // 흰 머리 띠(단계·이전·다음) + 회색 목록(2026-12-10 기준 화면)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 2),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: PdaColors.line)),
+          ),
+          child: StepHeader(names: _steps(l10n), current: 0),
+        ),
+        Expanded(child: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        StepHeader(names: _steps(l10n), current: 0),
         ScanPrompt(text: l10n.cdcDistPickWave),
         for (final e in waves.entries)
           Padding(
@@ -1889,38 +2001,51 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
                   setState(() => _wave = e.key);
                   _loadItems();
                 },
+                // 묶음 번호(굵게) → 옅은 보라 알약(나누는 방식) → 회색 MFC 줄, 오른쪽 ›
                 child: Container(
                   key: ValueKey('cdc-wave-${e.key}'),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: PdaColors.line),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Text(
-                        e.value.first.waveNumber ?? e.key,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              e.value.first.waveNumber ?? e.key,
+                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
+                              child: Text(
+                                e.value.length == 1 ? l10n.cdcDistModePackTag : l10n.cdcDistModeSplitTag(e.value.length),
+                                style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              [for (final t in e.value) t.mfcId].join(' · '),
+                              style: const TextStyle(color: PdaColors.muted, fontSize: 14.5),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        e.value.length == 1
-                            ? l10n.cdcDistModePack(e.value.single.mfcId)
-                            : l10n.cdcDistModeSplit(
-                                e.value.length,
-                                [for (final t in e.value) t.mfcId].join(' · '),
-                              ),
-                        style: const TextStyle(color: PdaColors.muted),
-                      ),
+                      const Icon(Icons.chevron_right_rounded, color: PdaColors.onBarMuted, size: 26),
                     ],
                   ),
                 ),
               ),
             ),
           ),
+      ],
+    )),
       ],
     );
   }

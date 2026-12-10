@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 /// 공통 `PmartTheme` 은 다른 앱도 쓰므로 건드리지 않고 이 앱에서만 쓴다.
 ///
 /// 글자 #1F1D24 · 보조 글자 #6B6873 · 선 #E9E8EE · 바탕 흰색 · 회색 칸 #F4F4F7 ·
-/// 기본 보라 #6B45B0 · 옅은 보라 #F6F1FD / #ECE2FA(포인트 바탕).
+/// 기본 보라 #5B3CDB · 옅은 보라 #F6F4FF / #EFEBFF(포인트 바탕) — 2026-12-10 진한 보라로.
 abstract final class PdaColors {
   static const ink = Color(0xFF1F1D24);
 
@@ -20,17 +20,21 @@ abstract final class PdaColors {
 
   /// 화면 바탕(연회색) — 그 위에 테두리 없는 흰 둥근 카드(사용자 2026-11-27 "PPT 처럼 각지다, 부드럽게" — 참고 화면).
   static const canvas = Color(0xFFF7F7FA);
-  static const dark = Color(0xFF3F2A66);
-  static const primary = Color(0xFF6B45B0);
+  // 2026-12-10 사용자 "메인 보라색 이 진한 보라색으로 다 바꿔" — 기준 화면 값 #5B3CDB(주), #4527B8(진한 글씨), #EFEBFF·#F6F4FF(옅은 바탕)
+  static const dark = Color(0xFF3A2399);
+  static const primary = Color(0xFF5B3CDB);
 
   /// 중립 회색 칸(아직 안 한 단계·보조 바탕).
   static const soft = Color(0xFFF4F4F7);
 
   /// 옅은 보라(포인트 바탕).
-  static const softer = Color(0xFFF6F1FD);
-  static const lilac = Color(0xFFECE2FA);
-  static const notice = Color(0xFFF6F1FD);
-  static const onNotice = Color(0xFF4E3285);
+  static const softer = Color(0xFFF6F4FF);
+  static const lilac = Color(0xFFEFEBFF);
+  static const notice = Color(0xFFF6F4FF);
+  static const onNotice = Color(0xFF4527B8);
+
+  /// 꼬리표·알약 글자(옅은 보라 바탕 위) — 기준 화면 "대기 2"
+  static const tagInk = Color(0xFF4527B8);
 
   /// 주의 띠(노랑) — 멈춰 확인해야 하는 안내에만.
   static const warning = Color(0xFFFFF2DA);
@@ -188,12 +192,14 @@ abstract final class PdaTheme {
           textStyle: bold.copyWith(fontSize: 14),
         ),
       ),
+      // 흰 알약 + 옅은 테두리, 고르면 진한 보라(2026-12-10 기준 화면 — 온도 칩 등)
       chipTheme: ChipThemeData(
-        backgroundColor: PdaColors.canvas,
-        side: BorderSide.none,
+        backgroundColor: Colors.white,
+        side: const BorderSide(color: Color(0xFFDDDBE5), width: 1.2),
+        showCheckmark: false,
         shape: const StadiumBorder(),
         labelStyle: bold.copyWith(fontSize: 14, color: PdaColors.ink),
-        selectedColor: PdaColors.dark,
+        selectedColor: PdaColors.primary,
         secondaryLabelStyle: bold.copyWith(fontSize: 14, color: Colors.white),
         checkmarkColor: Colors.white,
       ),

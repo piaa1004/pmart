@@ -240,7 +240,18 @@ class _ScanInputState extends ConsumerState<ScanInput>
           PopupMenuButton<String>(
             key: ValueKey('${widget.id}-test'),
             tooltip: l10n.testScan,
-            icon: const Icon(Icons.science_outlined),
+            // 스캔 단추 오른쪽 흰 네모(테두리) 단추(2026-12-10 기준 화면)
+            child: Container(
+              margin: const EdgeInsets.only(left: 10),
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: PdaColors.line, width: 1.5),
+              ),
+              child: const Icon(Icons.science_outlined, color: PdaColors.body),
+            ),
             onSelected: (v) {
               final action = widget.testActions
                   .where((a) => 'action:${a.key}' == v)

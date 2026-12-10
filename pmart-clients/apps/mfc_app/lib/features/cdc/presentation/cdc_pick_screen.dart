@@ -6,13 +6,13 @@ import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/field_widgets.dart';
+import '../../../shared/lot_code.dart';
 import '../../../shared/pda_theme.dart';
 import '../../../shared/providers.dart';
 import '../../../shared/scanner/scan_input.dart';
 import '../../../shared/scanner/scanner.dart';
 import '../data/cdc_task_repository.dart';
 import '../domain/cdc_task.dart';
-import 'cdc_home.dart';
 import 'cdc_location.dart';
 import 'cdc_widgets.dart';
 
@@ -224,24 +224,30 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
     };
     return Scaffold(
       resizeToAvoidBottomInset: false,
+      // 작은 회색 "피킹 · T…" + 굵은 단계 제목(2026-12-10 기준 화면 — 피킹은 앱바 그림 없음)
       appBar: AppBar(
-        title: Row(
+        toolbarHeight: 64,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const CdcBarIcon(area: CdcWorkArea.pick),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _task == null
-                        ? l10n.cdcAreaPick
-                        : '${l10n.cdcAreaPick} · ${_task!.label}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: PdaColors.onBarMuted,
-                    ),
-                  ),
-                  Text(stepTitle, key: const ValueKey('cdc-pick-step-title')),
-                ],
+            Text(
+              _task == null
+                  ? l10n.cdcAreaPick
+                  : '${l10n.cdcAreaPick} · ${_task!.label}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: PdaColors.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              stepTitle,
+              key: const ValueKey('cdc-pick-step-title'),
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                color: PdaColors.ink,
               ),
             ),
           ],
@@ -321,7 +327,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
             (l10n.cdcRowTask, t.label),
             if (t.trfNumbers.isNotEmpty)
               (l10n.cdcRowTrf, t.trfNumbers.join(', ')),
-            (l10n.cdcRowPicked, '$picked'),
+            (l10n.cdcRowPicked, '$picked${l10n.cdcQtyUnit}'),
             if (short > 0) (l10n.cdcRowShort, '$short'),
           ],
           // 피킹이 끝나면 10초 뒤(또는 누르면) 분배·패킹으로(사용자 2026-11-26 "피킹 끝나면 알아서 분배로 가게") —
@@ -447,25 +453,19 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       );
     } else {
       final n = _picked[line.key] ?? 0;
+      // 위치 확인 줄 → 큰 수량 카드(지금 집을 수량·부족 보고 / 큰 숫자 / 집음 막대 / 아래 상품) — 2026-12-10 기준 화면,
+      // 사용자 "상품 여러 개면 너무 크니 세로 크기 줄여"
+      body.add(ScanConfirmed(l10n.pickLocConfirmed(line.locationCode)));
       body.add(
-        ScanPrompt(
-          text: l10n.cdcPickTake(line.remaining - n),
-          confirmed: l10n.pickLocConfirmed(line.locationCode),
-        ),
-      );
-      body.add(
-        CdcItemCard(
+        _PickQtyCard(
           key: ValueKey('cdc-line-${line.sku}'),
-          name: line.productName ?? line.sku,
-          sku: line.sku,
-          lot: line.lot,
-          qty: line.remaining,
-          qtyLabel: l10n.cdcQtyUnit,
-          footer: n > 0 ? l10n.cdcPickTaken(n) : null,
-          emphasize: true,
+          line: line,
+          taken: n,
+          onShort: busy ? null : () => _reportShort(line),
         ),
       );
       if (n > 0) {
+        body.add(const SizedBox(height: 14));
         body.add(
           CountQtyField(
             id: 'cdc-pick-qty',
@@ -490,12 +490,6 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
             TestScan(l10n.tsWrong, 'SKU-0000'),
           ],
           onScan: (code) => _scanItem(line, code),
-        ),
-        OutlinedButton(
-          key: const ValueKey('cdc-short'),
-          style: OutlinedButton.styleFrom(foregroundColor: PdaColors.danger),
-          onPressed: busy ? null : () => _reportShort(line),
-          child: Text(l10n.cdcPickShortButton),
         ),
       ]);
     }
@@ -568,3 +562,173 @@ String? cdcPickModeText(AppLocalizations l10n, CdcTask t) =>
       'DISCRETE' => l10n.cdcModeDiscrete,
       _ => null,
     };
+
+/// 지금 집을 수량 카드 — 보라 테두리. 위(흰): "지금 집을 수량"/"남은 수량" + 부족 보고, 큰 숫자 "23개를 집으세요", 집었으면 막대 + "집음 1 / 24".
+/// 아래(옅은 보라): 상품 이름·SKU·LOT 과 지시 수량. 세로는 짧게(사용자 2026-12-10).
+class _PickQtyCard extends StatelessWidget {
+  const _PickQtyCard({
+    super.key,
+    required this.line,
+    required this.taken,
+    required this.onShort,
+  });
+
+  final CdcTaskLine line;
+  final int taken;
+  final VoidCallback? onShort;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final left = line.remaining - taken;
+    final take = l10n.cdcPickTake(left);
+    final num = '$left';
+    final rest = take.startsWith(num) ? take.substring(num.length) : take;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: PdaColors.primary, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        taken > 0 ? l10n.cdcPickLeftLabel : l10n.cdcPickNowLabel,
+                        style: const TextStyle(
+                          color: PdaColors.primary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    OutlinedButton(
+                      key: const ValueKey('cdc-short'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        foregroundColor: PdaColors.primary,
+                        side: const BorderSide(color: Color(0xFFD9D2F7), width: 1.5),
+                        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                      ),
+                      onPressed: onShort,
+                      child: Text(l10n.cdcPickShortButton),
+                    ),
+                  ],
+                ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: num,
+                        style: const TextStyle(
+                          fontSize: 50,
+                          height: 1.05,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          color: PdaColors.ink,
+                        ),
+                      ),
+                      TextSpan(
+                        text: rest,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: PdaColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (taken > 0) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: line.remaining == 0 ? 0 : taken / line.remaining,
+                            minHeight: 7,
+                            color: PdaColors.primary,
+                            backgroundColor: const Color(0xFFECEBF1),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${l10n.cdcPickTaken(taken)} / ${line.remaining}',
+                        style: const TextStyle(
+                          color: PdaColors.primary,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 11, 18, 12),
+            decoration: const BoxDecoration(
+              color: PdaColors.softer,
+              border: Border(top: BorderSide(color: PdaColors.lilac)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        line.productName ?? line.sku,
+                        style: const TextStyle(
+                          color: PdaColors.ink,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '${line.sku} · LOT ${shortLot(line.lot, sku: line.sku)}',
+                        style: const TextStyle(color: PdaColors.muted, fontSize: 14.5),
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      l10n.cdcPickOrdered,
+                      style: const TextStyle(color: PdaColors.muted, fontSize: 13),
+                    ),
+                    Text(
+                      '${line.remaining}${l10n.cdcQtyUnit}',
+                      style: const TextStyle(
+                        color: PdaColors.ink,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

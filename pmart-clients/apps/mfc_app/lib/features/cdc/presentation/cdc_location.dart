@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/field_widgets.dart' show ScanPrompt;
 import '../../../l10n/gen/app_localizations.dart';
-import '../../../shared/location_guide.dart' show tempChipColor;
 import '../../../shared/pda_theme.dart';
 
 /// DC 위치 코드를 조각으로 나눈 것 — 백엔드 `docs/simulator/cdc/chilgok-dc.md`
@@ -110,14 +108,31 @@ class CdcLocationGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // 작은 회색 "상품 1 / 2" → 큰 제목 → 위치 카드(2026-12-10 기준 화면 — 그림 배지 없이)
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 제목은 다른 단계와 같은 모양(그림 배지 + 제목 + 한 줄)
-        ScanPrompt(
-          text: title ?? l10n.locGoTo,
-          detail: detail,
-          icon: Icons.place_rounded,
+        if (detail case final d?)
+          Text(
+            d,
+            style: const TextStyle(
+              color: PdaColors.muted,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 14),
+          child: Text(
+            title ?? l10n.locGoTo,
+            style: const TextStyle(
+              color: PdaColors.ink,
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              height: 1.25,
+            ),
+          ),
         ),
         CdcLocationCard(code: code, codeKey: codeKey),
       ],
@@ -149,99 +164,96 @@ class CdcLocationCard extends StatelessWidget {
             (c.level, l10n.locLevel),
             (c.slot, l10n.locSlot),
           ];
+    // 흰 카드: 칩 줄 → 칸이 이어진 큰 상자(옅은 보라, 칸 사이 세로 선) → 코드 원문(2026-12-10 기준 화면)
     return Container(
       key: const ValueKey('cdc-location-card'),
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PdaColors.lilac, width: 1.5),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: PdaColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (c != null) ...[
-                _Chip(
-                  text: _tempText(l10n, c.zone),
-                  color: tempChipColor(c.tempLetter),
-                ),
-                const SizedBox(width: 6),
-                _Chip(text: l10n.cdcLocZone(c.zone), color: PdaColors.softer),
-                const SizedBox(width: 6),
-                _Chip(
-                  text: _kindText(l10n, c),
-                  color: c.isShelf ? PdaColors.lilac : PdaColors.soft,
-                ),
-              ],
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  code,
-                  key: codeKey,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: PdaColors.muted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          ExcludeSemantics(
-            child: Row(
+          if (c != null) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: [
-                for (final (i, (value, label)) in tiles.indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    // 층은 다른 칸보다 좁게(한 글자) — 통로·베이가 크게 보이게
-                    flex: c != null && !c.isSpot && i == 0 ? 3 : 4,
-                    child: Container(
-                      key: ValueKey('cdc-loc-tile-$i'),
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      decoration: BoxDecoration(
-                        color: PdaColors.softer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              child: Text(
-                                value,
-                                style: const TextStyle(
-                                  color: PdaColors.primary,
-                                  fontSize: 26,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: [FontFeature.tabularFigures()],
+                _Chip(text: _tempText(l10n, c.zone)),
+                _Chip(text: l10n.cdcLocZone(c.zone)),
+                _Chip(text: _kindText(l10n, c)),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: PdaColors.softer,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: PdaColors.lilac, width: 1.5),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  children: [
+                    for (final (i, (value, label)) in tiles.indexed) ...[
+                      if (i > 0)
+                        const VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: Color(0xFFDCD6F5),
+                        ),
+                      Expanded(
+                        child: Column(
+                          key: ValueKey('cdc-loc-tile-$i'),
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Text(
+                                  value,
+                                  style: const TextStyle(
+                                    color: PdaColors.primary,
+                                    fontSize: 32,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (label != null)
-                            Text(
-                              label,
-                              style: const TextStyle(
-                                color: PdaColors.muted,
-                                fontSize: 12,
+                            if (label != null)
+                              Text(
+                                label,
+                                style: const TextStyle(
+                                  color: PdaColors.muted,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            code,
+            key: codeKey,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: PdaColors.muted,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -251,23 +263,22 @@ class CdcLocationCard extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.text, required this.color});
+  const _Chip({required this.text});
 
   final String text;
-  final Color color;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
     decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(5),
+      color: PdaColors.lilac,
+      borderRadius: BorderRadius.circular(9),
     ),
     child: Text(
       text,
       style: const TextStyle(
-        color: PdaColors.dark,
-        fontSize: 13,
+        color: PdaColors.tagInk,
+        fontSize: 14,
         fontWeight: FontWeight.w700,
       ),
     ),

@@ -34,7 +34,6 @@ class CdcGuideScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final steps = switch (area) {
       CdcWorkArea.pick => [
         (Icons.assignment_turned_in_rounded, l10n.cdcGuidePick1),
@@ -61,78 +60,86 @@ class CdcGuideScreen extends StatelessWidget {
         (Icons.inventory_2_rounded, l10n.cdcGuideDistribute4),
       ],
     };
+    // 2026-12-10 기준 화면: 흰 화면 — 업무 머리(그림 네모·이름·꼬리표·설명) → 선 → "이 순서로 작업해요" → 번호 원이 선으로
+    // 이어진 단계(굵은 낱말 강조) → 옅은 보라 안내 상자 → 아래 큰 단추
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(title: Text(l10n.guideTitle(cdcAreaText(l10n, area)))),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        toolbarHeight: 64,
+        title: Text(
+          l10n.guideTitle(cdcAreaText(l10n, area)),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
+        ),
+      ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            key: const ValueKey('cdc-guide'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CdcAreaHero(area: area),
-              const SizedBox(height: 12),
-              EnterFade(
-                delay: const Duration(milliseconds: 260),
-                child: Text(
-                  l10n.guideLead,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: PdaColors.muted,
+        child: Column(
+          key: const ValueKey('cdc-guide'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: CdcAreaHero(area: area),
+            ),
+            const Divider(height: 1, color: PdaColors.line),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+                children: [
+                  Text(
+                    l10n.guideLead,
+                    style: const TextStyle(color: PdaColors.muted, fontSize: 15.5, fontWeight: FontWeight.w700),
                   ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: Column(
-                  children: [
-                    // 카드가 자리 잡은 뒤(Hero 380ms) 단계가 차례로 — 날아오는 카드와 겹쳐 보이지 않게
-                    for (final (i, (icon, text)) in steps.indexed)
-                      Expanded(
-                        child: EnterFade(
-                          delay: const Duration(milliseconds: 300),
-                          index: i,
-                          child: _GuideStep(
-                            n: i + 1,
-                            icon: icon,
-                            text: text,
-                            last: i == steps.length - 1,
+                  const SizedBox(height: 14),
+                  for (final (i, (_, text)) in steps.indexed)
+                    EnterFade(
+                      index: i,
+                      child: _GuideStep(n: i + 1, text: text, last: i == steps.length - 1),
+                    ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+                    decoration: BoxDecoration(
+                      color: PdaColors.softer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.lightbulb_outline_rounded, color: PdaColors.primary, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            area == CdcWorkArea.pick ? l10n.cdcGuideTipPick : l10n.cdcGuideTip,
+                            style: const TextStyle(color: PdaColors.body, fontSize: 16, fontWeight: FontWeight.w500),
                           ),
                         ),
-                      ),
-                  ],
-                ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              NoticeBox(
-                text: area == CdcWorkArea.pick
-                    ? l10n.guideCommon
-                    : l10n.cdcGuideCommon,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: FilledButton(
                 key: const ValueKey('cdc-guide-ok'),
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  textStyle: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  minimumSize: const Size.fromHeight(60),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 ),
-                onPressed: () =>
-                    context.pushReplacement('/cdc/work/${area.name}'),
-                child: Text(
-                  area == CdcWorkArea.pick ? l10n.guideOk : l10n.cdcGuideStart,
-                ),
+                onPressed: () => context.pushReplacement('/cdc/work/${area.name}'),
+                child: Text(area == CdcWorkArea.pick ? l10n.guideOk : l10n.cdcGuideStart),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 업무 카드(이름·설명·큰 그림) — MFC `AreaHeroCard` 와 같은 모양
+/// 업무 머리 — 옅은 보라 둥근 네모 그림 + 큰 이름(피킹은 "FC·DPS" 꼬리표) + 회색 설명
 class CdcAreaHero extends StatelessWidget {
   const CdcAreaHero({super.key, required this.area});
 
@@ -141,122 +148,106 @@ class CdcAreaHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Hero(
-      tag: cdcHeroTag(area),
-      flightShuttleBuilder: cdcAreaShuttle(area),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(17),
-          side: const BorderSide(color: PdaColors.lilac, width: 1.5),
+    return Row(
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(18)),
+          child: Icon(cdcAreaIcon(area), size: 32, color: PdaColors.primary),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(15),
-          child: Row(
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
                       cdcAreaText(l10n, area),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.6,
-                      ),
+                      style: const TextStyle(color: PdaColors.ink, fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.6),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      cdcAreaDesc(l10n, area),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: PdaColors.muted,
+                  ),
+                  if (area == CdcWorkArea.pick) ...[
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
+                      child: Text(
+                        l10n.cdcAreaPickTag,
+                        style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800),
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(
-                  color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  cdcAreaIcon(area),
-                  size: 46,
-                  color: PdaColors.primary,
-                ),
+              const SizedBox(height: 4),
+              Text(
+                cdcAreaDesc(l10n, area),
+                style: const TextStyle(color: PdaColors.muted, fontSize: 16, fontWeight: FontWeight.w500),
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
+/// 단계 한 줄 — 보라 번호 원(아래로 옅은 보라 선이 이어짐) + 글("**낱말**"은 굵게)
 class _GuideStep extends StatelessWidget {
-  const _GuideStep({
-    required this.n,
-    required this.icon,
-    required this.text,
-    required this.last,
-  });
+  const _GuideStep({required this.n, required this.text, required this.last});
 
   final int n;
-  final IconData icon;
   final String text;
   final bool last;
 
+  static List<TextSpan> _spans(String t) {
+    final out = <TextSpan>[];
+    final parts = t.split('**');
+    for (final (i, p) in parts.indexed) {
+      if (p.isEmpty) continue;
+      out.add(TextSpan(
+        text: p,
+        style: i.isOdd ? const TextStyle(fontWeight: FontWeight.w800, color: PdaColors.ink) : null,
+      ));
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
+    return IntrinsicHeight(
       key: ValueKey('cdc-guide-step-$n'),
-      decoration: BoxDecoration(
-        border: last
-            ? null
-            : const Border(bottom: BorderSide(color: PdaColors.line)),
-      ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 23,
-            height: 23,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$n',
-              style: const TextStyle(
-                color: PdaColors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
+          SizedBox(
+            width: 34,
+            child: Column(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
+                  child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                ),
+                if (!last)
+                  Expanded(
+                    child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: PdaColors.lilac),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: PdaColors.softer,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(icon, size: 30, color: PdaColors.primary),
-          ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                height: 1.3,
+            child: Padding(
+              padding: EdgeInsets.only(top: 5, bottom: last ? 0 : 30),
+              child: Text.rich(
+                TextSpan(children: _spans(text)),
+                style: const TextStyle(color: PdaColors.body, fontSize: 17, fontWeight: FontWeight.w500, height: 1.35),
               ),
             ),
           ),
@@ -337,22 +328,26 @@ class CdcItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final done = doneLabel;
-    // 강조(지금 스캔하는 상품)는 테두리가 부드럽게 바뀐다. 다 끝난 줄은 흐리게
-    final card = AnimatedContainer(
+    // 2026-12-10 기준 화면: 흰 카드(옅은 선), 지금 스캔하는 상품은 보라 테두리 + 아주 옅은 보라 바탕,
+    // 다 끝난 줄은 옅은 보라 카드 + 오른쪽 보라 ✓ 원과 이름(흐리게 하지 않는다)
+    final unitInline = qtyLabel != null && qtyLabel!.length <= 1;
+    return AnimatedContainer(
       duration: PdaMotion.of(context, PdaMotion.slow),
       curve: PdaMotion.standard,
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: done != null
+            ? const Color(0xFFF3F0FF)
+            : emphasize
+            ? const Color(0xFFFBFAFF)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: emphasize ? PdaColors.primary : PdaColors.line,
-          width: emphasize ? 2 : 1,
+          color: emphasize ? PdaColors.primary : done != null ? PdaColors.lilac : PdaColors.line,
+          width: emphasize ? 1.8 : 1,
         ),
-        boxShadow: PdaShadows.sm,
       ),
       child: Row(
         children: [
@@ -360,41 +355,47 @@ class CdcItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 상품 칸 글자는 고정 크기(2026-12-10 사용자 "서울우유 박스 너무 커졌다 — 박스·글자는 안 키워도 돼").
-                // 앱 글자 배율(1.06)을 따르지 않고 예전 크기(이름 20·번호 14·수량 33) 그대로
                 Text(
                   name,
-                  style: theme.textTheme.titleLarge?.copyWith(
+                  style: const TextStyle(
+                    color: PdaColors.ink,
                     fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  // 상품명이 없으면(BOX 내용) 이름 자리에 SKU — 아래 줄은 LOT 만
-                  // LOT 은 짧게(SKU 접두·UUID 를 떼고 — shortLot, 2026-12-10)
+                  // 상품명이 없으면(BOX 내용) 이름 자리에 SKU — 아래 줄은 LOT 만. LOT 은 짧게(shortLot)
                   name == sku
                       ? (lot == null ? '' : 'LOT ${shortLot(lot!)}')
                       : (lot == null
                             ? sku
                             : '$sku · LOT ${shortLot(lot!, sku: sku)}'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 14,
+                  style: const TextStyle(
                     color: PdaColors.muted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 if (footer case final f?)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: 8),
                     child: SwapValue(
                       value: f,
-                      child: Text(
-                        f,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 14,
-                          color: PdaColors.primary,
-                          fontWeight: FontWeight.w700,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: PdaColors.lilac,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          f,
+                          style: const TextStyle(
+                            color: PdaColors.tagInk,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -403,53 +404,78 @@ class CdcItemCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          // 다 끝난 줄은 숫자 "0 남음" 자리에 ✓ + 이름(2026-12-10 사용자 "다 담음 초록 체크 글이 꼭 저기서? 촌스럽다" — 카드 위에 덧붙이지 않는다)
           if (done != null)
             Column(
               key: const ValueKey('item-done'),
               children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: PdaColors.ok,
-                  size: 30,
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: const BoxDecoration(
+                    color: PdaColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   done,
-                  style: const TextStyle(color: PdaColors.muted, fontSize: 13),
+                  style: const TextStyle(color: PdaColors.muted, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
             )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          else if (unitInline)
+            // "24개" — 단위가 한 글자면 숫자 옆에(피킹 기준 화면)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
-                // 수량이 바뀌면 새 숫자가 굴러 들어온다(MFC 수량 칸과 같은 효과)
                 CdcCount(
                   value: qty,
                   child: Text(
                     '$qty',
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontSize: 33,
-                      fontWeight: FontWeight.w700,
+                    style: const TextStyle(
                       color: PdaColors.ink,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  qtyLabel!,
+                  style: const TextStyle(color: PdaColors.muted, fontSize: 17, fontWeight: FontWeight.w500),
+                ),
+              ],
+            )
+          else
+            // "24 / 남음" — 이름표가 낱말이면 숫자 아래(분배·패킹 기준 화면)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                CdcCount(
+                  value: qty,
+                  child: Text(
+                    '$qty',
+                    style: const TextStyle(
+                      color: PdaColors.ink,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
                     ),
                   ),
                 ),
                 if (qtyLabel case final q?)
                   Text(
                     q,
-                    style: const TextStyle(
-                      color: PdaColors.muted,
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(color: PdaColors.muted, fontSize: 13.5, fontWeight: FontWeight.w500),
                   ),
               ],
             ),
         ],
       ),
     );
-    return done == null ? card : Opacity(opacity: 0.6, child: card);
   }
 }
 
@@ -626,21 +652,47 @@ Widget cdcStepBody({
   required List<Widget> body,
   required List<Widget> actions,
 }) {
-  final fixed = body
-      .takeWhile((w) => w is StepHeader || w is ProgressLine || w is NoticeBox)
-      .length;
+  // 흰 머리 띠(2026-12-10 기준 화면): 단계 → (바로 뒤에 오면) 진행 막대 → 이전·다음 두 줄. 그 아래 회색 본문이 바뀐다.
+  final rest = [...body];
+  final head = <Widget>[];
+  if (rest.isNotEmpty && rest.first is StepHeader) {
+    final h = rest.removeAt(0) as StepHeader;
+    head.add(StepHeader(key: h.key, names: h.names, current: h.current, trail: false));
+    if (rest.isNotEmpty && rest.first is ProgressLine) {
+      final p = rest.removeAt(0) as ProgressLine;
+      head.add(ProgressLine(key: p.key, text: p.text, done: p.done, total: p.total, textKey: p.textKey, card: false));
+    }
+    head.add(StepTrail(names: h.names, current: h.current));
+  } else if (rest.isNotEmpty && rest.first is ProgressLine) {
+    final p = rest.removeAt(0) as ProgressLine;
+    head.add(ProgressLine(key: p.key, text: p.text, done: p.done, total: p.total, textKey: p.textKey, card: false));
+  }
+  final fixed = rest.takeWhile((w) => w is NoticeBox).length;
   return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (head.isNotEmpty)
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: PdaColors.line)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: head,
+          ),
+        ),
       Expanded(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           children: [
-            ...body.take(fixed),
+            ...rest.take(fixed),
             CdcStepSwitch(
               step: step,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: body.skip(fixed).toList(),
+                children: rest.skip(fixed).toList(),
               ),
             ),
           ],
@@ -729,19 +781,16 @@ class CdcBarIcon extends StatelessWidget {
   final CdcWorkArea area;
 
   @override
-  Widget build(BuildContext context) => Hero(
-    tag: cdcHeroTag(area),
-    flightShuttleBuilder: cdcIconShuttle(area),
-    child: Container(
-      width: 34,
-      height: 34,
-      margin: const EdgeInsets.only(right: 10),
-      decoration: const BoxDecoration(
-        color: Colors.transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
-        shape: BoxShape.circle,
-      ),
-      child: Icon(cdcAreaIcon(area), size: 20, color: PdaColors.primary),
+  // 옅은 보라 둥근 네모 + 보라 그림(2026-12-10 기준 화면)
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    margin: const EdgeInsets.only(right: 12),
+    decoration: BoxDecoration(
+      color: PdaColors.lilac,
+      borderRadius: BorderRadius.circular(11),
     ),
+    child: Icon(cdcAreaIcon(area), size: 22, color: PdaColors.primary),
   );
 }
 

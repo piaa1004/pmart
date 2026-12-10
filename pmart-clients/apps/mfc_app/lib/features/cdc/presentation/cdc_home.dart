@@ -74,47 +74,54 @@ class CdcHomeScreen extends ConsumerWidget {
     final centers = session?.cdcCenters ?? const [];
     return Scaffold(
       appBar: AppBar(
-        title: Text.rich(
+        toolbarHeight: 64,
+        // "픽PDA" 보라 꼬리표 + 센터 굵게(2026-12-10 기준 화면)
+        title: Row(
           key: const ValueKey('cdc-home-title'),
-          TextSpan(
-            children: [
-              TextSpan(
-                text: l10n.homeTitle,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: PdaColors.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                l10n.homeTitle,
                 style: const TextStyle(
-                  color: PdaColors.onBarMuted,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const TextSpan(text: '   '),
-              TextSpan(
-                text: l10n.cdcHomeCenter(
-                  centers.length == 1 ? centers.single : '',
-                ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                l10n.cdcHomeCenter(centers.length == 1 ? centers.single : ''),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: PdaColors.ink,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.5,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
                 ),
               ),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
         actions: [
           IconButton(
             key: const ValueKey('cdc-board-refresh'),
             tooltip: l10n.retry,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded, size: 26),
             onPressed: () => ref.invalidate(cdcBoardProvider),
           ),
           const WorkplaceSwitchButton(),
           IconButton(
             key: const ValueKey('logout'),
             tooltip: l10n.logout,
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.login_rounded, size: 26),
             onPressed: () => _logout(context, ref),
           ),
         ],
@@ -129,52 +136,43 @@ class CdcHomeScreen extends ConsumerWidget {
               // 오늘 작업(누르면 내역) — 사용자 2026-11-27 "작업 대기랑 작업 내역이 안 뜨네"
               const EnterFade(child: CdcTodayCard()),
               Padding(
-                padding: const EdgeInsets.fromLTRB(2, 12, 0, 8),
+                padding: const EdgeInsets.fromLTRB(4, 22, 0, 10),
                 child: Text(
                   l10n.chooseWork,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: PdaColors.muted,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, c) {
-                    const gap = 10.0;
-                    const areas = CdcWorkArea.values;
-                    final h =
-                        ((c.maxHeight - gap * (areas.length - 1)) /
-                                areas.length)
-                            .clamp(44.0, 80.0);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, a) in areas.indexed) ...[
-                          if (i > 0) const SizedBox(height: gap),
-                          EnterFade(
-                            index: i,
-                            child: _CdcAreaTile(
-                              area: a,
-                              height: h,
-                              waiting: cdcWaitingOf(
-                                ref.watch(cdcBoardProvider).value,
-                                a,
-                              ),
-                              numbers: cdcWaitingNumbersOf(
-                                ref.watch(cdcBoardProvider).value,
-                                a,
-                              ),
-                              onTap: () async {
-                                await context.push('/cdc/guide/${a.name}');
-                                ref.invalidate(cdcBoardProvider);
-                              },
-                            ),
-                          ),
-                        ],
+              // 업무 넷을 흰 카드 하나에 줄로(사이 옅은 선, 2026-12-10 기준 화면)
+              EnterFade(
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: PdaColors.line),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final (i, a) in CdcWorkArea.values.indexed) ...[
+                        if (i > 0)
+                          const Divider(height: 1, indent: 76, color: PdaColors.line),
+                        _CdcAreaTile(
+                          area: a,
+                          height: 80,
+                          waiting: cdcWaitingOf(ref.watch(cdcBoardProvider).value, a),
+                          numbers: cdcWaitingNumbersOf(ref.watch(cdcBoardProvider).value, a),
+                          onTap: () async {
+                            await context.push('/cdc/guide/${a.name}');
+                            ref.invalidate(cdcBoardProvider);
+                          },
+                        ),
                       ],
-                    );
-                  },
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -207,87 +205,63 @@ class _CdcAreaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Pressable(
-      // 고르면 칸이 커지며 안내 화면 위 카드([CdcAreaHero])가 된다 — MFC 업무 칸과 같은 효과
-      child: Hero(
-        tag: cdcHeroTag(area),
-        flightShuttleBuilder: cdcAreaShuttle(area),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: PdaShadows.sm,
-          ),
-          child: Material(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide.none,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: ValueKey('cdc-area-${area.name}'),
-              onTap: onTap,
-              child: SizedBox(
-                height: height,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        key: ValueKey('cdc-area-${area.name}'),
+        onTap: onTap,
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                // 옅은 보라 둥근 네모 + 보라 그림
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: PdaColors.lilac,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(cdcAreaIcon(area), size: 24, color: PdaColors.primary),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          color: Colors
-                              .transparent, // 2026-12-10 연보라 동그라미 바탕 뺌(PPT 느낌)
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          cdcAreaIcon(area),
-                          size: 24,
-                          color: PdaColors.primary,
+                      Text(
+                        cdcAreaText(l10n, area),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: PdaColors.ink,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              cdcAreaText(l10n, area),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              // 2026-12-10 사용자 "피킹·분배패킹·검품·상차 같은 중요한 단추 글자가 너무 작다" — 16 → 22
-                              style: const TextStyle(
-                                color: PdaColors.ink,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            if (numbers.isNotEmpty)
-                              Text(
-                                numbers.join(' · '),
-                                key: ValueKey('cdc-waiting-no-${area.name}'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: PdaColors.primary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            // 단추 밑 회색 설명은 뺐다(2026-12-10 사용자 "작고 길어서 뒤가 안 보이는데 왜 길게 적었냐") — 설명은 들어가서 안내 화면에
-                          ],
+                      if (numbers.isNotEmpty)
+                        Text(
+                          numbers.join(' · '),
+                          key: ValueKey('cdc-waiting-no-${area.name}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: PdaColors.muted,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                      CdcWaitingPill(area: area, n: waiting),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.chevron_right, color: PdaColors.muted),
                     ],
                   ),
                 ),
-              ),
+                CdcWaitingPill(area: area, n: waiting),
+                const SizedBox(width: 10),
+                const Icon(Icons.chevron_right_rounded, color: PdaColors.onBarMuted, size: 26),
+              ],
             ),
           ),
         ),

@@ -123,7 +123,7 @@ void main() {
     await scan(t, 'cdc-item-scan', 'SKU-9999');
     expect(find.text('이 상품이 아니에요. 화면의 상품을 스캔하세요'), findsOneWidget);
     await scan(t, 'cdc-item-scan', 'SKU-1001');
-    expect(find.text('집음 1'), findsOneWidget);
+    expect(find.text('집음 1 / 24'), findsOneWidget); // 수량 카드 막대 옆(2026-12-10 기준 화면)
     await setQty(t, '24');
     // 다음 줄은 다시 위치부터
     expect(find.byKey(const ValueKey('step-0')), findsOneWidget);

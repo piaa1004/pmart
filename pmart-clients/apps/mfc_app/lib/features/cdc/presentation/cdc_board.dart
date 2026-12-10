@@ -5,7 +5,6 @@ import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import '../../../shared/pda_decor.dart';
 import '../../../shared/pda_motion.dart';
 import '../../../shared/pda_theme.dart';
 import '../../../shared/providers.dart';
@@ -65,21 +64,21 @@ class CdcWaitingPill extends StatelessWidget {
     if (n == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final on = n > 0;
+    // 옅은 보라 알약 + 진한 보라 글자(0 이면 회색) — 2026-12-10 기준 화면
     return PopIn(
       child: Container(
         key: ValueKey('cdc-waiting-${area.name}'),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          gradient: on ? PdaGradients.primary : null,
-          color: on ? null : PdaColors.soft,
+          color: on ? PdaColors.lilac : PdaColors.soft,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           l10n.cdcWaiting(n),
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: on ? Colors.white : PdaColors.muted,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: on ? PdaColors.tagInk : PdaColors.muted,
           ),
         ),
       ),
@@ -97,72 +96,83 @@ class CdcTodayCard extends ConsumerWidget {
     final b = ref.watch(cdcBoardProvider).value;
     final n = b?.done?.length;
     final holding = b?.holding ?? const <CdcWorkItem>[];
+    // 진한 보라 카드 — "오늘 작업" / 큰 "2건" + 오른쪽 흰 동그라미 화살표(2026-12-10 기준 화면)
+    final count = n == null ? '—' : l10n.homeTodayCount(n);
+    final m = RegExp(r'^(\d+)(.*)$').firstMatch(count);
     return Pressable(
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          height: 84,
-          decoration: const BoxDecoration(gradient: PdaGradients.hero),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: PdaColors.primary.withValues(alpha: 0.22),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Material(
+          color: PdaColors.primary,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const ValueKey('cdc-today'),
             onTap: () async {
               await context.push('/cdc/my-work');
               ref.invalidate(cdcBoardProvider);
             },
-            child: CustomPaint(
-              painter: const BubblesPainter(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            holding.isEmpty
-                                ? l10n.homeTodayWork
-                                : l10n.cdcHolding(
-                                    cdcKindText(l10n, holding.first.kind),
-                                    holding.first.taskNumber ??
-                                        holding.first.taskId,
-                                  ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white.withValues(alpha: 0.88),
-                            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          holding.isEmpty
+                              ? l10n.homeTodayWork
+                              : l10n.cdcHolding(
+                                  cdcKindText(l10n, holding.first.kind),
+                                  holding.first.taskNumber ?? holding.first.taskId,
+                                ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.9),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            key: const ValueKey('cdc-today-count'),
-                            n == null ? '—' : l10n.homeTodayCount(n),
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text.rich(
+                          key: const ValueKey('cdc-today-count'),
+                          m == null
+                              ? TextSpan(text: count)
+                              : TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: m.group(1),
+                                      style: const TextStyle(fontSize: 40, height: 1.05, fontWeight: FontWeight.w800),
+                                    ),
+                                    TextSpan(
+                                      text: m.group(2),
+                                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                                    ),
+                                  ],
+                                ),
+                          style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800),
+                        ),
+                      ],
                     ),
-                    Icon(
-                      Icons.view_in_ar_rounded,
-                      size: 40,
-                      color: Colors.white.withValues(alpha: 0.55),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
+                  ),
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: const Icon(Icons.arrow_forward_rounded, color: PdaColors.primary, size: 28),
+                  ),
+                ],
               ),
             ),
           ),

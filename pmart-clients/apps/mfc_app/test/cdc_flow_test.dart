@@ -89,7 +89,9 @@ void main() {
     (t) async {
       // 분배·패킹 한 메뉴 — MFC 한 곳 몫 묶음은 칸 나누기 없이 바로 BOX 에 담기
       await pump(t, 'distribute');
-      expect(find.text('MFC 한 곳(MFC-SEJ-01) · 바로 BOX 에 담아요'), findsOneWidget);
+      // 나누는 방식은 알약, MFC 는 아래 회색 줄(2026-12-10 기준 화면)
+      expect(find.text('MFC 한 곳 · 바로 BOX에 담아요'), findsOneWidget);
+      expect(find.text('MFC-SEJ-01'), findsOneWidget);
       await tap(t, 'cdc-wave-WAV-mock-2');
       expect(find.byKey(const ValueKey('step-1')), findsOneWidget);
       await scan(t, 'cdc-box-scan', 'BOX-A1');
@@ -192,7 +194,8 @@ void main() {
     expect(find.byKey(const ValueKey('cdc-trip-card')), findsOneWidget);
     // 긴 운행 id 대신 실을 TRF 번호, 정차마다 TRF 번호
     expect(find.text('TRF T482913 · T482914'), findsOneWidget);
-    expect(find.textContaining('1. MFC-BJG-01 · T482913'), findsOneWidget);
+    // 들를 MFC 는 번호 원 + MFC 굵게 + 번호 회색(2026-12-10 기준 화면)
+    expect(find.textContaining('MFC-BJG-01  T482913', findRichText: true), findsOneWidget);
     await scan(t, 'cdc-vehicle-scan', '대구99사9999');
     expect(find.text('이 운행의 차량이 아니에요.'), findsOneWidget);
     await scan(t, 'cdc-vehicle-scan', '경북12가3456');
