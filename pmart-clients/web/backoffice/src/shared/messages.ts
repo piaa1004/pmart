@@ -1120,6 +1120,8 @@ export const messages = {
     reasonName: { QUALITY_HOLD: '품질 격리', COUNT_LOSS: '실사 손실', SHORT: '피킹 결품', DAMAGED: '파손' } as Readonly<Record<string, string>>,
     since: '멈춘 시각',
     source: '가져온 곳',
+    reasonCol: '사유',
+    stateCol: '상태',
     actions: '조치',
     requery: '결제 결과 다시 확인',
     requeryReason: '메모(선택)',

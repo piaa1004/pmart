@@ -248,64 +248,61 @@ function FilterForm({ initial, onApply }: { readonly initial: Filters; readonly 
 /** 방식 색 — 보기(파랑)·검색(회색)·내려받기(노랑)·내보내기(빨강): 밖으로 나가는 것일수록 진하게 */
 const ACCESS_TONE: Readonly<Record<string, Tone>> = { VIEW: 'info', SEARCH: 'neutral', DOWNLOAD: 'warning', EXPORT: 'error' };
 
-/** 감사 기록 줄(2026-11-18): 직원 머리글자 + "누가 · 방식 · 누구의" + 열어 본 항목 + 사유, 오른쪽 시각(상세로) */
+/** 감사 기록 표(2026-12-10 라이더 목록처럼 한 줄 — 예전 머리글자 + 네 줄 카드): 시각 · 직원 · 방식 · 대상 · 열어 본 항목 · 사유 · 관련. 시각·직원을 누르면 상세 */
 function LogList({ items, search }: { readonly items: readonly Log[]; readonly search: string }) {
   return (
-    <ul className="divide-y divide-base-300/70">
-      {items.map((log) => {
-        const to = `/pii-access-logs/${encodeURIComponent(log.piiAccessLogId)}`;
-        return (
-        <li key={log.piiAccessLogId} className="grid gap-x-4 gap-y-2 px-4 py-3 text-sm hover:bg-base-200/50 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto]" data-testid="pii-log-row">
-          {/* 첫 링크 = 상세(시각) — 넓은 화면에서는 오른쪽 끝에 */}
-          <div className="text-xs sm:order-last sm:text-right">
-            <Link className="font-medium text-primary hover:underline" to={to} state={{ search }}>
-              {when(log.occurredAt)}
-            </Link>
-          </div>
-          {/* 머리글자·이름으로도 상세(2026-11-24 사용자 "이름 또는 아이콘으로 바로 들어가지게 — 지금은 오른쪽 날짜를 눌러야") */}
-          <Link to={to} state={{ search }} tabIndex={-1} aria-hidden="true" className="hidden sm:block">
-            <ActorAvatar actorId={log.actor.actorId} />
-          </Link>
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <Link to={to} state={{ search }} className="hover:text-primary hover:underline" data-testid="pii-log-open">
-                <ActorName actorId={log.actor.actorId} />
-              </Link>
-              <StatusBadge tone={ACCESS_TONE[log.accessType] ?? 'ghost'}>
-                <CodeLabel code={log.accessType} names={m.accessTypeName} />
-              </StatusBadge>
-              <span className="text-base-content/40" aria-hidden="true">
-                →
-              </span>
-              <span className="inline-flex items-center">{subject(log)}</span>
-            </div>
-            {(log.actor.roles?.length ?? 0) > 0 && (
-              <div className="text-xs text-base-content/50">
-                <Roles roles={log.actor.roles} />
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-base-content/50">{m.col.fields}</span>
-                <span className="rounded-md bg-warning/10 px-1.5 py-0.5 font-medium">
+    <div className="overflow-x-auto">
+      <table className="table table-sm">
+        <thead>
+          <tr>
+            <th>{m.col.occurredAt}</th>
+            <th>{m.col.actor}</th>
+            <th>{m.col.accessType}</th>
+            <th>{m.col.subject}</th>
+            <th>{m.col.fields}</th>
+            <th>{m.col.purpose}</th>
+            <th>{m.col.caseRef}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((log) => {
+            const to = `/pii-access-logs/${encodeURIComponent(log.piiAccessLogId)}`;
+            return (
+              <tr key={log.piiAccessLogId} className="hover:bg-base-200/50" data-testid="pii-log-row">
+                <td className="whitespace-nowrap">
+                  <Link className="font-medium hover:text-primary" to={to} state={{ search }}>
+                    {when(log.occurredAt)}
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap">
+                  <Link to={to} state={{ search }} className="hover:text-primary" data-testid="pii-log-open">
+                    <ActorName actorId={log.actor.actorId} />
+                  </Link>
+                  {(log.actor.roles?.length ?? 0) > 0 && (
+                    <span className="ml-2 text-xs text-base-content/50">
+                      <Roles roles={log.actor.roles} />
+                    </span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap">
+                  <StatusBadge tone={ACCESS_TONE[log.accessType] ?? 'ghost'}>
+                    <CodeLabel code={log.accessType} names={m.accessTypeName} />
+                  </StatusBadge>
+                </td>
+                <td className="whitespace-nowrap">{subject(log)}</td>
+                <td className="whitespace-nowrap font-medium">
                   <Fields fields={log.fields} />
-                </span>
-              </span>
-              {log.caseRef && (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="text-base-content/50">{m.col.caseRef}</span>
-                  {refLink(log.caseRef)}
-                </span>
-              )}
-            </div>
-            <p className="truncate border-l-2 border-base-300 pl-2 text-xs italic text-base-content/70" title={log.purpose}>
-              {log.purpose}
-            </p>
-          </div>
-        </li>
-        );
-      })}
-    </ul>
+                </td>
+                <td className="max-w-[18rem] truncate text-base-content/70" title={log.purpose}>
+                  {log.purpose}
+                </td>
+                <td className="whitespace-nowrap">{log.caseRef ? refLink(log.caseRef) : '-'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
