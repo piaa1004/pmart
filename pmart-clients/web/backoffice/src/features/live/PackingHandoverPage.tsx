@@ -7,6 +7,7 @@
 //   링크는 시스템 ID 로. 번호가 null 이면 ID 끝 8자리 회색 + "번호 없음", rider-service 실패면 라이더 "번호 확인 불가".
 // - unavailableSources: mfc-fulfillment-service = 목록 전체를 못 읽음(0건 아님), delivery-execution-service = 배송 칸만 "—".
 // - 새로고침은 30초(한 번 부를 때 MFC 1회 + 출고 수만큼 배송 조회 — 백엔드 권고). 개인정보·QR 없음.
+import { matchesNumber, NumberFind, NumberNotLoaded } from '../../shared/NumberFind';
 import { blockReasonLabel } from '../../shared/blockReason';
 import { SearchSelect } from '../../shared/SearchSelect';
 import { useNewIds } from '../../shared/motion';
@@ -113,9 +114,11 @@ export function PackingHandoverPage() {
   // 아무것도 고르지 않았으면 첫 센터(2026-12-10 — 처음 화면이 "센터를 고르세요"로 비어 있었다)
   const mfcId = urlMfc || scope || (centers.data?.[0]?.centerId ?? '');
   const state = STATES.find((s) => s === params.get('state')) ?? '';
-  const set = (next: { mfcId?: string; state?: string }) => {
-    const merged = { mfcId: urlMfc, state, ...next };
-    setParams({ ...(merged.mfcId ? { mfcId: merged.mfcId } : {}), ...(merged.state ? { state: merged.state } : {}) });
+  // 번호 찾기(2026-12-10) — 불러온 줄 안에서. 주소 n
+  const num = params.get('n') ?? '';
+  const set = (next: { mfcId?: string; state?: string; n?: string }) => {
+    const merged = { mfcId: urlMfc, state, n: num, ...next };
+    setParams({ ...(merged.mfcId ? { mfcId: merged.mfcId } : {}), ...(merged.state ? { state: merged.state } : {}), ...(merged.n ? { n: merged.n } : {}) });
   };
   const query = useInfiniteQuery({
     queryKey: ['bff', 'packing-handover', mfcId, state],
@@ -133,13 +136,14 @@ export function PackingHandoverPage() {
   });
   const first = query.data?.pages[0];
   const failed = new Set(first?.unavailableSources ?? []);
-  const items = query.data?.pages.flatMap((p) => p.items ?? []) ?? [];
+  const loaded = query.data?.pages.flatMap((p) => p.items ?? []) ?? [];
+  const items = loaded.filter((it) => matchesNumber(num, it.orderNumber, it.deliveryNumber));
   // 새로 들어온 포장 줄 — 5초 동안 강조(2026-11-19). 거르기·더 보기(쪽 수)가 바뀌면 다시 센다
   const fresh = useNewIds(query.data ? items.flatMap((it) => (it.shipmentId ? [it.shipmentId] : [])) : undefined, `${params.toString()}|${query.data?.pages.length ?? 0}`);
   const deliveryFailed = failed.has(DELIVERY);
   const riderFailed = riderSourceFailed(first?.unavailableSources);
   const pageState: UiState<View> = first
-    ? failed.has(MFC) || items.length > 0
+    ? failed.has(MFC) || loaded.length > 0
       ? { kind: 'ready', data: first }
       : { kind: 'empty' }
     : query.isPending
@@ -168,6 +172,7 @@ export function PackingHandoverPage() {
           <SearchSelect label={m.center} className="w-full sm:w-64" value={mfcId} placeholder={m.pickCenter} options={(centers.data ?? []).flatMap((c) => (c.centerId ? [{ value: c.centerId, label: c.name ?? c.centerId, hint: c.centerId, keywords: c.centerId }] : []))} loading={centers.isPending} onChange={(v) => { setScope(v); set({ mfcId: '' }); }} />
         </div>
         {centers.isError && <p className="text-xs text-warning">{m.centersFailed}</p>}
+        <NumberFind value={num} onChange={(v) => set({ n: v })} testId="packing-number-find" />
       </div>
 
       {!mfcId ? (
@@ -176,7 +181,7 @@ export function PackingHandoverPage() {
         </EmptyBox>
       ) : (
         <>
-          {mfcOk && <PackingKpis items={items} />}
+          {mfcOk && <PackingKpis items={loaded} />}
           {/* 다음 할 일 상자는 뺐다(2026-12-10 — 위 "막힌 출고" 칸이 같은 것, 누르면 첫 막힌 줄로) */}
           <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
             <UnderlineTabs
@@ -199,6 +204,8 @@ export function PackingHandoverPage() {
                       <p role="alert" className="alert alert-warning alert-soft text-sm" data-testid="packing-mfc-failed">
                         {m.mfcFailed}
                       </p>
+                    ) : items.length === 0 && num ? (
+                      <NumberNotLoaded q={num} />
                     ) : (
                       <DataTable>
                         <thead>

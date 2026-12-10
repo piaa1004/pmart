@@ -1568,6 +1568,18 @@ export const messages = {
     notCancellable: '이 주문은 지금 취소할 수 없어요(이미 넘겼을 수 있어요).',
     duplicate: '이미 진행 중인 취소가 있어요 — 클레임 목록에서 확인해 주세요.',
   },
+  /** 목록 번호 찾기(실시간 배송·포장 인계, 2026-12-10) — 불러온 줄 안에서 거르고, 없으면 서버 번호 조회로 상세 */
+  numberFind: {
+    label: '주문·배송 번호로 찾기',
+    placeholder: '주문·배송 번호(74939255, D74939255)',
+    go: '조회',
+    clear: '지우기',
+    notLoaded: (q: string) => `지금 화면에 불러온 줄에는 ${q} 이(가) 없어요 — 끝난 건이거나 다음 쪽일 수 있어요.`,
+    openDelivery: '배송 상세 열기',
+    openOrder: '주문 상세 열기',
+    notFound: '이 번호를 찾지 못했어요',
+    failed: '찾지 못했어요(조회 실패) — 다시 눌러 주세요',
+  },
   refField: {
     kind: { delivery: '배송', rider: '라이더', order: '주문', case: '접수 건' } as const,
     caseHint: '접수 건 번호 또는 ID',

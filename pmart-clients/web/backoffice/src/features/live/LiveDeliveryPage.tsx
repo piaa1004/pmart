@@ -7,6 +7,7 @@
 // - 화면 번호(bff 0.14.0, ADR-0070): 배송·주문 칸은 deliveryNumber·orderNumber, 라이더는 가린 이름 + 라이더 번호. 링크는 시스템 ID 로.
 //   번호가 null 이면 시스템 ID 끝 8자리 회색 + "번호 없음", rider-service 를 못 읽었으면 라이더 칸 "번호 확인 불가"(원천 줄에도 보인다).
 // - 자동 새로 고침 1분(요청서: 서버 부담 — 30초 이상 권장). 화면이 숨겨지면 멈춘다(TanStack Query 기본).
+import { matchesNumber, NumberFind, NumberNotLoaded } from '../../shared/NumberFind';
 import { SearchSelect } from '../../shared/SearchSelect';
 import { useNewIds } from '../../shared/motion';
 import { useQuery } from '@tanstack/react-query';
@@ -124,13 +125,16 @@ export function LiveDeliveryPage() {
   // 먼저 확인 카드로 거르기(2026-11-19) — 읽어 온 줄 안에서(late·noRider·withCases). 서버 상태 거르기는 state
   const focus = (['late', 'noRider', 'withCases'] as const).find((x) => x === params.get('focus'));
   const cursor = state ? (params.get('cursor') ?? '') : '';
-  const set = (next: { mfcId?: string; state?: string; cursor?: string; focus?: string }) => {
-    const merged = { mfcId: urlMfc, state, cursor: '', focus: '', ...next };
+  // 번호 찾기(2026-12-10) — 불러온 줄 안에서. 주소 n
+  const num = params.get('n') ?? '';
+  const set = (next: { mfcId?: string; state?: string; cursor?: string; focus?: string; n?: string }) => {
+    const merged = { mfcId: urlMfc, state, cursor: '', focus: '', n: num, ...next };
     const out: Record<string, string> = {};
     if (merged.mfcId) out.mfcId = merged.mfcId;
     if (merged.state) out.state = merged.state;
     if (merged.state && merged.cursor) out.cursor = merged.cursor;
     if (merged.focus) out.focus = merged.focus;
+    if (merged.n) out.n = merged.n;
     setParams(out);
   };
 
@@ -176,6 +180,7 @@ export function LiveDeliveryPage() {
       <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
         {/* 상태 탭은 뺐다(2026-12-10 — 위 단계 칸과 같은 것을 두 번). 단계·확인할 것 칸을 누르면 거른다 */}
         <div className="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-2.5 text-sm" role="group" aria-label={m.filters}>
+          <NumberFind value={num} onChange={(v) => set({ n: v, focus: focus ?? '', state })} testId="live-number-find" />
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-base-content/55">{m.center}</span>
             {/* 쳐서 찾는 고르기(2026-11-19 — 센터가 늘어도 이름·센터 코드로 바로) */}
@@ -191,7 +196,7 @@ export function LiveDeliveryPage() {
           <QueryState state={toUiState(query)} onRetry={() => void query.refetch()}>
             {(view) => {
               const rows = (view.items ?? []) as readonly LiveItem[];
-              const items = focus ? rows.filter((it) => matchFocus(it, focus, view.composedAt)) : rows;
+              const items = (focus ? rows.filter((it) => matchFocus(it, focus, view.composedAt)) : rows).filter((it) => matchesNumber(num, it.deliveryNumber, it.orderNumber));
               const nextCursor = view.page?.nextCursor ?? null;
               return (
                 <div className="space-y-3">
@@ -206,7 +211,9 @@ export function LiveDeliveryPage() {
                       {m.truncated}
                     </p>
                   )}
-                  {items.length === 0 ? (
+                  {items.length === 0 && num ? (
+                    <NumberNotLoaded q={num} />
+                  ) : items.length === 0 ? (
                     <div data-state="empty">
                       <EmptyBox icon="truck">{m.empty}</EmptyBox>
                     </div>

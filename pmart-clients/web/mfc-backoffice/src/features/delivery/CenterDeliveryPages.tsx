@@ -6,6 +6,7 @@
 // - 배차 실패: case `GET /cases?kind=DISPATCH_FAILED&centerId=`(열린 것 / state=CLOSED 닫힌 것) · `GET /cases/{caseId}` — 보기만.
 //   집기·닫기는 없다(서버 403) — 처리는 지원센터(RIDER_OPS). 배차 실패의 센터 정보(DD-MFC)는 2026-11-16 배포 — 그 뒤 생긴 배차 실패부터 보인다고 안내한다.
 // - 배송·주문 상세 화면은 이 앱에 없어 번호만 보인다. 개인정보 없음.
+import { matchesNumber, NumberFind, NumberNotLoaded } from '../../shared/NumberFind';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 
@@ -73,9 +74,12 @@ export function CenterDeliveriesMenu({ mfcId }: { readonly mfcId: string }) {
   const raw = params.get('state') ?? '';
   const state = (ACTIVE_STATES as readonly string[]).includes(raw) ? raw : '';
   const cursor = state ? (params.get('cursor') ?? '') : '';
-  const set = (next: { state?: string; cursor?: string }) => {
+  // 번호 찾기(2026-12-10) — 불러온 줄 안에서. 주소 n
+  const num = params.get('n') ?? '';
+  const set = (next: { state?: string; cursor?: string; n?: string }) => {
     const s = next.state ?? state;
-    setParams({ ...(s ? { state: s } : {}), ...(s && next.cursor ? { cursor: next.cursor } : {}) });
+    const n = next.n ?? num;
+    setParams({ ...(s ? { state: s } : {}), ...(s && next.cursor ? { cursor: next.cursor } : {}), ...(n ? { n } : {}) });
   };
   // 지금 배송 / 배송 통계(execution 0.38.0·dispatch 0.16.0, 2026-11-23) — 주소 ?view=stats
   const rawView = params.get('view');
@@ -121,34 +125,38 @@ export function CenterDeliveriesMenu({ mfcId }: { readonly mfcId: string }) {
     <section className="space-y-4">
       <h1>{m.title}</h1>
       {tabs}
-      <SearchBar
-        summary={[[m.state, state ? name(m.executionState, state) : m.activeStates, state ? () => set({ state: '' }) : undefined]]}
-        startOpen={!state}
-        extra={
-          <>
-            <span className="text-xs text-base-content/60">{m.autoRefreshNote}</span>
-            <button type="button" className="btn btn-xs" onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {m.refresh}
-            </button>
-          </>
-        }
-      >
-        <label className="flex flex-col gap-1">
-          {m.state}
-          <select className="select select-sm w-40" value={state} onChange={(e) => set({ state: e.target.value })}>
-            <option value="">{m.activeStates}</option>
-            {ACTIVE_STATES.map((s) => (
-              <option key={s} value={s}>
-                {name(m.executionState, s)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </SearchBar>
+      {/* 찾기 한 줄(라이더 목록처럼): [번호][조회] → 필터 */}
+      <div className="flex flex-wrap items-center gap-3">
+        <NumberFind value={num} onChange={(v) => set({ n: v, cursor })} testId="delivery-number-find" />
+        <SearchBar
+          summary={[[m.state, state ? name(m.executionState, state) : m.activeStates, state ? () => set({ state: '' }) : undefined]]}
+          startOpen={!state}
+          extra={
+            <>
+              <span className="text-xs text-base-content/60">{m.autoRefreshNote}</span>
+              <button type="button" className="btn btn-xs" onClick={() => void query.refetch()} disabled={query.isFetching}>
+                {m.refresh}
+              </button>
+            </>
+          }
+        >
+          <label className="flex flex-col gap-1">
+            {m.state}
+            <select className="select select-sm w-40" value={state} onChange={(e) => set({ state: e.target.value })}>
+              <option value="">{m.activeStates}</option>
+              {ACTIVE_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {name(m.executionState, s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </SearchBar>
+      </div>
       <SavedViews listKey={`deliveries.${mfcId}`} />
       <QueryState state={toUiState(query)} onRetry={() => void query.refetch()}>
         {(view) => {
-          const items = (view.items ?? []) as readonly LiveItem[];
+          const items = ((view.items ?? []) as readonly LiveItem[]).filter((it) => matchesNumber(num, it.deliveryNumber, it.orderNumber));
           const nextCursor = view.page?.nextCursor ?? null;
           const now = view.composedAt ? Date.parse(view.composedAt) : Number.NaN;
           return (
@@ -161,7 +169,9 @@ export function CenterDeliveriesMenu({ mfcId }: { readonly mfcId: string }) {
                   {m.truncated}
                 </p>
               )}
-              {items.length === 0 ? (
+              {items.length === 0 && num ? (
+                <NumberNotLoaded q={num} />
+              ) : items.length === 0 ? (
                 <p data-state="empty" className="p-4 opacity-70">
                   {m.empty}
                 </p>

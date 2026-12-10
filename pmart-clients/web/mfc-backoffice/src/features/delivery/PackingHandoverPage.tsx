@@ -6,6 +6,7 @@
 // - 단계(stage)는 서버가 정한다. null(규칙에 없는 조합)이면 추정하지 않고 원천 출고 상태를 그대로 보인다.
 // - 배송 원천이 실패하면 delivery.state null → "모름(조회 실패)", 배송이 없으면(delivery null) "배송 없음" — 둘을 섞지 않는다.
 // - 개인정보·QR 없음. 주문번호(orderNumber)가 없는 옛 주문은 주문 ID.
+import { matchesNumber, NumberFind, NumberNotLoaded } from '../../shared/NumberFind';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
@@ -47,9 +48,12 @@ export function PackingHandoverMenu({ mfcId }: { readonly mfcId: string }) {
   const raw = params.get('state') ?? '';
   const state = (SHIPMENT_STATES as readonly string[]).includes(raw) ? raw : '';
   const cursor = params.get('cursor') ?? '';
-  const set = (next: { state?: string; cursor?: string }) => {
+  // 번호 찾기(2026-12-10) — 불러온 줄 안에서. 주소 n
+  const num = params.get('n') ?? '';
+  const set = (next: { state?: string; cursor?: string; n?: string }) => {
     const s = next.state ?? state;
-    setParams({ ...(s ? { state: s } : {}), ...(next.cursor ? { cursor: next.cursor } : {}) });
+    const n = next.n ?? num;
+    setParams({ ...(s ? { state: s } : {}), ...(next.cursor ? { cursor: next.cursor } : {}), ...(n ? { n } : {}) });
   };
   const query = useQuery({
     queryKey: ['packing-handover', mfcId, state, cursor],
@@ -63,41 +67,47 @@ export function PackingHandoverMenu({ mfcId }: { readonly mfcId: string }) {
   return (
     <section className="space-y-4">
       <h1>{m.title}</h1>
-      <SearchBar
-        summary={[[m.state, state ? name(m.shipmentState, state) : m.activeStates, state ? () => set({ state: '' }) : undefined]]}
-        startOpen={!state}
-        extra={
-          <>
-            <span className="text-xs text-base-content/60">{m.autoRefreshNote}</span>
-            <button type="button" className="btn btn-xs" onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {m.refresh}
-            </button>
-          </>
-        }
-      >
-        <label className="flex flex-col gap-1">
-          {m.state}
-          <select className="select select-sm w-44" value={state} onChange={(e) => set({ state: e.target.value })}>
-            <option value="">{m.activeStates}</option>
-            {SHIPMENT_STATES.map((s) => (
-              <option key={s} value={s}>
-                {name(m.shipmentState, s)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </SearchBar>
+      {/* 찾기 한 줄(라이더 목록처럼): [번호][조회] → 필터 */}
+      <div className="flex flex-wrap items-center gap-3">
+        <NumberFind value={num} onChange={(v) => set({ n: v, cursor })} testId="packing-number-find" />
+        <SearchBar
+          summary={[[m.state, state ? name(m.shipmentState, state) : m.activeStates, state ? () => set({ state: '' }) : undefined]]}
+          startOpen={!state}
+          extra={
+            <>
+              <span className="text-xs text-base-content/60">{m.autoRefreshNote}</span>
+              <button type="button" className="btn btn-xs" onClick={() => void query.refetch()} disabled={query.isFetching}>
+                {m.refresh}
+              </button>
+            </>
+          }
+        >
+          <label className="flex flex-col gap-1">
+            {m.state}
+            <select className="select select-sm w-44" value={state} onChange={(e) => set({ state: e.target.value })}>
+              <option value="">{m.activeStates}</option>
+              {SHIPMENT_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {name(m.shipmentState, s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </SearchBar>
+      </div>
       <SavedViews listKey={`packing-handover.${mfcId}`} />
       <QueryState state={toUiState(query)} onRetry={() => void query.refetch()}>
         {(view) => {
-          const items = view.items ?? [];
+          const items = (view.items ?? []).filter((it) => matchesNumber(num, it.orderNumber, it.deliveryNumber));
           const nextCursor = view.page?.nextCursor ?? null;
           return (
             <div className="space-y-3">
               {(view.unavailableSources?.length ?? 0) > 0 && (
                 <p role="alert" className="alert alert-warning text-sm">{`${messages.unavailableSources}: ${(view.unavailableSources ?? []).join(', ')}`}</p>
               )}
-              {items.length === 0 ? (
+              {items.length === 0 && num ? (
+                <NumberNotLoaded q={num} />
+              ) : items.length === 0 ? (
                 <p data-state="empty" className="p-4 opacity-70">
                   {m.empty}
                 </p>
