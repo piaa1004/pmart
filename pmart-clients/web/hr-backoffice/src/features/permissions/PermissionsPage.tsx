@@ -22,7 +22,7 @@ import { messages as m } from '../../shared/messages';
 import { CenterMultiSelect, useCenters } from '../employees/centers';
 import { activeGrants, extensionStart, failureCodeOf, followingGrants, lastDayOf, lineProblems, needsCenter, overlappingGrants, parseConflict, problemDetail, roleMixGrants } from '../employees/grantRules';
 import { roleLabel, useEmployeeRoles } from '../employees/roles';
-import { DataTable, PageHeader, SearchPanel, SearchRow } from '../../shared/admin';
+import { DataTable, PageHeader, SearchPanel } from '../../shared/admin';
 
 const ADMIN_ROLES = ['OPERATOR_ADMIN', 'HR_ADMIN'];
 
@@ -43,12 +43,14 @@ export function PermissionsPage() {
   return (
     <section className="space-y-4">
       <PageHeader title={m.permissions.title} description={m.permissions.intro} />
-      {/* 관리자 형식(2026-11-18): 검색 조건 상자 — 줄마다 왼쪽 항목명 */}
-      <SearchPanel onSubmit={onSubmit} onReset={() => setDraft('')} submitLabel={m.permissions.search} resetLabel={m.list.reset}>
-        <SearchRow label={m.list.q}>
-          <input aria-label={m.list.q} className="input input-sm w-64" placeholder={m.list.qHint} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        </SearchRow>
-      </SearchPanel>
+      {/* 찾기 한 줄(2026-12-10 — 예전엔 칸이 "필터" 팝업 안에 숨어 있었다): [이름·사번·메일][조회] */}
+      <SearchPanel
+        onSubmit={onSubmit}
+        onReset={() => setDraft('')}
+        submitLabel={m.permissions.search}
+        resetLabel={m.list.reset}
+        search={<input type="search" aria-label={m.list.q} className="input input-sm w-72" placeholder={m.list.qHint} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+      />
       {q !== '' && (
         <QueryState state={toUiState(list, (p) => p.items.length === 0)} onRetry={() => void list.refetch()} emptyText={m.permissions.noResult}>
           {(page) => (

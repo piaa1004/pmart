@@ -4,6 +4,7 @@
 // 소속 입력은 목록에서 고르되 새 코드도 입력할 수 있다. 목록을 못 불러오면 빈 목록이 아니라 안내 + 직접 입력.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { request } from '@pmart/web-core';
 import { QueryState, toUiState, useCommand } from '@pmart/web-ui';
@@ -13,7 +14,7 @@ import type { components } from '../../api/generated/hr';
 import { CODE_PATTERN } from '../../api/models';
 import { useApi } from '../../app/ApiContext';
 import { messages as m } from '../../shared/messages';
-import { DataTable, PageHeader } from '../../shared/admin';
+import { DataTable, PageHeader, SearchPanel } from '../../shared/admin';
 
 export type Department = components['schemas']['Department'];
 
@@ -132,11 +133,32 @@ function AddDepartment() {
 
 export function DepartmentsPage() {
   const departments = useDepartments();
+  // 찾기 한 줄(2026-12-10 사용자 "인사 백오피스 목록에도 번호 찾기") — 부서 목록은 한 번에 다 읽어 화면에서(코드·이름, 주소 q)
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const [draft, setDraft] = useState(q);
+  const norm = (v: string) => v.replace(/\s+/g, '').toUpperCase();
+  const match = (d: { readonly code: string; readonly name?: string | null }) => !q || norm(`${d.code}${d.name ?? ''}`).includes(norm(q));
   return (
     <section className="space-y-4">
       <PageHeader title={m.departments.title} description={m.departments.intro} />
+      <SearchPanel
+        onSubmit={(e) => {
+          e.preventDefault();
+          setParams(draft.trim() ? { q: draft.trim() } : {}, { replace: true });
+        }}
+        onReset={() => setDraft('')}
+        search={<input type="search" aria-label={m.departments.find} className="input input-sm w-72" placeholder={m.departments.find} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+        testId="department-find"
+      />
       <QueryState state={toUiState(departments, (d) => d.length === 0)} onRetry={() => void departments.refetch()} emptyText={m.departments.empty}>
-        {(items) => (
+        {(all) => {
+          const items = all.filter(match);
+          return items.length === 0 ? (
+            <p className="rounded-box border border-base-300 bg-base-100 p-4 text-sm text-base-content/70" data-testid="department-no-match">
+              {m.departments.noMatch(q)}
+            </p>
+          ) : (
           <DataTable>
             <thead>
               <tr>
@@ -157,7 +179,8 @@ export function DepartmentsPage() {
               ))}
             </tbody>
           </DataTable>
-        )}
+          );
+        }}
       </QueryState>
       <AddDepartment />
     </section>

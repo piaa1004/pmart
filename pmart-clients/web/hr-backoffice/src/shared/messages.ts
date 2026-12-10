@@ -114,6 +114,8 @@ export const messages = {
     saved: '저장했어요.',
     add: '부서 추가',
     empty: '아직 부서가 없어요.',
+    find: '부서 코드·이름으로 찾기',
+    noMatch: (q: string) => `${q} 에 맞는 부서가 없어요.`,
     loadFailed: '부서 목록을 불러오지 못했어요 — 코드를 직접 입력해 주세요.',
     newCode: '목록에 없는 새 부서 코드예요(등록하면 목록에 생겨요).',
   },

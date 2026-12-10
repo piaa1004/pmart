@@ -31,10 +31,7 @@ main .pm-inline dt:not([class*='text-info']) {
 }
 
 /* 표 안 상세 링크(daisyUI .link — 실선 밑줄)도 점선으로 — 모든 목록 메뉴가 같은 표시 */
-main table tbody td a.link:not(.btn) {
-  text-decoration-style: dotted;
-  text-underline-offset: 2px;
-}
+/* (2026-12-10) 표 안 링크 점선은 뺐다 — index.css 끝 규칙 */
 
 /* 기본값 칩(풀 것이 없는 "진행 중"·"활성만(기본)" 등) — 파랑 판 대신 테두리만, 보조 글색 */
 .pm-fchip.pm-fchip-def {
@@ -109,7 +106,8 @@ main a.link:not(.btn) {
 main a.link:not(.btn):hover {
   color: var(--color-primary);
 }
-main :is(table tbody td, .pm-inline, dd) a.link:not(.btn),
+/* 표 안 링크는 밑줄 없음(2026-12-10 — index.css 끝 규칙, 통합 백오피스와 같게). 펼침·항목값만 점선 */
+main :is(.pm-inline, dd) a.link:not(.btn),
 main a.pm-id-link:not(.btn) {
   text-decoration-line: underline;
   text-decoration-style: dotted;

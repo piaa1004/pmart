@@ -182,6 +182,7 @@ export function EmployeeListPage() {
                 <thead>
                   <tr>
                     <th>{m.list.person}</th>
+                    <th>{m.fields.employeeNo}</th>
                     <th>{m.fields.mailAddress}</th>
                     <th>{m.fields.employmentType}</th>
                     <th>{m.fields.affiliation}</th>
@@ -192,16 +193,14 @@ export function EmployeeListPage() {
                 <tbody>
                   {rows.map((e) => (
                     <tr key={e.operatorId} data-testid="employee-row" {...pv.row(e.operatorId)}>
-                      {/* 한 줄(2026-12-10 라이더 목록처럼): 이름 · 사번 — 머리글자 동그라미는 뺐다 */}
+                      {/* 이름 | 사번 따로 칸(2026-12-10 사용자 "제목이랑 번호가 같이 있어? 열을 따로") — 이름이 상세 링크 */}
                       <td className="whitespace-nowrap">
-                        <div className="flex items-baseline gap-2">
-                          <div className="flex min-w-0 items-baseline gap-2">
-                            <span className="font-semibold">{e.name}</span>
-                            <Link className="font-mono text-xs font-normal text-base-content/55 hover:text-primary hover:underline" to={`/employees/${encodeURIComponent(e.operatorId)}`}>
-                              {e.employeeNo}
-                            </Link>
-                          </div>
-                        </div>
+                        <Link className="font-semibold no-underline hover:text-primary hover:underline" to={`/employees/${encodeURIComponent(e.operatorId)}`}>
+                          {e.name}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap font-mono text-sm text-base-content/70" data-testid="employee-no">
+                        {e.employeeNo}
                       </td>
                       <td className="text-sm">{e.mailAddress}</td>
                       <td>

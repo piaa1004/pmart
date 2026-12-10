@@ -196,3 +196,14 @@ body {
   word-break: keep-all;
   overflow-wrap: break-word; /* anywhere 는 표 칸 최소 폭까지 줄여 표가 찌그러진다 */
 }
+
+/* 표 안 링크 밑줄(2026-12-10 — 통합 백오피스와 같게, 사용자 "줄긋기하니?"): 공용 standard.css 는 표 안 모든 링크에 점선.
+   표 안 링크는 밑줄 없이, 올리면(마우스·초점) 실선 밑줄 + 파랑. 표 밖 점선은 그대로 */
+main table a:not(.btn):not(.pm-keep-underline) {
+  text-decoration-line: none;
+}
+main table a:not(.btn):not(.pm-keep-underline):is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  color: var(--color-primary);
+}
