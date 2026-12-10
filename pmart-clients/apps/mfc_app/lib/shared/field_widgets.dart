@@ -78,7 +78,10 @@ class StepHeader extends StatelessWidget {
         children: [
           // 지금 단계 표시(시험·화면이 읽는 자리).
           SizedBox.shrink(key: ValueKey('step-$current')),
-          Row(
+          LayoutBuilder(builder: (context, box) {
+            final k = names.length;
+            final labelMax = ((box.maxWidth - k * (dot + 7) - (k - 1) * 28) / k).clamp(24.0, 160.0);
+            return Row(
             children: [
               for (final (i, n) in names.indexed) ...[
                 if (i > 0)
@@ -96,9 +99,9 @@ class StepHeader extends StatelessWidget {
                   ),
                 circle(i),
                 const SizedBox(width: 7),
-                // 단계가 많거나 이름이 길면 이름이 줄어든다(넘치지 않게 — MFC 패킹 단계 다섯)
-                Flexible(
-                  flex: 2,
+                // 이름 최대 너비 = 줄 너비를 단계 수로 나눈 몫(넘치면 줄임 — MFC 패킹 단계 다섯). 남는 자리는 선이 차지한다
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: labelMax),
                   child: AnimatedDefaultTextStyle(
                   duration: d,
                   style: TextStyle(
@@ -116,7 +119,8 @@ class StepHeader extends StatelessWidget {
                 ),
               ],
             ],
-          ),
+          );
+          }),
           if (trail) ...[
             const SizedBox(height: 12),
             StepTrail(names: names, current: current),
@@ -1452,7 +1456,11 @@ class CountQtyField extends StatefulWidget {
     required this.max,
     required this.onAdd,
     required this.onSet,
+    this.inline = false,
   });
+
+  /// 카드 안 한 줄 모양 — 왼쪽 이름 · 흰 칸 · 옅은 보라 "+1개"(2026-12-10 DC 피킹 기준 화면). 도움말은 숨긴다
+  final bool inline;
 
   /// 입력칸 키 `id`, + 버튼 키 `id-add`.
   final String id;
@@ -1494,8 +1502,64 @@ class _CountQtyFieldState extends State<CountQtyField> {
     if (mounted) _text.text = '${widget.value}';
   }
 
+  Widget _inline(BuildContext context) => Row(
+    children: [
+      Text(
+        widget.label,
+        style: const TextStyle(color: PdaColors.ink, fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: SizedBox(
+          height: 56,
+          child: TextField(
+            key: ValueKey(widget.id),
+            controller: _text,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: PdaColors.ink),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFD9D6E3)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: PdaColors.primary, width: 1.5),
+              ),
+            ),
+            onSubmitted: (_) => _apply(),
+            onTapOutside: (_) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              _apply();
+            },
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      SizedBox(
+        height: 56,
+        child: FilledButton(
+          key: ValueKey('${widget.id}-add'),
+          onPressed: widget.value < widget.max ? widget.onAdd : null,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(92, 56),
+            backgroundColor: PdaColors.lilac,
+            foregroundColor: PdaColors.primary,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          child: Text(widget.addLabel),
+        ),
+      ),
+    ],
+  );
+
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => widget.inline ? _inline(context) : Padding(
     padding: const EdgeInsets.only(top: 8),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
