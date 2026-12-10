@@ -284,10 +284,10 @@ describe('지원센터 사건', () => {
     const view = renderAt('/cases', as.riderOps);
     await rows();
     await userEvent.click(screen.getByRole('button', { name: '다음 쪽' }));
-    expect(await screen.findByText('CASE-P2', { selector: '[data-testid="case-summary"]' })).toBeInTheDocument();
+    expect(await screen.findByText('CASE-P2', { selector: '[data-testid="case-content"]' })).toBeInTheDocument(); // 제목 | 내용 따로 칸(2026-12-10) — "—" 없는 요약은 내용 칸
     expect(inboxCalls(view.sent).some((q) => q.get('cursor') === 'CUR-2')).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: '처음 쪽' }));
-    expect(await screen.findByText('CASE-P1', { selector: '[data-testid="case-summary"]' })).toBeInTheDocument();
+    expect(await screen.findByText('CASE-P1', { selector: '[data-testid="case-content"]' })).toBeInTheDocument();
   });
   it('연결 원천에 없으면(state null·DIRECT) "원천에 없음" — 상태를 지어내지 않는다', async () => {
     const stamp = { system: 'delivery-execution-service', confidence: 'DIRECT', asOf: { asOf: '2026-11-16T00:00:00Z', freshness: 'CURRENT' } };

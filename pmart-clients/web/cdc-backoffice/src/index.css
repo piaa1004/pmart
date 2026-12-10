@@ -236,3 +236,10 @@ main table a:not(.btn):not(:has(.badge)):is([href*='/deliveries/'], [href*='/ord
   text-decoration-style: dotted;
   text-underline-offset: 2px;
 }
+
+/* 찾기 줄 위 28px 여백은 숫자 띠 밑에 "따로 선" 찾기 줄용 — 흰 카드(탭·표가 한 상자) 안에 든 찾기 줄에는 빼다(2026-12-10 사용자 "필터 버튼 있는 바만 왜 이렇게 공간이 커?") */
+main .rounded-box [role='search'].pm-fbar,
+main .rounded-box form.pm-fbar,
+main .rounded-box div.pm-fbar {
+  margin-top: 0;
+}

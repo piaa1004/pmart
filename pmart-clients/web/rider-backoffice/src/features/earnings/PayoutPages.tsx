@@ -437,7 +437,7 @@ export function PayoutsMenu() {
                 <tr>
                   <th>{t.col.rider}</th>
                   <th>{t.col.date}</th>
-                  <th className="text-right">{t.col.count}</th>
+                  <th>{t.col.count}</th>
                   <th className="text-right">{t.col.total}</th>
                   <th>{t.col.state}</th>
                   <th>{t.col.last}</th>
@@ -462,7 +462,7 @@ export function PayoutsMenu() {
                         </Link>
                       </td>
                       <td className="whitespace-nowrap">{p.payoutDate}</td>
-                      <td className="text-right">
+                      <td className="whitespace-nowrap">
                         <EarningKinds riderId={p.riderId} payoutDate={p.payoutDate} count={p.count} compensationCount={p.compensationCount ?? 0} />
                         {(p.rolledInCount ?? 0) > 0 && (
                           <span className="ml-1 rounded border border-error/50 px-1 py-px text-xs font-semibold text-error" title={t.rolledChipTitle} data-testid="payout-rolled-in">

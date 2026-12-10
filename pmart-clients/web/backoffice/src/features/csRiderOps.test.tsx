@@ -450,7 +450,9 @@ describe('라이더 상세(보기만 — 라이더 운영 묶음은 2026-11-18 �
     renderAt('/delivery-help-requests', as.riderOps);
     const row = await screen.findByTestId('case-row');
     expect(row).toHaveTextContent('라이더 도움요청');
-    await user.click(within(row).getByText(/라이더 도움요청 — 건물 출입 불가/));
+    // 제목 | 내용 따로 칸(2026-12-10)
+    expect(within(row).getByTestId('case-content')).toHaveTextContent('건물 출입 불가');
+    await user.click(within(row).getByTestId('case-summary'));
     expect(await screen.findByTestId('case-help-request')).toHaveTextContent('공동현관이 잠겨');
   });
 });

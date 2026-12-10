@@ -118,7 +118,6 @@ export function PackingHandoverMenu({ mfcId }: { readonly mfcId: string }) {
                       <tr>
                         <th>{m.col.order}</th>
                         <th>{m.col.stage}</th>
-                        <th>{m.col.tasks}</th>
                         <th>{m.col.packages}</th>
                         <th>{m.col.readyAt}</th>
                         <th>{m.col.dispatch}</th>
@@ -175,14 +174,14 @@ function Row({ it }: { readonly it: Item }) {
         </span>
         {it.workOrderKind === 'RESHIPMENT' && <span className="badge badge-warning badge-soft badge-sm ml-2">{m.reshipment}</span>}
       </td>
-      <td data-testid="stage">
+      {/* 피킹·패킹 칸은 뺐다(2026-12-10 사용자 "단계만 해놓으면 될 것 같은데 왜 중복") — 피킹·패킹 원천 상태는 단계에 올리면 */}
+      <td data-testid="stage" title={`${m.pick} ${task(it.pick)} · ${m.pack} ${task(it.pack)}`}>
         {it.stage ? (
           <span className={`badge ${STAGE_BADGE[it.stage] ?? 'badge-ghost'}`}>{name(m.stageName, it.stage)}</span>
         ) : (
           <span className="text-xs opacity-70">{m.stageNone(name(m.shipmentState, it.shipment?.state))}</span>
         )}
       </td>
-      <td className="whitespace-nowrap text-xs">{`${m.pick} ${task(it.pick)} · ${m.pack} ${task(it.pack)}`}</td>
       <td className="whitespace-nowrap text-xs" data-testid="packages">
         <span>{m.packageSummary(it.sealedPackages ?? null, it.packageCount ?? null, it.handedOverQty?.qty ?? null, it.remainingPackages ?? null)}</span>
         {(it.packages ?? []).length > 0 && (

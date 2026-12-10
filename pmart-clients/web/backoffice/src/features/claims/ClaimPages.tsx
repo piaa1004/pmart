@@ -141,7 +141,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage }: { read
           <tr>
             <th>{m.claims.detailTitle}</th>
             {preview && <th>{cl.col.reason}</th>}
-            {preview && <th className="text-right">{cl.col.refund}</th>}
+            {preview && <th>{cl.col.refund}</th>}
             <th>{m.claims.state}</th>
             <th>{m.claims.openedAt}</th>
           </tr>
@@ -169,7 +169,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage }: { read
               </td>
               {preview && <td className="text-sm">{c.reason ? (m.claims.reasonName[c.reason] ?? c.reason) : m.none}</td>}
               {preview && (
-                <td className="text-right text-sm" data-testid="claim-refund">
+                <td className="text-sm" data-testid="claim-refund">
                   <RefundCell r={c.refund} />
                 </td>
               )}

@@ -589,7 +589,8 @@ export function CaseListPage() {
                         </th>
                       )}
                       <th className="w-12">{m.cases.priority}</th>
-                      <th>{m.cases.summary}</th>
+                      <th>{m.cases.titleCol}</th>
+                      <th>{m.cases.contentCol}</th>
                       <th>{m.cases.numberCol}</th>
                       {/* 종류 칸은 뺐다(2026-12-10) — 요약 맨 앞이 같은 종류 이름이고, 표가 화면보다 넓어졌다. 종류는 위 "종류" 거르기로 */}
                       <th>{m.cases.refs}</th>
@@ -634,23 +635,29 @@ export function CaseListPage() {
                           </button>
                           <PriorityBadge p={c.priority} />
                         </td>
-                        <td className="max-w-sm">
-                          {/* 줄을 누르면 오른쪽 미리보기(2026-11-20), 요약(이름)은 바로 상세(2026-11-24 사용자 결정). 미리보기 "상세 열기"·Enter 도 그대로 */}
-                          {/* 2026-11-20 AWS 한 줄 줄: 요약 · 화면 번호 · 맡기를 한 줄에(번호는 ADR-0070 화면 번호 — 시스템 ID 는 보이지 않는다) */}
-                          <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                            {/* 요약(이름)은 바로 상세(2026-11-24 사용자 "이름으로 바로 들어가지게" — 11-20 "줄 어디나 미리보기"를 바꿈), 줄 나머지는 미리보기 */}
-                            {c.caseId ? (
-                              <Link className="truncate font-medium hover:text-primary hover:underline" data-testid="case-summary" to={`/cases/${encodeURIComponent(c.caseId)}`} onClick={(e) => e.stopPropagation()}>
-                                {c.summary ? caseSummaryText(c.summary) : label(m.cases.kindName, c.kind)}
-                              </Link>
-                            ) : (
-                              <span className="truncate font-medium" data-testid="case-summary">
-                                {c.summary ? caseSummaryText(c.summary) : label(m.cases.kindName, c.kind)}
-                              </span>
-                            )}
-                            <SeenMark seen={!!c.caseId && seen.has(c.caseId)} />
-                          </span>
-                        </td>
+                        {/* 제목 | 내용 따로 칸(2026-12-10 사용자 "제목이랑 내용요약을 따로 두던지") — 서버 요약 "제목 — 내용"을 나눈다. 제목은 바로 상세 링크 */}
+                        {(() => {
+                          const parts = splitCaseSummary(c.summary ? caseSummaryText(c.summary) : '', label(m.cases.kindName, c.kind));
+                          return (
+                            <>
+                              <td className="whitespace-nowrap" title={c.summary ? caseSummaryText(c.summary) : undefined}>
+                                <span className="inline-flex items-center gap-2">
+                                  {c.caseId ? (
+                                    <Link className="font-medium hover:text-primary hover:underline" data-testid="case-summary" to={`/cases/${encodeURIComponent(c.caseId)}`} onClick={(e) => e.stopPropagation()}>
+                                      {parts.title}
+                                    </Link>
+                                  ) : (
+                                    <span className="font-medium" data-testid="case-summary">{parts.title}</span>
+                                  )}
+                                  <SeenMark seen={!!c.caseId && seen.has(c.caseId)} />
+                                </span>
+                              </td>
+                              <td className="max-w-xs truncate text-sm text-base-content/75" data-testid="case-content" title={parts.content || undefined}>
+                                {parts.content || m.none}
+                              </td>
+                            </>
+                          );
+                        })()}
                         {/* 접수 번호는 따로 칸(2026-12-10 사용자 "제목이랑 번호가 같이 있어? 열을 따로") — 맡기는 담당 칸으로 */}
                         <td className="whitespace-nowrap font-mono text-sm text-base-content/70" data-testid="case-number">
                           {c.caseNumber ?? m.displayNumber.missing}
@@ -692,7 +699,7 @@ export function CaseListPage() {
                         </td>
                       </tr>
                       {open && (
-                        <InlineDetail colSpan={pickable.length > 0 ? 9 : 8} {...(c.caseId ? { to: `/cases/${encodeURIComponent(c.caseId)}` } : {})} testId="case-inline">
+                        <InlineDetail colSpan={pickable.length > 0 ? 10 : 9} {...(c.caseId ? { to: `/cases/${encodeURIComponent(c.caseId)}` } : {})} testId="case-inline">
             <div className="space-y-2 text-sm" data-testid="case-preview-links">
               <div>
                 <p className="mb-1 text-xs font-semibold text-base-content/60">{m.cases.refs}</p>
@@ -841,6 +848,13 @@ function useBulkPick() {
  * 접수 번호로 찾기(2026-12-10 사용자 "번호로 검색하는 기능도 없어 보이고") — case-service /cases?caseNumber= 완전 일치로 찾아 바로 상세.
  * 못 찾으면 칸 옆에 알리고 옮기지 않는다(조회 실패와 없음을 나눈다). 번호 모양이 아니면 ID 로 그대로 연다.
  */
+/** 서버 요약 "라이더 도움요청 — 건물 출입 불가" → 제목·내용. 구분(—)이 없으면 제목은 종류 이름, 내용은 요약 전체 */
+export function splitCaseSummary(summary: string, kindName: string): { readonly title: string; readonly content: string } {
+  const i = summary.indexOf(' — ');
+  if (i > 0) return { title: summary.slice(0, i).trim(), content: summary.slice(i + 3).trim() };
+  return summary && summary !== kindName ? { title: kindName, content: summary } : { title: kindName, content: '' };
+}
+
 function CaseNumberFind() {
   const api = useApi();
   const navigate = useNavigate();

@@ -157,7 +157,9 @@ export function ApprovalListPage() {
       />
       <div className="overflow-hidden rounded-box border border-base-300 bg-base-100" data-testid="approval-list-card">
         {/* ① 내 일 기준 세 갈래 */}
-        <div role="tablist" aria-label={t.viewLabel} className="flex gap-1 border-b border-base-300 px-3">
+        {/* 탭 줄 오른쪽에 필터(2026-12-10 사용자 "필터 버튼 있는 바만 왜 이렇게 공간이 커?" — 단추 하나에 한 줄을 통째로 쓰던 것) */}
+        <div className="flex flex-wrap items-center gap-x-3 border-b border-base-300 pr-4">
+        <div role="tablist" aria-label={t.viewLabel} className="flex gap-1 !border-b-0 px-3 !shadow-none">
           {VIEWS.map((v) => {
             const on = view === v;
             return (
@@ -182,8 +184,9 @@ export function ApprovalListPage() {
           })}
         </div>
         {/* ② 무엇을 승인·심사 상태 → 속성 필터 하나(AWS Property filter) */}
-        <div className="border-b border-base-300 px-4 py-3">
+        <div className="ml-auto py-2">
           <PropertyFilter props={filterProps} value={{ type, state }} onChange={set} testId="approval-filter" />
+        </div>
         </div>
 
         {/* 일괄 심사 띠·확인·결과 — 표 밖에 두어 다 처리해 목록이 비어도 결과가 남는다 */}

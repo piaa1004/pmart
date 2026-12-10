@@ -212,7 +212,6 @@ export function PackingHandoverPage() {
                           <tr>
                             <th>{m.col.order}</th>
                             <th>{m.col.stage}</th>
-                            <th>{m.col.work}</th>
                             <th>{m.col.qty}</th>
                             <th>{m.col.times}</th>
                             <th>{m.col.delivery}</th>
@@ -238,14 +237,9 @@ export function PackingHandoverPage() {
                                   </span>
                                 )}
                               </td>
-                              <td>
+                              {/* 피킹·패킹 칸은 뺐다(2026-12-10 사용자 "단계만 해놓으면 될 것 같은데 왜 중복") — 피킹·패킹 원천 상태·시작 시각은 단계에 올리면 */}
+                              <td title={[`${m.pick} ${it.pick?.state ? (m.taskStateName[it.pick.state] ?? it.pick.state) : messages.none}${it.pick?.startedAt ? ` (${when(it.pick.startedAt)})` : ''}`, `${m.pack} ${it.pack?.state ? (m.taskStateName[it.pack.state] ?? it.pack.state) : messages.none}${it.pack?.startedAt ? ` (${when(it.pack.startedAt)})` : ''}`].join(' · ')}>
                                 <StageCell it={it} />
-                              </td>
-                              {/* 피킹·패킹 한 줄(2026-12-10) — 시작 시각은 올리면 */}
-                              <td className="whitespace-nowrap text-sm" title={[it.pick?.startedAt ? `${m.pick} ${when(it.pick.startedAt)}` : '', it.pack?.startedAt ? `${m.pack} ${when(it.pack.startedAt)}` : ''].filter(Boolean).join(' · ') || undefined}>
-                                <span className="text-base-content/55">{m.pick}</span> <span className="font-medium">{it.pick?.state ? <CodeLabel code={it.pick.state} names={m.taskStateName} /> : messages.none}</span>
-                                <span className="mx-1.5 text-base-content/30">·</span>
-                                <span className="text-base-content/55">{m.pack}</span> <span className="font-medium">{it.pack?.state ? <CodeLabel code={it.pack.state} names={m.taskStateName} /> : messages.none}</span>
                               </td>
                               <td className="whitespace-nowrap" data-testid="packing-qty">
                                 {/* 값이 하나도 없으면 "-" 하나(2026-12-10 — "포장 - · 인계 - · 남음 -") */}

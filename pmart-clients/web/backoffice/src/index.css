@@ -193,3 +193,41 @@ main table a:not(.btn):not(:has(.badge)):is([href*='/deliveries/'], [href*='/ord
   text-decoration-style: dotted;
   text-underline-offset: 2px;
 }
+
+/* 찾기 줄 위 28px 여백은 숫자 띠 밑에 "따로 선" 찾기 줄용 — 흰 카드(탭·표가 한 상자) 안에 든 찾기 줄에는 빼다(2026-12-10 사용자 "필터 버튼 있는 바만 왜 이렇게 공간이 커?") */
+main .rounded-box [role='search'].pm-fbar,
+main .rounded-box form.pm-fbar,
+main .rounded-box div.pm-fbar {
+  margin-top: 0;
+}
+
+/* 옆 칸 항목(주문 정보·주소 등 SideFields) — 이름 | 값 두 칸, 줄마다 옅은 선. 이름은 작은 회색, 값은 굵게(2026-12-10 사용자 "제목이랑 내용 UI 구분이 안 되어") */
+main dl.pm-side-fields > .pm-side-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-base-300);
+}
+main dl.pm-side-fields > .pm-side-row:first-child {
+  padding-top: 0;
+}
+main dl.pm-side-fields > .pm-side-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+main dl.pm-side-fields > .pm-side-row > dt {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  margin: 0;
+}
+main dl.pm-side-fields > .pm-side-row > dd {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-base-content);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}

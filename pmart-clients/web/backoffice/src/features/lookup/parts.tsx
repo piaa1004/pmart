@@ -207,12 +207,13 @@ export function Timeline({ items, testId }: { readonly items: ReadonlyArray<{ re
 /** 옆 칸 카드의 항목 목록(한 줄에 하나 — 이름은 위에 작게, 값은 아래) */
 export function SideFields({ rows, testId }: { readonly rows: ReadonlyArray<readonly [ReactNode, ReactNode] | false | null | undefined>; readonly testId?: string }) {
   return (
-    <dl className="space-y-3 text-sm" data-testid={testId}>
+    // 이름 | 값 두 칸 + 줄마다 옅은 선(2026-12-10 사용자 "제목이랑 내용 UI 구분이 안 되어 있어서 텍스트 파일 복붙한 느낌") — 모양은 index.css .pm-side-fields
+    <dl className="pm-side-fields text-sm" data-testid={testId}>
       {rows.map((r, i) =>
         r ? (
-          <div key={i} className="min-w-0 space-y-0.5">
-            <dt className="text-xs text-base-content/50">{r[0]}</dt>
-            <dd className="min-w-0 break-words font-medium">{r[1]}</dd>
+          <div key={i} className="pm-side-row">
+            <dt>{r[0]}</dt>
+            <dd>{r[1]}</dd>
           </div>
         ) : null,
       )}

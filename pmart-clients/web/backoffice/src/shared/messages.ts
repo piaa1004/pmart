@@ -568,6 +568,8 @@ export const messages = {
     orderAction: '처리 대기에서 조치하기',
     priority: '우선순위',
     summary: '요약',
+    titleCol: '제목',
+    contentCol: '내용',
     numberCol: '접수 번호',
     numberFind: '접수 번호(C-1119-0003)로 찾기',
     numberFindGo: '조회',

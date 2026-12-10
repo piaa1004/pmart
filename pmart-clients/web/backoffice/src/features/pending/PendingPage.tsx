@@ -366,7 +366,17 @@ function PendingGroups({ items, unfiltered }: { readonly items: readonly Item[];
             </div>
             {/* 묶음 안은 표 한 줄씩(2026-12-10 라이더 목록처럼 — 예전 색 띠 카드에 한 건이 3~4줄). 서버 설명은 사유에 올리면 */}
             <div className="overflow-x-auto">
-            <table className="table table-sm">
+            {/* 묶음마다 표가 따로라 칸 너비가 내용 따라 달랐다 — 모든 묶음에 같은 칸 너비(2026-12-10 사용자 "상태·멈춘 시각·주문 위치가 다 제각각") */}
+            <table className="table table-sm table-fixed">
+              <colgroup>
+                <col className="w-[25%]" />
+                <col className="w-[9%]" />
+                <col className="w-[11%]" />
+                <col className="w-[8%]" />
+                <col className="w-[13%]" />
+                <col className="w-[9%]" />
+                <col className="w-[25%]" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>{m.pending.reasonCol}</th>
@@ -381,7 +391,7 @@ function PendingGroups({ items, unfiltered }: { readonly items: readonly Item[];
               <tbody>
               {g.items.map((i) => (
                 <tr key={`${i.kind}:${i.refId}`} data-testid="pending-item" data-kind={i.kind}>
-                  <td className="max-w-[28rem]" title={i.reasonMessage ?? undefined}>
+                  <td className="overflow-hidden" title={i.reasonMessage ?? undefined}>
                     <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
                       <span className="font-semibold">{i.reasonCode ? i.kind === 'FULFILLMENT_ISSUE' ? <CodeLabel code={i.reasonCode} names={m.pending.reasonName} /> : <span title={i.reasonCode}>{stopErrorName(i.reasonCode)}</span> : m.none}</span>
                       {i.reasonMessage && <span className="truncate text-xs text-base-content/60">{i.reasonMessage}</span>}
@@ -417,12 +427,12 @@ function PendingGroups({ items, unfiltered }: { readonly items: readonly Item[];
                     )}
                   </td>
                   <td className="whitespace-nowrap text-sm">{i.mfcId ? <CenterName id={i.mfcId} /> : m.none}</td>
-                  <td className="whitespace-nowrap">
-                    <div className="flex items-center gap-2">
+                  <td className="overflow-hidden whitespace-nowrap">
+                    <div className="flex min-w-0 items-center gap-2">
                       <Actions item={i} />
-                      {/* bff 0.8.0 — 최근 운영자 재시도(MFC 에 남은 기록). 없으면 없음 */}
+                      {/* bff 0.8.0 — 최근 운영자 재시도(MFC 에 남은 기록). 없으면 없음 — 칸이 고정 너비라 말줄임, 전체는 올리면 */}
                       {i.lastRetry && (
-                        <span className="text-xs text-base-content/60" data-testid="pending-last-retry">
+                        <span className="min-w-0 truncate text-xs text-base-content/60" data-testid="pending-last-retry" title={m.pending.lastRetry(operatorText(i.lastRetry.operator), when(i.lastRetry.retriedAt), text(i.lastRetry.reason))}>
                           {m.pending.lastRetry(operatorText(i.lastRetry.operator), when(i.lastRetry.retriedAt), text(i.lastRetry.reason))}
                         </span>
                       )}
