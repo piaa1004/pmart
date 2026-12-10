@@ -67,7 +67,7 @@ function WaitChip({ createdAt, now }: { readonly createdAt: string; readonly now
   const w = waitOf(createdAt, now);
   const tone = w === 'gt72' ? 'badge-error' : w === 'h24to72' ? 'badge-warning' : 'badge-ghost';
   return (
-    <span className={`badge badge-soft badge-xs mt-1 ${tone}`} data-testid="inquiry-wait">
+    <span className={`badge badge-soft badge-xs ${tone}`} data-testid="inquiry-wait">
       {h < 24 ? m.inquiries.listView.waitHours(h) : m.inquiries.listView.waitDays(Math.floor(h / 24))}
     </span>
   );
@@ -227,17 +227,19 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                   {items.map((i) => (
                     <tr key={i.inquiryId} data-testid="inquiry-row" {...pv.row(i.inquiryId)}>
                       <td className="max-w-xl">
+                        {/* 한 줄(2026-12-10 라이더 목록처럼): 제목 · 번호 · 표시들 — 칸이 좁으면 끝이 잘리고 올리면 전부(예전엔 제목 아래 둘째 줄) */}
+                        <div className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
                         {/* 제목 없는 문의는 "-" 한 글자 대신 흐린 "제목 없는 문의"(2026-11-20 화면 점검) */}
                         {i.title?.trim() ? (
-                          <p className="truncate font-medium" title={i.title}>
+                          <span className="min-w-0 max-w-[22rem] shrink truncate font-medium" title={i.title}>
                             {i.title}
-                          </p>
+                          </span>
                         ) : (
-                          <p className="truncate font-medium text-base-content/45" data-testid="inquiry-untitled">
+                          <span className="shrink-0 font-medium text-base-content/45" data-testid="inquiry-untitled">
                             {m.inquiries.untitled}
-                          </p>
+                          </span>
                         )}
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <span className="font-mono text-xs text-base-content/50" data-testid="inquiry-number">
                             {i.inquiryNumber ?? m.displayNumber.missing}
                           </span>
@@ -263,21 +265,22 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                             </span>
                           )}
                         </div>
+                        </div>
                       </td>
                       <td>
                         <CategoryTag value={i.category} />
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         <StatusBadge tone={statusTone(i.status)}>{codeOf(m.inquiries.status, i.status)}</StatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap text-right">
-                        <Time iso={i.createdAt} />
-                        {/* 아직 답하지 않은 문의는 기다린 시간(2026-11-19) */}
+                        {/* 아직 답하지 않은 문의는 기다린 시간(2026-11-19) — 상태 옆 한 줄(2026-12-10) */}
                         {i.status === 'RECEIVED' && (
-                          <span className="block">
+                          <span className="ml-2">
                             <WaitChip createdAt={i.createdAt} now={now} />
                           </span>
                         )}
+                      </td>
+                      <td className="whitespace-nowrap text-right">
+                        <Time iso={i.createdAt} />
                       </td>
                       <td className="whitespace-nowrap text-right">
                         <Time iso={i.answeredAt} />

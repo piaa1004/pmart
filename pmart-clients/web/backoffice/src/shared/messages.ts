@@ -439,7 +439,7 @@ export const messages = {
       shownHint: '이 화면에 읽은 줄 기준',
       late: '약속 시간 지남',
       noRider: '라이더 미배정',
-      withCases: '처리 중인 접수 건 있음',
+      withCases: '접수 건 있음',
       casesUnknown: (n: number) => `${n}건은 접수 건 확인 못 함`,
     },
     /** 두 줄 카드(2026-11-19 쿠팡 윙 배송관리 참고) */

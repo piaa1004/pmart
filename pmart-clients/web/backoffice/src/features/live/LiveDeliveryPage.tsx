@@ -20,9 +20,9 @@ import { useApi } from '../../app/ApiContext';
 import { messages } from '../../shared/messages';
 import { label, when } from '../../shared/ops';
 import { SourceStamps } from '../../shared/SourceStamps';
-import { CodeLabel, DataTable, NextAction, PageHeader, StatusBadge, useRowLink, AllDone } from '../../shared/admin';
+import { CodeLabel, DataTable, PageHeader, StatusBadge, useRowLink } from '../../shared/admin';
 import { executionTone } from '../deliveries/DeliveryPages';
-import { EmptyBox, Icon, KindChip, UnderlineTabs } from '../lookup/parts';
+import { EmptyBox, Icon, KindChip } from '../lookup/parts';
 import { DisplayNumber, RiderLabel, riderSourceFailed, type RiderDisplay } from '../../shared/displayNumber';
 
 const m = messages.live;
@@ -81,32 +81,35 @@ interface LiveItem {
 function EtaLine({ it }: { readonly it: LiveItem }) {
   if (it.etaSource?.confidence === 'UNKNOWN')
     return (
-      <div className="text-xs text-warning" data-testid="live-eta">
+      <span className="text-xs text-warning" data-testid="live-eta">
         {m.etaUnknown}
-      </div>
+      </span>
     );
   if (it.etaStatus === 'AVAILABLE' && it.latestEta) {
     const late = (it.delayedBySeconds ?? 0) > 0 ? Math.ceil((it.delayedBySeconds ?? 0) / 60) : 0;
     return (
-      <div className="text-xs" data-testid="live-eta">
+      <span className="text-xs" data-testid="live-eta">
         {m.eta(when(it.latestEta))}
         {late > 0 && <span className="ml-1 font-bold text-error">{m.etaLate(late)}</span>}
-      </div>
+      </span>
     );
   }
-  return (
-    <div className="text-xs text-base-content/60" data-testid="live-eta">
-      {it.etaStatus === 'LOCATING' || it.etaStatus === 'ETA_PENDING' ? m.etaChecking : m.etaNone}
-    </div>
-  );
+  // 도착 예정이 없거나 확인 중이면 칸에 글자를 두지 않는다(2026-12-10 — 줄마다 "도착 예정 —" 반복). 뜻은 올리면
+  return <span className="sr-only" data-testid="live-eta">{it.etaStatus === 'LOCATING' || it.etaStatus === 'ETA_PENDING' ? m.etaChecking : m.etaNone}</span>;
 }
 
 /** arrivalWindow(date·start·end, 한국 시각 그대로) — 받은 값을 이어 붙이기만 */
+function windowTitle(w: Record<string, unknown> | null | undefined): string | undefined {
+  const d = w && typeof w['date'] === 'string' ? w['date'] : '';
+  return d || undefined;
+}
+
 function windowText(w: Record<string, unknown> | null | undefined): string {
   if (!w) return messages.none;
   const s = (k: string) => (typeof w[k] === 'string' ? w[k] : '');
   const range = [s('start'), s('end')].filter(Boolean).join('~');
-  return [s('date'), range].filter(Boolean).join(' ') || messages.none;
+  // 표 한 줄(2026-12-10): 시간대만 — 날짜는 올리면(windowTitle)
+  return range || s('date') || messages.none;
 }
 
 export function LiveDeliveryPage() {
@@ -170,15 +173,9 @@ export function LiveDeliveryPage() {
       {/* 읽는 동안 카드 자리를 미리 잡는다 — 데이터가 온 뒤에 카드가 생기며 아래 표가 한꺼번에 밀려 내려가던 것(2026-11-20 화면 점검) */}
       {all.isPending && <LiveBoardsSkeleton />}
       {/* 다음 할 일은 카드와 같은 거르기 없는 목록으로 — 상태 탭을 바꿀 때마다 띠가 사라졌다 생기며 표가 위아래로 움직이던 것 */}
-      {all.isSuccess && <LiveNext items={all.data.items ?? []} />}
       <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-        <UnderlineTabs
-          label={m.state}
-          value={state}
-          options={[{ value: '', label: m.activeStates }, ...ACTIVE_STATES.map((s) => ({ value: s, label: label(d.executionState, s) }))]}
-          onChange={(v) => set({ state: v })}
-        />
-        <div className="flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-200/40 px-4 py-2.5 text-sm" role="group" aria-label={m.filters}>
+        {/* 상태 탭은 뺐다(2026-12-10 — 위 단계 칸과 같은 것을 두 번). 단계·확인할 것 칸을 누르면 거른다 */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-2.5 text-sm" role="group" aria-label={m.filters}>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-base-content/55">{m.center}</span>
             {/* 쳐서 찾는 고르기(2026-11-19 — 센터가 늘어도 이름·센터 코드로 바로) */}
@@ -313,74 +310,67 @@ function LiveBoards({
       onClick={onClick}
       aria-pressed={active}
       data-testid={`live-first-${key}`}
-      className="relative bg-base-100 px-5 py-4 text-left transition-colors hover:bg-base-200/50"
+      className={`relative min-w-[6.5rem] flex-1 rounded-[calc(var(--radius-box)-4px)] px-3 py-2 text-left transition-colors ${active ? 'bg-primary/10 ring-1 ring-primary' : 'bg-base-100 hover:bg-base-200/60'}`}
     >
       <span className="flex items-center gap-1.5 text-sm text-base-content/70">
         {value !== null && value > 0 && <span className={`h-1.5 w-1.5 rounded-full ${tone === 'error' ? 'bg-error' : 'bg-warning'}`} aria-hidden="true" />}
         {label}
       </span>
-      <span className={`mt-0.5 block text-[26px] font-semibold leading-tight tracking-tight ${value === null ? 'text-base-content/40' : value > 0 ? (tone === 'error' ? 'text-error' : '') : 'text-base-content/45'}`}>{value === null ? messages.none : value}</span>
+      <span className={`mt-1 block text-2xl font-bold tabular-nums ${value === null ? 'text-base-content/40' : value > 0 ? (tone === 'error' ? 'text-error' : '') : 'text-base-content/45'}`}>{value === null ? messages.none : value}</span>
       {hint && <span className="block text-[11px] text-base-content/50">{hint}</span>}
     </button>
   );
-  const allClear = late === 0 && failed === 0 && noRider === 0 && withCases === 0 && casesUnknown === 0;
+  const others = ACTIVE_STATES.filter((st) => !(FLOW as readonly string[]).includes(st) && st !== 'FAILURE_REPORTED').filter((st) => byState(st) > 0);
+  // 2026-12-10 라이더 배송 관리처럼 한 줄: [진행 중 전부] | 단계 › 단계 … | 확인할 것 — 예전 "먼저 확인…"·"배송 진행 단계" 두 덩어리 + 같은 단계 탭
   return (
-    <div className="space-y-4" data-testid="live-kpis">
-      <section aria-label={b.firstTitle} className="space-y-2">
-        <h2 className="text-sm font-bold">{b.firstTitle}</h2>
-        {allClear && items.length > 0 ? (
-          <AllDone title={b.allClear} body={b.allClearBody(items.length)} testId="live-all-clear" />
-        ) : (
-          <div className="pm-stat-strip flex flex-wrap gap-px overflow-hidden rounded-box border border-base-300 bg-base-300">
-            {card('late', m.kpi.late, late, 'error', focus === 'late', () => onFocus(focus === 'late' ? '' : 'late'))}
-            {card('failed', b.failed, failed, 'error', state === 'FAILURE_REPORTED', () => onState(state === 'FAILURE_REPORTED' ? '' : 'FAILURE_REPORTED'))}
-            {card('noRider', m.kpi.noRider, noRider, 'warning', focus === 'noRider', () => onFocus(focus === 'noRider' ? '' : 'noRider'))}
-            {card('withCases', m.kpi.withCases, withCases, 'warning', focus === 'withCases', () => onFocus(focus === 'withCases' ? '' : 'withCases'), casesUnknown > 0 ? m.kpi.casesUnknown(casesUnknown) : undefined)}
-          </div>
-        )}
-      </section>
-      <section aria-label={b.flowTitle} className="space-y-2">
-        <h2 className="text-sm font-bold">{b.flowTitle}</h2>
-        <ol className="grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="live-flow">
+    <div className="grid gap-3 xl:grid-cols-[9rem_minmax(0,1.3fr)_minmax(0,1fr)]" data-testid="live-kpis">
+      <button
+        type="button"
+        onClick={() => {
+          onState('');
+          onFocus('');
+        }}
+        aria-pressed={!state && !focus}
+        data-testid="live-all"
+        title={b.basis(items.length)}
+        className={`flex flex-col justify-between rounded-box border-2 bg-base-100 px-4 py-2.5 text-left ${!state && !focus ? 'border-primary' : 'border-base-300'}`}
+      >
+        <span className="text-sm font-semibold">{m.activeStates}</span>
+        <span className="text-3xl font-bold tabular-nums text-primary">{items.length}</span>
+      </button>
+      <section aria-label={b.flowTitle}>
+        <ol className="flex h-full items-stretch gap-1 rounded-box border border-base-300 bg-base-200/60 p-1.5" data-testid="live-flow">
           {FLOW.map((st, i) => (
-            <li key={st} className="relative">
+            <li key={st} className="flex min-w-0 flex-1 items-stretch">
               <button
                 type="button"
                 onClick={() => onState(state === st ? '' : st)}
                 aria-pressed={state === st}
                 data-testid={`live-flow-${st}`}
-                className={`w-full rounded-box border px-4 py-3.5 text-left transition hover:-translate-y-0.5 ${state === st ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-100'}`}
+                className={`flex min-w-0 flex-1 flex-col justify-between rounded-[calc(var(--radius-box)-4px)] px-3 py-2 text-left transition-colors ${state === st ? 'bg-primary/10 ring-1 ring-primary' : 'bg-base-100 hover:bg-base-200/60'}`}
               >
-                <span className="block text-sm font-semibold">{label(d.executionState, st)}</span>
-                <span className="mt-1 block text-2xl font-bold tabular-nums">{byState(st)}</span>
+                <span className="truncate text-sm font-semibold">{label(d.executionState, st)}</span>
+                <span className={`mt-1 text-2xl font-bold tabular-nums ${byState(st) === 0 ? 'text-base-content/35' : st === 'UNASSIGNED' ? 'text-warning' : ''}`}>{byState(st)}</span>
               </button>
               {i < FLOW.length - 1 && (
-                <span className="pointer-events-none absolute -right-2.5 top-1/2 z-10 hidden -translate-y-1/2 text-base-content/45 md:block" aria-hidden="true">
+                <span className="flex items-center px-0.5 text-base-content/30" aria-hidden="true">
                   ›
                 </span>
               )}
             </li>
           ))}
         </ol>
-        <p className="text-xs text-base-content/50">{b.basis(items.length)}</p>
+      </section>
+      <section aria-label={b.firstTitle}>
+        <div className="flex h-full flex-wrap items-stretch gap-1 rounded-box border border-base-300 bg-base-200/60 p-1.5">
+          {card('late', m.kpi.late, late, 'error', focus === 'late', () => onFocus(focus === 'late' ? '' : 'late'))}
+          {card('failed', b.failed, failed, 'error', state === 'FAILURE_REPORTED', () => onState(state === 'FAILURE_REPORTED' ? '' : 'FAILURE_REPORTED'))}
+          {card('noRider', m.kpi.noRider, noRider, 'warning', focus === 'noRider', () => onFocus(focus === 'noRider' ? '' : 'noRider'))}
+          {card('withCases', m.kpi.withCases, withCases, 'warning', focus === 'withCases', () => onFocus(focus === 'withCases' ? '' : 'withCases'), casesUnknown > 0 ? m.kpi.casesUnknown(casesUnknown) : undefined)}
+          {others.map((st) => card(st, label(d.executionState, st), byState(st), 'warning', state === st, () => onState(state === st ? '' : st)))}
+        </div>
       </section>
     </div>
-  );
-}
-
-/**
- * 다음 할 일(2026-11-18 "지금 뭘 해야 하는지 안 보인다") — 읽어 온 줄 중 서버 수행 상태가 전달 실패 등록(FAILURE_REPORTED)인 것이 있으면
- * 배송 확인의 "전달 실패 확정 대기" 빠른 보기로. 건수는 이 화면에 읽은 줄 기준(숫자 카드와 같음). 없으면 그리지 않는다.
- */
-function LiveNext({ items }: { readonly items: readonly LiveItem[] }) {
-  const n = items.filter((it) => it.delivery?.state === 'FAILURE_REPORTED').length;
-  if (n === 0) return null;
-  return (
-    <NextAction tone="warning" title={m.nextStep.failureTitle(n)}>
-      <Link className="btn btn-sm btn-warning" to="/deliveries?q=1&state=FAILURE_REPORTED&sort=OLDEST">
-        {m.nextStep.failureGo}
-      </Link>
-    </NextAction>
   );
 }
 
@@ -409,8 +399,9 @@ function LiveTable({ items, composedAt, casesTruncated = false, riderFailed = fa
           return (
             <tr key={it.deliveryId} data-testid="live-row" {...(it.deliveryId ? rowLink(`/deliveries/${encodeURIComponent(it.deliveryId)}`) : {})} className={`cursor-pointer ${late ? 'bg-error/5' : ''} ${it.deliveryId && fresh.has(it.deliveryId) ? 'row-new' : ''}`} data-new={it.deliveryId && fresh.has(it.deliveryId) ? 'true' : undefined}>
               {/* 첫 칸: 배송 번호 굵게 + 주문 번호 작게 — 화면 번호(bff 0.14.0, ADR-0070), 링크는 시스템 ID */}
-              <td>
-                <span className="block font-semibold" data-testid="live-delivery">
+              {/* 2026-12-10 라이더 목록처럼 칸마다 한 줄(예전엔 칸 안에 2~3줄) */}
+              <td className="whitespace-nowrap">
+                <span className="font-semibold" data-testid="live-delivery">
                   {it.deliveryId ? (
                     <Link className="text-base-content hover:text-primary hover:underline" to={`/deliveries/${encodeURIComponent(it.deliveryId)}`}>
                       <DisplayNumber number={it.deliveryNumber} systemId={it.deliveryId} />
@@ -419,7 +410,7 @@ function LiveTable({ items, composedAt, casesTruncated = false, riderFailed = fa
                     <DisplayNumber number={it.deliveryNumber} />
                   )}
                 </span>
-                <span className="mt-0.5 block text-xs font-normal text-base-content/60" data-testid="live-order">
+                <span className="ml-2 text-xs font-normal text-base-content/60" data-testid="live-order">
                   {it.orderId ? (
                     <Link className="hover:text-primary hover:underline" to={`/orders/${encodeURIComponent(it.orderId)}`}>
                       <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
@@ -430,7 +421,7 @@ function LiveTable({ items, composedAt, casesTruncated = false, riderFailed = fa
                 </span>
               </td>
               <td>
-                <span className="flex flex-col items-start gap-1">
+                <span className="flex items-center gap-2 whitespace-nowrap">
                   {it.type ? <KindChip icon={it.type === 'FORWARD' ? 'truck' : 'return'}><CodeLabel code={it.type} names={d.typeName} /></KindChip> : messages.none}
                   <span className="flex items-center gap-1 text-xs text-base-content/55">
                     <Icon name="store" className="h-3 w-3" />
@@ -440,14 +431,13 @@ function LiveTable({ items, composedAt, casesTruncated = false, riderFailed = fa
               </td>
               <td>{it.delivery?.state ? <StatusBadge tone={executionTone(it.delivery.state)}><CodeLabel code={it.delivery.state} names={d.executionState} /></StatusBadge> : <span className="text-warning">{m.unknown}</span>}</td>
               <td data-testid="dispatch-state">{dispatchState ? <StatusBadge tone="neutral"><CodeLabel code={dispatchState} names={d.dispatchState} /></StatusBadge> : <span className="text-warning">{m.unknown}</span>}</td>
-              <td data-testid="live-rider">{it.rider?.riderId || it.riderId ? <RiderLabel rider={it.rider} riderId={it.riderId} failed={riderFailed} /> : <StatusBadge tone="warning">{m.noRider}</StatusBadge>}</td>
-              <td className="min-w-40">
-                <span className="flex flex-wrap items-center gap-1">
+              <td className="whitespace-nowrap" data-testid="live-rider">{it.rider?.riderId || it.riderId ? <RiderLabel rider={it.rider} riderId={it.riderId} failed={riderFailed} /> : <StatusBadge tone="warning">{m.noRider}</StatusBadge>}</td>
+              <td className="whitespace-nowrap" title={[windowTitle(it.arrivalWindow), it.promisedAt ? when(it.promisedAt) : undefined].filter(Boolean).join(' · ') || undefined}>
+                <span className="flex items-center gap-2">
                   {windowText(it.arrivalWindow)}
-                  {late && <span className="badge badge-error badge-sm">{m.late}</span>}
+                  {late && <span className="badge badge-error badge-soft badge-sm">{m.late}</span>}
+                  <EtaLine it={it} />
                 </span>
-                {it.promisedAt && <div className="text-xs text-base-content/60">{when(it.promisedAt)}</div>}
-                <EtaLine it={it} />
               </td>
               <td data-testid="open-cases">
                 {it.openCases === null || it.openCases === undefined ? (
@@ -456,15 +446,17 @@ function LiveTable({ items, composedAt, casesTruncated = false, riderFailed = fa
                 ) : it.openCases.length === 0 ? (
                   <span className="opacity-70">{messages.none}</span>
                 ) : (
-                  <ul className="space-y-1">
-                    {it.openCases.map((c) => (
-                      <li key={c.caseId} className="flex flex-wrap items-center gap-1">
+                  <ul className="flex items-center gap-2 whitespace-nowrap">
+                    {/* 열린 접수 건은 첫 건만 + "외 N"(2026-12-10 한 줄) */}
+                    {it.openCases.slice(0, 1).map((c) => (
+                      <li key={c.caseId} className="flex items-center gap-1">
                         <Link className={`text-sm hover:underline ${c.overdue ? 'font-semibold text-error' : 'text-primary'}`} to={`/cases/${encodeURIComponent(c.caseId ?? '')}`}>
                           {`${c.caseNumber ? `${c.caseNumber} ` : ''}${label(messages.cases.kindName, c.kind)}${c.priority ? ` ${c.priority}` : ''}`}
                         </Link>
-                        {c.overdue && <span className="badge badge-error badge-sm">{m.overdue}</span>}
+                        {c.overdue && <span className="badge badge-error badge-soft badge-sm">{m.overdue}</span>}
                       </li>
                     ))}
+                    {it.openCases.length > 1 && <li className="text-xs text-base-content/55">{messages.cases.moreRefs(it.openCases.length - 1)}</li>}
                   </ul>
                 )}
               </td>

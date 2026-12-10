@@ -403,59 +403,53 @@ class CdcItemCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              // 수량이 바뀌면 새 숫자가 굴러 들어온다(MFC 수량 칸과 같은 효과)
-              CdcCount(
-                value: qty,
-                child: Text(
-                  '$qty',
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontSize: 33,
-                    fontWeight: FontWeight.w700,
-                    color: PdaColors.ink,
-                  ),
+          // 다 끝난 줄은 숫자 "0 남음" 자리에 ✓ + 이름(2026-12-10 사용자 "다 담음 초록 체크 글이 꼭 저기서? 촌스럽다" — 카드 위에 덧붙이지 않는다)
+          if (done != null)
+            Column(
+              key: const ValueKey('item-done'),
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: PdaColors.ok,
+                  size: 30,
                 ),
-              ),
-              if (qtyLabel case final q?)
+                const SizedBox(height: 2),
                 Text(
-                  q,
+                  done,
                   style: const TextStyle(color: PdaColors.muted, fontSize: 13),
                 ),
-            ],
-          ),
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // 수량이 바뀌면 새 숫자가 굴러 들어온다(MFC 수량 칸과 같은 효과)
+                CdcCount(
+                  value: qty,
+                  child: Text(
+                    '$qty',
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontSize: 33,
+                      fontWeight: FontWeight.w700,
+                      color: PdaColors.ink,
+                    ),
+                  ),
+                ),
+                if (qtyLabel case final q?)
+                  Text(
+                    q,
+                    style: const TextStyle(
+                      color: PdaColors.muted,
+                      fontSize: 13,
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );
-    if (done == null) return card;
-    return Stack(
-      children: [
-        Opacity(opacity: 0.45, child: card),
-        Positioned(
-          right: 14,
-          top: 10,
-          child: Row(
-            key: const ValueKey('item-done'),
-            children: [
-              const Icon(
-                Icons.check_circle_rounded,
-                color: PdaColors.ok,
-                size: 22,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                done,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: PdaColors.okInk,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+    return done == null ? card : Opacity(opacity: 0.6, child: card);
   }
 }
 
