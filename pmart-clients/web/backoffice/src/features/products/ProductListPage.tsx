@@ -296,8 +296,9 @@ export function ProductListPage() {
                                 ) : (
                                   <Thumb card={undefined} name={p.internalName ?? ''} />
                                 )}
-                                <div className="min-w-0">
-                                  <p className="truncate font-semibold" title={p.internalName ?? undefined} data-testid="product-name">
+                                {/* 한 줄(2026-12-10 라이더 목록처럼): 이름 · 카테고리 · SKU 수 — 고객용 이름은 올리면 */}
+                                <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap" title={(() => { const c = p.productId ? cardOf.get(p.productId) : undefined; return c?.name && c.name !== p.internalName ? l.customerName(c.name) : undefined; })()}>
+                                  <span className="truncate font-semibold" title={p.internalName ?? undefined} data-testid="product-name">
                                     {p.productId ? (
                                       <Link className="hover:text-primary hover:underline" to={`/products/${encodeURIComponent(p.productId)}`} onClick={(e) => e.stopPropagation()}>
                                         {p.internalName ?? m.none}
@@ -305,15 +306,11 @@ export function ProductListPage() {
                                     ) : (
                                       (p.internalName ?? m.none)
                                     )}
-                                  </p>
-                                  {(() => {
-                                    const c = p.productId ? cardOf.get(p.productId) : undefined;
-                                    return c?.name && c.name !== p.internalName ? <p className="truncate text-xs text-base-content/60">{l.customerName(c.name)}</p> : null;
-                                  })()}
-                                  <p className="truncate text-xs text-base-content/50" data-testid="product-category">
+                                  </span>
+                                  <span className="truncate text-xs text-base-content/50" data-testid="product-category">
                                     {catLabel(p.primaryCategoryId)}
                                     {pr && pr.skus.length > 0 && ` · ${l.skuCount(pr.skus.length)}`}
-                                  </p>
+                                  </span>
                                 </div>
                               </div>
                             </td>
@@ -391,7 +388,7 @@ export function ProductListPage() {
 function Thumb({ card, name }: { readonly card: { readonly mainImage?: { readonly imageId?: string } } | undefined; readonly name: string }) {
   const id = card?.mainImage?.imageId;
   return (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-base-300 bg-base-200 text-base-content/45" data-testid="product-thumb">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-base-300 bg-base-200 text-base-content/45" data-testid="product-thumb">
       {id ? <AuthedImage imageId={id} width={240} alt={name} className="h-full w-full object-cover" /> : <LineIcon name="box" className="h-5 w-5" />}
     </span>
   );
