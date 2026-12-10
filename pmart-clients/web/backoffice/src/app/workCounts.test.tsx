@@ -1,6 +1,5 @@
 // 지금 일 건수(bff 0.15.0 work-counts, 2026-11-18) — 관리자 대시보드: 정확한 건수, complete=false "N건 이상", 원천 실패 "확인 못 함"
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -38,8 +37,7 @@ describe('지금 일 건수(관리자)', () => {
     renderAt('/?tab=ops', as.admin);
     expect(await within(await screen.findByTestId('dash-work-evidence')).findByText('확인 못 함')).toBeInTheDocument();
     expect(within(screen.getByTestId('dash-work-handovers')).getByText('0')).toBeInTheDocument(); // case-service 는 읽었고 줄이 없음 = 0
-    // 지금 상황 탭의 심사할 승인도 0 이 아니라 "?"
-    await userEvent.setup().click(screen.getByRole('tab', { name: '지금 상황' }));
+    // 같은 운영 탭(2026-12-11 탭 합침)의 심사할 승인도 0 이 아니라 "?"
     expect(await actionCount('approvals')).toBe('?');
   });
 

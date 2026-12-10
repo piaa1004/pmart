@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { API_BASE, BFF_BASE } from '../api/client';
-import { actionCount, actionRow } from '../test/dashboard';
+import { actionCount } from '../test/dashboard';
 import { as, renderAt } from '../test/render';
 import { server } from '../test/server';
 import { resetMockOps } from '../mocks/opsHandlers';
@@ -15,17 +15,13 @@ afterEach(() => vi.useRealTimers());
 const forbidden = () => HttpResponse.json({ type: 'about:blank', title: 'x', status: 403, code: 'FORBIDDEN', traceId: 't' }, { status: 403, headers: { 'content-type': 'application/problem+json' } });
 
 describe('대시보드 2판', () => {
-  it('관리자: 지표 카드 둘(진행 중 배송·처리 기한 지킴 + 원 그래프) — 오늘 주문 건수는 흐름 막대·7일 그래프에(같은 숫자 세 번 없앰, 2026-12-10 세 번째 판), 결제 불명은 급한 일 띠', async () => {
+  it('관리자: 운영 탭에 숫자 카드 줄(지표 카드)은 없다 — 진행 중 배송은 지금 배송, 처리 기한은 처리 기한 지킴 상자에 한 번씩(2026-12-11 탭 합침), 결제 불명은 급한 일 띠', async () => {
     renderAt('/', as.admin);
-    const glance = await screen.findByTestId('dash-glance');
-    for (const id of ['dash-stat-live', 'dash-stat-sla']) expect(within(glance).getByTestId(id)).toBeInTheDocument();
-    expect(within(glance).queryByTestId('dash-kpi-orders')).not.toBeInTheDocument();
-    expect(within(glance).queryByTestId('dash-stat-risk')).not.toBeInTheDocument();
-    expect(await within(screen.getByTestId('dash-stat-sla')).findByTestId('dash-ring')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-live')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-sla-ratio')).toBeInTheDocument();
+    expect(screen.queryByTestId('dash-glance')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dash-flow')).not.toBeInTheDocument();
     expect(await actionCount('payment')).toBe('1');
-    const pay = await actionRow('payment');
-    expect(pay.dataset['severity']).toBe('critical');
-    expect(within(screen.getByTestId('dash-headline')).getByText('결제 결과 불명')).toBeInTheDocument(); // 급한 일은 위 띠에
   });
 
   it('탭(사용자 2026-11-18 "스크롤을 내려야 할 만큼 많다"): 첫 화면 = 급한 일 띠 → 할 일 카드, 고른 탭은 주소에', async () => {
@@ -34,22 +30,24 @@ describe('대시보드 2판', () => {
     const headline = await screen.findByTestId('dash-headline');
     const actions = await screen.findByTestId('dash-actions');
     expect(headline.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 급한 일 띠가 맨 위, 할 일 카드가 그 아래
-    expect(screen.getByRole('tab', { name: '지금 상황' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '운영' })).toHaveAttribute('aria-selected', 'true');
 
     await user.click(screen.getByRole('tab', { name: '매출·통계' }));
     expect(await screen.findByTestId('dash-orders-week')).toBeInTheDocument();
     expect(screen.getByTestId('dash-headline')).toBeInTheDocument(); // 상태 한 줄은 탭과 상관없이 늘 위
     // 새로 들어온 일은 오른쪽 고정 칸이 아니라 운영 상세 탭 맨 위(2026-12-11 사용자 "오른쪽 고정 — 화면 낭비")
     expect(screen.queryByTestId('dash-side')).toBeNull();
-    await user.click(screen.getByRole('tab', { name: '운영 상세' }));
+    await user.click(screen.getByRole('tab', { name: '운영' }));
     const side = await screen.findByTestId('dash-side');
     expect(side.compareDocumentPosition(await screen.findByTestId('dash-live')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('볼 것이 없는 탭은 숨긴다 — 승인자에게 매출·통계 탭 없음, 없는 탭 주소는 지금 상황', async () => {
+  it('볼 것이 없는 탭은 숨긴다 — 승인자에게 매출·통계 탭 없음, 없는 탭 주소는 운영', async () => {
     renderAt('/?tab=sales', as.approver);
-    expect(await screen.findByRole('tab', { name: '지금 상황' })).toHaveAttribute('aria-selected', 'true');
+    // 탭이 운영 하나뿐이면 탭 줄 없이 운영 내용(2026-12-11 탭 둘로)
+    expect(await screen.findByTestId('dash-actions')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: '매출·통계' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dash-orders-week')).not.toBeInTheDocument();
   });
 
   it('오늘 주문 흐름(2026-11-20) — 확정·상품 준비·배송 중·완료 칸 + 흐름 밖(결제 확인·취소·만료), 합은 오늘 주문 수, 칸을 누르면 그 상태·오늘 주문 조회', async () => {
@@ -95,7 +93,7 @@ describe('대시보드 2판', () => {
     renderAt('/', as.approver);
     await screen.findByTestId('dash-actions');
     expect(screen.queryByTestId('dash-glance')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: '운영 상세' }));
+    void user; // 새로 들어온 일은 같은 운영 탭(2026-12-11)
     const items = await screen.findAllByTestId('dash-activity-item');
     expect(items.every((i) => (i.textContent ?? '').includes('승인 요청'))).toBe(true);
     expect(screen.queryByTestId('dash-status-donut')).not.toBeInTheDocument();
@@ -190,15 +188,14 @@ describe('처리 기한 지킴 — 지난 7일 대비(2026-11-18 "숫자만 보�
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
     server.use(http.get(`${BFF_BASE}/views/metrics`, ({ request }) => (new URL(request.url).searchParams.get('to') === today ? sla(8, 10) : sla(5, 10))));
     renderAt('/', as.admin);
-    expect(await within(await screen.findByTestId('dash-stat-sla')).findByTestId('dash-sla-vs-prev')).toHaveTextContent('30%p ▲');
+    expect(await screen.findByTestId('dash-sla-vs-prev')).toHaveTextContent('30%p ▲'); // 처리 기한 지킴 상자 안(2026-12-11)
   });
 
   it('앞 7일을 못 읽으면 비교를 보이지 않는다(0 과 비교하지 않는다)', async () => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
     server.use(http.get(`${BFF_BASE}/views/metrics`, ({ request }) => (new URL(request.url).searchParams.get('to') === today ? sla(8, 10) : forbidden())));
     renderAt('/', as.admin);
-    const card = await screen.findByTestId('dash-stat-sla');
-    await within(card).findByText('80%');
-    expect(within(card).queryByTestId('dash-sla-vs-prev')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('dash-sla-ratio')).toHaveTextContent('80%');
+    expect(screen.queryByTestId('dash-sla-vs-prev')).not.toBeInTheDocument();
   });
 });

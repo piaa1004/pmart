@@ -10,9 +10,9 @@ import { server } from '../test/server';
 import { as, renderAt } from '../test/render';
 
 describe('대시보드에는 개별 건 보드가 없다(2026-12-10 — 현황과 처리 목록을 나눔)', () => {
-  it('옛 ?tab=board 주소도 지금 상황, 보드 대신 처리할 일 줄(같은 서버 조회 조건)', async () => {
+  it('옛 ?tab=board 주소도 운영 탭, 보드 대신 처리할 일 줄(같은 서버 조회 조건)', async () => {
     const view = renderAt('/?tab=board', as.admin);
-    expect(await screen.findByRole('tab', { name: '지금 상황' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: '운영' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByTestId('dash-actions')).toBeInTheDocument();
     expect(screen.queryByTestId('dash-board')).not.toBeInTheDocument();
     await waitFor(() => {

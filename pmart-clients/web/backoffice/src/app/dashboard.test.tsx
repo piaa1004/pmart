@@ -19,25 +19,25 @@ describe('대시보드', () => {
     expect(view.sent.some((r) => new URL(r.url).pathname.endsWith('/cases'))).toBe(false);
   });
 
-  it('관리자: 지금 상황 = 급한 일 띠·할 일 숫자 카드(서버 건수)·오늘 주문 흐름·7일 주문 그래프·지표, 매출·통계 탭 = 7일 주문 막대·최근 주문, 운영 상세 탭 = 처리 기한 지킴', async () => {
+  it('관리자: 운영 탭 = 급한 일 띠·할 일 숫자 카드(서버 건수)·지금 배송·처리 기한 지킴, 매출·통계 탭 = 7일 주문 막대·오늘 주문 흐름·최근 주문(2026-12-11 탭 둘로 — 같은 상자 두 번 없앰)', async () => {
     const user = userEvent.setup();
     renderAt('/', as.admin);
     expect(await screen.findByRole('heading', { name: /좋은 아침이에요|오늘도 수고 많아요|오늘 하루 고생 많았어요/ })).toBeInTheDocument();
     expect(screen.getByTestId('dash-headline')).toBeInTheDocument();
-    expect(await screen.findByTestId('dash-flow')).toBeInTheDocument();
-    expect(await screen.findByTestId('dash-orders-week')).toBeInTheDocument(); // 2026-12-10 세 번째 판: 7일 주문 그래프를 첫 화면에도
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['운영', '매출·통계']);
     for (const id of ['overdue', 'pending', 'inquiries', 'riderInquiries']) expect(await actionRow(id)).toBeInTheDocument();
     // 관리자가 지금 심사할 수 있는 것(bff 0.16.0 DECIDABLE_BY_ME) — 목 심사 대기 3 중 직원 권한 1(자기 권한·가격은 못 함)
     expect(await actionCount('approvals')).toBe('1');
+    expect(await screen.findByTestId('dash-live')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-sla-ratio')).toBeInTheDocument();
+    expect(screen.queryByTestId('dash-orders-week')).not.toBeInTheDocument(); // 그래프는 매출·통계에만
     expect(screen.getByTestId('nav-dashboard')).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('tab', { name: '매출·통계' }));
     expect(await screen.findAllByTestId('dash-day')).toHaveLength(7);
     expect(within(screen.getAllByTestId('dash-day').at(-1)!).getByText('오늘')).toBeInTheDocument();
+    expect(await screen.findByTestId('dash-status-donut')).toBeInTheDocument();
     expect(await screen.findAllByTestId('dash-order-row')).not.toHaveLength(0);
-
-    await user.click(screen.getByRole('tab', { name: '운영 상세' }));
-    expect(await screen.findByTestId('dash-sla-ratio')).toBeInTheDocument();
   });
 
   it('처리할 일 줄을 누르면 그 일만 모은 화면으로', async () => {
@@ -51,10 +51,6 @@ describe('대시보드', () => {
     server.use(http.get(`${API_BASE}/orders/lookups`, () => forbidden()));
     const user = userEvent.setup();
     renderAt('/', as.admin);
-    // 지금 상황: 오늘 주문 흐름 칸이 모두 "?"(0 아님)
-    const flow = await screen.findByTestId('dash-flow');
-    expect((await within(flow).findAllByText('?')).length).toBeGreaterThanOrEqual(5);
-    expect(within(flow).queryByText('0')).not.toBeInTheDocument();
     // 매출·통계: 막대·최근 주문·도넛
     await user.click(screen.getByRole('tab', { name: '매출·통계' }));
     expect(await within((await screen.findAllByTestId('dash-day'))[0]!).findByText('?')).toBeInTheDocument();

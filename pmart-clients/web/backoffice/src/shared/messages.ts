@@ -3331,7 +3331,7 @@ export const messages = {
     // 2026-11-20 AWS 위젯 메뉴
     layout: { menu: '위젯 메뉴', hide: '이 위젯 숨기기', reset: '기본 배치로', hiddenCount: (n: number) => `숨긴 위젯 ${n}개` },
     /** 탭(2026-11-18 — 첫 화면은 지금 할 일, 통계는 따로) */
-    tabs: { label: '대시보드 보기', overview: '지금 상황', ops: '운영 상세', sales: '매출·통계' },
+    tabs: { label: '대시보드 보기', overview: '운영', ops: '운영', sales: '매출·통계' },
     // 보드(2026-11-20, 2026-11-21 부터 한눈에 아래) — 칸 이름은 "내 할 일" 과 같은 서버 조회
     board: { label: '내 일 보드', overdue: '기한 넘김', unassigned: '아무도 안 맡음', mine: '내가 맡음', inquiries: '답변 대기 문의', approvals: '내가 심사할 승인' },
     title: '대시보드',
@@ -3348,6 +3348,7 @@ export const messages = {
     refreshedNow: '방금 갱신',
     refreshedAgo: (n: number) => `${n}분 전 갱신`,
     refresh: '지금 새로 고침',
+    vsPrevWeekLabel: '지난 7일보다',
     vsPrevWeek: (p: number) => (p === 0 ? '±0%p' : p > 0 ? `${p}%p ▲` : `${-p}%p ▼`),
     vsYesterday: (d: number) => (d === 0 ? '±0건' : d > 0 ? `${d}건 ▲` : `${-d}건 ▼`),
     liveNow: '진행 중 배송',

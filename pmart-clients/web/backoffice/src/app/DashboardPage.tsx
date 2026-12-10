@@ -13,9 +13,9 @@ import { useCenterScope, CenterName } from '../shared/centerScope';
 import { useApi } from './ApiContext';
 import { ApprovalTypes, LiveSummary, RiskPanel } from './DashboardSections';
 import { Insight, LineChart, Meter } from './Charts';
-import { ActionQueue, OrderFlow, StatusHeadline, useActionItems } from './DashboardOverview';
+import { ActionQueue, StatusHeadline, useActionItems } from './DashboardOverview';
 import { DisplayNumber } from '../shared/displayNumber';
-import { ActivityFeed, LiveStat, MetricsPanel, OrdersWeekChart, SalesPanel, ShortageTop, TopProducts, WorkCountsPanel, useWorkCounts, type WorkSum, RefreshBar, SlaStat, StatusDonut, slaQuery } from './DashboardWidgets';
+import { ActivityFeed, MetricsPanel, OrdersWeekChart, SalesPanel, ShortageTop, TopProducts, WorkCountsPanel, useWorkCounts, type WorkSum, RefreshBar, StatusDonut, slaQuery } from './DashboardWidgets';
 import { visibleGroups } from './nav';
 import { useSession } from './SessionContext';
 import { slaText } from '../features/cases/CaseSlaPage';
@@ -34,6 +34,8 @@ function SlaCard({ from, to, days }: { readonly from: string; readonly to: strin
   const api = useApi();
   const center = useCenterScope(); // 머리줄 센터 고르기(2026-11-23)
   const q = useQuery(slaQuery(api, from, to, center));
+  // 지난 7일과 비교(2026-11-18 "숫자만 보고 좋은지 나쁜지") — 탭을 합치며 숫자 카드에서 이 상자로 옮김(2026-12-11). 앞 기간을 못 읽으면 비교 없음
+  const prev = useQuery(slaQuery(api, addSeoulDays(from, -7), addSeoulDays(from, -1), center));
   let body: ReactNode;
   if (q.isPending) body = <p className="text-sm text-base-content/50">…</p>;
   else if (q.isError)
@@ -65,13 +67,28 @@ function SlaCard({ from, to, days }: { readonly from: string; readonly to: strin
     const rate = (v: { n: number; d: number }) => (v.d === 0 ? 2 : v.n / v.d);
     const kinds = [...byKind.entries()].sort((a, b) => rate(a[1]) - rate(b[1]) || b[1].d - a[1].d).slice(0, 4);
     const worst = kinds.find(([, v]) => v.d > 0);
-    const byDay = new Map((q.data.totals ?? []).map((tt) => [tt.bucket.slice(0, 10), tt]));
+    const byDay = new Map((q.data.totals ?? []).map((tt) => [(tt.bucket ?? '').slice(0, 10), tt]));
     body = (
       <div className="space-y-4">
         <div className="grid items-end gap-6 sm:grid-cols-[12rem_1fr]">
           <div className="space-y-2">
             <div>
               <p className="text-[34px] font-semibold leading-tight tracking-tight" data-testid="dash-sla-ratio">{t.ratio}</p>
+              {(() => {
+                let pn = 0;
+                let pd = 0;
+                for (const x of prev.data?.totals ?? []) {
+                  pn += x.numerator;
+                  pd += x.denominator;
+                }
+                if (!prev.data || pd === 0 || denominator === 0) return null;
+                const diff = Math.round((numerator / denominator - pn / pd) * 1000) / 10;
+                return (
+                  <p className={`text-sm font-semibold ${diff > 0 ? 'text-success' : diff < 0 ? 'text-error' : 'text-base-content/60'}`} data-testid="dash-sla-vs-prev">
+                    {m.vsPrevWeekLabel} {m.vsPrevWeek(diff)}
+                  </p>
+                );
+              })()}
               <p className="text-xs text-base-content/55">{t.count}</p>
               {unjudged > 0 && <p className="text-xs text-base-content/55" data-testid="dash-sla-unjudged">{m.slaUnjudged(unjudged)}</p>}
             </div>
@@ -185,12 +202,6 @@ export function DashboardPage() {
   const days = Array.from({ length: DAYS }, (_, i) => addSeoulDays(today, i - (DAYS - 1)));
   const weekFrom = days[0]!;
 
-  // 한눈에 숫자 카드(오른쪽 세로) — Eum 숫자 카드 + 오늘 주문은 어제 대비·7일 추세선
-  const stats: ReactNode[] = [];
-  // 오늘 주문 건수는 흐름 막대 맨 앞 칸 + 7일 그래프에 있어 숫자 카드에서 뺐다(2026-12-10 세 번째 판 — 같은 숫자 세 번)
-  if (can('/live-delivery')) stats.push(<LiveStat key="live" />);
-  if (can('/case-sla')) stats.push(<SlaStat key="sla" from={weekFrom} to={today} />);
-
   // 관리자는 서버가 정확히 센 지금 건수(work-counts)로 — 그 밖 역할은 목록 첫 쪽 셈(50 넘으면 "50+")
   const EXACT: Record<string, () => WorkSum | null | undefined> = {
     overdue: () => wc.sum('CASES', 'OVERDUE'),
@@ -208,9 +219,9 @@ export function DashboardPage() {
   // 탭(2026-11-18 사용자 "스크롤을 내려서 봐야 할 정도로 양이 많다" — Shopify·Medusa 처럼 첫 화면은 지금 할 일, 통계는 따로).
   // 한눈에(기본) = 숫자 카드 · 최근 본 · 내 할 일 | 최근 활동 / 운영 = 지금 배송·심사 유형·지금 일 전체·운영 위험·기한 지킴 / 매출·통계 = 주문 추세·매출·최근 주문·지표.
   // 볼 것이 없는 탭은 숨긴다. 고른 탭은 주소(?tab=)에 — 안 보이는 탭 주소면 한눈에. 고른 탭의 덩어리만 그려서 그 조회만 부른다.
-  const showOps = can('/live-delivery') || can('/approvals') || can('/pending') || can('/case-sla') || admin;
+  // 2026-12-11 사용자 "지금 상황이랑 운영 상세 겹친다 — 탭은 둘로": 운영(할 일 숫자 + 펼친 칸, 같은 숫자는 한 번) / 매출·통계(그래프). 옛 주소 ?tab=ops 는 운영
   const showSales = can('/orders') || admin;
-  const tabs = [{ id: 'overview', label: m.tabs.overview }, ...(showOps ? [{ id: 'ops', label: m.tabs.ops }] : []), ...(showSales ? [{ id: 'sales', label: m.tabs.sales }] : [])] as const;
+  const tabs = [{ id: 'overview', label: m.tabs.overview }, ...(showSales ? [{ id: 'sales', label: m.tabs.sales }] : [])] as const;
   const [params, setParams] = useSearchParams();
   const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview';
 
@@ -253,26 +264,9 @@ export function DashboardPage() {
 
       {tab === 'overview' && (
         <div role="tabpanel" aria-label={m.tabs.overview} className="space-y-4">
-          {/* 2026-12-10 세 번째 판(사용자 "글자 많고 자잘하다 — 숫자로 그래프로 딱, 급한 건 위로, 라이더 시뮬레이터처럼"):
-              급한 일 띠(탭 위) → 할 일 숫자 카드 한 줄 → 오늘 주문 흐름 막대 → 7일 주문 그래프 | 지표 카드 */}
+          {/* 운영 = 할 일 숫자 카드 → 새로 들어온 일 → [지금 배송 → 배송 상태별 → 확인이 필요한 문제] | [심사 대기 → 지금 남은 일] → 처리 기한 지킴.
+              주문 흐름·7일 주문 그래프는 매출·통계 탭에만(같은 상자 두 번 — 2026-12-11) */}
           <ActionQueue items={actionItems} />
-          {can('/orders') && <OrderFlow today={today} />}
-          {(can('/orders') || stats.length > 0) && (
-            <div className={`grid items-stretch gap-4 ${can('/orders') && stats.length > 0 ? 'lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]' : ''}`}>
-              {can('/orders') && <OrdersWeekChart days={days} admin={admin} />}
-              {stats.length > 0 && (
-                <div className="pm-stat-strip grid gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 [&>*]:h-full" aria-label={m.overview.kpiTitle} data-testid="dash-glance">
-                  {stats}
-                </div>
-              )}
-            </div>
-          )}
-          {actionItems.length === 0 && stats.length === 0 && <p className="text-sm text-base-content/60">{m.nothing}</p>}
-        </div>
-      )}
-
-      {tab === 'ops' && (
-        <div role="tabpanel" aria-label={m.tabs.ops} className="space-y-4">
           {/* 2026-12-11 재배치: 새로 들어온 일(위, 두 줄 목록) → 지금 배송 | 심사 대기 | 지금 남은 일(같은 높이) → 배송 상태별 | 확인이 필요한 문제 → 처리 기한 지킴 */}
           {hasActivity && (
             <Widget id="activity">
@@ -301,6 +295,7 @@ export function DashboardPage() {
             );
           })()}
           {can('/case-sla') && <Widget id="sla"><SlaCard from={weekFrom} to={today} days={days} /></Widget>}
+          {actionItems.length === 0 && !hasActivity && !can('/live-delivery') && !can('/pending') && !can('/case-sla') && !admin && <p className="text-sm text-base-content/60">{m.nothing}</p>}
         </div>
       )}
 

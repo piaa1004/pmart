@@ -1,4 +1,5 @@
 // 대시보드 상태 한 줄(2026-12-10 — "지금 운영 상황은 정상인가"에 먼저 답한다). 판정은 서버 값만, 못 읽은 곳은 정상으로 보지 않는다.
+import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -45,12 +46,14 @@ describe('대시보드 상태 한 줄·처리할 일', () => {
   });
 });
 
-describe('오늘 주문 흐름(2026-12-10)', () => {
-  it('결제·확정 → 상품 준비 → 배송 중 → 완료 + 취소·만료, 칸을 누르면 그 상태의 오늘 주문', async () => {
+describe('오늘 주문 흐름 — 매출·통계 탭 한 곳(2026-12-11 탭 합침: 운영 탭의 같은 흐름 막대는 뺌)', () => {
+  it('운영 탭에는 흐름 막대가 없고, 매출·통계 탭 오늘 주문 흐름 칸을 누르면 그 상태의 오늘 주문', async () => {
     renderAt('/', as.admin);
-    const flow = await screen.findByTestId('dash-flow');
-    expect(flow).toHaveTextContent('MFC 상품 준비');
-    const deliver = await screen.findByTestId('dash-flow-deliver');
-    expect(deliver.querySelector('a')?.getAttribute('href')).toMatch(/^\/orders\?status=IN_DELIVERY&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
+    await screen.findByTestId('dash-actions');
+    expect(screen.queryByTestId('dash-flow')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('tab', { name: '매출·통계' }));
+    const flow = await screen.findByTestId('dash-status-flow');
+    const links = [...flow.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
+    expect(links.some((h) => /^\/orders\?status=/.test(h))).toBe(true);
   });
 });

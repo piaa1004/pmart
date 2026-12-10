@@ -4,7 +4,6 @@
 // 판정은 서버 값만 쓴다: 기한 넘김(서버 overdue)·약속 시각(promisedAt)·결제 결과 불명(PAYMENT_UNKNOWN). 못 읽은 것은 "확인 못 함"(0 아님).
 // 조회는 메뉴 알림·접수 건 보드·처리 대기와 같은 queryKey 를 써서 새로 부르지 않는다. 개별 티켓 목록(보드)은 대시보드에서 뺐다 — 접수 건 화면 "보드".
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { request } from '@pmart/web-core';
@@ -17,7 +16,7 @@ import { label } from '../shared/ops';
 import { useApi } from './ApiContext';
 import { ago } from './DashboardBoard';
 import { liveQuery } from './DashboardSections';
-import { dayQuery, type WorkSum } from './DashboardWidgets';
+import type { WorkSum } from './DashboardWidgets';
 
 const m = messages.dashboard.overview;
 const SIZE = 50;
@@ -252,52 +251,4 @@ export function ActionQueue({ items }: { readonly items: readonly ActionItem[] }
   );
 }
 
-/** 단계 칸 — statuses 를 합해 세고, 누르면 그 단계의 대표 상태(link)로 오늘 주문 조회 */
-const FLOW: ReadonlyArray<{ readonly key: string; readonly statuses: readonly string[]; readonly link: string }> = [
-  { key: 'confirm', statuses: ['RESOURCE_PENDING', 'PAYMENT_PENDING', 'PAYMENT_UNKNOWN', 'CONFIRMED'], link: 'CONFIRMED' },
-  { key: 'prepare', statuses: ['PREPARING', 'PARTIALLY_HANDED_OVER'], link: 'PREPARING' },
-  { key: 'deliver', statuses: ['IN_DELIVERY', 'PARTIALLY_DELIVERED'], link: 'IN_DELIVERY' },
-  { key: 'done', statuses: ['COMPLETED'], link: 'COMPLETED' },
-];
-const ordersOf = (status: string, day: string) => `/orders?status=${status}&from=${day}&to=${day}`;
 
-/** ⑤ 오늘 주문 흐름 막대(라이더 시뮬레이터 "흐름 막대" 모양) — [오늘 주문 N] | 단계 › 단계 › … | 취소·만료. 큰 숫자, 누르면 그 상태 주문 */
-export function OrderFlow({ today }: { readonly today: string }) {
-  const api = useApi();
-  const q = useQuery(dayQuery(api, today));
-  const by = q.data?.byStatus ?? {};
-  const sum = (ss: readonly string[]) => ss.reduce((n, s) => n + (by[s] ?? 0), 0);
-  const stopped = sum(['CANCELLED', 'EXPIRED']);
-  const cell = (n: number): ReactNode => (q.data ? n : q.isError ? '?' : '…');
-  const num = (n: number, extra = '') => <b className={`block text-2xl font-semibold leading-tight tabular-nums ${q.data && n === 0 ? 'text-base-content/30' : extra}`}>{cell(n)}</b>;
-  return (
-    <section className="flex flex-wrap items-stretch gap-2" aria-label={m.flow.label} data-testid="dash-flow">
-      <Link to="/orders" className="min-w-[9rem] rounded-box border-2 border-primary bg-base-100 px-4 py-2.5 transition-colors hover:bg-primary/5">
-        <span className="block text-xs text-base-content/65">{m.flow.total}</span>
-        <b className="block text-2xl font-semibold leading-tight tabular-nums text-primary">{q.data ? `${q.data.n}${q.data.more ? '+' : ''}` : q.isError ? '?' : '…'}</b>
-      </Link>
-      <ol className="flex min-w-0 flex-[1_1_32rem] items-stretch rounded-box border border-base-300 bg-base-100 p-1">
-        {FLOW.map((f, idx) => (
-          <li key={f.key} className="flex min-w-0 flex-1 items-center" data-testid={`dash-flow-${f.key}`}>
-            <Link to={ordersOf(f.link, today)} className="min-w-0 flex-1 rounded-field px-3 py-1.5 transition-colors hover:bg-base-200/60">
-              <span className="block truncate text-xs text-base-content/65">{m.flow.step[f.key as keyof typeof m.flow.step]}</span>
-              {num(sum(f.statuses), f.key === 'done' ? 'text-success' : '')}
-            </Link>
-            {idx < FLOW.length - 1 && (
-              <span className="px-0.5 text-lg text-base-content/30" aria-hidden="true">
-                ›
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      <div className="flex min-w-[8rem] rounded-box border border-base-300 bg-base-100 p-1" data-testid="dash-flow-stopped">
-        <Link to={ordersOf('CANCELLED', today)} className="flex-1 rounded-field px-3 py-1.5 transition-colors hover:bg-base-200/60">
-          <span className="block text-xs text-base-content/65">{m.flow.stopped}</span>
-          {num(stopped)}
-        </Link>
-      </div>
-      {q.data?.more && <p className="w-full text-xs text-base-content/55">{m.flow.capped}</p>}
-    </section>
-  );
-}
