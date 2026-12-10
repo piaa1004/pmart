@@ -84,14 +84,13 @@ function CategoryTag({ value }: { readonly value: string | null | undefined }) {
   return <span className="whitespace-nowrap text-sm">{codeOf(m.inquiries.categoryName, value)}</span>;
 }
 
-/** 시각 두 줄 — 위 "N분 전", 아래 정확한 시각 */
+/** 시각 한 줄(2026-12-10 라이더 목록처럼) — 정확한 시각, "N분 전"은 올리면(title) */
 function Time({ iso }: { readonly iso: string | null | undefined }) {
   if (!iso) return <span className="text-base-content/40">{m.none}</span>;
   return (
-    <>
-      <p className="text-sm">{ago(iso)}</p>
-      <p className="text-xs text-base-content/45">{formatSeoul(iso)}</p>
-    </>
+    <span className="whitespace-nowrap text-sm" title={ago(iso)}>
+      {formatSeoul(iso)}
+    </span>
   );
 }
 

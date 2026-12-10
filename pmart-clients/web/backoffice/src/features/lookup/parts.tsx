@@ -20,13 +20,12 @@ export function ago(iso: string): string {
   return a.day(Math.floor(min / (60 * 24)));
 }
 
-/** 시각 칸: 위 "N일 전", 아래 정확한 서울 시각. 값이 없으면 "-" */
+/** 시각 칸: 정확한 서울 시각 한 줄(2026-12-10 라이더 목록처럼 — 예전 "N일 전" + 시각 두 줄로 표 줄이 높아졌다). "N일 전"은 올리면(title). 값이 없으면 "-" */
 export function When({ iso, align = 'left' }: { readonly iso: string | null | undefined; readonly align?: 'left' | 'right' }) {
   if (!iso) return <span className="text-base-content/40">{messages.none}</span>;
   return (
-    <span className={`block whitespace-nowrap ${align === 'right' ? 'text-right' : ''}`}>
-      <span className="block text-sm">{ago(iso)}</span>
-      <span className="block text-xs text-base-content/45">{formatSeoul(iso)}</span>
+    <span className={`block whitespace-nowrap text-sm ${align === 'right' ? 'text-right' : ''}`} title={ago(iso)}>
+      {formatSeoul(iso)}
     </span>
   );
 }
