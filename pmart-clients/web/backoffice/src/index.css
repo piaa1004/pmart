@@ -185,3 +185,11 @@ main table a:not(.btn):not(.pm-keep-underline):is(:hover, :focus-visible) {
   text-decoration-style: solid;
   color: var(--color-primary);
 }
+
+/* 번호 링크만 점선(2026-12-10 사용자 결정 "번호 링크만 점선" — 라이더 백오피스 2026-11-24 규칙과 같게).
+   누르면 상세로 가는 번호(배송·주문·라이더·작업·TRF·Wave)만 점선, 이름·요약·상태 꼬리표 링크는 위 규칙대로 밑줄 없음 */
+main table a:not(.btn):not(:has(.badge)):is([href*='/deliveries/'], [href*='/orders/'], [href*='/riders/'], [href*='/tasks/'], [href*='/trf/'], [href*='/wave/'], [href*='/waves/'], .pm-num-link) {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}

@@ -214,7 +214,10 @@ export function OrderLookupPage() {
                       <tr key={o.orderId} data-testid="order-row" {...pv.row(o.orderId)}>
                         <td>
                           <span className="font-semibold text-base-content" data-testid="order-number">
-                            <DisplayNumber number={o.orderNumber} systemId={o.orderId} />
+                            {/* 번호는 상세 링크(2026-12-10 "번호 링크만 점선" — 라이더 목록처럼), 줄 나머지는 미리보기 그대로 */}
+                            <Link to={`/orders/${encodeURIComponent(o.orderId ?? '')}`} onClick={(e) => e.stopPropagation()}>
+                              <DisplayNumber number={o.orderNumber} systemId={o.orderId} />
+                            </Link>
                           </span>
                           {/* 2026-11-20 AWS 한 줄 줄: 번호 아래 "고객(고객번호 준비 중)" 줄은 뺐다 — 고객번호가 계약에 오면 칸으로 */}
                         </td>
