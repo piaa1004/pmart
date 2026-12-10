@@ -15,7 +15,6 @@ import { isLiveDelivery, LIVE } from '../../shared/liveRefresh';
 import { messages } from '../../shared/messages';
 import { ChipGroup, CursorPager, DataTable, DetailHeader, FieldList, PageHeader, ResultBar, SearchPanel, SearchRow, Section, SectionTabs, StatusBadge, type Tone } from '../../shared/admin';
 import { DeliveryNo, DeliveryRef, resolveRiderId, RiderName, SystemIds, useDeliveryNumbers, useRiderSummaries, RIDER_NUMBER, RiderLink, parseDeliveryNumber } from '../../shared/displayNumbers';
-import { ops } from '../../shared/opsMessages';
 import { useAreaName, useCenterName } from '../../shared/opsUi';
 import { statText, useListRows } from '../../shared/listKit';
 import { ProgressSteps, type StepPlace } from '../../shared/ProgressSteps';
@@ -367,7 +366,6 @@ function DeliverySearchPage() {
                 <thead>
                   <tr>
                     <th>{m.col.delivery}</th>
-                    <th>{ops.actions.orderNumber}</th>
                     <th>{m.col.type}</th>
                     <th>{m.col.state}</th>
                     <th>{m.col.rider}</th>
@@ -392,7 +390,7 @@ function DeliverySearchPage() {
                         </Link>
                         {listRows.seenMark(`/deliveries/${encodeURIComponent(d.deliveryId ?? '')}`)}
                       </td>
-                      <td className="font-mono">{d.orderNumber ?? <span className="text-base-content/40">{none}</span>}</td>
+                      {/* 주문번호 칸은 뺐다(2026-12-10 — 배송 번호 D+주문번호와 같은 번호가 두 번) */}
                       <td>{name(n.deliveryType, d.type)}</td>
                       <td>
                         <span className="flex flex-wrap items-center gap-1">
@@ -416,7 +414,7 @@ function DeliverySearchPage() {
                       <td className="whitespace-nowrap">{when(d.completedAt)}</td>
                     </tr>
                     {isOpen && d.deliveryId && (
-                      <InlineDetail colSpan={8} to={path} testId="delivery-inline">
+                      <InlineDetail colSpan={7} to={path} testId="delivery-inline">
                         <DeliveryInline deliveryId={d.deliveryId} />
                       </InlineDetail>
                     )}

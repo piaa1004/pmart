@@ -61,6 +61,9 @@ export function AdjustmentsMenu() {
   // 소명·이의에서 수행료 이의를 인정하고 넘어오면 그 배송만(?deliveryId=). 조정 대기 목록에 없으면 이유를 알린다.
   const [params, setParams] = useSearchParams();
   const onlyDelivery = params.get('deliveryId') ?? '';
+  // 번호 찾기(2026-12-10 사용자 "라이더 백오피스 목록에도 번호 찾기") — 조정 대기(한 쪽 50건)를 읽어 화면에서: 배송 번호·주문번호·라이더 번호
+  const num = params.get('q') ?? '';
+  const [draft, setDraft] = useState(num);
   const cq = useCenterQuery(); // 머리줄 센터 고르기(RS-7)
   const queue = useQuery({
     queryKey: ['adjustment-queue', cq.mfcId ?? ''],
@@ -71,6 +74,13 @@ export function AdjustmentsMenu() {
   const riders = useRiderSummaries((queue.data?.items ?? []).map((it) => it.riderId));
   const acceptedFee = useAcceptedFees((queue.data?.items ?? []).map((it) => it.riderId));
   const stats = useEarningStats();
+  const norm = (v: string | null | undefined) => (v ?? '').replace(/[\s-]/g, '').toUpperCase();
+  const hit = (it: { readonly deliveryId?: string; readonly riderId?: string }) => {
+    if (!num) return true;
+    const want = norm(num);
+    const d = deliveryNos.get(it.deliveryId ?? '');
+    return [d?.deliveryNumber, d?.orderNumber, riders.get(it.riderId ?? '')?.riderNumber].some((x) => !!x && norm(x).includes(want));
+  };
   return (
     <section className="max-w-[1600px] space-y-4">
       {/* 2026-11-21: 안내 상자 대신 카드마다 "고른 귀책 → 결과" 미리보기. 원래 문장은 제목 ⓘ 에 그대로 */}
@@ -78,6 +88,18 @@ export function AdjustmentsMenu() {
       <StatStrip label="조정 대기 수" testId="adjust-strip">
         <StatCard layout="row" label="조정 기다림" value={statText(stats.data?.adjustmentPending, stats.isError)} hint="산정 불가 수행료" tone={(stats.data?.adjustmentPending ?? 0) > 0 ? 'warning' : undefined} testId="strip-adjustment" />
       </StatStrip>
+      <SearchPanel
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const next = new URLSearchParams(params);
+          if (draft.trim()) next.set('q', draft.trim());
+          else next.delete('q');
+          setParams(next);
+        }}
+        onReset={() => setDraft('')}
+        search={<input type="search" className="input input-sm w-64 font-mono" value={draft} maxLength={20} placeholder={adj.find} aria-label={adj.find} onChange={(ev) => setDraft(ev.target.value)} />}
+        testId="adjust-find"
+      />
       {onlyDelivery && (
         <p role="note" className="alert flex flex-wrap justify-between text-sm" data-testid="adjust-only">
           <span>{e.onlyDelivery(onlyDelivery)}</span>
@@ -91,12 +113,12 @@ export function AdjustmentsMenu() {
         <AllDone title={ui.allDone} body={e.empty} testId="adjust-all-done" />
       ) : (
         <QueryState
-          state={toUiState(queue, (x) => (x.items ?? []).filter((it) => !onlyDelivery || it.deliveryId === onlyDelivery).length === 0)}
+          state={toUiState(queue, (x) => (x.items ?? []).filter((it) => (!onlyDelivery || it.deliveryId === onlyDelivery) && hit(it)).length === 0)}
           onRetry={() => void queue.refetch()}
-          emptyText={onlyDelivery ? e.notInQueue : e.empty}
+          emptyText={num ? adj.findMiss(num) : onlyDelivery ? e.notInQueue : e.empty}
         >
           {(all) => {
-            const x = { ...all, items: (all.items ?? []).filter((it) => !onlyDelivery || it.deliveryId === onlyDelivery) };
+            const x = { ...all, items: (all.items ?? []).filter((it) => (!onlyDelivery || it.deliveryId === onlyDelivery) && hit(it)) };
             return (
             <div className="space-y-3">
               <ResultBar count={(x.items ?? []).length} more={!!x.page?.nextCursor} />
@@ -150,6 +172,8 @@ export function AdjustmentsMenu() {
 
 /** 수행료 조정에서 더한 문구(2026-11-21 — 걸린 금액·순서·결과 미리보기) */
 const adj = {
+  find: '배송·주문·라이더 번호로 찾기',
+  findMiss: (q: string) => `조정 대기 중에 ${q} 이(가) 없어요.`,
   feeLabel: '수락 당시 수행료',
   feeLoading: '…',
   feeUnknown: '알 수 없음',

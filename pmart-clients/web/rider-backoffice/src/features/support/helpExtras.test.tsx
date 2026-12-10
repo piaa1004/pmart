@@ -191,7 +191,7 @@ describe('상담함 — 도움요청 여러 쪽', () => {
 });
 
 describe('상담함 — 찾기·주문번호·소명·이의 탭(2026-11-20)', () => {
-  it('줄마다 주문번호가 보이고, 주문번호로 찾으면 그 배송 상담만 남는다', async () => {
+  it('배송 칸의 번호(D+주문번호)로 보이고, 주문번호로 찾으면 그 배송 상담만 남는다 — 주문번호 칸은 따로 없다(2026-12-10)', async () => {
     // 번호 묶음 조회(GET /deliveries?deliveryIds=) — DLV-1 만 주문번호가 48213075
     server.use(
       http.get(`${API_BASE}/deliveries`, ({ request }) => {
@@ -201,13 +201,14 @@ describe('상담함 — 찾기·주문번호·소명·이의 탭(2026-11-20)', (
     );
     renderAt('/consults', as.riderOps);
     // 번호는 목록 뒤에 따로 온다
-    await waitFor(() => expect(screen.getAllByTestId('consult-order').map((o) => o.textContent)).toContain('48213075'));
+    await waitFor(() => expect(screen.getAllByTestId('consult-delivery').map((o) => o.textContent)).toContain('D48213075'));
+    expect(screen.queryByTestId('consult-order')).toBeNull();
     const before = (await screen.findAllByTestId('consult-row')).length;
     await userEvent.type(screen.getByRole('searchbox'), '48213075');
     await userEvent.click(within(screen.getByTestId('consults-search')).getByRole('button', { name: '조회' }));
     const rows = await screen.findAllByTestId('consult-row');
     expect(rows.length).toBeLessThan(before);
-    expect(rows.every((r) => within(r).getByTestId('consult-order').textContent === '48213075')).toBe(true);
+    expect(rows.every((r) => within(r).getByTestId('consult-delivery').textContent === 'D48213075')).toBe(true);
   });
 
   it('맞는 게 없으면 "맞는 상담이 없어요"(수고하셨어요가 아니라)', async () => {

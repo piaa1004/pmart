@@ -21,7 +21,7 @@ import { SavedViews } from '../../shared/SavedViews';
 import { ActionSection, Caret, expandRowProps, InlineDetail, inlineSubButton, SummaryBar, useInlineOpen, ViewSection } from '../../shared/simList';
 import { Icon } from '../../shared/icons';
 import { ui } from '../../shared/uiMessages';
-import { DeliveryRef, RiderName, riderNumberInput, RiderRef, StaffName, SystemIds, useDeliveryNumbers, useRiderSummaries } from '../../shared/displayNumbers';
+import { DeliveryRef, resolveRiderId, RiderName, riderNumberInput, RiderRef, StaffName, SystemIds, useDeliveryNumbers, useRiderSummaries } from '../../shared/displayNumbers';
 import { isSimRider } from '../../shared/sim';
 import { useSession } from '../../app/SessionContext';
 import { LIVE } from '../../shared/liveRefresh';
@@ -189,7 +189,8 @@ function RiderSearchPage({ signups = false }: { readonly signups?: boolean }) {
         </StatStrip>
       )}
       {signups && <Notice>{ops.signups.autoNote}</Notice>}
-      {!signups && (
+      {/* 가입 승인에도 찾기 한 줄(2026-12-10 사용자 "라이더 백오피스 목록에도 번호 찾기") — 라이더 번호·전화만, 거르기 팝업은 라이더 찾기에만 */}
+      {(
         <SearchPanel
           onSubmit={submit}
           onReset={reset}
@@ -219,6 +220,7 @@ function RiderSearchPage({ signups = false }: { readonly signups?: boolean }) {
             </>
           }
         >
+          {!signups && (<>
           <SearchRow label={rx.memberRow}>
             <ChipGroup
               label={rx.memberRow}
@@ -251,6 +253,7 @@ function RiderSearchPage({ signups = false }: { readonly signups?: boolean }) {
               onChange={(v) => set({ vehicleType: v })}
             />
           </SearchRow>
+          </>)}
         </SearchPanel>
       )}
       {!signups && (
@@ -1100,6 +1103,18 @@ export function RestrictionReviewsMenu() {
     queryFn: () => request('GET', api.riders.GET('/riders/restriction-reviews', { params: { query: { state: 'OPEN' } } })),
   });
   const openCount = openList.data ? String((openList.data.items ?? []).length) : openList.isError ? '?' : undefined;
+  // 라이더 번호로 찾기(2026-12-10 사용자 "라이더 백오피스 목록에도 번호 찾기") — R4785 → 라이더 ID(GET /riders?riderNumber=) → 검토 목록 riderId 거르기
+  const num = params.get('riderNumber') ?? '';
+  const [draft, setDraft] = useState(num);
+  const who = useQuery({ queryKey: ['rider-id-of', num], enabled: num !== '', queryFn: () => resolveRiderId(api, num) });
+  const keep = (next: Record<string, string>) => {
+    const q = new URLSearchParams(params);
+    for (const [k, x] of Object.entries(next)) {
+      if (x) q.set(k, x);
+      else q.delete(k);
+    }
+    setParams(q);
+  };
   return (
     <section className="space-y-4">
       <PageHeader title={v.title} />
@@ -1108,27 +1123,48 @@ export function RestrictionReviewsMenu() {
         label={v.title}
         value={tab}
         options={(['open', 'now', 'closed'] as const).map((k) => ({ value: k, label: v.tabs[k], ...(k === 'open' ? { count: openCount } : {}) }))}
-        onChange={(k) => setParams(k === 'open' ? {} : { tab: k })}
+        onChange={(k) => setParams({ ...(k === 'open' ? {} : { tab: k }), ...(num ? { riderNumber: num } : {}) })}
+      />
+      <SearchPanel
+        onSubmit={(e) => {
+          e.preventDefault();
+          keep({ riderNumber: riderNumberInput(draft) });
+        }}
+        onReset={() => setDraft('')}
+        submitLabel={r.search}
+        search={<input type="search" className="input input-sm w-44 font-mono" value={draft} maxLength={6} placeholder={`${rm.riderNumber} R4785`} aria-label={rm.riderNumber} onChange={(e) => setDraft(riderNumberInput(e.target.value))} />}
+        testId="review-find"
       />
       {tab === 'closed' && (
         <ChipGroup
           label={v.tabs.closed}
           value={closedState}
           options={REVIEW_STATES.filter((s) => s !== 'OPEN').map((s) => ({ value: s, label: rm.reviews.state[s] }))}
-          onChange={(s) => setParams({ tab: 'closed', state: s })}
+          onChange={(s) => setParams({ tab: 'closed', state: s, ...(num ? { riderNumber: num } : {}) })}
         />
       )}
-      {tab === 'now' ? <RestrictedNow /> : <ReviewTable state={state} />}
+      {num && who.isSuccess && who.data === null ? (
+        <p className="rounded-box border border-base-300 bg-base-100 p-4 text-sm text-base-content/70" data-testid="review-find-miss">
+          {v.riderNotFound(num)}
+        </p>
+      ) : num && who.isError ? (
+        <p role="alert" className="text-sm text-error">{v.riderFindFailed}</p>
+      ) : num && who.isPending ? null : tab === 'now' ? (
+        <RestrictedNow riderNumber={num} />
+      ) : (
+        <ReviewTable state={state} {...(num && who.data ? { byRider: who.data } : {})} />
+      )}
     </section>
   );
 }
 
 /** 검토 표 — 제한 검토 메뉴와 라이더 상세(riderId, 열린 것만)가 함께 쓴다. */
-function ReviewTable({ state, riderId }: { readonly state: ReviewState; readonly riderId?: string }) {
+function ReviewTable({ state, riderId, byRider }: { readonly state: ReviewState; readonly riderId?: string; /** 메뉴 찾기 칸(라이더 번호)으로 고른 라이더 — 표 모양은 그대로, 서버 riderId 거르기만 */ readonly byRider?: string }) {
   const api = useApi();
+  const only = riderId ?? byRider;
   const query = useQuery({
-    queryKey: ['restriction-reviews', state, riderId ?? ''],
-    queryFn: () => request('GET', api.riders.GET('/riders/restriction-reviews', { params: { query: { state, ...(riderId ? { riderId } : {}) } } })),
+    queryKey: ['restriction-reviews', state, only ?? ''],
+    queryFn: () => request('GET', api.riders.GET('/riders/restriction-reviews', { params: { query: { state, ...(only ? { riderId: only } : {}) } } })),
   });
   const v = ops.reviews;
   const reviewRiders = useRiderSummaries(riderId ? [] : (query.data?.items ?? []).map((it) => it.riderId));
@@ -1213,13 +1249,14 @@ function ReviewTable({ state, riderId }: { readonly state: ReviewState; readonly
  * 한 단계만 못 읽으면 그 단계만 빠졌다고 알린다(빈 목록으로 숨기지 않는다).
  */
 const RESTRICTED_NOW: readonly Restriction[] = ['DISPATCH_RESTRICTED', 'SUSPENDED', 'TERMINATED'];
-function RestrictedNow() {
+function RestrictedNow({ riderNumber = '' }: { readonly riderNumber?: string }) {
   const api = useApi();
   const v = ops.reviews;
   const qs = useQueries({
     queries: RESTRICTED_NOW.map((restriction) => ({
-      queryKey: ['riders', 'restricted-now', restriction],
-      queryFn: () => request('GET', api.riders.GET('/riders', { params: { query: { restriction, size: 50 } } })),
+      queryKey: ['riders', 'restricted-now', restriction, riderNumber],
+      // 찾기 칸 라이더 번호는 서버 riderNumber 거르기(2026-12-10)
+      queryFn: () => request('GET', api.riders.GET('/riders', { params: { query: { restriction, size: 50, ...(riderNumber ? { riderNumber } : {}) } } })),
     })),
   });
   const inline = useInlineOpen();

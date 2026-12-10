@@ -824,7 +824,6 @@ function ConsultsPage({ tab }: { readonly tab: 'open' | 'done' }) {
                 <th>{consultText.col.title}</th>
                 <th>{consultText.col.state}</th>
                 <th>{consultText.col.delivery}</th>
-                <th>{consultText.col.order}</th>
                 <th>{consultText.col.rider}</th>
                 <th>{consultText.col.createdAt}</th>
                 <th>{consultText.col.wait}</th>
@@ -848,8 +847,8 @@ function ConsultsPage({ tab }: { readonly tab: 'open' | 'done' }) {
                     {listRows.seenMark(r.to)}
                   </td>
                   <td>{r.state}</td>
-                  <td>{r.deliveryId ? <DeliveryRef deliveryId={r.deliveryId} numbers={deliveryNos.get(r.deliveryId)} /> : none}</td>
-                  <td className="whitespace-nowrap font-mono" data-testid="consult-order">{(r.deliveryId && deliveryNos.get(r.deliveryId)?.orderNumber) || none}</td>
+                  {/* 주문번호 칸은 뺐다(2026-12-10 — 배송 번호 D48213075 가 주문번호를 담아 같은 번호가 두 번). 찾기는 주문번호로도 그대로 */}
+                  <td data-testid="consult-delivery">{r.deliveryId ? <DeliveryRef deliveryId={r.deliveryId} numbers={deliveryNos.get(r.deliveryId)} /> : none}</td>
                   <td>{r.riderId ? <RiderLink riderId={r.riderId} nameMasked={riders.get(r.riderId)?.nameMasked} riderNumber={riders.get(r.riderId)?.riderNumber} /> : none}</td>
                   <td className="whitespace-nowrap">{when(r.createdAt)}</td>
                   <td className="whitespace-nowrap">{r.open ? <WaitBadge from={r.createdAt} now={now} muted={r.waiting === false} /> : none}</td>
