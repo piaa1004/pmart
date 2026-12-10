@@ -243,6 +243,22 @@ class ScanPrompt extends StatelessWidget {
   final String text;
   final String? detail;
 
+  static IconData _guess(String t) {
+    if (t.contains('스캔') || t.contains('찍')) {
+      return Icons.qr_code_scanner_rounded;
+    }
+    if (t.contains('이동') || t.contains('위치') || t.contains('칸')) {
+      return Icons.place_rounded;
+    }
+    if (t.contains('담') || t.contains('넣')) {
+      return Icons.shopping_basket_rounded;
+    }
+    if (t.contains('세') || t.contains('수량')) return Icons.calculate_rounded;
+    if (t.contains('고르') || t.contains('선택')) return Icons.touch_app_rounded;
+    if (t.contains('확인') || t.contains('검')) return Icons.fact_check_rounded;
+    return Icons.inventory_2_rounded;
+  }
+
   /// 바로 앞 스캔이 맞았다는 초록 줄(예: "위치 확인됨 CDC01-…") — 제목 위에 ✓ 와 함께 크게.
   /// 2026-12-10 사용자 "위치 바코드를 찍고 나서 제대로 됐는지 표시가 부족해 넘어갔는지 모르겠다".
   final String? confirmed;
@@ -253,20 +269,20 @@ class ScanPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // 지금 할 일 한 줄 — 크고 굵게, 위아래 넉넉히(2026-12-10 사용자 "검품할 BOX 를 스캔하세요는 굵고 크게, 간격이 좁아 답답하다").
-    // 제목 옆 그림 배지는 뺐다("PPT 느낌"). 설명은 보조 글씨가 아니라 본문 진하기로.
+    // 지금 할 일 — 처음 짜임새(옆 그림 칸 + 제목 + 설명, 사용자 2026-12-10 "글자 키우랬더니 UI 가 퇴화") 그대로, 글자만 18 → 20.
+    // 바로 앞 스캔이 맞았으면 위에 초록 ✓ 줄.
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 18),
+      padding: const EdgeInsets.only(top: 2, bottom: 12),
       child: EnterFade(
         key: ValueKey(text),
         offset: 8,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (confirmed case final c?)
               Container(
                 key: const ValueKey('scan-confirmed'),
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 8,
@@ -280,7 +296,7 @@ class ScanPrompt extends StatelessWidget {
                     const Icon(
                       Icons.check_circle_rounded,
                       color: PdaColors.ok,
-                      size: 24,
+                      size: 22,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -288,7 +304,7 @@ class ScanPrompt extends StatelessWidget {
                         c,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
+                        style: theme.textTheme.titleSmall?.copyWith(
                           color: PdaColors.okInk,
                           fontWeight: FontWeight.w800,
                         ),
@@ -297,29 +313,48 @@ class ScanPrompt extends StatelessWidget {
                   ],
                 ),
               ),
-            Text(
-              text,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontSize: 23,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                height: 1.3,
-                color: PdaColors.ink,
-              ),
-            ),
-            if (detail case final d?)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  d,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: PdaColors.body,
-                    fontWeight: FontWeight.w600,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                PopIn(
+                  child: GradientBadge(
+                    icon: icon ?? _guess(text),
+                    size: 36,
+                    radius: 10,
                   ),
                 ),
-              ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        text,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          height: 1.3,
+                        ),
+                      ),
+                      if (detail case final d?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            d,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: PdaColors.body,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

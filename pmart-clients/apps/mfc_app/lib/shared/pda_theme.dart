@@ -116,10 +116,10 @@ abstract final class PdaTheme {
       labelMedium: m3.labelMedium!.copyWith(fontSize: 13, fontWeight: w6),
       labelSmall: m3.labelSmall!.copyWith(fontSize: 12, fontWeight: w6),
     );
-    // 글자 크기: 2026-11-27 "부담스럽다"로 0.92 로 줄였다가 2026-12-10 사용자 "주 단추·안내 글자가 너무 작다" — 1.06 으로 키움
+    // 글자 크기: 2026-11-27 "부담스럽다"로 0.92 → 2026-12-10 "작다" — 1.0(1.06 은 카드·짜임새까지 커져 "퇴화"). 주 단추·할 일·홈 단추는 따로 키움
     final base = Typography.englishLike2021
         .merge(base0)
-        .apply(fontSizeFactor: 1.06);
+        .apply(fontSizeFactor: 1.0);
     final bold = base.labelLarge!.copyWith(fontWeight: FontWeight.w700);
     return ThemeData(
       colorScheme: scheme,

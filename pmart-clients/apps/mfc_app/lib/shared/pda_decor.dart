@@ -59,14 +59,21 @@ class GradientBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 2026-12-10 사용자 "아이콘이랑 배경 색 때문에 PPT 로 만든 UI 느낌" — 그라데이션 칸·반짝임·그림자를 빼고 그림만(보라, 꺼지면 회색).
-    // 속성(gradient·radius·circle)은 부르는 곳을 그대로 두려고 받기만 한다.
-    return SizedBox(
+    // 2026-12-10 사용자 "PPT 로 만든 UI 느낌" → 그라데이션·반짝임·그림자만 뺐다(옅은 칸 + 보라 그림은 남김).
+    // 처음엔 칸까지 지웠다가 "UI 가 퇴화했다" — 할 일 줄의 기준점이 사라졌다. 칸은 되살림.
+    return Container(
       width: size,
       height: size,
+      decoration: BoxDecoration(
+        color: enabled ? PdaColors.lilac : const Color(0xFFEDECF1),
+        shape: circle ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: circle
+            ? null
+            : BorderRadius.circular(radius ?? size * 0.3),
+      ),
       child: Icon(
         icon,
-        size: iconSize ?? size * 0.72,
+        size: iconSize ?? size * 0.56,
         color: enabled ? PdaColors.primary : const Color(0xFFB5B2BF),
       ),
     );
