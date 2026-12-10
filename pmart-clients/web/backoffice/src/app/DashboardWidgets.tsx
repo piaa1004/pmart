@@ -414,7 +414,7 @@ function ago(iso: string): string {
 }
 
 /** 새로 들어온 일 — 승인 요청·접수 건·고객 문의 첫 쪽 5건씩을 시각순으로(보이는 메뉴만, 못 읽은 원천은 아래에 밝힘) */
-export function ActivityFeed({ approvals, cases, inquiries }: { readonly approvals: boolean; readonly cases: boolean; readonly inquiries: boolean }) {
+export function ActivityFeed({ approvals, cases, inquiries, wide = false }: { readonly approvals: boolean; readonly cases: boolean; readonly inquiries: boolean; /** 위쪽 넓은 칸 — 두 줄로 나란히(2026-12-11) */ readonly wide?: boolean }) {
   const api = useApi();
   const center = useCenterScope(); // 머리줄 센터 고르기(2026-11-23)
   const a = useQuery({
@@ -458,13 +458,13 @@ export function ActivityFeed({ approvals, cases, inquiries }: { readonly approva
       {list.length === 0 ? (
         <p className="py-6 text-center text-sm text-base-content/55">{loading ? '…' : failed.length > 0 ? m.act.allFailed : m.act.none}</p>
       ) : (
-        <ul className="-mx-2 divide-y divide-base-200">
+        <ul className={wide ? '-mx-2 grid gap-x-8 md:grid-cols-2 [&>li]:border-b [&>li]:border-base-200' : '-mx-2 divide-y divide-base-200'}>
           {feed.map((x) => (
             <li key={`${x.kind}-${x.to}`} data-testid="dash-activity-item">
-              <Link to={x.to} title={x.full || undefined} className="pm-row-link flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-base-200/60">
-                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${ACT_CHIP[x.kind].cls}`}>{ACT_CHIP[x.kind].label}</span>
-                <span className="pm-row-title min-w-0 flex-1 truncate font-medium">{x.what}</span>
-                <span className="shrink-0 text-xs tabular-nums text-base-content/50">{ago(x.at)}</span>
+              <Link to={x.to} title={x.full || undefined} className="pm-row-link flex items-center gap-3 rounded-md px-2 py-2.5 text-[15px] hover:bg-base-200/60">
+                <span className={`shrink-0 rounded px-2 py-0.5 text-[13px] font-semibold ${ACT_CHIP[x.kind].cls}`}>{ACT_CHIP[x.kind].label}</span>
+                <span className="pm-row-title min-w-0 flex-1 font-medium">{x.what}</span>
+                <span className="shrink-0 text-sm tabular-nums text-base-content/55">{ago(x.at)}</span>
               </Link>
             </li>
           ))}

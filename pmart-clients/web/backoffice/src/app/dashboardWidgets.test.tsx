@@ -39,7 +39,11 @@ describe('대시보드 2판', () => {
     await user.click(screen.getByRole('tab', { name: '매출·통계' }));
     expect(await screen.findByTestId('dash-orders-week')).toBeInTheDocument();
     expect(screen.getByTestId('dash-headline')).toBeInTheDocument(); // 상태 한 줄은 탭과 상관없이 늘 위
-    expect(screen.getByTestId('dash-side')).toBeInTheDocument(); // 다른 탭에선 최근 활동이 오른쪽 패널에
+    // 새로 들어온 일은 오른쪽 고정 칸이 아니라 운영 상세 탭 맨 위(2026-12-11 사용자 "오른쪽 고정 — 화면 낭비")
+    expect(screen.queryByTestId('dash-side')).toBeNull();
+    await user.click(screen.getByRole('tab', { name: '운영 상세' }));
+    const side = await screen.findByTestId('dash-side');
+    expect(side.compareDocumentPosition(await screen.findByTestId('dash-live')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('볼 것이 없는 탭은 숨긴다 — 승인자에게 매출·통계 탭 없음, 없는 탭 주소는 지금 상황', async () => {

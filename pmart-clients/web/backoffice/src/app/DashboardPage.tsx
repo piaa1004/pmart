@@ -232,7 +232,7 @@ export function DashboardPage() {
 
       {/* 가운데 = 탭 내용, 오른쪽 = 최근 활동(넓은 화면에서 붙어 있음) */}
       {/* 한눈에 탭은 오른쪽 칸 없이 위→아래(숫자 → 보드 → 새로 들어온 일) — 2026-12-10: 숫자 줄 옆에 긴 목록을 붙이면 아래가 크게 비었다 */}
-      <div className={`grid items-start gap-5 ${hasActivity && tab !== 'overview' ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
+      {/* 오른쪽 고정 칸은 없앴다(2026-12-11 사용자 "새로 들어온 일을 왜 오른쪽에 고정 — 화면 낭비, 중요하면 위로") — 탭 내용이 화면 너비를 다 쓴다 */}
       <div className="min-w-0 space-y-5">
       {tabs.length > 1 && (
         <div role="tablist" aria-label={m.tabs.label} className="flex gap-1 border-b border-base-300" data-testid="dash-tabs">
@@ -272,69 +272,72 @@ export function DashboardPage() {
       )}
 
       {tab === 'ops' && (
-        <div role="tabpanel" aria-label={m.tabs.ops} className="space-y-5">
-          {/* 두 기둥을 따로 쌓는다(높이가 달라도 빈 틈 없이) —
-              왼쪽: 지금 배송(늦음·라이더 없음·전달 실패) → 진행 중 배송 상태별(관리자), 오른쪽: 심사 대기 유형별 → 지금 일 전체(관리자) */}
-          {(can('/live-delivery') || can('/approvals') || admin) && (
-            <div className="grid items-start gap-4 lg:grid-cols-3 [&>*]:min-w-0">
-              {(can('/live-delivery') || admin) && (
-                <div className={`space-y-4 ${can('/approvals') || admin ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-                  {can('/live-delivery') && <Widget id="live"><LiveSummary /></Widget>}
-                  {admin && <Widget id="work-deliveries"><WorkCountsPanel part="deliveries" /></Widget>}
-                  {/* 운영 위험도 왼쪽 기둥 아래 — 오른쪽(심사 대기 + 지금 일 전체)과 높이가 비슷해진다 */}
-                  {can('/pending') && <Widget id="risk"><RiskPanel /></Widget>}
-                </div>
-              )}
-              {(can('/approvals') || admin) && (
-                <div className="space-y-4">
-                  {can('/approvals') && <Widget id="approval-types"><ApprovalTypes /></Widget>}
-                  {admin && <Widget id="work-tiles"><WorkCountsPanel part="tiles" /></Widget>}
-                </div>
-              )}
-            </div>
+        <div role="tabpanel" aria-label={m.tabs.ops} className="space-y-4">
+          {/* 2026-12-11 재배치: 새로 들어온 일(위, 두 줄 목록) → 지금 배송 | 심사 대기 | 지금 남은 일(같은 높이) → 배송 상태별 | 확인이 필요한 문제 → 처리 기한 지킴 */}
+          {hasActivity && (
+            <Widget id="activity">
+              <div data-testid="dash-side">
+                <ActivityFeed {...activity} wide />
+              </div>
+            </Widget>
           )}
-
-          {/* 운영 위험만 볼 수 있고 왼쪽 기둥이 없는 역할(처리 대기 메뉴만)일 때 */}
-          {can('/pending') && !(can('/live-delivery') || admin) && <Widget id="risk"><RiskPanel /></Widget>}
-
-          {/* 처리 기한 지킴(최근 7일) — 아래 한 줄 */}
+          {/* 두 기둥(높이 비슷하게): 왼쪽(넓게) 지금 배송 → 배송 상태별 → 확인이 필요한 문제 / 오른쪽 심사 대기 → 지금 남은 일 */}
+          {(() => {
+            const left = [
+              can('/live-delivery') && <Widget key="live" id="live"><LiveSummary /></Widget>,
+              admin && <Widget key="wd" id="work-deliveries"><WorkCountsPanel part="deliveries" /></Widget>,
+              can('/pending') && <Widget key="risk" id="risk"><RiskPanel /></Widget>,
+            ].filter(Boolean);
+            const right = [
+              can('/approvals') && <Widget key="ap" id="approval-types"><ApprovalTypes /></Widget>,
+              admin && <Widget key="wt" id="work-tiles"><WorkCountsPanel part="tiles" /></Widget>,
+            ].filter(Boolean);
+            if (left.length + right.length === 0) return null;
+            return (
+              <div className={`grid items-stretch gap-4 ${left.length && right.length ? 'xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : ''}`}>
+                {left.length > 0 && <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:flex-1">{left}</div>}
+                {right.length > 0 && <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:flex-1">{right}</div>}
+              </div>
+            );
+          })()}
           {can('/case-sla') && <Widget id="sla"><SlaCard from={weekFrom} to={today} days={days} /></Widget>}
         </div>
       )}
 
       {tab === 'sales' && (
-        <div role="tabpanel" aria-label={m.tabs.sales} className="space-y-5">
-          {/* 2026-11-20 그림 개편: 맨 위 매출 숫자 줄(관리자) → 7일 주문 | 오늘 상태 → 상품별 판매 | 지표 → 최근 주문 */}
+        <div role="tabpanel" aria-label={m.tabs.sales} className="space-y-4">
+          {/* 2026-12-11 재배치: 매출 숫자 줄 → 7일 주문 | 오늘 주문 흐름(같은 높이) → [상품별 판매 상위 5 + 결품 많은 상품] | 지표(같은 높이 — 상위 5 밑이 비던 것) → 최근 주문 */}
           {admin && <Widget id="sales"><SalesPanel from={weekFrom} to={today} /></Widget>}
 
           {can('/orders') && (
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="lg:col-span-2">
+            <div className="grid items-stretch gap-4 lg:grid-cols-3 [&>*]:min-w-0">
+              <div className="flex flex-col lg:col-span-2 [&>*]:flex-1">
                 <Widget id="orders-week"><OrdersWeekChart days={days} admin={admin} /></Widget>
               </div>
-              <Widget id="status-donut"><StatusDonut today={today} admin={admin} /></Widget>
+              <div className="flex flex-col [&>*]:flex-1">
+                <Widget id="status-donut"><StatusDonut today={today} admin={admin} /></Widget>
+              </div>
             </div>
           )}
 
           {(admin || can('/case-sla')) && (
-            <div className={`grid items-start gap-4 ${admin && can('/case-sla') ? 'xl:grid-cols-2' : ''}`}>
-              {admin && <Widget id="top-products"><TopProducts from={weekFrom} to={today} /></Widget>}
-              {can('/case-sla') && <Widget id="metrics"><MetricsPanel from={weekFrom} to={today} /></Widget>}
+            <div className={`grid items-stretch gap-4 [&>*]:min-w-0 ${admin && can('/case-sla') ? 'xl:grid-cols-2' : ''}`}>
+              {admin && (
+                <div className="flex flex-col gap-4 [&>*:last-child]:flex-1">
+                  <Widget id="top-products"><TopProducts from={weekFrom} to={today} /></Widget>
+                  <Widget id="shortage-top"><ShortageTop from={weekFrom} to={today} /></Widget>
+                </div>
+              )}
+              {can('/case-sla') && (
+                <div className="flex flex-col [&>*]:flex-1">
+                  <Widget id="metrics"><MetricsPanel from={weekFrom} to={today} /></Widget>
+                </div>
+              )}
             </div>
           )}
 
-          {/* bff 0.23.0 결품 많은 상품(관리자) */}
-          {admin && <Widget id="shortage-top"><ShortageTop from={weekFrom} to={today} /></Widget>}
-
           {can('/orders') && <Widget id="recent-orders"><RecentOrders from={weekFrom} to={today} /></Widget>}
         </div>
-      )}
-      </div>
-      {/* 오른쪽 패널 — 최근 활동(승인·접수 건·문의, 최신 순). 넓은 화면에선 내려도 붙어 있다 */}
-      {hasActivity && tab !== 'overview' && (
-        <aside className="xl:sticky xl:top-4" data-testid="dash-side">
-          <ActivityFeed {...activity} />
-        </aside>
       )}
       </div>
 

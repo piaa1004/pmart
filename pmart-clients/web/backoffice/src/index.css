@@ -244,3 +244,35 @@ main table :is(th, td) :is(.justify-end, .place-content-end) {
 main table :is(th, td) .items-end {
   align-items: flex-start !important;
 }
+
+/* 대시보드(2026-12-11 사용자 "글 밑에 죄다 줄, 글자 길어서 뒷부분 안 보이고, 글자 작아서 안 보인다"):
+   링크 밑줄 없음(올리면 실선), 말줄임 대신 줄바꿈, 작은 글씨 한 단계 키움 */
+main [data-testid='dashboard'] a:not(.btn),
+main [data-testid='dashboard'] a:not(.btn) * {
+  text-decoration-line: none !important;
+}
+main [data-testid='dashboard'] a:not(.btn):is(:hover, :focus-visible) {
+  text-decoration-line: underline !important;
+  text-decoration-style: solid !important;
+}
+main [data-testid='dashboard'] .truncate {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+main [data-testid='dashboard'] .text-sm {
+  font-size: 15px;
+  line-height: 1.45;
+}
+main [data-testid='dashboard'] .text-xs {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+main [data-testid='dashboard'] :is(.text-\[11px\], .text-\[10px\], .text-\[11\.5px\], .text-\[12px\]) {
+  font-size: 13px;
+}
+/* 한글은 낱말 단위로 줄바꿈("약속 시간 지 / 남" 처럼 낱말 가운데서 끊기지 않게) */
+main [data-testid='dashboard'] {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

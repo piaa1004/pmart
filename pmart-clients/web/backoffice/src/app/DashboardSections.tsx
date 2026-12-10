@@ -36,11 +36,12 @@ function Tile({ label, value, more, to, tone, testId, allCenters }: { readonly l
       className="block bg-base-100 px-4 py-3 transition-colors hover:bg-base-200/60"
       title={value === null ? m.failed : undefined}
     >
-      <p className="flex items-center gap-1.5 truncate text-sm text-base-content/70">
-        {has && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${toneDot[tone]}`} aria-hidden="true" />}
+      {/* 이름은 줄여 자르지 않고 두 줄까지(2026-12-11 사용자 "글자가 길어서 뒷부분 안 보인다") */}
+      <p className="flex items-start gap-1.5 text-[15px] leading-snug text-base-content/75">
+        {has && <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${toneDot[tone]}`} aria-hidden="true" />}
         {label}
       </p>
-      <p className={`mt-0.5 flex items-center text-[26px] font-semibold leading-tight tracking-tight ${value === null ? 'text-base-content/40' : has ? (tone === 'error' ? 'text-error' : '') : 'text-base-content/45'}`}>
+      <p className={`mt-1 flex items-center text-[30px] font-bold leading-tight tracking-tight ${value === null ? 'text-base-content/40' : has ? (tone === 'error' ? 'text-error' : '') : 'text-base-content/45'}`}>
         {text}
         {allCenters && <AllCentersTag />}
       </p>
@@ -74,7 +75,7 @@ export function RiskPanel() {
       aside={<Link className="link text-xs" to="/pending">{m.more}</Link>}
       testId="dash-risk"
     >
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 sm:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
         <Tile label={m.risk.paymentUnknown} value={count(PENDING_KINDS[0].match)} more={more} to="/pending" tone="error" testId="dash-risk-payment" allCenters={sagaAll} />
         <Tile label={m.risk.stuck} value={count(PENDING_KINDS[1].match)} more={more} to="/pending" tone="warning" testId="dash-risk-stuck" allCenters={sagaAll} />
         <Tile label={m.risk.issue} value={count(PENDING_KINDS[2].match)} more={more} to="/pending" tone="warning" testId="dash-risk-issue" />
@@ -149,7 +150,7 @@ export function ApprovalTypes() {
           const has = (q.data?.n ?? 0) > 0;
           return (
             <li key={type}>
-              <Link to={`/approvals?reviewState=REVIEW_PENDING&type=${type}`} className="flex items-center justify-between py-2 text-sm hover:text-primary" data-testid={`dash-approval-${type}`}>
+              <Link to={`/approvals?reviewState=REVIEW_PENDING&type=${type}`} className="flex items-center justify-between py-2.5 text-[15px] hover:text-primary" data-testid={`dash-approval-${type}`}>
                 <span className={has ? 'font-medium' : 'text-base-content/55'}>{messages.approvals.typeName[type] ?? type}</span>
                 <span className={`tabular-nums ${has ? 'font-bold' : 'text-base-content/45'}`} title={q.isError ? m.failed : undefined}>
                   {v}
