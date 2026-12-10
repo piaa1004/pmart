@@ -192,13 +192,11 @@ export function EmployeeListPage() {
                 <tbody>
                   {rows.map((e) => (
                     <tr key={e.operatorId} data-testid="employee-row" {...pv.row(e.operatorId)}>
-                      <td>
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">
-                            {e.name.slice(0, 1)}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-semibold">{e.name}</p>
+                      {/* 한 줄(2026-12-10 라이더 목록처럼): 이름 · 사번 — 머리글자 동그라미는 뺐다 */}
+                      <td className="whitespace-nowrap">
+                        <div className="flex items-baseline gap-2">
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="font-semibold">{e.name}</span>
                             <Link className="font-mono text-xs font-normal text-base-content/55 hover:text-primary hover:underline" to={`/employees/${encodeURIComponent(e.operatorId)}`}>
                               {e.employeeNo}
                             </Link>
