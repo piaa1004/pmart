@@ -3,6 +3,7 @@
 //   직원이 대신 넣는 입력(입차·상차 스캔·출차·정차 도착/인계/출발·DC 복귀·예외) — 모두 Idempotency-Key, 상태는 서버가 돌려준 값으로 다시 읽는다.
 // - 배차·잔여 물량·노선: TransportPlanning.tsx. 차량·기사(fleet)·노선 등록·정규차 지정: FleetPages.tsx.
 // 지연(delayed)·인계 결과(MATCHED/MISMATCHED)·예상 도착은 서버 판정만 보여 준다. 도크는 아직 없다(TR-3 뒤로).
+import { ListFind, matchesFind, NotLoaded, useFindParam } from '../../shared/ListFind';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -103,6 +104,7 @@ function TripsView({ cdcId, date }: { readonly cdcId: string; readonly date: str
   const [params, setParams] = useSearchParams();
   const filter = params.get('state') ?? '';
   const [open, setOpen] = useState<string | null>(null);
+  const [num, setNum] = useFindParam();
   // 요약 카드는 그날 전체로 세고, 표만 거른다(한 번 읽어 화면에서 거름 — 하루 운행은 노선 × 온도대라 200 안쪽)
   const query = useQuery({
     queryKey: [...tripsKey(cdcId), date],
@@ -125,7 +127,8 @@ function TripsView({ cdcId, date }: { readonly cdcId: string; readonly date: str
         const waiting = items.filter((x) => ['SCHEDULED', 'CHECKED_IN', 'LOADED'].includes(x.state) && x.plannedDepartureAt).sort((a, b) => a.plannedDepartureAt!.localeCompare(b.plannedDepartureAt!));
         const next = waiting[0];
         const nextMin = next ? Math.round((new Date(next.plannedDepartureAt!).getTime() - query.dataUpdatedAt) / 60_000) : null;
-        const rows = items.filter((x) => (filter === 'delayed' ? x.delayed : !filter || x.state === filter));
+        // 번호 찾기(2026-12-10) — 그날 운행을 한 번에 읽어 화면에서(운행 ID·노선·차량 번호·출발 번호)
+        const rows = items.filter((x) => (filter === 'delayed' ? x.delayed : !filter || x.state === filter)).filter((x) => matchesFind(num, x.tripId, x.routeId, x.plateNo, x.vehicleId, x.departureNumber));
         return (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="trip-stats">
@@ -134,7 +137,8 @@ function TripsView({ cdcId, date }: { readonly cdcId: string; readonly date: str
               <StatCard label={t.delayed} value={delayed} hint={t.delayedHint} tone="error" onClick={() => setFilter('delayed')} active={filter === 'delayed'} testId="trip-delayed" />
               <StatCard label={t.openIncidents} value={incidents} tone="warning" />
             </div>
-            <div className="flex flex-wrap gap-2" data-testid="trip-state-filter">
+            <div className="flex flex-wrap items-center gap-2" data-testid="trip-state-filter">
+              <ListFind value={num} onChange={setNum} placeholder={messages.listFind.transport} testId="trip-find" />
               <button type="button" className={`btn btn-xs ${!filter ? 'btn-primary' : ''}`} onClick={() => setFilter('')}>
                 {t.all} {items.length}
               </button>
@@ -145,7 +149,9 @@ function TripsView({ cdcId, date }: { readonly cdcId: string; readonly date: str
               ))}
               <span className="ml-auto self-center text-xs text-base-content/55">{t.refresh}</span>
             </div>
-            {rows.length === 0 ? (
+            {rows.length === 0 && num ? (
+              <NotLoaded q={num} />
+            ) : rows.length === 0 ? (
               <p className="rounded-box border border-dashed border-base-300 p-6 text-center text-sm text-base-content/60">{t.emptyTrips}</p>
             ) : (
               <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">

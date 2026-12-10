@@ -254,7 +254,8 @@ export const outboundHandlers = [
     const result = q.get('result');
     const page = Number(q.get('page') ?? '0');
     const size = Number(q.get('size') ?? '50');
-    const rows = store.departures.filter((d) => !result || d.overallResult === result);
+    const number = q.get('number');
+    const rows = store.departures.filter((d) => (!result || d.overallResult === result) && (!number || sameNumber(d.departureNumber, number)));
     return HttpResponse.json({ items: rows.slice(page * size, page * size + size), page, size, hasNext: rows.length > (page + 1) * size });
   }),
 
@@ -375,12 +376,13 @@ export const outboundHandlers = [
     const denied = guard(request, String(params.cdcId));
     if (denied) return denied;
     const q = new URL(request.url).searchParams;
+    // 계약(0.19.0): waveId 선택 — 없으면 센터 전체 작업. number(0.21.0): 화면 번호 K20481·20481 (2026-12-10 목을 계약에 맞춤)
     const waveId = q.get('waveId');
-    if (!waveId) return problem(400, 'VALIDATION_FAILED', [{ field: 'waveId', reason: 'REQUIRED' }]);
+    const number = q.get('number');
     const state = q.get('state');
     const size = Number(q.get('size') ?? '50');
     const from = Number(q.get('cursor') ?? '0');
-    const rows = store.tasks.filter((t) => t.waveId === waveId && (!state || t.state === state));
+    const rows = store.tasks.filter((t) => (!waveId || t.waveId === waveId) && (!state || t.state === state) && (!number || sameNumber(t.taskNumber, number)));
     const next = from + size < rows.length ? String(from + size) : null;
     return HttpResponse.json({ items: rows.slice(from, from + size), page: { nextCursor: next, size } });
   }),

@@ -1,9 +1,10 @@
 // 통합 작업관리 — cdc-outbound `GET /cdcs/{cdcId}/tasks?waveId=&state=&pageSize=&cursor=`(waveId 필수)·`GET /cdcs/{cdcId}/tasks/{taskId}`.
 // - Wave 고르기: `GET /cdcs/{cdcId}/waves`(0.15.0) 최근 200개에서 고르거나 번호를 넣는다.
 // - 상세에서 담당 바꾸기·보류·우선순위(0.20.0, TaskControls). 착수·실적은 현장 PDA 일이라 이 화면에 없다.
+import { ListFind } from '../../shared/ListFind';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link, Route, Routes, useParams, useSearchParams } from 'react-router';
+import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { request } from '@pmart/web-core';
 import { formatSeoul, QueryState, toUiState } from '@pmart/web-ui';
@@ -73,6 +74,34 @@ function useRecentWaves(cdcId: string) {
         }));
     },
   });
+}
+
+/**
+ * 작업 번호로 바로 열기(2026-12-10 사용자 "DC 백오피스 목록에도 번호 찾기") — Wave 를 몰라도 cdc-outbound `/tasks?number=`(0.21.0, waveId 없이 센터 전체)로 찾아 상세로.
+ * 못 찾음과 조회 실패를 나눈다.
+ */
+function TaskNumberFind({ cdcId }: { readonly cdcId: string }) {
+  const api = useApi();
+  const navigate = useNavigate();
+  const [miss, setMiss] = useState<'notFound' | 'failed' | null>(null);
+  const open = (v: string) => {
+    if (!v) return;
+    setMiss(null);
+    void request('GET', api.outbound.GET('/cdcs/{cdcId}/tasks', { params: { path: { cdcId }, query: { number: v, size: 1 } } })).then(
+      (page) => {
+        const id = page.items?.[0]?.taskId;
+        if (!id) return setMiss('notFound');
+        void navigate(tasksPath(cdcId, encodeURIComponent(id)));
+      },
+      () => setMiss('failed'),
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ListFind value="" onChange={open} placeholder={messages.listFind.task} testId="task-number-find" />
+      {miss && <span role="status" className={`text-xs ${miss === 'failed' ? 'text-error' : 'text-warning'}`}>{miss === 'failed' ? messages.listFind.failed : messages.listFind.noMatch}</span>}
+    </div>
+  );
 }
 
 function TaskListPage({ cdcId }: { readonly cdcId: string }) {
@@ -172,6 +201,7 @@ function TaskListPage({ cdcId }: { readonly cdcId: string }) {
         </label>
       </form>
       <p className="text-xs text-base-content/55">{m.pickWaveHint}</p>
+      <TaskNumberFind cdcId={cdcId} />
 
       {!waveId ? (
         // Wave 를 안 골랐으면 빈 칸 대신 최근 Wave 를 바로 누를 수 있게(사용자 2026-11-27 "못 알아보게 만든 페이지 직관적으로") — 끝나지 않은 것 먼저

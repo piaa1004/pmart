@@ -609,6 +609,20 @@ export const messages = {
   },
 
   /** 번호로 찾기 — 머리줄(사용자 2026-11-27 "2. TRF 번호 하나로 다 보기") */
+  /** 목록 찾기 한 줄(2026-12-10) — shared/ListFind */
+  listFind: {
+    go: '조회',
+    clear: '지우기',
+    notLoaded: (q: string) => `지금 불러온 줄에는 ${q} 이(가) 없어요 — 날짜·거르기를 바꾸거나 더 불러와 보세요.`,
+    noMatch: '이 번호로 찾은 것이 없어요',
+    failed: '찾지 못했어요(조회 실패) — 다시 눌러 주세요',
+    task: '작업 번호(K20481)로 바로 열기',
+    shipping: '출발 번호(S482913)로 찾기',
+    transport: '운행·차량·출발 번호로 찾기',
+    picking: '작업 번호(K20481)·구역으로 찾기',
+    handling: 'SKU 로 찾기',
+    replenishment: 'SKU·칸 코드로 찾기',
+  },
   search: {
     label: '번호로 찾기',
     placeholder: 'T482913 · W4821',

@@ -5,6 +5,7 @@
 //   상태 바꾸기 `POST …/state-changes`(202 CommandResponse — ACCEPTED 는 접수만, 다시 읽어 바뀐 상태만 보인다. 폐기는 승인 번호 필수).
 //   점유(occupiedQty)를 서버가 아직 모르면 null — 0 으로 보이지 않고 "모름".
 // - 통로 피킹 방식: `GET /cdcs/{cdcId}/aisle-pick-methods`(보기만 — 설정은 다음 차례).
+import { ListFind, matchesFind, useFindParam } from '../../shared/ListFind';
 import {
   useInfiniteQuery,
   useQuery,
@@ -130,6 +131,7 @@ function HandlingTab({ cdcId }: { readonly cdcId: string }) {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const enabled = params.get("enabled");
+  const [num, setNum] = useFindParam();
   const query = useInfiniteQuery({
     queryKey: ["cdc", cdcId, "sku-handlings", enabled ?? ""],
     initialPageParam: undefined as string | undefined,
@@ -149,10 +151,12 @@ function HandlingTab({ cdcId }: { readonly cdcId: string }) {
       ),
     getNextPageParam: (last) => last.page?.nextCursor ?? undefined,
   });
-  const rows = useMemo(
+  const loaded = useMemo(
     () => query.data?.pages.flatMap((p) => p.items ?? []) ?? [],
     [query.data],
   );
+  // SKU 찾기(2026-12-10) — 불러온 줄 안에서(서버 sku-handlings 에 SKU 거르기 없음)
+  const rows = loaded.filter((r) => matchesFind(num, r.sku));
   // SKU 줄을 누르면 아래에 상품 정보(2026-11-26 사용자)
   const [open, setOpen] = useState<string | null>(null);
   const change = useCommand(
@@ -167,6 +171,8 @@ function HandlingTab({ cdcId }: { readonly cdcId: string }) {
   );
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+      <ListFind value={num} onChange={setNum} placeholder={messages.listFind.handling} testId="handling-find" />
       <label className="flex w-fit flex-col gap-1 text-sm">
         {h.filter}
         <select
@@ -185,6 +191,7 @@ function HandlingTab({ cdcId }: { readonly cdcId: string }) {
           <option value="false">{h.off}</option>
         </select>
       </label>
+      </div>
       <CommandFeedback command={change}>
         {(r) => (
           <p role="status" className="alert alert-success text-sm">
@@ -197,7 +204,7 @@ function HandlingTab({ cdcId }: { readonly cdcId: string }) {
       <QueryState
         state={toUiState(query, () => rows.length === 0)}
         onRetry={() => void query.refetch()}
-        emptyText={h.empty}
+        emptyText={num ? messages.listFind.notLoaded(num) : h.empty}
       >
         {() => (
           <>

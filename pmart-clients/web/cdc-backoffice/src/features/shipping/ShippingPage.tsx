@@ -1,6 +1,7 @@
 // 출고관리 — 출발 검증 결과 cdc-outbound 0.16.0 `GET /cdcs/{cdcId}/departures?result=&page=&size=`(M-3, 검증 최신 순).
 // 줄을 펼치면 TRF 별 결과·재고 반영·남은 할당 해제와 불일치(종류·LPN·내용). 보기만 — 출발 검증은 운송(TMS)·현장이 부른다.
 // 차량·기사·운행(운송)은 TMS 서비스 뒤라 없다고 적는다.
+import { ListFind, useFindParam } from '../../shared/ListFind';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -36,6 +37,7 @@ export function ShippingMenu({ cdcId }: { readonly cdcId: string }) {
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
   const view = params.get("v") === "lpns" ? "lpns" : "departures";
   const [open, setOpen] = useState<string | null>(null);
+  const [num, setNum] = useFindParam();
   const set = (next: Record<string, string>) => {
     const q = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) {
@@ -45,8 +47,9 @@ export function ShippingMenu({ cdcId }: { readonly cdcId: string }) {
     setParams(q, { replace: true });
   };
   const query = useQuery({
-    queryKey: ['cdc', cdcId, 'departures', result ?? '', page],
-    queryFn: () => request('GET', api.outbound.GET('/cdcs/{cdcId}/departures', { params: { path: { cdcId }, query: { page, size: PAGE_SIZE, ...(result ? { result } : {}) } } })),
+    queryKey: ['cdc', cdcId, 'departures', result ?? '', page, num],
+    // 번호 찾기는 서버 number 거르기(cdc-outbound 0.21.0 — S482913·482913)
+    queryFn: () => request('GET', api.outbound.GET('/cdcs/{cdcId}/departures', { params: { path: { cdcId }, query: { page, size: PAGE_SIZE, ...(result ? { result } : {}), ...(num ? { number: num } : {}) } } })),
   });
   return (
     <section className="space-y-4">
@@ -65,6 +68,7 @@ export function ShippingMenu({ cdcId }: { readonly cdcId: string }) {
       ) : (
       <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ListFind value={num} onChange={setNum} placeholder={messages.listFind.shipping} testId="departure-find" />
         <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.resultFilter}
           <select className="select select-sm w-36" value={result ?? ''} onChange={(e) => set({ result: e.target.value, page: '' })} data-testid="departure-result">
@@ -78,7 +82,7 @@ export function ShippingMenu({ cdcId }: { readonly cdcId: string }) {
         </label>
         <p className="ml-auto text-xs text-base-content/55">{t.noTransport}</p>
       </div>
-      <QueryState state={toUiState(query, (d) => d.items.length === 0)} onRetry={() => void query.refetch()} emptyText={t.empty}>
+      <QueryState state={toUiState(query, (d) => d.items.length === 0)} onRetry={() => void query.refetch()} emptyText={num ? messages.listFind.noMatch : t.empty}>
         {(data) => (
           <>
             <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">

@@ -3,6 +3,7 @@
 // - 취소 `…/{taskId}/cancellations {reason}`(CDC_MANAGER, 남은 수량만). 적치 지시(POST putaway-tasks)는 입고관리와 함께 뺐다.
 // - 보충 판단 `GET /cdcs/{cdcId}/replenishment-checks?reason=&limit=`(피킹 선반마다 마지막 계산 — 0 이면 사유). 수동 보충은 서버에 없다.
 // 작업 상태는 서버 값만 — 결과(results)의 재고 반영이 PENDING 이면 "반영 중"(옮김 확정 아님).
+import { ListFind, matchesFind, useFindParam } from '../../shared/ListFind';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -33,11 +34,14 @@ function StateBadge({ state }: { readonly state: string | undefined }) {
 
 /** `/c/:cdcId/replenishment` */
 export function ReplenishmentMenu({ cdcId }: { readonly cdcId: string }) {
+  const [num, setNum] = useFindParam();
   return (
     <section className="space-y-4">
       <div>
         <h1>{messages.menus.replenishment}</h1>
       </div>
+      {/* 찾기 한 줄(2026-12-10) — 아래 보충 이동·보충 판단 두 표를 같이 거른다(불러온 줄 안에서, SKU·칸 코드·LOT) */}
+      <ListFind value={num} onChange={setNum} placeholder={messages.listFind.replenishment} testId="repl-find" />
       <TaskList cdcId={cdcId} kind="REPLENISHMENT" />
       <Checks cdcId={cdcId} />
     </section>
@@ -61,7 +65,9 @@ function TaskList({ cdcId, kind }: { readonly cdcId: string; readonly kind: Kind
         api.inbound.GET('/cdcs/{cdcId}/putaway-tasks', { params: { path: { cdcId }, query: { kind, size: 50, ...(state ? { state } : {}), ...(pageParam ? { cursor: pageParam } : {}) } } }),
       ),
   });
-  const rows = query.data?.pages.flatMap((p) => p.items ?? []) ?? [];
+  const [num] = useFindParam();
+  const loaded = query.data?.pages.flatMap((p) => p.items ?? []) ?? [];
+  const rows = loaded.filter((x) => matchesFind(num, x.sku, x.lot, x.fromLocationCode, x.toLocationCode));
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
@@ -87,7 +93,7 @@ function TaskList({ cdcId, kind }: { readonly cdcId: string; readonly kind: Kind
           </select>
         </label>
       </div>
-      <QueryState state={toUiState(query, () => rows.length === 0)} onRetry={() => void query.refetch()} emptyText={kind === 'REPLENISHMENT' ? t.emptyRepl : t.empty}>
+      <QueryState state={toUiState(query, () => rows.length === 0)} onRetry={() => void query.refetch()} emptyText={num ? messages.listFind.notLoaded(num) : kind === 'REPLENISHMENT' ? t.emptyRepl : t.empty}>
         {() => (
           <>
             <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">
@@ -256,6 +262,7 @@ function Checks({ cdcId }: { readonly cdcId: string }) {
   const api = useApi();
   const [reason, setReason] = useState('');
   const [openLoc, setOpenLoc] = useState<string | null>(null);
+  const [num] = useFindParam();
   const query = useQuery({
     queryKey: ['cdc', cdcId, 'replenishment-checks'],
     refetchInterval: 60_000,
@@ -272,7 +279,7 @@ function Checks({ cdcId }: { readonly cdcId: string }) {
           const items = d.items ?? [];
           const counts = new Map<string, number>();
           for (const x of items) counts.set(x.reason ?? '', (counts.get(x.reason ?? '') ?? 0) + 1);
-          const shown = reason ? items.filter((x) => x.reason === reason) : items;
+          const shown = (reason ? items.filter((x) => x.reason === reason) : items).filter((x) => matchesFind(num, x.locationCode, x.sku));
           return (
             <>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.reasonFilter} data-testid="repl-reasons">
