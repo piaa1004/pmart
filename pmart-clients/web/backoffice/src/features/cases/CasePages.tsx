@@ -51,7 +51,7 @@ import { DisplayNumber, RiderLabel, riderSourceFailed, SystemNumbers } from '../
 import { CaseNumber } from '../../shared/CaseNumber';
 import { DispatchUnavailableCancel } from '../claims/DispatchUnavailableCancel';
 import { DeliveryNo, OrderNo, RiderNo } from '../../shared/RefNumber';
-import { isDeliveryNumber, useDeliveryNumber, useResolvedRef } from '../../shared/numberLookups';
+import { caseIdOfNumber, isCaseNumber, isDeliveryNumber, useDeliveryNumber, useResolvedRef } from '../../shared/numberLookups';
 import { StaffName } from '../lookup/parts';
 import { RefStatus } from '../../shared/RefField';
 import { DeliveryStartActions } from '../../shared/StartActions';
@@ -528,6 +528,7 @@ export function CaseListPage() {
         </div>
         {/* 도구 줄 하나(2026-12-10 정리) — 종류 거르기·내 보기 왼쪽, 고른 줄 작업·출처·표 설정 오른쪽. 탭 개수와 같은 숫자 띠는 뺐다 */}
         <div className="flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-200/40 px-4 py-2" data-testid="case-toolbar">
+          <CaseNumberFind />
           <label className="flex items-center gap-2 text-sm">
             <span className="text-xs font-medium text-base-content/55">{m.cases.kind}</span>
             <select className="select select-sm w-48 bg-base-100" value={kind ?? ''} onChange={(e) => setQuery({ kind: kinds.find((k) => k === e.target.value) ?? '' })}>
@@ -589,6 +590,7 @@ export function CaseListPage() {
                       )}
                       <th className="w-12">{m.cases.priority}</th>
                       <th>{m.cases.summary}</th>
+                      <th>{m.cases.numberCol}</th>
                       {/* 종류 칸은 뺐다(2026-12-10) — 요약 맨 앞이 같은 종류 이름이고, 표가 화면보다 넓어졌다. 종류는 위 "종류" 거르기로 */}
                       <th>{m.cases.refs}</th>
                       <th>{m.cases.linked}</th>
@@ -646,14 +648,12 @@ export function CaseListPage() {
                                 {c.summary ? caseSummaryText(c.summary) : label(m.cases.kindName, c.kind)}
                               </span>
                             )}
-                            {c.caseNumber && (
-                              <span className="shrink-0 font-mono text-xs text-base-content/50" data-testid="case-number">
-                                {c.caseNumber}
-                                <SeenMark seen={!!c.caseId && seen.has(c.caseId)} />
-                              </span>
-                            )}
-                            {c.caseId && canPickCase(c, roles) && <QuickPick caseId={c.caseId} caseNumber={c.caseNumber ?? null} />}
+                            <SeenMark seen={!!c.caseId && seen.has(c.caseId)} />
                           </span>
+                        </td>
+                        {/* 접수 번호는 따로 칸(2026-12-10 사용자 "제목이랑 번호가 같이 있어? 열을 따로") — 맡기는 담당 칸으로 */}
+                        <td className="whitespace-nowrap font-mono text-sm text-base-content/70" data-testid="case-number">
+                          {c.caseNumber ?? m.displayNumber.missing}
                         </td>
                         <td className="text-xs">
                           {/* 화면 번호(bff 0.14.0, ADR-0070 — main #137) */}<ListRefs one c={c} riderFailed={riderSourceFailed(r.unavailableSources)} />
@@ -685,14 +685,14 @@ export function CaseListPage() {
                               {m.cases.adminHandling}
                             </span>
                           )}
-                          <Person id={c.assigneeId} />
+                          {c.caseId && canPickCase(c, roles) ? <QuickPick caseId={c.caseId} caseNumber={c.caseNumber ?? null} /> : <Person id={c.assigneeId} />}
                         </td>
                         <td className="whitespace-nowrap">
                           <StatusBadge tone={stateTone(c)}>{c.state ? <CodeLabel code={c.state} names={m.cases.stateName} /> : m.none}</StatusBadge>
                         </td>
                       </tr>
                       {open && (
-                        <InlineDetail colSpan={pickable.length > 0 ? 8 : 7} {...(c.caseId ? { to: `/cases/${encodeURIComponent(c.caseId)}` } : {})} testId="case-inline">
+                        <InlineDetail colSpan={pickable.length > 0 ? 9 : 8} {...(c.caseId ? { to: `/cases/${encodeURIComponent(c.caseId)}` } : {})} testId="case-inline">
             <div className="space-y-2 text-sm" data-testid="case-preview-links">
               <div>
                 <p className="mb-1 text-xs font-semibold text-base-content/60">{m.cases.refs}</p>
@@ -837,6 +837,48 @@ function useBulkPick() {
  * 목록 줄에는 version 이 없어서 그 건을 다시 읽어 지금 version 으로 맡는다(그 사이 바뀌었으면 서버가 거절 — 화면은 서버 결과만).
  * 같은 키로 다시 보내면 다시 읽고 같은 Idempotency-Key 로 보낸다. 끝나면 목록·상세 조회를 다시 읽는다.
  */
+/**
+ * 접수 번호로 찾기(2026-12-10 사용자 "번호로 검색하는 기능도 없어 보이고") — case-service /cases?caseNumber= 완전 일치로 찾아 바로 상세.
+ * 못 찾으면 칸 옆에 알리고 옮기지 않는다(조회 실패와 없음을 나눈다). 번호 모양이 아니면 ID 로 그대로 연다.
+ */
+function CaseNumberFind() {
+  const api = useApi();
+  const navigate = useNavigate();
+  const [v, setV] = useState('');
+  const [miss, setMiss] = useState<'notFound' | 'failed' | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const value = v.trim();
+    if (!value) return;
+    setMiss(null);
+    let id: string | null = value;
+    if (isCaseNumber(value)) {
+      try {
+        id = await caseIdOfNumber(api, value);
+      } catch {
+        setMiss('failed');
+        return;
+      }
+    }
+    if (!id) {
+      setMiss('notFound');
+      return;
+    }
+    void navigate(`/cases/${encodeURIComponent(id)}`);
+  };
+  return (
+    <form className="flex items-center gap-2" onSubmit={(e) => void submit(e)} data-testid="case-number-find">
+      <span className="join">
+        <input aria-label={m.cases.numberFind} placeholder={m.cases.numberFind} className="input input-sm join-item w-56 bg-base-100 font-mono" value={v} onChange={(e) => setV(e.target.value)} />
+        <button type="submit" className="btn btn-sm join-item" disabled={!v.trim()}>
+          {m.cases.numberFindGo}
+        </button>
+      </span>
+      {miss && <span role="status" className={`text-xs ${miss === 'failed' ? 'text-error' : 'text-warning'}`}>{miss === 'failed' ? m.cases.numberFindFailed : m.cases.numberFindMiss}</span>}
+    </form>
+  );
+}
+
 function QuickPick({ caseId, caseNumber }: { readonly caseId: string; readonly caseNumber?: string | null }) {
   const api = useApi();
   const queryClient = useQueryClient();

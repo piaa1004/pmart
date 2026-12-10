@@ -42,7 +42,7 @@ describe('포장 인계 현황', () => {
     expect(within(row).getByTestId('packing-packages')).not.toHaveTextContent('PKG-4-1');
     expect(within(within(row).getByTestId('packing-packages')).getAllByTitle('HANDED_OVER')[0]).toHaveTextContent('인계됨');
     expect(within(row).getByTestId('packing-packages')).toHaveTextContent('라이더 R5172'); // 화면 번호(ADR-0070·0085 — 번호만)
-    expect(within(row).getByTestId('packing-delivery')).toHaveTextContent('D25111704');
+    expect(within(row).getByTestId('packing-delivery-link')).toHaveAttribute('title', 'D25111704'); // 주문번호와 겹쳐 글자로는 안 쓴다(2026-12-10)
   });
 
   it('취소 출고는 단계 null — "—" 와 원천 값', async () => {
@@ -72,7 +72,8 @@ describe('포장 인계 현황 — 화면 번호(bff 0.14.0, ADR-0070)', () => {
     renderAt('/packing-handover?mfcId=MFC-BSN-01', as.riderOps);
     const row = await rowOf(/25111704/);
     const delivery = within(row).getByTestId('packing-delivery');
-    expect(within(delivery).getByRole('link', { name: 'D25111704' })).toHaveAttribute('href', '/deliveries/DLV-MOCK-24');
+    expect(within(delivery).getByTestId('packing-delivery-link')).toHaveAttribute('href', '/deliveries/DLV-MOCK-24');
+    expect(delivery).not.toHaveTextContent('D25111704'); // 첫 칸 주문번호와 같은 번호 — 두 번 쓰지 않는다(2026-12-10)
     expect(delivery).toHaveTextContent('라이더 R5172');
     expect(delivery).not.toHaveTextContent('이*영'); // 가린 이름은 title 로만
     expect(within(row).getByRole('link', { name: '25111704' })).toHaveAttribute('href', '/orders/ORD-MOCK-2004');
@@ -84,7 +85,6 @@ describe('포장 인계 현황 — 화면 번호(bff 0.14.0, ADR-0070)', () => {
   it('배송 번호가 null 이면 "번호 없음"(끝 8자리도 안 보인다 — ADR-0070 덧붙임)', async () => {
     renderAt('/packing-handover?mfcId=MFC-BSN-01&state=PREPARING', as.cs);
     const delivery = within(await rowOf(/25111701/)).getByTestId('packing-delivery');
-    expect(delivery).toHaveTextContent('번호 없음');
     expect(delivery).not.toHaveTextContent('MOCK-21');
     expect(delivery).not.toHaveTextContent('DLV-MOCK-21');
     expect(delivery).toHaveTextContent('R4785');
@@ -94,7 +94,7 @@ describe('포장 인계 현황 — 화면 번호(bff 0.14.0, ADR-0070)', () => {
     renderAt('/packing-handover?mfcId=MFC-MOCK-NORIDER', as.admin);
     const row = await rowOf(/25111704/);
     expect(within(row).getByTestId('packing-delivery')).toHaveTextContent('번호 확인 불가');
-    expect(within(row).getByTestId('packing-delivery')).toHaveTextContent('D25111704');
+    expect(within(row).getByTestId('packing-delivery-link')).toHaveAttribute('title', 'D25111704');
     await userEvent.click(within(row).getByRole('button', { name: '포장 3개 보기' }));
     expect(within(row).getByTestId('packing-packages')).toHaveTextContent('라이더 번호 확인 불가');
     expect(screen.getByText(/못 불러온 정보: .*라이더/)).toHaveAttribute('title', expect.stringMatching(/조회하지 못한 원천: .*rider-service/)); // 원천 표시 한 줄(2026-11-18) — 업무 이름, 원래 이름은 마우스

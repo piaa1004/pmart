@@ -254,10 +254,10 @@ export function PackingHandoverPage() {
                                   <span className="text-warning">{messages.none}</span>
                                 ) : it.deliveryId ? (
                                   <span className="flex items-center gap-2 whitespace-nowrap text-sm">
-                                    <Link className="font-mono font-medium text-primary hover:underline" to={`/deliveries/${encodeURIComponent(it.deliveryId)}`}>
-                                      <DisplayNumber number={it.deliveryNumber} systemId={it.deliveryId} />
+                                    {/* 배송 번호(D+주문번호)는 첫 칸 주문번호와 같은 번호라 글자로 다시 쓰지 않는다(2026-12-10) — 상태가 배송 상세 링크, 번호는 title */}
+                                    <Link className="hover:underline" to={`/deliveries/${encodeURIComponent(it.deliveryId)}`} title={it.deliveryNumber ?? undefined} data-testid="packing-delivery-link">
+                                      <StatusBadge tone={executionTone(it.delivery?.state)}>{it.delivery?.state ? <CodeLabel code={it.delivery.state} names={messages.deliveries.executionState} /> : messages.none}</StatusBadge>
                                     </Link>
-                                    <StatusBadge tone={executionTone(it.delivery?.state)}>{it.delivery?.state ? <CodeLabel code={it.delivery.state} names={messages.deliveries.executionState} /> : messages.none}</StatusBadge>
                                     <span className="text-base-content/60">
                                       {`${m.rider} `}
                                       {it.rider?.riderId || it.riderId ? <RiderLabel rider={it.rider} riderId={it.riderId} failed={riderFailed} /> : messages.none}

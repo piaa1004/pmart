@@ -15,7 +15,7 @@ import type { components as BffC } from '../../api/generated/backoffice-bff';
 import type { components as CaseC } from '../../api/generated/case';
 import { useApi } from '../../app/ApiContext';
 import { centerPath } from '../../app/nav';
-import { DisplayNumber, RiderLabel, SystemNumbers, type RiderDisplay } from '../../shared/displayNumber';
+import { DisplayNumber, RiderLabel, SystemNumbers, systemTitle, type RiderDisplay } from '../../shared/displayNumber';
 import { SearchBar } from '../../shared/listParts';
 import { SavedViews } from '../../shared/SavedViews';
 import { messages } from '../../shared/messages';
@@ -171,7 +171,6 @@ export function CenterDeliveriesMenu({ mfcId }: { readonly mfcId: string }) {
                     <thead>
                       <tr>
                         <th>{m.col.delivery}</th>
-                        <th>{m.col.order}</th>
                         <th>{m.col.type}</th>
                         <th>{m.col.execution}</th>
                         <th>{m.col.dispatch}</th>
@@ -187,16 +186,11 @@ export function CenterDeliveriesMenu({ mfcId }: { readonly mfcId: string }) {
                         return (
                           <tr key={it.deliveryId} data-testid="center-live-row">
                             <td>
-                              <DisplayNumber number={it.deliveryNumber} systemId={it.deliveryId} />
-                              <SystemNumbers
-                                ids={[
-                                  { label: sys.deliveryId, id: it.deliveryId },
-                                  { label: sys.orderId, id: it.orderId },
-                                ]}
-                              />
-                            </td>
-                            <td>
-                              <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
+                              <span data-testid="system-numbers" title={systemTitle([{ label: sys.deliveryId, id: it.deliveryId }, { label: sys.orderId, id: it.orderId }])}>
+                                <DisplayNumber number={it.deliveryNumber} systemId={it.deliveryId} />
+                              </span>
+                              {/* 주문 칸 없앰(2026-12-10): 배송 번호 D+주문번호라 같은 번호가 두 번 보였다 — 배송 번호가 없을 때만 주문 번호 */}
+                              {!it.deliveryNumber && it.orderNumber && <span className="ms-2 text-base-content/60" data-testid="center-live-order">{m.orderOf(it.orderNumber)}</span>}
                             </td>
                             <td>{name(m.typeName, it.type)}</td>
                             <td>{it.delivery?.state ? name(m.executionState, it.delivery.state) : <span className="text-warning">{m.unknown}</span>}</td>

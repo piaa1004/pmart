@@ -25,7 +25,7 @@ interface Row {
 }
 
 const rows: Row[] = [
-  { deliveryId: 'DLV-C-1', orderId: 'ORD-C-1', mfcId: 'MFC-BJG-01', execution: 'UNASSIGNED', dispatch: 'DISPATCH_FAILED', riderId: null, promisedAt: '2026-11-16T01:00:00.000Z', openCases: [{ caseId: 'CASE-DF-1', kind: 'DISPATCH_FAILED', priority: 'P2', overdue: true }] },
+  { deliveryId: 'DLV-C-1', orderId: 'ORD-C-1', mfcId: 'MFC-BJG-01', execution: 'UNASSIGNED', dispatch: 'DISPATCH_FAILED', riderId: null, promisedAt: '2026-11-16T02:00:00.000Z' /* 계약: 시간대 끝(11:00 KST) */, openCases: [{ caseId: 'CASE-DF-1', kind: 'DISPATCH_FAILED', priority: 'P2', overdue: true }] },
   { deliveryId: 'DLV-C-2', deliveryNumber: 'D20000002', orderId: 'ORD-C-2', orderNumber: '20000002', mfcId: 'MFC-BJG-01', execution: 'PICKED_UP', dispatch: 'PICKED_UP', riderId: 'RD-7', promisedAt: '2099-01-01T00:00:00.000Z', openCases: [] },
   { deliveryId: 'DLV-C-3', orderId: 'ORD-C-3', mfcId: 'MFC-BJG-01', execution: 'COMPLETED', dispatch: 'CLOSED', riderId: 'RD-8', promisedAt: null, openCases: [] },
   { deliveryId: 'DLV-S-1', orderId: 'ORD-S-1', mfcId: 'MFC-MOKPO-01', execution: 'ASSIGNED', dispatch: 'ASSIGNED', riderId: 'RD-9', promisedAt: null, openCases: [] },

@@ -154,7 +154,7 @@ export function BatchDecide({ rows, picked, me, onClear, onDecided }: {
             const r = resultText(phase.decision, phase.results.get(id));
             return (
               <li key={id} className="flex flex-wrap items-center gap-x-3" data-testid="batch-result">
-                <Link className="min-w-0 truncate underline decoration-dotted underline-offset-2 hover:text-primary" to={`/approvals/${encodeURIComponent(id)}`}>
+                <Link className="min-w-0 truncate hover:text-primary hover:underline" to={`/approvals/${encodeURIComponent(id)}`}>
                   {nameOf(id)}
                 </Link>
                 <span className={`text-xs font-medium ${r.tone}`}>{r.text}</span>

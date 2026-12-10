@@ -13,7 +13,7 @@ export const MOCK_EMPLOYEE_LABELS: Readonly<Record<string, { name: string; emplo
   'op-cs-rider-1': { name: '[목] 한상담', employeeNo: 'P2026-00007' },
   'op-marketing-1': { name: '[목] 윤마케', employeeNo: 'P2026-00008' },
   'op-marketing-2': { name: '[목] 서마케', employeeNo: 'P2026-00009' },
-  'OP-seed-hr-1': { name: '[목] 홍인사', employeeNo: 'P2026-00014' },
+  'OP-seed-hr-1': { name: '[목] 홍인사', employeeNo: 'P2026-00010' }, // 2026-12-10 — 권한 받는 새 직원(P2026-00014)과 같은 사번이라 승인 목록에 같은 번호가 두 번 보였다
   // 퇴사자(hr 0.11.0 activeOnly=true 면 빠짐)
   'op-left-1': { name: '[목] 오퇴사', employeeNo: 'P2025-00099' },
   // 정지(hr 0.12.0 HR-6 — 재직이라 activeOnly 여도 남고 status SUSPENDED)

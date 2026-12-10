@@ -113,7 +113,7 @@ export function RiderComplaintTable({ riderId, deliveryId, complaintType, from, 
             <th>{m.complaints.colDelivery}</th>
             <th>{m.complaints.colOrder}</th>
             <th>{m.complaints.recordedBy}</th>
-            <th className="text-right">{m.complaints.recordedAt}</th>
+            <th>{m.complaints.recordedAt}</th>
           </tr>
         </thead>
         <tbody>
@@ -148,7 +148,7 @@ export function RiderComplaintTable({ riderId, deliveryId, complaintType, from, 
                 <Person id={c.recordedBy} />
               </td>
               <td>
-                <When iso={c.recordedAt} align="right" />
+                <When iso={c.recordedAt} />
               </td>
             </tr>
           ))}

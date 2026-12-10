@@ -47,10 +47,12 @@ describe('화면 표기(ADR-0070 덧붙임)', () => {
     expect(screen.queryByText(/CLM-MOCK/)).not.toBeInTheDocument();
   });
 
-  it('처리 대기: 사가는 "주문번호 흐름", 주문 칸은 주문번호', async () => {
+  it('처리 대기: 주문 칸은 주문번호, 사가 칸은 흐름 이름만(주문번호를 두 번 쓰지 않는다 — 2026-12-10)', async () => {
     renderAt('/pending', as.admin);
     const items = await screen.findAllByTestId('pending-item');
-    expect(items.some((r) => /74939001 /.test(r.textContent ?? ''))).toBe(true);
+    const row = items.find((r) => (r.textContent ?? '').includes('74939001'));
+    expect(row).toBeDefined();
+    expect((row?.textContent ?? '').split('74939001').length - 1).toBe(1);
     for (const r of items) expect(r).not.toHaveTextContent(/ORD-MOCK|SAGA-MOCK|op-admin-1/);
   });
 });

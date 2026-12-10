@@ -15,7 +15,7 @@ describe('배송 현황(우리 센터)', () => {
     expect(rows).toHaveLength(2); // 끝난 배송·다른 센터 배송은 없다
     expect(screen.queryByText('DLV-C-3')).not.toBeInTheDocument();
     expect(screen.queryByText('DLV-S-1')).not.toBeInTheDocument();
-    const failed = rows.find((r) => r.textContent?.includes('DLV-C-1'))!;
+    const failed = rows.find((r) => within(r).getByTestId('system-numbers').title.includes('DLV-C-1'))!; // 시스템 ID 는 마우스 올림으로만(2026-12-10)
     expect(within(failed).getByText('미배정', { selector: 'td' })).toBeInTheDocument();
     expect(within(failed).getByTestId('dispatch-state')).toHaveTextContent('배차 실패');
     expect(within(failed).getByText('약속 지남')).toBeInTheDocument();
@@ -23,7 +23,8 @@ describe('배송 현황(우리 센터)', () => {
     // 화면 번호(ADR-0070): 번호가 있으면 배송 주문번호-순번·주문번호 8자리, 없으면 번호 없음.
     // 라이더: bff 는 센터 관리자에게 번호를 안 주지만(0.15.0) rider display-names(0.18.0 RS-MFC)로 번호만 "R3771"(ADR-0085)
     const moving = rows.find((r) => r.textContent?.includes('D20000002'))!;
-    expect(moving).toHaveTextContent('20000002');
+    expect(moving.querySelectorAll('td')[0]).toHaveTextContent('D20000002'); // 주문 칸은 없앴다 — D20000002 가 주문번호를 담는다(2026-12-10)
+    expect(within(moving).queryByTestId('center-live-order')).toBeNull();
     await waitFor(() => expect(moving).toHaveTextContent('R3771'));
     expect(moving).not.toHaveTextContent('RD-7');
     expect(failed).toHaveTextContent('번호 없음');

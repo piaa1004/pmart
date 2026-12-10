@@ -82,7 +82,7 @@ export function ContentDraftListPage() {
                     <th>{d.col.name}</th>
                     <th>{d.col.product}</th>
                     <th>{d.col.state}</th>
-                    <th className="text-right">{d.col.updatedAt}</th>
+                    <th>{d.col.updatedAt}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -109,7 +109,7 @@ export function ContentDraftListPage() {
                         <StatusBadge tone={tone(x.state)}>{d.state[x.state] ?? x.state}</StatusBadge>
                       </td>
                       <td className="text-right">
-                        <When iso={x.updatedAt} align="right" />
+                        <When iso={x.updatedAt} />
                       </td>
                     </tr>
                   ))}

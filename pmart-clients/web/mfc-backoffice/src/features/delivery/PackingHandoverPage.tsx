@@ -13,7 +13,7 @@ import { request } from '@pmart/web-core';
 import { formatSeoul, QueryState, toUiState } from '@pmart/web-ui';
 import type { paths } from '../../api/generated/backoffice-bff';
 import { useApi } from '../../app/ApiContext';
-import { DisplayNumber, RiderLabel, SystemNumbers } from '../../shared/displayNumber';
+import { DisplayNumber, RiderLabel, systemTitle } from '../../shared/displayNumber';
 import { SearchBar } from '../../shared/listParts';
 import { SavedViews } from '../../shared/SavedViews';
 import { messages } from '../../shared/messages';
@@ -151,18 +151,19 @@ function Row({ it }: { readonly it: Item }) {
     <tr data-testid="packing-row">
       {/* 칸마다 한 줄(2026-12-10 라이더 목록처럼) — 시스템 번호·포장별 내역은 첫 칸 ▸ 접기 안에 */}
       <td className="whitespace-nowrap">
-        <span className="font-semibold">
-          <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
-        </span>
-        {it.workOrderKind === 'RESHIPMENT' && <span className="badge badge-warning badge-soft badge-sm ml-2">{m.reshipment}</span>}
-        <SystemNumbers
-          ids={[
+        <span
+          className="font-semibold"
+          data-testid="system-numbers"
+          title={systemTitle([
             { label: sys.orderId, id: it.orderId },
             { label: sys.shipmentId, id: it.shipmentId },
             { label: sys.deliveryId, id: it.deliveryId },
             ...(it.packages ?? []).map((p, i) => ({ label: `${sys.packageId} ${i + 1}`, id: p.packageId })),
-          ]}
-        />
+          ])}
+        >
+          <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
+        </span>
+        {it.workOrderKind === 'RESHIPMENT' && <span className="badge badge-warning badge-soft badge-sm ml-2">{m.reshipment}</span>}
       </td>
       <td data-testid="stage">
         {it.stage ? (
@@ -203,8 +204,8 @@ function Row({ it }: { readonly it: Item }) {
           <span className="opacity-70">{m.noDelivery}</span>
         ) : it.delivery.state ? (
           <>
-            {it.deliveryNumber && <span className="mr-1 font-mono">{it.deliveryNumber}</span>}
-            {name(messages.centerDelivery.executionState, it.delivery.state)}
+            {/* 배송 번호(D+주문번호)는 첫 칸 주문번호와 같은 번호라 글자로 다시 쓰지 않는다(2026-12-10) — 상태에 마우스를 올리면 */}
+            <span title={it.deliveryNumber ?? undefined} data-testid="delivery-state">{name(messages.centerDelivery.executionState, it.delivery.state)}</span>
             {(it.rider || it.riderId) && (
               <span className="ml-2 text-base-content/60">
                 <RiderLabel rider={it.rider} riderId={it.riderId} />

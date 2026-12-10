@@ -21,12 +21,13 @@ describe('포장 인계 현황(우리 센터)', () => {
     expect(within(row('10000001')).getByTestId('stage')).toHaveTextContent('출고요청');
     expect(within(row('10000002')).getByTestId('stage')).toHaveTextContent('피킹중');
     // 화면 번호(ADR-0070·0085): 배송은 D + 주문번호, 라이더는 rider display-names(0.18.0 RS-MFC)로 번호만 "R4829"(가린 이름은 title)
-    expect(within(row('10000002')).getByTestId('delivery')).toHaveTextContent('D10000002');
+    expect(within(row('10000002')).getByTestId('delivery-state')).toHaveAttribute('title', 'D10000002'); // 첫 칸 주문번호와 같은 번호 — 글자로는 한 번만(2026-12-10)
+    expect(within(row('10000002')).getByTestId('delivery')).not.toHaveTextContent('D10000002');
     await waitFor(() => expect(within(row('10000002')).getByTestId('delivery')).toHaveTextContent(/배정\s*R4829/));
     expect(within(row('10000002')).getByTestId('rider-label')).toHaveAttribute('title', '김*수');
     expect(within(row('10000002')).getByTestId('delivery')).not.toHaveTextContent('김*수');
     expect(within(row('10000002')).getByTestId('delivery')).not.toHaveTextContent('DLV-');
-    expect(within(row('10000002')).getByTestId('system-numbers')).toHaveTextContent('DLV-ORD-P-2');
+    expect(within(row('10000002')).getByTestId('system-numbers')).toHaveAttribute('title', expect.stringContaining('DLV-ORD-P-2')); // 칸 글자 대신 마우스 올림(2026-12-10)
     // 단계 규칙에 없는 조합은 추정하지 않고 원천 출고 상태
     expect(within(row('10000003')).getByTestId('stage')).toHaveTextContent('단계 없음 — 출고 준비 중');
     expect(within(row('10000003')).getByTestId('delivery')).toHaveTextContent('배송 없음');
@@ -40,7 +41,7 @@ describe('포장 인계 현황(우리 센터)', () => {
     expect(within(partial).getByTestId('packages')).toHaveTextContent('포장 2 · 밀봉');
     // 포장 시스템 ID 는 접힌 시스템 번호 칸에만
     expect(within(partial).getByTestId('packages')).not.toHaveTextContent('PKG-4-');
-    expect(within(partial).getByTestId('system-numbers')).toHaveTextContent('PKG-4-1');
+    expect(within(partial).getByTestId('system-numbers')).toHaveAttribute('title', expect.stringContaining('PKG-4-1'));
   });
 
   it('상태를 고르면 state 로 부르고, 배송 원천을 못 읽으면 "모름(조회 실패)"와 경고(배송 없음과 구분)', async () => {

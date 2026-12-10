@@ -105,7 +105,7 @@ function RefundCell({ r }: { readonly r: ClaimSummary['refund'] }) {
   );
 }
 
-function ClaimTable({ query, withCount = false, preview = false, stage, inOrder = false }: { readonly query: ReturnType<typeof useClaimList>; readonly withCount?: boolean; readonly preview?: boolean; readonly stage?: Stage | undefined; readonly inOrder?: boolean }) {
+function ClaimTable({ query, withCount = false, preview = false, stage }: { readonly query: ReturnType<typeof useClaimList>; readonly withCount?: boolean; readonly preview?: boolean; readonly stage?: Stage | undefined }) {
   const navigate = useNavigate();
   // 오른쪽 미리보기(2026-11-19 관제 형식) — 클레임 목록 화면에서만(주문 상세 안의 표는 전처럼 상세로)
   const pv = usePreview((id) => `/claims/${encodeURIComponent(id)}`);
@@ -143,9 +143,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
             {preview && <th>{cl.col.reason}</th>}
             {preview && <th className="text-right">{cl.col.refund}</th>}
             <th>{m.claims.state}</th>
-            {/* 주문 상세 안의 표는 모두 같은 주문이라 주문 칸을 뺀다(2026-11-21 점검) */}
-            {!inOrder && <th>{m.claims.orderId}</th>}
-            <th className="text-right">{m.claims.openedAt}</th>
+            <th>{m.claims.openedAt}</th>
           </tr>
         </thead>
         <tbody>
@@ -157,7 +155,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
             >
               <td className="whitespace-nowrap">
                 <span className="inline-flex items-center gap-2">
-                  <ClaimTypeChip type={c.type} />
+                  {/* 종류 꼬리표·주문 칸 없앰(2026-12-10): 클레임 이름 "74939002 취소 1" 이 이미 주문번호·종류를 담아 같은 글이 두 번 보였다 */}
                   {c.claimId ? (
                     // 이름(표기)은 바로 상세(2026-11-24 사용자 "이름으로 바로 들어가지게"), 줄 나머지는 미리보기
                     <Link className="font-mono font-semibold text-base-content hover:text-primary hover:underline" data-testid="claim-label" to={`/claims/${encodeURIComponent(c.claimId)}`} onClick={(e) => e.stopPropagation()}>
@@ -178,19 +176,8 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
               <td>
                 <StatusBadge tone={claimTone(c.state)}>{c.state ? <CodeLabel code={c.state} names={m.claims.stateName} /> : m.none}</StatusBadge>
               </td>
-              {!inOrder && (
-                <td>
-                  {c.orderId ? (
-                    <Link className="font-mono text-xs text-base-content/55 hover:text-primary hover:underline" to={`/orders/${encodeURIComponent(c.orderId)}`} onClick={(e) => e.stopPropagation()}>
-                      <DisplayNumber number={orders.get(c.orderId)} systemId={c.orderId} failed={orders.failed(c.orderId)} />
-                    </Link>
-                  ) : (
-                    m.none
-                  )}
-                </td>
-              )}
               <td>
-                <When iso={c.openedAt} align="right" />
+                <When iso={c.openedAt} />
               </td>
             </tr>
           ))}
@@ -246,7 +233,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
 
 /** 주문 상세 아래 — 이 주문의 클레임(`GET /claims?orderId=`). */
 export function ClaimsOfOrder({ orderId }: { readonly orderId: string }) {
-  return <ClaimTable query={useClaimList({ orderId })} inOrder />;
+  return <ClaimTable query={useClaimList({ orderId })} />;
 }
 
 export function ClaimListPage() {

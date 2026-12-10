@@ -403,8 +403,8 @@ function PendingGroups({ items, unfiltered }: { readonly items: readonly Item[];
                   <td className="whitespace-nowrap text-sm">
                     {i.sagaType ? (
                       <>
-                        {/* 사가 표기 "74939255 재발송"(ADR-0070 덧붙임) */}
-                        {`${i.orderNumber ? `${i.orderNumber} ` : ''}${label(m.pending.sagaTypeName, i.sagaType)}`}
+                        {/* 주문번호는 옆 주문 칸에 있어 처리 종류만(2026-12-10 — 같은 번호 두 번) */}
+                        {label(m.pending.sagaTypeName, i.sagaType)}
                         {i.step && (
                           <>
                             {' · '}

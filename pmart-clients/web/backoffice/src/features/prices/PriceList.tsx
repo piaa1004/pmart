@@ -219,6 +219,7 @@ export function PriceList({ onChange, onOpen, openSku }: { readonly onChange: (s
               <input type="checkbox" className="checkbox checkbox-xs" aria-label={l.pickAll} checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(shown.map((r) => r.sku)))} />
             </th>
             <th title={l.col.productSub}>{l.col.product}</th>
+            <th>{m.prices.sku}</th>
             <th>{l.col.saleState}</th>
             <th className="text-right" title={l.col.currentSub}>
               {l.col.current}
@@ -231,14 +232,14 @@ export function PriceList({ onChange, onOpen, openSku }: { readonly onChange: (s
         <tbody>
           {loading && rows.length === 0 && (
             <tr>
-              <td colSpan={7} className="py-10 text-center text-sm text-base-content/50">
+              <td colSpan={8} className="py-10 text-center text-sm text-base-content/50">
                 {m.loading}
               </td>
             </tr>
           )}
           {!loading && shown.length === 0 && (
             <tr>
-              <td colSpan={7} className="py-12 text-center text-sm text-base-content/60" data-testid="price-empty">
+              <td colSpan={8} className="py-12 text-center text-sm text-base-content/60" data-testid="price-empty">
                 {l.empty}{' '}
                 {filtered && (
                   <Link className="link link-primary" to="/prices" onClick={() => setText('')}>
@@ -255,15 +256,11 @@ export function PriceList({ onChange, onOpen, openSku }: { readonly onChange: (s
                 <td onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" className="checkbox checkbox-xs" aria-label={l.pickOne(r.productName, r.sku)} checked={picked.has(r.sku)} onChange={() => toggle(r.sku)} />
                 </td>
-                {/* 한 줄(2026-12-10): 이름 · SKU — 누르면 오른쪽 서랍(2026-11-20, 상품 조회와 같은 규칙) */}
-                <td className="max-w-md">
-                  <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                    <span className="truncate font-semibold">{r.productName}</span>
-                    <span className="shrink-0 font-mono text-xs text-base-content/50">
-                      {r.sku}
-                      {r.unitsPerSku !== undefined && r.unitsPerSku > 1 && ` · ${l.units(r.unitsPerSku)}`}
-                    </span>
-                  </span>
+                {/* 이름 | SKU 따로 칸(2026-12-10 사용자 "제목이랑 번호가 같이 있어? 열을 따로") — 누르면 오른쪽 서랍(2026-11-20) */}
+                <td className="max-w-md truncate font-semibold">{r.productName}</td>
+                <td className="whitespace-nowrap font-mono text-sm text-base-content/70">
+                  {r.sku}
+                  {r.unitsPerSku !== undefined && r.unitsPerSku > 1 && <span className="text-xs text-base-content/50">{` · ${l.units(r.unitsPerSku)}`}</span>}
                 </td>
                 <td className="text-sm">{r.saleState ? (m.products.saleStateName[r.saleState as keyof typeof m.products.saleStateName] ?? r.saleState) : m.none}</td>
                 <td className="text-right">

@@ -66,6 +66,12 @@ export function RiderLabel({ rider, riderId }: { readonly rider?: RiderDisplay |
 }
 
 /** 접힌 "시스템 번호" 칸 — 값이 있는 것만 */
+/** 목록 줄용 — 시스템 ID 를 칸 글자 대신 마우스 올림(title)으로(2026-12-10 사용자 "번호 칸에 다른 글이 같이 있어") */
+export function systemTitle(ids: ReadonlyArray<{ readonly label: string; readonly id: string | null | undefined }>): string | undefined {
+  const shown = ids.filter((x) => typeof x.id === 'string' && x.id !== '');
+  return shown.length === 0 ? undefined : shown.map((x) => `${x.label} ${x.id ?? ''}`).join(' · ');
+}
+
 export function SystemNumbers({ ids }: { readonly ids: ReadonlyArray<{ readonly label: string; readonly id: string | null | undefined }> }) {
   const shown = ids.filter((x): x is { readonly label: string; readonly id: string } => typeof x.id === 'string' && x.id !== '');
   if (shown.length === 0) return null;

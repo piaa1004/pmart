@@ -88,7 +88,6 @@ export function DeliveryTable({ rows, preview }: { readonly rows: readonly Staff
           <th>{m.deliveries.deliveryId}</th>
           <th>{m.deliveries.state}</th>
           <th>{m.deliveries.type}</th>
-          <th>{m.deliveries.order}</th>
           <th>{m.deliveries.rider}</th>
           <th>{m.deliveries.mfc}</th>
           <th>{m.deliveries.createdAt}</th>
@@ -102,6 +101,8 @@ export function DeliveryTable({ rows, preview }: { readonly rows: readonly Staff
               <Link className="font-semibold text-base-content hover:text-primary hover:underline" to={`/deliveries/${encodeURIComponent(d.deliveryId ?? '')}`} data-testid="delivery-number">
                 <DisplayNumber number={d.deliveryNumber} systemId={d.deliveryId} />
               </Link>
+              {/* 주문 칸 없앰(2026-12-10): 배송 번호 D+주문번호라 같은 번호가 두 번 보였다. 배송 번호가 없을 때만 주문 번호를 옆에 */}
+              {!d.deliveryNumber && d.orderNumber ? <span className="ms-2 text-sm text-base-content/60" data-testid="delivery-order">{m.deliveries.summaryOrder(d.orderNumber)}</span> : null}
             </td>
             <td>
               <StatusBadge tone={executionTone(d.state)}>{d.state ? <CodeLabel code={d.state} names={m.deliveries.executionState} /> : m.none}</StatusBadge>
@@ -110,15 +111,6 @@ export function DeliveryTable({ rows, preview }: { readonly rows: readonly Staff
               <KindChip tone={TYPE_TONE[d.type ?? ''] ?? 'ghost'} icon={d.type === 'FORWARD' ? 'truck' : 'return'}>
                 {label(m.deliveries.typeName, d.type)}
               </KindChip>
-            </td>
-            <td data-testid="delivery-order">
-              {d.orderId ? (
-                <Link className="text-sm hover:text-primary hover:underline" to={`/orders/${encodeURIComponent(d.orderId)}`}>
-                  <DisplayNumber number={d.orderNumber} systemId={d.orderId} />
-                </Link>
-              ) : (
-                m.none
-              )}
             </td>
             <td data-testid="delivery-rider">
               {d.riderId ? (

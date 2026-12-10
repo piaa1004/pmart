@@ -791,6 +791,7 @@ export const messages = {
     empty: '진행 중인 배송이 없어요.',
     next: '다음 쪽',
     first: '처음 쪽',
+    orderOf: (n: string) => `주문 ${n}`,
     col: { delivery: '배송', order: '주문', type: '종류', execution: '수행 상태', dispatch: '배차 상태', rider: '라이더', window: '예정 시간대', cases: '처리 중인 접수 건' },
     unknown: '모름(조회 실패)',
     late: '약속 지남',

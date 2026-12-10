@@ -267,8 +267,9 @@ export function ApprovalListPage() {
                                 <span className="shrink-0 text-xs text-base-content/60" data-testid="approval-what">
                                   {approvalWhat(a)}
                                 </span>
-                                <Link to={`/approvals/${encodeURIComponent(a.approvalId ?? '')}`} className="truncate pb-0.5 font-medium underline decoration-dotted decoration-base-content/50 underline-offset-2 hover:text-primary" title={hideIds(a.summary) || undefined}>
-                                  {hideIds(a.summary) || m.approvals.untitled}
+                                <Link to={`/approvals/${encodeURIComponent(a.approvalId ?? '')}`} className="truncate font-medium hover:text-primary" title={hideIds(a.summary) || undefined}>
+                                  {/* 앞의 종류 글("직원 권한")과 겹치는 머리말은 뺀다(2026-12-10) */}
+                                  {dropLead(hideIds(a.summary), approvalWhat(a)) || m.approvals.untitled}
                                 </Link>
                                 <SeenMark seen={!!a.approvalId && seen.has(a.approvalId)} />
                               </div>
@@ -315,4 +316,9 @@ export function ApprovalListPage() {
       </div>
     </section>
   );
+}
+
+/** 요약 앞머리가 종류 글과 같으면 뺀다 — "직원 권한 · 직원 권한 요청 …" 처럼 두 번 보이지 않게(2026-12-10) */
+function dropLead(summary: string, what: string): string {
+  return what && summary.startsWith(what) ? summary.slice(what.length).trim() || summary : summary;
 }

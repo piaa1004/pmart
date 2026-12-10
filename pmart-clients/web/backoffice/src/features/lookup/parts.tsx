@@ -24,7 +24,8 @@ export function ago(iso: string): string {
 export function When({ iso, align = 'left' }: { readonly iso: string | null | undefined; readonly align?: 'left' | 'right' }) {
   if (!iso) return <span className="text-base-content/40">{messages.none}</span>;
   return (
-    <span className={`block whitespace-nowrap text-sm ${align === 'right' ? 'text-right' : ''}`} title={ago(iso)}>
+    // 시각 칸은 모두 왼쪽 맞춤·고정폭 숫자(2026-12-10 사용자 "접수시각 UI 들쑥날쑥") — align 은 예전 호출 호환용
+    <span className="block whitespace-nowrap text-sm tabular-nums" data-align={align} title={ago(iso)}>
       {formatSeoul(iso)}
     </span>
   );
