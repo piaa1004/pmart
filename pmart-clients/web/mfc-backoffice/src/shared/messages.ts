@@ -280,10 +280,10 @@ export const messages = {
       periodRate: (days: number, r: string) => `${days}일 ${r}`,
       onTime: '오늘 정시 배송률',
       onTimeSub: (late: number, pending: number) => `배송 결과(배차·라이더 포함) · 늦음 ${late} · 약속 전 ${pending}`,
-      openTasks: '끝나지 않은 작업',
+      openTasks: '진행 중 작업',
       taskTrio: '대기 / 진행 / 막힘',
       trioLabels: ['대기', '진행', '막힘'] as const,
-      taskTotal: (total: string) => `끝나지 않은 작업 전체 ${total}`,
+      taskTotal: (total: string) => `진행 중 작업 ${total}`,
       blocked: (n: number) => `막힘 ${n}건`,
     },
     chart: {
@@ -308,7 +308,7 @@ export const messages = {
       partial: (full: number, days: number) => `기간 끝이라 ${full}일 중 ${days}일만`,
       todayLabel: '오늘',
       untilNow: (hm: string) => `오늘 ${hm}까지(집계 중)`,
-      tasks: '지금 작업(끝나지 않은 것)',
+      tasks: '진행 중 작업',
       tasksSub: '유형별 건수 · 막힘 · 지금 인력',
       people: '지금 인력',
       pickSub: '피킹 시작한 날 기준(서버 지표) · 마우스를 올리면 그날 숫자',
@@ -352,7 +352,7 @@ export const messages = {
       qtyTip: (d: string, n: number) => `${d} · 판매 ${n.toLocaleString('ko-KR')}개`,
       salesTip: (d: string, won: number) => `${d} · 매출 ${won.toLocaleString('ko-KR')}원`,
       shortBarTip: (d: string, parts: string, total: number) => `${d} · 결품 ${total}줄${parts ? ` (${parts})` : ''}`,
-      deliveries: '지금 배송 상태(끝나지 않은 것)',
+      deliveries: '진행 중 배송 상태',
     },
     floor: {
       title: '센터 도면 · 작업자',
@@ -438,7 +438,7 @@ export const messages = {
     onTimeTip: (d: string, r: string, onTime: number, due: number, late: number) => `${d} · 정시 ${r} (${onTime} / ${due}건, 늦음 ${late})`,
     shortOf: (short: number, picked: number) => `${short}줄 / ${picked}줄`,
     noShort: '기간 안에 결품 보고가 없어요.',
-    noDeliveries: '끝나지 않은 배송이 없어요.',
+    noDeliveries: '진행 중 배송 없음',
     liveTruncated: (n: number) => `배송이 ${n}건보다 많아 앞 ${n}건만 셌어요 — 배송 현황에서 상태별로 보세요.`,
     tasksMore: '작업이 많아 일부만 셌어요(건수는 "이상").',
     people: {
@@ -459,7 +459,7 @@ export const messages = {
     /** 홈 보탬 — 작업 흐름 두 줄·작업자 지금·최근 본 것(2026-11-19) */
     flow: {
       title: '작업 흐름',
-      note: '끝나지 않은 작업(서버 목록) · 누르면 작업 현황이 그 조건으로',
+      note: '진행 중 작업 · 누르면 작업 현황(해당 조건)',
       firstCheck: '먼저 확인',
       first: { late: '늦음', idle: '멈춤', blocked: '막힘', unassigned: '담당 없음' },
       type: '유형',
@@ -631,7 +631,7 @@ export const messages = {
     title: '포장 인계 현황',
     intro: '출고를 주문번호·단계별로 봐요.',
     state: '출고 상태',
-    activeStates: '끝나지 않은 출고',
+    activeStates: '진행 중 출고',
     refresh: '새로 고침',
     autoRefreshNote: '15초마다 다시 읽어요.',
     empty: '해당하는 출고가 없어요.',
@@ -790,7 +790,7 @@ export const messages = {
   },
   centerDelivery: {
     title: '배송 현황',
-    intro: '끝나지 않은 배송을 봐요.',
+    intro: '진행 중 배송 현황',
     state: '수행 상태',
     activeStates: '진행 중 전부',
     refresh: '새로 고침',

@@ -354,7 +354,7 @@ export const messages = {
     pickCenterFirst: '센터를 고르세요',
     centersFailed: '센터 목록을 읽지 못했어요 — 주소에 mfcId 를 넣어 열 수 있어요.',
     state: '출고 상태',
-    openOnly: '끝나지 않은 것(기본)',
+    openOnly: '진행 중',
     stateName: { PREPARING: '준비 중', READY: '출고대기', PARTIALLY_HANDED_OVER: '일부 인계', HANDED_OVER: '인계 완료', CANCELLED: '취소', CLOSED_PARTIAL: '부분 종료' } as Readonly<Record<string, string>>,
     stageName: { REQUESTED: '출고요청', PICKING: '피킹중', PACKING: '패킹중', READY_FOR_HANDOVER: '출고대기', PARTIALLY_HANDED_OVER: '일부 인계', HANDED_OVER: '인계 완료' } as Readonly<Record<string, string>>,
     packWaiting: '패킹 대기',
@@ -381,7 +381,7 @@ export const messages = {
     dispatchRequestedAt: '배차 요청',
     noDelivery: '배송 없음(배차 전)',
     col: { order: '주문번호', stage: '단계', work: '피킹·패킹', qty: '포장', times: '시각', delivery: '배송' },
-    kpi: { shown: '지금 보이는 출고', shownHint: '이 화면에 읽은 줄 기준', ready: '출고대기(인계 전)', blocked: '막힌 출고', handed: '인계 완료' },
+    kpi: { shown: '진행 출고', shownHint: '조회 기준', ready: '출고대기(인계 전)', blocked: '막힌 출고', handed: '인계 완료' },
     // 2026-11-18 사용자 "직관적이지 않다" — 원천 코드 대신 업무 이름(원래 코드는 마우스를 올리면)
     /** mfc TaskState(피킹·패킹 작업) */
     taskStateName: { WAITING: '대기', READY: '준비됨', ASSIGNED: '배정됨', IN_PROGRESS: '진행 중', COMPLETED: '끝남', BLOCKED: '막힘', FAILED: '실패', CANCELLED: '취소', CLOSED_PARTIAL: '부분 종료' } as Readonly<Record<string, string>>,
@@ -398,7 +398,7 @@ export const messages = {
   },
   live: {
     title: '실시간 배송 현황',
-    intro: '끝나지 않은 배송을 봐요',
+    intro: '진행 중 배송 현황',
     filters: '거르기',
     center: '센터',
     allCenters: '모든 센터',
@@ -435,7 +435,7 @@ export const messages = {
     overdue: '기한 넘김',
     noRider: '미배정',
     kpi: {
-      shown: '지금 보이는 배송',
+      shown: '진행 배송',
       shownHint: '이 화면에 읽은 줄 기준',
       late: '약속 시간 지남',
       noRider: '라이더 미배정',
@@ -3402,7 +3402,7 @@ export const messages = {
       atLeast: (n: number) => `${n}건 이상`,
       unknown: '확인 못 함',
       deliveriesTitle: '진행 중 배송 상태별',
-      deliveriesTotal: (t: string) => `끝나지 않은 배송 ${t}건`,
+      deliveriesTotal: (t: string) => `진행 중 배송 ${t}건`,
       deliveriesFailed: '배송 정보를 가져오지 못했어요 — 0건이 아니에요.',
       noDeliveries: '지금 진행 중인 배송이 없어요.',
       casesOpen: '처리 중 접수 건',
