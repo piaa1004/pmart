@@ -327,6 +327,70 @@ class ScanPrompt extends StatelessWidget {
   }
 }
 
+/// 되돌릴 수 없는 일 확인 창(2026-12-10 사용자 "이 UI 가 맞다고 생각하니") — 제목 = 묻는 말, 본문 = 무엇을(굵게 한 줄, 같은 말 반복 없이),
+/// 빨간 경고 줄, 아래 같은 크기 두 단추(취소 | 확정). 확정이면 true.
+Future<bool> confirmIrreversible(
+  BuildContext context, {
+  required String title,
+  required String what,
+  required String warning,
+  required String cancel,
+  required String ok,
+  String dialogKey = 'confirm-dialog',
+  String cancelKey = 'confirm-cancel',
+  String okKey = 'confirm-ok',
+}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return AlertDialog(
+        key: ValueKey(dialogKey),
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              what,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            IrreversibleNote(text: warning),
+          ],
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: ValueKey(cancelKey),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: Text(cancel),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  key: ValueKey(okKey),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: Text(ok),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
+  return r ?? false;
+}
+
 /// 되돌릴 수 없는 일 경고 — 빨간 ⚠ + 굵은 글자(2026-12-10 사용자 "경고를 누가 작은 회색 글씨로 하냐").
 /// 확인 창 본문 아래에 따로 한 줄로 둔다.
 class IrreversibleNote extends StatelessWidget {

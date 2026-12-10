@@ -1885,7 +1885,7 @@
   "myWorkFilterType": "{type}({n})",
   "@myWorkFilterType": {"placeholders": {"type": {"type": "String"}, "n": {"type": "int"}}},
   "cdcLoadConfirmTitle": "상차완료할까요?",
-  "cdcLoadConfirmBody": "BOX {boxes}개 · TRF {trfs}건을 상차완료해요.",
+  "cdcLoadConfirmBody": "실은 BOX {boxes}개 · TRF {trfs}건",
   "irreversible": "누르면 되돌릴 수 없어요",
   "@cdcLoadConfirmBody": {"placeholders": {"boxes": {"type": "int"}, "trfs": {"type": "int"}}},
   "cdcLoadConfirmGo": "상차완료",

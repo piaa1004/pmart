@@ -1339,32 +1339,16 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
           .expand((l) => l)
           .where((l) => l.loaded && l.tripId == trip.tripId)
           .length;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          key: const ValueKey('cdc-load-confirm-dialog'),
-          title: Text(l10n.cdcLoadConfirmTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.cdcLoadConfirmBody(boxes, all.length)),
-              IrreversibleNote(text: l10n.irreversible),
-            ],
-          ),
-          actions: [
-            TextButton(
-              key: const ValueKey('cdc-load-confirm-cancel'),
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              key: const ValueKey('cdc-load-confirm-ok'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(l10n.cdcLoadConfirmGo),
-            ),
-          ],
-        ),
+      final ok = await confirmIrreversible(
+        context,
+        title: l10n.cdcLoadConfirmTitle,
+        what: l10n.cdcLoadConfirmBody(boxes, all.length),
+        warning: l10n.irreversible,
+        cancel: l10n.cancel,
+        ok: l10n.cdcLoadConfirmGo,
+        dialogKey: 'cdc-load-confirm-dialog',
+        cancelKey: 'cdc-load-confirm-cancel',
+        okKey: 'cdc-load-confirm-ok',
       );
       if (ok != true || !mounted) return;
     }

@@ -360,9 +360,12 @@ class CdcItemCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 상품 칸 글자는 고정 크기(2026-12-10 사용자 "서울우유 박스 너무 커졌다 — 박스·글자는 안 키워도 돼").
+                // 앱 글자 배율(1.06)을 따르지 않고 예전 크기(이름 20·번호 14·수량 33) 그대로
                 Text(
                   name,
                   style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
                   ),
@@ -377,6 +380,7 @@ class CdcItemCard extends StatelessWidget {
                             ? sku
                             : '$sku · LOT ${shortLot(lot!, sku: sku)}'),
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
                     color: PdaColors.muted,
                   ),
                 ),
@@ -388,6 +392,7 @@ class CdcItemCard extends StatelessWidget {
                       child: Text(
                         f,
                         style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 14,
                           color: PdaColors.primary,
                           fontWeight: FontWeight.w700,
                         ),
@@ -407,13 +412,17 @@ class CdcItemCard extends StatelessWidget {
                 child: Text(
                   '$qty',
                   style: theme.textTheme.displaySmall?.copyWith(
+                    fontSize: 33,
                     fontWeight: FontWeight.w700,
                     color: PdaColors.ink,
                   ),
                 ),
               ),
               if (qtyLabel case final q?)
-                Text(q, style: const TextStyle(color: PdaColors.muted)),
+                Text(
+                  q,
+                  style: const TextStyle(color: PdaColors.muted, fontSize: 13),
+                ),
             ],
           ),
         ],

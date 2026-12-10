@@ -86,18 +86,21 @@ class HandoverCheckButtons extends ConsumerWidget {
     bool irreversible = false,
   }) async {
     final l10n = AppLocalizations.of(context);
+    if (irreversible) {
+      return confirmIrreversible(
+        context,
+        title: title,
+        what: body,
+        warning: l10n.irreversible,
+        cancel: l10n.confirmCancel,
+        ok: l10n.confirmOk,
+      );
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(body),
-            if (irreversible) IrreversibleNote(text: l10n.irreversible),
-          ],
-        ),
+        content: Text(body),
         actions: [
           TextButton(
             key: const ValueKey('confirm-cancel'),
