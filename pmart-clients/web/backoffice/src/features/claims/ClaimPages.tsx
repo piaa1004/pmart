@@ -97,7 +97,8 @@ function RefundCell({ r }: { readonly r: ClaimSummary['refund'] }) {
   if (!r || r.state === 'NONE' || r.requestedAmount === undefined) return <span className="text-base-content/35">—</span>;
   const tone = r.state === 'COMPLETED' ? 'text-success' : r.state === 'FAILED' ? 'text-error' : 'text-warning';
   return (
-    <span className="inline-flex flex-col items-end">
+    // 한 줄(2026-12-10 라이더 목록처럼) — 금액 · 환불 상태
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <span className="font-semibold tabular-nums">{won(r.requestedAmount)}</span>
       <span className={`text-xs ${tone}`}>{r.state ? (cl.refundState[r.state as keyof typeof cl.refundState] ?? r.state) : m.none}</span>
     </span>
@@ -154,8 +155,8 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
               data-testid="claim-row"
               {...(preview ? pv.row(c.claimId) : { className: c.claimId ? 'cursor-pointer' : undefined, onClick: () => c.claimId && void navigate(`/claims/${encodeURIComponent(c.claimId)}`) })}
             >
-              <td>
-                <span className="flex flex-wrap items-center gap-2">
+              <td className="whitespace-nowrap">
+                <span className="inline-flex items-center gap-2">
                   <ClaimTypeChip type={c.type} />
                   {c.claimId ? (
                     // 이름(표기)은 바로 상세(2026-11-24 사용자 "이름으로 바로 들어가지게"), 줄 나머지는 미리보기
@@ -166,7 +167,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage, inOrder 
                     m.none
                   )}
                 </span>
-                {preview && c.channel && <span className="mt-0.5 block text-xs text-base-content/45">{cl.channel[c.channel as keyof typeof cl.channel] ?? c.channel}</span>}
+                {preview && c.channel && <span className="ml-2 text-xs text-base-content/45">{cl.channel[c.channel as keyof typeof cl.channel] ?? c.channel}</span>}
               </td>
               {preview && <td className="text-sm">{c.reason ? (m.claims.reasonName[c.reason] ?? c.reason) : m.none}</td>}
               {preview && (

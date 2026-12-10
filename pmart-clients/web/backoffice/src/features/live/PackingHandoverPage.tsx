@@ -22,9 +22,9 @@ import { useApi } from '../../app/ApiContext';
 import { messages } from '../../shared/messages';
 import { label, text, when } from '../../shared/ops';
 import { SourceStamps } from '../../shared/SourceStamps';
-import { CodeLabel, DataTable, NextAction, PageHeader, StatusBadge } from '../../shared/admin';
+import { CodeLabel, DataTable, PageHeader, StatusBadge } from '../../shared/admin';
 import { executionTone } from '../deliveries/DeliveryPages';
-import { EmptyBox, Icon, KindChip, Kpi, UnderlineTabs } from '../lookup/parts';
+import { EmptyBox, KindChip, UnderlineTabs } from '../lookup/parts';
 import { DisplayNumber, RiderLabel, riderSourceFailed } from '../../shared/displayNumber';
 
 const m = messages.packing;
@@ -65,11 +65,9 @@ function StageCell({ it }: { readonly it: Item }) {
   const blocked = isBlocked(it);
   const reason = it.pack?.blockReason ?? it.pick?.blockReason ?? null;
   return (
-    <span data-testid="packing-stage">
-      <span className={`badge badge-sm ${it.stage === 'HANDED_OVER' ? 'badge-success' : it.stage === 'READY_FOR_HANDOVER' ? 'badge-info' : 'badge-ghost'}`}>
-        {waiting ? m.packWaiting : label(m.stageName, it.stage)}
-      </span>
-      {blocked && <span className="block text-xs font-bold text-error">{m.blocked(reason ? blockReasonLabel(reason) : text(reason))}</span>}
+    <span className="flex items-center gap-2 whitespace-nowrap" data-testid="packing-stage">
+      <StatusBadge tone={it.stage === 'HANDED_OVER' ? 'success' : it.stage === 'READY_FOR_HANDOVER' ? 'info' : 'neutral'}>{waiting ? m.packWaiting : label(m.stageName, it.stage)}</StatusBadge>
+      {blocked && <span className="text-xs font-bold text-error">{m.blocked(reason ? blockReasonLabel(reason) : text(reason))}</span>}
     </span>
   );
 }
@@ -79,7 +77,7 @@ function Packages({ it, riderFailed }: { readonly it: Item; readonly riderFailed
   const list = it.packages ?? [];
   if (list.length === 0) return null;
   return (
-    <div>
+    <span className="ml-1 inline-block align-middle">
       <button type="button" className="btn btn-ghost btn-xs" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {open ? m.hidePackages : m.showPackages(list.length)}
       </button>
@@ -99,7 +97,7 @@ function Packages({ it, riderFailed }: { readonly it: Item; readonly riderFailed
           ))}
         </ul>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -163,10 +161,7 @@ export function PackingHandoverPage() {
           </>
         }
       />
-      <div className="flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3 text-sm shadow-sm" role="group" aria-label={m.filters}>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
-          <Icon name="store" className="h-4 w-4" />
-        </span>
+      <div className="flex flex-wrap items-center gap-3 text-sm" role="group" aria-label={m.filters}>
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-base-content/55">{m.center}</span>
           {/* 쳐서 찾는 고르기(2026-11-19) */}
@@ -182,14 +177,7 @@ export function PackingHandoverPage() {
       ) : (
         <>
           {mfcOk && <PackingKpis items={items} />}
-          {/* 다음 할 일 — 읽어 온 줄에 막힌 출고가 있으면 첫 막힌 줄로(이 화면은 조회만, 조치는 센터) */}
-          {mfcOk && items.some(isBlocked) && (
-            <NextAction tone="error" title={m.nextStep.blockedTitle(items.filter(isBlocked).length)} body={m.nextStep.blockedBody}>
-              <a className="btn btn-sm" href="#packing-first-blocked">
-                {m.nextStep.blockedGo}
-              </a>
-            </NextAction>
-          )}
+          {/* 다음 할 일 상자는 뺐다(2026-12-10 — 위 "막힌 출고" 칸이 같은 것, 누르면 첫 막힌 줄로) */}
           <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
             <UnderlineTabs
               label={m.state}
@@ -227,7 +215,7 @@ export function PackingHandoverPage() {
                           {items.map((it) => (
                             <tr key={it.shipmentId} data-testid="packing-row" id={it === items.find(isBlocked) ? 'packing-first-blocked' : undefined} className={`scroll-mt-12 ${it.shipmentId && fresh.has(it.shipmentId) ? 'row-new' : ''}`} data-new={it.shipmentId && fresh.has(it.shipmentId) ? 'true' : undefined}>
                               {/* 첫 칸: 주문번호 굵게 + 출고 ID 작게 */}
-                              <td>
+                              <td className="whitespace-nowrap">
                                 {it.orderId ? (
                                   <Link className="font-mono font-semibold text-base-content hover:text-primary hover:underline" to={`/orders/${encodeURIComponent(it.orderId)}`}>
                                     <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
@@ -245,39 +233,27 @@ export function PackingHandoverPage() {
                               </td>
                               <td>
                                 <StageCell it={it} />
-                                <StageSteps stage={it.stage ?? null} />
                               </td>
-                              <td className="text-xs">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="w-8 text-base-content/50">{m.pick}</span>
-                                  <span className="font-medium">{it.pick?.state ? <CodeLabel code={it.pick.state} names={m.taskStateName} /> : messages.none}</span>
-                                </div>
-                                {it.pick?.startedAt && <div className="pl-9.5 text-base-content/45">{when(it.pick.startedAt)}</div>}
-                                <div className="mt-1 flex items-center gap-1.5">
-                                  <span className="w-8 text-base-content/50">{m.pack}</span>
-                                  <span className="font-medium">{it.pack?.state ? <CodeLabel code={it.pack.state} names={m.taskStateName} /> : messages.none}</span>
-                                </div>
-                                {it.pack?.startedAt && <div className="pl-9.5 text-base-content/45">{when(it.pack.startedAt)}</div>}
+                              {/* 피킹·패킹 한 줄(2026-12-10) — 시작 시각은 올리면 */}
+                              <td className="whitespace-nowrap text-sm" title={[it.pick?.startedAt ? `${m.pick} ${when(it.pick.startedAt)}` : '', it.pack?.startedAt ? `${m.pack} ${when(it.pack.startedAt)}` : ''].filter(Boolean).join(' · ') || undefined}>
+                                <span className="text-base-content/55">{m.pick}</span> <span className="font-medium">{it.pick?.state ? <CodeLabel code={it.pick.state} names={m.taskStateName} /> : messages.none}</span>
+                                <span className="mx-1.5 text-base-content/30">·</span>
+                                <span className="text-base-content/55">{m.pack}</span> <span className="font-medium">{it.pack?.state ? <CodeLabel code={it.pack.state} names={m.taskStateName} /> : messages.none}</span>
                               </td>
-                              <td data-testid="packing-qty">
-                                <span className="font-medium">{m.qty(text(it.packageCount), text(it.handedOverQty?.qty), text(it.remainingPackages))}</span>
+                              <td className="whitespace-nowrap" data-testid="packing-qty">
+                                {/* 값이 하나도 없으면 "-" 하나(2026-12-10 — "포장 - · 인계 - · 남음 -") */}
+                                <span className="font-medium">{it.packageCount == null && it.handedOverQty?.qty == null && it.remainingPackages == null ? messages.none : m.qty(text(it.packageCount), text(it.handedOverQty?.qty), text(it.remainingPackages))}</span>
                                 <Packages it={it} riderFailed={riderFailed} />
                               </td>
-                              <td className="text-xs">
-                                <div>
-                                  <span className="text-base-content/50">{`${m.readyAt} `}</span>
-                                  {when(it.readyAt)}
-                                </div>
-                                <div>
-                                  <span className="text-base-content/50">{`${m.dispatchRequestedAt} `}</span>
-                                  {when(it.dispatchRequestedAt)}
-                                </div>
+                              {/* 시각 한 줄 — 출고대기 시각(없으면 배차 요청), 나머지는 올리면 */}
+                              <td className="whitespace-nowrap text-sm" title={`${m.readyAt} ${when(it.readyAt)} · ${m.dispatchRequestedAt} ${when(it.dispatchRequestedAt)}`}>
+                                <span className="text-base-content/55">{it.readyAt ? m.readyAt : m.dispatchRequestedAt}</span> {when(it.readyAt ?? it.dispatchRequestedAt)}
                               </td>
-                              <td className="text-xs" data-testid="packing-delivery">
+                              <td className="text-sm" data-testid="packing-delivery">
                                 {deliveryFailed || it.delivery?.source?.confidence === 'UNKNOWN' ? (
                                   <span className="text-warning">{messages.none}</span>
                                 ) : it.deliveryId ? (
-                                  <span className="flex flex-col items-start gap-1">
+                                  <span className="flex items-center gap-2 whitespace-nowrap text-sm">
                                     <Link className="font-mono font-medium text-primary hover:underline" to={`/deliveries/${encodeURIComponent(it.deliveryId)}`}>
                                       <DisplayNumber number={it.deliveryNumber} systemId={it.deliveryId} />
                                     </Link>
@@ -318,31 +294,40 @@ export function PackingHandoverPage() {
 /** 서버 단계 순서(그림용) — 단계 값은 bff 가 정한 것을 그대로 쓴다 */
 const STAGE_ORDER = ['REQUESTED', 'PICKING', 'PACKING', 'READY_FOR_HANDOVER', 'HANDED_OVER'] as const;
 
-/** 단계 점 줄(출고요청 → 피킹 → 패킹 → 출고대기 → 인계) — 지금 단계까지 칠한다. 단계가 없으면 그리지 않는다 */
-function StageSteps({ stage }: { readonly stage: string | null }) {
-  const at = stage === 'PARTIALLY_HANDED_OVER' ? 3 : STAGE_ORDER.findIndex((s) => s === stage);
-  if (at < 0) return null;
-  return (
-    <span className="mt-1.5 flex items-center gap-1" aria-hidden="true">
-      {STAGE_ORDER.map((s, i) => (
-        <span key={s} className={`h-1.5 w-5 rounded-full ${i <= at ? (stage === 'HANDED_OVER' ? 'bg-success' : 'bg-primary') : 'bg-base-300'}`} />
-      ))}
-    </span>
-  );
-}
-
-/** 숫자 카드 — 읽어 온 줄의 서버 단계를 센 값(전체 건수 아님). 센터 출고를 못 읽었으면 그리지 않는다 */
+/** 숫자 줄 — 라이더 배송 관리 모양(2026-12-10): [보이는 출고] | 출고요청 › 피킹 › 패킹 › 출고대기 › 인계 | 막힌 출고(누르면 첫 막힌 줄로).
+ *  읽어 온 줄의 서버 단계를 센 값(전체 건수 아님). 센터 출고를 못 읽었으면 그리지 않는다 */
 function PackingKpis({ items }: { readonly items: readonly Item[] }) {
   const count = (f: (it: Item) => boolean) => items.filter(f).length;
-  const ready = count((it) => it.stage === 'READY_FOR_HANDOVER');
   const blocked = count(isBlocked);
-  const handed = count((it) => it.stage === 'HANDED_OVER');
+  const at = (st: string) => count((it) => (st === 'READY_FOR_HANDOVER' ? it.stage === st || it.stage === 'PARTIALLY_HANDED_OVER' : it.stage === st));
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="packing-kpis">
-      <Kpi icon="box" label={m.kpi.shown} value={items.length} hint={m.kpi.shownHint} />
-      <Kpi icon="clock" tone={ready > 0 ? 'info' : undefined} label={m.kpi.ready} value={ready} />
-      <Kpi icon="alert" tone={blocked > 0 ? 'error' : undefined} label={m.kpi.blocked} value={blocked} />
-      <Kpi icon="check" tone={handed > 0 ? 'success' : undefined} label={m.kpi.handed} value={handed} />
+    <div className="grid gap-3 xl:grid-cols-[9rem_minmax(0,1fr)_10rem]" data-testid="packing-kpis">
+      <div className="flex flex-col justify-between rounded-box border-2 border-primary bg-base-100 px-4 py-2.5" title={m.kpi.shownHint}>
+        <span className="text-sm font-semibold">{m.kpi.shown}</span>
+        <span className="text-3xl font-bold tabular-nums text-primary">{items.length}</span>
+      </div>
+      <ol className="flex items-stretch gap-1 rounded-box border border-base-300 bg-base-200/60 p-1.5" aria-label={m.col.stage}>
+        {STAGE_ORDER.map((st, i) => (
+          <li key={st} className="flex min-w-0 flex-1 items-stretch">
+            <span className="flex min-w-0 flex-1 flex-col justify-between rounded-[calc(var(--radius-box)-4px)] bg-base-100 px-3 py-2">
+              <span className="truncate text-sm font-semibold">{label(m.stageName, st)}</span>
+              <span className={`mt-1 text-2xl font-bold tabular-nums ${at(st) === 0 ? 'text-base-content/35' : st === 'HANDED_OVER' ? 'text-success' : ''}`}>{at(st)}</span>
+            </span>
+            {i < STAGE_ORDER.length - 1 && (
+              <span className="flex items-center px-0.5 text-base-content/30" aria-hidden="true">
+                ›
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <a href={blocked > 0 ? '#packing-first-blocked' : undefined} className="flex flex-col justify-between rounded-box border border-base-300 bg-base-100 px-4 py-2.5" data-testid="packing-blocked">
+        <span className="flex items-center gap-1.5 text-sm text-base-content/70">
+          {blocked > 0 && <span className="h-1.5 w-1.5 rounded-full bg-error" aria-hidden="true" />}
+          {m.kpi.blocked}
+        </span>
+        <span className={`text-2xl font-bold tabular-nums ${blocked > 0 ? 'text-error' : 'text-base-content/35'}`}>{blocked}</span>
+      </a>
     </div>
   );
 }

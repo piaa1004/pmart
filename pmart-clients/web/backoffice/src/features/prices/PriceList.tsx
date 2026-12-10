@@ -157,61 +157,52 @@ export function PriceList({ onChange, onOpen, openSku }: { readonly onChange: (s
       </div>
 
 
-      {/* 회색 검색 띠 — 바로 걸러진다(불러온 목록 안에서) */}
-      <div className="flex flex-wrap items-end gap-3 rounded-box bg-base-300/40 px-4 py-3" role="group" aria-label={l.filters}>
-        <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-medium text-base-content/60">
-          {l.search}
-          <span className="input input-sm flex w-full max-w-md items-center gap-2 bg-base-100">
-            <LineIcon name="search" className="h-4 w-4 text-base-content/40" />
-            <input className="grow" placeholder={l.searchHint} value={text} onChange={(e) => setText(e.target.value)} aria-label={l.search} />
-          </span>
+      {/* 찾기 한 줄(2026-12-10 라이더 목록처럼 — 예전 회색 판 + 목록 머리 두 줄): [찾기][판매 상태][초기화] … [정렬][새로 읽기] */}
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={l.filters}>
+        <label className="input input-sm flex w-72 items-center gap-2">
+          <LineIcon name="search" className="h-4 w-4 text-base-content/40" />
+          <input className="grow" placeholder={l.searchHint} value={text} onChange={(e) => setText(e.target.value)} aria-label={l.search} />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-base-content/60">
-          {l.saleState}
-          <select className="select select-sm w-36 bg-base-100" value={sale} onChange={(e) => setParam('sale', e.target.value)} aria-label={l.saleState}>
-            <option value="">{l.all}</option>
-            {Object.entries(m.products.saleStateName).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost text-base-content/60"
-          disabled={!filtered}
-          onClick={() => {
-            setText('');
-            setParams({}, { replace: true });
-          }}
-        >
-          {l.reset} ⟳
-        </button>
-      </div>
-
-      {/* 목록 머리줄: 이름 · 총 N개 · 선택 · 일괄 행동 | 정렬 · 새로 읽기 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 pb-3">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <h2 className="text-base font-bold">{l.card[view]}</h2>
-          <span className="text-base-content/60">{l.total(shown.length)}</span>
-          <span className="h-3 w-px bg-base-300" aria-hidden="true" />
-          <span className="text-base-content/60">{l.picked(picked.size)}</span>
-          <button type="button" className="btn btn-outline btn-primary btn-xs" disabled={picked.size === 0} onClick={() => onChange([...picked])} data-testid="price-bulk-change">
-            {l.bulkChange}
+        <select className="select select-sm w-36" value={sale} onChange={(e) => setParam('sale', e.target.value)} aria-label={l.saleState}>
+          <option value="">{`${l.saleState} ${l.all}`}</option>
+          {Object.entries(m.products.saleStateName).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        {filtered && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost text-base-content/60"
+            onClick={() => {
+              setText('');
+              setParams({}, { replace: true });
+            }}
+          >
+            {l.reset} ⟳
           </button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-1 text-xs" role="group" aria-label={l.sortLabel}>
           {(['product', 'high', 'low'] as const).map((s) => (
-            <button key={s} type="button" className={`btn btn-xs rounded-full ${sort === s ? 'btn-primary btn-outline' : 'btn-ghost border border-base-300'}`} aria-pressed={sort === s} onClick={() => setSort(s)}>
+            <button key={s} type="button" className={`rounded-full px-2.5 py-1 ${sort === s ? 'bg-primary/10 font-semibold text-primary' : 'text-base-content/60 hover:text-base-content'}`} aria-pressed={sort === s} onClick={() => setSort(s)}>
               {l.sort[s]}
             </button>
           ))}
-        </div>
-        <button type="button" className="btn btn-ghost btn-xs border border-base-300" onClick={refetch} title={l.refresh} data-testid="price-refresh">
-          ⟳ {l.recent(hhmm(updatedAt))}
+          <button type="button" className="btn btn-ghost btn-xs" onClick={refetch} title={l.refresh} data-testid="price-refresh">
+            ⟳ {l.recent(hhmm(updatedAt))}
+          </button>
+        </span>
+      </div>
+
+      {/* 목록 머리 한 줄: 이름 · 총 N개 · 선택 · 일괄 바꾸기 */}
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <h2 className="text-base font-bold">{l.card[view]}</h2>
+        <span className="text-base-content/60">{l.total(shown.length)}</span>
+        <span className="h-3 w-px bg-base-300" aria-hidden="true" />
+        <span className="text-base-content/60">{l.picked(picked.size)}</span>
+        <button type="button" className="btn btn-outline btn-primary btn-xs" disabled={picked.size === 0} onClick={() => onChange([...picked])} data-testid="price-bulk-change">
+          {l.bulkChange}
         </button>
       </div>
 
@@ -227,14 +218,10 @@ export function PriceList({ onChange, onOpen, openSku }: { readonly onChange: (s
             <th className="w-10">
               <input type="checkbox" className="checkbox checkbox-xs" aria-label={l.pickAll} checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(shown.map((r) => r.sku)))} />
             </th>
-            <th>
-              {l.col.product}
-              <span className="block text-[11px] font-normal text-base-content/40">{l.col.productSub}</span>
-            </th>
+            <th title={l.col.productSub}>{l.col.product}</th>
             <th>{l.col.saleState}</th>
-            <th className="text-right">
+            <th className="text-right" title={l.col.currentSub}>
               {l.col.current}
-              <span className="block text-[11px] font-normal text-base-content/40">{l.col.currentSub}</span>
             </th>
             <th>{l.col.next}</th>
             <th>{l.col.state}</th>
@@ -268,28 +255,22 @@ export function PriceList({ onChange, onOpen, openSku }: { readonly onChange: (s
                 <td onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" className="checkbox checkbox-xs" aria-label={l.pickOne(r.productName, r.sku)} checked={picked.has(r.sku)} onChange={() => toggle(r.sku)} />
                 </td>
+                {/* 한 줄(2026-12-10): 이름 · SKU — 누르면 오른쪽 서랍(2026-11-20, 상품 조회와 같은 규칙) */}
                 <td className="max-w-md">
-                  <span className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/40" aria-hidden="true">
-                      <LineIcon name="box" className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0">
-                      {/* 이름도 줄과 같게 — 누르면 오른쪽 서랍(2026-11-20, 상품 조회와 같은 규칙). 상품으로는 서랍 아래 "상품 가격 탭" */}
-                      <span className="block truncate font-semibold">{r.productName}</span>
-                      <span className="block text-xs text-base-content/50">
-                        <span className="font-mono">{r.sku}</span>
-                        {r.unitsPerSku !== undefined && r.unitsPerSku > 1 && ` · ${l.units(r.unitsPerSku)}`}
-                      </span>
+                  <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                    <span className="truncate font-semibold">{r.productName}</span>
+                    <span className="shrink-0 font-mono text-xs text-base-content/50">
+                      {r.sku}
+                      {r.unitsPerSku !== undefined && r.unitsPerSku > 1 && ` · ${l.units(r.unitsPerSku)}`}
                     </span>
                   </span>
                 </td>
                 <td className="text-sm">{r.saleState ? (m.products.saleStateName[r.saleState as keyof typeof m.products.saleStateName] ?? r.saleState) : m.none}</td>
                 <td className="text-right">
                   {r.price ? (
-                    <>
-                      <span className="block text-base font-bold tabular-nums">{formatKrw(r.price.basePrice)}</span>
-                      <span className="block text-xs text-base-content/50">{l.since(formatSeoul(r.price.effectiveFrom))}</span>
-                    </>
+                    <span className="font-bold tabular-nums" title={l.since(formatSeoul(r.price.effectiveFrom))}>
+                      {formatKrw(r.price.basePrice)}
+                    </span>
                   ) : r.price === null ? (
                     <span className="font-semibold text-error">{l.notSet}</span>
                   ) : (

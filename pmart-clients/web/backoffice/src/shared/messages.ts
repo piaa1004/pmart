@@ -2975,6 +2975,7 @@ export const messages = {
       picked: (n: number) => `${n}개 선택됨`,
       bulkChange: '선택한 SKU 가격 변경',
       sort: { product: '상품 순', high: '가격 높은 순', low: '가격 낮은 순' },
+      sortLabel: '정렬',
       refresh: '새로 읽기',
       recent: (t: string) => `최근 ${t}`,
       detailFailed: (n: number) => `상품 ${n}개의 SKU 를 읽지 못했어요 — 그 상품은 목록에 빠져 있어요. 새로 읽기로 다시 시도해 주세요.`,
