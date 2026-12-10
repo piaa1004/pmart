@@ -22,7 +22,7 @@ describe('포장 인계 현황(우리 센터)', () => {
     expect(within(row('10000002')).getByTestId('stage')).toHaveTextContent('피킹중');
     // 화면 번호(ADR-0070·0085): 배송은 D + 주문번호, 라이더는 rider display-names(0.18.0 RS-MFC)로 번호만 "R4829"(가린 이름은 title)
     expect(within(row('10000002')).getByTestId('delivery')).toHaveTextContent('D10000002');
-    await waitFor(() => expect(within(row('10000002')).getByTestId('delivery')).toHaveTextContent('배정 R4829'));
+    await waitFor(() => expect(within(row('10000002')).getByTestId('delivery')).toHaveTextContent(/배정\s*R4829/));
     expect(within(row('10000002')).getByTestId('rider-label')).toHaveAttribute('title', '김*수');
     expect(within(row('10000002')).getByTestId('delivery')).not.toHaveTextContent('김*수');
     expect(within(row('10000002')).getByTestId('delivery')).not.toHaveTextContent('DLV-');

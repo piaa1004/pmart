@@ -58,13 +58,13 @@ describe('배차 지연', () => {
     renderAt('/c/MFC-BJG-01/dispatch-delays');
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(within(rows()[0]!).getByTestId('delay-kind')).toHaveTextContent('배차 탐색 지연');
-    expect(within(rows()[0]!).getByTestId('delay-next')).toHaveTextContent('자동 취소 대상');
+    expect(within(rows()[0]!).getByTestId('delay-summary')).toHaveAttribute('title', expect.stringContaining('자동 취소 대상')); // 판단 근거는 올리면(2026-12-10 한 줄)
     // 첫 줄은 짧은 요약 — 판단 근거는 펼쳐서
     expect(within(rows()[0]!).getByTestId('delay-summary')).toHaveTextContent(/^\d+분 초과 · 라이더 미배정$/);
     expect(within(rows()[1]!).getByTestId('delay-summary')).toHaveTextContent(/^\d+분 (남음|초과) · 라이더 배정$/);
     expect(await within(rows()[0]!).findByTestId('delay-failure-link')).toHaveTextContent('C-1126-0007');
     expect(within(rows()[1]!).getByTestId('delay-kind')).toHaveTextContent('픽업 지연');
-    expect(within(rows()[1]!).getByTestId('delay-next')).toHaveTextContent('라이더가 배정돼 오는 중');
+    expect(within(rows()[1]!).getByTestId('delay-summary')).toHaveAttribute('title', expect.stringContaining('라이더가 배정돼 오는 중'));
     expect(within(rows()[1]!).queryByTestId('delay-failure-link')).not.toBeInTheDocument();
     await userEvent.click(within(rows()[1]!).getByRole('button', { name: '배차 불가로 취소' }));
     expect(screen.getByTestId('dispatch-cancel-assigned')).toHaveTextContent('라이더의 배송이 거둬지고');

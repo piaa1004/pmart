@@ -15,7 +15,7 @@ import { formatSeoul, QueryState, toUiState } from '@pmart/web-ui';
 import type { Api } from '../../api/client';
 import { useApi } from '../../app/ApiContext';
 import { centerPath } from '../../app/nav';
-import { DisplayNumber, RiderLabel, SystemNumbers } from '../../shared/displayNumber';
+import { DisplayNumber, RiderLabel } from '../../shared/displayNumber';
 import { AllDone } from '../../shared/listParts';
 import { messages } from '../../shared/messages';
 import { useNow } from '../../shared/motion';
@@ -121,14 +121,9 @@ export function DispatchDelaysSection({ mfcId }: { readonly mfcId: string }) {
                   const failure = failures.data?.get(d.deliveryId);
                   return (
                     <tr key={d.deliveryId} data-testid="dispatch-delay-row">
-                      <td>
+                      {/* 한 줄(2026-12-10 라이더 목록처럼) — 시스템 번호는 올리면 */}
+                      <td className="whitespace-nowrap" title={`${messages.displayNumber.system.deliveryId} ${d.deliveryId} · ${messages.displayNumber.system.orderId} ${d.orderId}`}>
                         {numbers.isPending ? '…' : <DisplayNumber number={numbers.data?.get(d.deliveryId) ?? null} systemId={d.deliveryId} {...(numbers.isError ? { failed: true } : {})} />}
-                        <SystemNumbers
-                          ids={[
-                            { label: messages.displayNumber.system.deliveryId, id: d.deliveryId },
-                            { label: messages.displayNumber.system.orderId, id: d.orderId },
-                          ]}
-                        />
                       </td>
                       <td data-testid="delay-kind">
                         <span className={`badge badge-sm ${kind === 'SEARCH' ? 'badge-error' : 'badge-warning'}`}>{m.kind[kind]}</span>
@@ -149,20 +144,14 @@ export function DispatchDelaysSection({ mfcId }: { readonly mfcId: string }) {
                         )}
                       </td>
                       <td>{formatSeoul(d.delayAlertedAt)}</td>
-                      <td className="min-w-64 space-y-1.5" data-testid="delay-next">
-                        {/* 첫 줄은 짧게(2026-11-26 표 검토 "다음 할 일이 길어 행끼리 비교가 어렵다") — 판단 근거·자동 취소는 펼쳐서 */}
-                        <p className="font-semibold" data-testid="delay-summary">
+                      <td data-testid="delay-next">
+                        {/* 한 줄(2026-12-10): 요약 · 배차 실패 접수 건 · 취소 단추 — 판단 근거·자동 취소는 요약에 올리면 */}
+                        <div className="flex items-center gap-3 whitespace-nowrap">
+                        <p className="font-semibold" data-testid="delay-summary" title={[m.next[kind], kind === 'SEARCH' && over !== null ? (over >= AUTO_CANCEL_MIN ? m.autoCancelDue : m.autoCancelIn(AUTO_CANCEL_MIN - over)) : ''].filter(Boolean).join(' · ')}>
                           <span className={over === null ? '' : over >= 0 ? 'text-error' : 'text-warning'}>{over === null ? m.noPromise : over >= 0 ? m.overShort(over) : m.left(-over)}</span>
                           {' · '}
                           {d.riderId ? m.riderAssigned : m.riderMissing}
                         </p>
-                        <details className="text-xs">
-                          <summary className="cursor-pointer text-base-content/60">{m.why}</summary>
-                          <p className="mt-1">{m.next[kind]}</p>
-                          {kind === 'SEARCH' && over !== null && (
-                            <p className="mt-1 text-base-content/60">{over >= AUTO_CANCEL_MIN ? m.autoCancelDue : m.autoCancelIn(AUTO_CANCEL_MIN - over)}</p>
-                          )}
-                        </details>
                         {failure ? (
                           <p className="text-xs">
                             <Link className={`link ${failure.overdue ? 'text-error' : ''}`} to={centerPath(mfcId, `dispatch-failures/${encodeURIComponent(failure.caseId)}`)} data-testid="delay-failure-link">
@@ -173,6 +162,7 @@ export function DispatchDelaysSection({ mfcId }: { readonly mfcId: string }) {
                           <p className="text-xs text-base-content/50">{m.failureUnknown}</p>
                         ) : null}
                         <DispatchCancelButton orderId={d.orderId} label={numbers.data?.get(d.deliveryId) ?? d.deliveryId} kind={kind} />
+                        </div>
                       </td>
                     </tr>
                   );

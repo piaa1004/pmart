@@ -678,6 +678,7 @@ export const messages = {
     pick: '피킹',
     pack: '패킹',
     noTask: '없음',
+    packagesToggle: (n: number) => `포장 ${n}개 보기`,
     packageSummary: (sealed: number | null, total: number | null, handed: number | null, left: number | null) =>
       `밀봉 ${sealed ?? '?'} / ${total ?? '?'} · 인계 ${handed ?? '?'} · 남음 ${left ?? '?'}`,
     packageState: { OPEN: '담는 중', SEALED: '밀봉', HANDED_OVER: '인계됨' } as Readonly<Record<string, string>>,

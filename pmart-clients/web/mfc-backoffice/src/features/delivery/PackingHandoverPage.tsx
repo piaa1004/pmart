@@ -149,11 +149,12 @@ function Row({ it }: { readonly it: Item }) {
   const task = (t: Item['pick']) => (t ? `${name(m.taskState, t.state)}${t.blockReason ? ` (${t.blockReason})` : ''}` : m.noTask);
   return (
     <tr data-testid="packing-row">
-      <td>
-        <div className="font-semibold">
+      {/* 칸마다 한 줄(2026-12-10 라이더 목록처럼) — 시스템 번호·포장별 내역은 첫 칸 ▸ 접기 안에 */}
+      <td className="whitespace-nowrap">
+        <span className="font-semibold">
           <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
-        </div>
-        {it.workOrderKind === 'RESHIPMENT' && <span className="badge badge-warning badge-sm">{m.reshipment}</span>}
+        </span>
+        {it.workOrderKind === 'RESHIPMENT' && <span className="badge badge-warning badge-soft badge-sm ml-2">{m.reshipment}</span>}
         <SystemNumbers
           ids={[
             { label: sys.orderId, id: it.orderId },
@@ -170,14 +171,13 @@ function Row({ it }: { readonly it: Item }) {
           <span className="text-xs opacity-70">{m.stageNone(name(m.shipmentState, it.shipment?.state))}</span>
         )}
       </td>
-      <td className="text-xs">
-        <div>{`${m.pick} ${task(it.pick)}`}</div>
-        <div>{`${m.pack} ${task(it.pack)}`}</div>
-      </td>
-      <td className="text-xs" data-testid="packages">
-        <div>{m.packageSummary(it.sealedPackages ?? null, it.packageCount ?? null, it.handedOverQty?.qty ?? null, it.remainingPackages ?? null)}</div>
+      <td className="whitespace-nowrap text-xs">{`${m.pick} ${task(it.pick)} · ${m.pack} ${task(it.pack)}`}</td>
+      <td className="whitespace-nowrap text-xs" data-testid="packages">
+        <span>{m.packageSummary(it.sealedPackages ?? null, it.packageCount ?? null, it.handedOverQty?.qty ?? null, it.remainingPackages ?? null)}</span>
         {(it.packages ?? []).length > 0 && (
-          <ul className="mt-1 space-y-0.5">
+          <details className="inline-block align-top">
+          <summary className="ml-2 inline cursor-pointer text-primary">{m.packagesToggle((it.packages ?? []).length)}</summary>
+          <ul className="mt-1 space-y-0.5 whitespace-normal">
             {/* 목록에는 화면 표기만(ADR-0070 덧붙임) — 라벨 인계 번호(bff 0.21.0 DL-2 `handoverCode`, 새 포장 4자리), 원천이 아직 안 주면 출고 안 순서 "포장 1"(시스템 ID 는 시스템 번호 칸) */}
             {(it.packages ?? []).map((p, i) => (
               <li key={p.packageId}>
@@ -193,24 +193,22 @@ function Row({ it }: { readonly it: Item }) {
               </li>
             ))}
           </ul>
+          </details>
         )}
       </td>
       <td className="text-xs">{when(it.readyAt)}</td>
       <td className="text-xs">{when(it.dispatchRequestedAt)}</td>
-      <td className="text-xs" data-testid="delivery">
+      <td className="whitespace-nowrap text-xs" data-testid="delivery">
         {it.delivery == null ? (
           <span className="opacity-70">{m.noDelivery}</span>
         ) : it.delivery.state ? (
           <>
-            <div>
-              {it.deliveryNumber && <span className="mr-1 font-mono">{it.deliveryNumber}</span>}
-              {name(messages.centerDelivery.executionState, it.delivery.state)}
-            </div>
+            {it.deliveryNumber && <span className="mr-1 font-mono">{it.deliveryNumber}</span>}
+            {name(messages.centerDelivery.executionState, it.delivery.state)}
             {(it.rider || it.riderId) && (
-              <div>
-                {`${m.assignedRider} `}
+              <span className="ml-2 text-base-content/60">
                 <RiderLabel rider={it.rider} riderId={it.riderId} />
-              </div>
+              </span>
             )}
           </>
         ) : (
