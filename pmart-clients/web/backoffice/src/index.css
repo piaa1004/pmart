@@ -231,3 +231,16 @@ main dl.pm-side-fields > .pm-side-row > dd {
   overflow-wrap: anywhere;
   margin: 0;
 }
+
+/* 표는 모두 왼쪽 기준 정렬(2026-12-10 사용자 "오른쪽 왼쪽 정렬 지멋대로 — 섞여 있는 곳 다 왼쪽 기준으로"). 금액·수량 칸도 왼쪽,
+   숫자는 고정폭(tabular-nums)이라 자리수가 같으면 세로로 맞는다 */
+main table :is(th, td),
+main table :is(th, td) :is(.text-right, .text-end) {
+  text-align: left !important;
+}
+main table :is(th, td) :is(.justify-end, .place-content-end) {
+  justify-content: flex-start !important;
+}
+main table :is(th, td) .items-end {
+  align-items: flex-start !important;
+}
