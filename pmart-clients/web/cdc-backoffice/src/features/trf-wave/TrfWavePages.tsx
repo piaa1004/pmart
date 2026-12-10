@@ -139,8 +139,8 @@ function WaveListPage({ cdcId }: { readonly cdcId: string }) {
         <WaveOpenForm cdcId={cdcId} />
       </div>
       <ViewTabs cdcId={cdcId} current="waves" />
-      <div className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3">
-        <label className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {w.stateFilter}
           <select className="select select-sm w-40" value={state ?? ''} onChange={(e) => set({ state: e.target.value, page: '' })} data-testid="wave-state">
             <option value="">{w.all}</option>
@@ -272,14 +272,13 @@ function TransferListPage({ cdcId }: { readonly cdcId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1>{messages.menus.trfWave}</h1>
-          <p className="text-sm text-base-content/60">{m.lead}</p>
         </div>
         <WaveOpenForm cdcId={cdcId} />
       </div>
       <ViewTabs cdcId={cdcId} current="trf" />
 
-      <form className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3" onSubmit={submit} data-list-part="top">
-        <label className="flex flex-col gap-1 text-sm">
+      <form className="flex flex-wrap items-center gap-x-4 gap-y-2" onSubmit={submit} data-list-part="top">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.stateFilter}
           <select className="select select-sm w-44" value={state} onChange={(e) => setQuery({ state: e.target.value, page: '' })} data-testid="trf-state">
             <option value="">{m.all}</option>
@@ -290,15 +289,15 @@ function TransferListPage({ cdcId }: { readonly cdcId: string }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.mfcFilter}
           <input className="input input-sm w-44" value={mfcDraft} placeholder={m.mfcPlaceholder} onChange={(e) => setMfcDraft(e.target.value)} data-testid="trf-mfc" />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.numberFilter}
           <input className="input input-sm w-36 font-mono" value={noDraft} placeholder="T482913" onChange={(e) => setNoDraft(e.target.value)} data-testid="trf-number" />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.sort}
           <select className="select select-sm w-40" value={sort} onChange={(e) => setQuery({ sort: e.target.value === 'due' ? 'due' : '', page: '' })} data-testid="trf-sort">
             <option value="recent">{m.sortRecent}</option>

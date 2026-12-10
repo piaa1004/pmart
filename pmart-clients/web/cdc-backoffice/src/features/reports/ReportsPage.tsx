@@ -45,7 +45,6 @@ export function ReportsMenu({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-4">
       <div>
         <h1>{messages.menus.reports}</h1>
-        <p className="max-w-4xl text-sm text-base-content/60">{t.lead}</p>
       </div>
       <div role="tablist" className="tabs tabs-box w-fit" data-testid="report-views">
         {VIEWS.map((k) => (
@@ -55,22 +54,22 @@ export function ReportsMenu({ cdcId }: { readonly cdcId: string }) {
         ))}
       </div>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
         onSubmit={(e) => {
           e.preventDefault();
           apply({ from: f.from, to: f.to, mfc: f.mfc.trim() });
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.from}
           <input type="date" className="input input-sm w-40" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} data-testid="report-from" />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.to}
           <input type="date" className="input input-sm w-40" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} data-testid="report-to" />
         </label>
         {view === 'metrics' && (
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex items-center gap-2 text-sm text-base-content/70">
             {t.mfc}
             <input className="input input-sm w-40 font-mono" value={f.mfc} onChange={(e) => setF({ ...f, mfc: e.target.value.toUpperCase() })} data-testid="report-mfc" />
           </label>

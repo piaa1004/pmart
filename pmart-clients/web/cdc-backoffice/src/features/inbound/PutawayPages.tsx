@@ -37,7 +37,6 @@ export function ReplenishmentMenu({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-4">
       <div>
         <h1>{messages.menus.replenishment}</h1>
-        <p className="max-w-4xl text-sm text-base-content/60">{t.leadRepl}</p>
       </div>
       <TaskList cdcId={cdcId} kind="REPLENISHMENT" />
       <Checks cdcId={cdcId} />
@@ -118,7 +117,7 @@ function TaskList({ cdcId, kind }: { readonly cdcId: string; readonly kind: Kind
                               </span>
                               <span>
                                 <SkuName sku={x.sku ?? ''} />
-                                <span className="block font-mono text-xs text-base-content/55">{`${x.lot ?? ''}${x.qualityState && x.qualityState !== 'RELEASED' ? ` · ${t.quality[x.qualityState] ?? x.qualityState}` : ''}`}</span>
+                                <span className="ml-1.5 font-mono text-xs text-base-content/55">{`${x.lot ?? ''}${x.qualityState && x.qualityState !== 'RELEASED' ? ` · ${t.quality[x.qualityState] ?? x.qualityState}` : ''}`}</span>
                               </span>
                             </span>
                           </td>

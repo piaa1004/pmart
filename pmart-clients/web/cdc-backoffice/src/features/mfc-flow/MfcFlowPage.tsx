@@ -81,7 +81,6 @@ export function MfcFlowMenu({ cdcId }: { readonly cdcId: string }) {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1>{messages.menus.mfcFlow}</h1>
-          <p className="text-sm text-base-content/60">{t.lead}</p>
         </div>
         {transfers.dataUpdatedAt > 0 && <span className="text-xs text-base-content/55">{t.asOf(formatSeoul(new Date(transfers.dataUpdatedAt).toISOString()))}</span>}
       </div>

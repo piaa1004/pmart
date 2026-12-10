@@ -70,7 +70,6 @@ export function TransportMenu({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-4">
       <div>
         <h1>{messages.menus.transport}</h1>
-        <p className="max-w-4xl text-sm text-base-content/60">{t.lead}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <div role="tablist" className="tabs tabs-box w-fit" data-testid="transport-views">

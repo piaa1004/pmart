@@ -20,14 +20,14 @@ export function useSkuName(sku: string, enabled = true) {
   });
 }
 
-/** 상품 이름(굵게) + SKU(작게). 이름을 모르면 SKU 만 */
+/** 상품 이름(굵게) + SKU(작게) 한 줄(2026-12-10 라이더 목록처럼 — 예전 두 줄로 표 줄이 높았다). 이름을 모르면 SKU 만 */
 /** lookup=false 면 묻지 않고 SKU 만(줄이 많은 표 — 한 번에 수백 번 묻지 않게) */
 export function SkuName({ sku, name, lookup = true }: { readonly sku: string; readonly name?: string | null | undefined; readonly lookup?: boolean }) {
   const q = useSkuName(sku, lookup && !name);
   const shown = name ?? q.data ?? null;
   return (
-    <span className="inline-flex min-w-0 flex-col leading-tight" data-testid="sku-name">
-      {shown && <span className="whitespace-normal text-sm font-medium">{shown}</span>}
+    <span className="inline-flex min-w-0 items-baseline gap-1.5 whitespace-nowrap" data-testid="sku-name">
+      {shown && <span className="truncate text-sm font-medium">{shown}</span>}
       <span className={`font-mono ${shown ? 'text-[11px] text-base-content/55' : 'text-xs'}`}>{sku}</span>
     </span>
   );

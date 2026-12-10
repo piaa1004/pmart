@@ -114,7 +114,7 @@ function TaskListPage({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-4">
       <h1>{m.title}</h1>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
         data-list-part="top"
         onSubmit={(e) => {
           e.preventDefault();
@@ -131,7 +131,7 @@ function TaskListPage({ cdcId }: { readonly cdcId: string }) {
           );
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.wavesFromTrf}
           <select
             className="select select-sm w-52"
@@ -151,7 +151,7 @@ function TaskListPage({ cdcId }: { readonly cdcId: string }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.pickWave}
           <input className="input input-sm w-40" value={draft} placeholder={messages.wave.waveIdPlaceholder} onChange={(e) => setDraft(e.target.value)} data-testid="task-wave-input" />
           {miss && <span className="text-xs text-error">{messages.wave.notFound(miss)}</span>}
@@ -159,7 +159,7 @@ function TaskListPage({ cdcId }: { readonly cdcId: string }) {
         <button type="submit" className="btn btn-sm btn-primary" disabled={!draft.trim()}>
           {messages.wave.open}
         </button>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {m.stateFilter}
           <select className="select select-sm w-36" value={state ?? ''} onChange={(e) => set('state', e.target.value)} data-testid="task-state">
             <option value="">{m.all}</option>

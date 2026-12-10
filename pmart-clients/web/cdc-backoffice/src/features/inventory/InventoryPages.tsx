@@ -61,7 +61,7 @@ function PlacesTab({ cdcId }: { readonly cdcId: string }) {
   return (
     <div className="space-y-3">
       <form
-        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
         data-list-part="top"
         onSubmit={(e) => {
           e.preventDefault();
@@ -71,7 +71,7 @@ function PlacesTab({ cdcId }: { readonly cdcId: string }) {
           setParams(q, { replace: true });
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {l.prefix}
           <input className="input input-sm w-56 font-mono" value={draft} placeholder={l.prefixPlaceholder} onChange={(e) => setDraft(e.target.value)} data-testid="places-prefix" />
         </label>
@@ -319,7 +319,7 @@ function RecountTab({ cdcId }: { readonly cdcId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {r.filter}
           <select
             className="select select-sm w-32"
@@ -405,7 +405,7 @@ function RecountTab({ cdcId }: { readonly cdcId: string }) {
                               });
                             }}
                           >
-                            <label className="flex flex-col gap-1 text-sm">
+                            <label className="flex items-center gap-2 text-sm text-base-content/70">
                               {r.reason}
                               <input className="input input-sm w-72" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} data-testid="recount-reason" />
                             </label>

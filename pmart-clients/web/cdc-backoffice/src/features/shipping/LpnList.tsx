@@ -53,7 +53,7 @@ export function LpnList({ cdcId }: { readonly cdcId: string }) {
   return (
     <div className="space-y-3">
       <form
-        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
         onSubmit={(e) => {
           e.preventDefault();
           const v = draft.trim();
@@ -68,7 +68,7 @@ export function LpnList({ cdcId }: { readonly cdcId: string }) {
           );
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {l.unit}
           <select className="select select-sm w-36" value={unit ?? ''} onChange={(e) => set({ unit: e.target.value, lp: '' })} data-testid="lpn-unit">
             <option value="">{l.all}</option>
@@ -79,7 +79,7 @@ export function LpnList({ cdcId }: { readonly cdcId: string }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           TRF
           <input className="input input-sm w-56" value={draft} placeholder={l.trfPlaceholder} onChange={(e) => setDraft(e.target.value)} data-testid="lpn-trf" />
           {miss && <span className="text-xs text-error">{messages.wave.notFound(miss)}</span>}

@@ -52,7 +52,6 @@ export function ShippingMenu({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-4">
       <div>
         <h1>{messages.menus.shipping}</h1>
-        <p className="text-sm text-base-content/60">{t.lead}</p>
       </div>
       <div role="tablist" className="tabs tabs-box w-fit" data-testid="shipping-views">
         {(["departures", "lpns"] as const).map((k) => (
@@ -65,8 +64,8 @@ export function ShippingMenu({ cdcId }: { readonly cdcId: string }) {
         <LpnList cdcId={cdcId} />
       ) : (
       <>
-      <div className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3">
-        <label className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.resultFilter}
           <select className="select select-sm w-36" value={result ?? ''} onChange={(e) => set({ result: e.target.value, page: '' })} data-testid="departure-result">
             <option value="">{t.all}</option>

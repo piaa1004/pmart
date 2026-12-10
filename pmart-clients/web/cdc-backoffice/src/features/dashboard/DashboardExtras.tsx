@@ -110,20 +110,20 @@ export function Attention({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-2 rounded-box border border-base-300 bg-base-100 p-4" data-testid="dash-attention">
       <div>
         <h2 className="text-base font-semibold">{a.title}</h2>
-        <p className="text-xs text-base-content/60">{a.lead}</p>
       </div>
       {busy.length === 0 && pending.length === 0 && <p className="text-sm text-success">{a.allClear}</p>}
       {busy.length > 0 && (
         <ul className="divide-y divide-base-300 rounded-box border border-base-300">
           {busy.map((x) => (
             <li key={x.key}>
-              <Link className="flex items-center gap-3 px-3 py-2.5 hover:bg-base-200" to={x.to} data-testid={`attn-${x.key}`}>
+              <Link className="flex items-center gap-3 px-3 py-2.5 hover:bg-base-200" to={x.to} data-testid={`attn-${x.key}`} title={x.c.failed ? a.failed : a.items[x.key]?.why}>
                 <span className={`min-w-12 text-center text-lg font-semibold tabular-nums ${x.c.failed ? 'text-base-content/50' : 'text-warning'}`}>
                   {x.c.failed ? '?' : `${x.c.n}${x.c.more ? '+' : ''}`}
                 </span>
                 <span className="flex-1">
                   <span className="block text-sm font-semibold">{a.items[x.key]?.label}</span>
-                  <span className="block text-xs text-base-content/60">{x.c.failed ? a.failed : a.items[x.key]?.why}</span>
+                  {/* 설명 줄은 올리면(2026-12-10 라이더처럼 한 줄) — 못 읽은 것만 글자로 */}
+                  {x.c.failed && <span className="ml-2 text-xs text-warning">{a.failed}</span>}
                 </span>
                 <span aria-hidden className="text-base-content/40">
                   ›

@@ -63,7 +63,6 @@ export function PickingMenu({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-4">
       <div>
         <h1>{messages.menus.picking}</h1>
-        <p className="text-sm text-base-content/60">{t.lead}</p>
       </div>
       <div role="tablist" className="tabs tabs-box w-fit flex-wrap" data-testid="picking-tabs">
         {TABS.map((m) => (

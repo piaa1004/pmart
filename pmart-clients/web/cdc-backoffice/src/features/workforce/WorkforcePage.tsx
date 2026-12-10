@@ -51,7 +51,6 @@ export function WorkforceMenu({ cdcId }: { readonly cdcId: string }) {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1>{messages.menus.workers}</h1>
-          <p className="max-w-4xl text-sm text-base-content/60">{t.lead}</p>
         </div>
         <div className="flex items-end gap-2">
           <label className="flex flex-col gap-1 text-sm">

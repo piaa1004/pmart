@@ -68,7 +68,6 @@ export function FlowBoard({ cdcId }: { readonly cdcId: string }) {
     <section className="space-y-3 rounded-box border border-base-300 bg-base-100 p-4" data-testid="flow-board">
       <div>
         <h2 className="text-base font-semibold">{t.title}</h2>
-        <p className="text-xs text-base-content/60">{t.lead}</p>
       </div>
       <QueryState state={toUiState(transfers)} onRetry={() => void transfers.refetch()}>
         {(d) => (
@@ -87,12 +86,13 @@ export function FlowBoard({ cdcId }: { readonly cdcId: string }) {
                       aria-pressed={on}
                       onClick={() => pick(s)}
                       data-testid={`flow-board-${s}`}
+                      title={t.says[s]}
                     >
                       <span className={`text-[11px] font-medium ${dcSide ? 'text-base-content/50' : 'text-info'}`}>{dcSide ? 'DC' : 'MFC 로'}</span>
                       <span className="text-sm font-semibold">{t.steps[s]}</span>
                       <span className="text-2xl font-semibold tabular-nums">{t.count(rows.length)}</span>
                       {bad > 0 && <span className="badge badge-warning badge-sm">{t.problems(bad)}</span>}
-                      <span className="mt-auto text-[11px] leading-snug text-base-content/55">{t.says[s]}</span>
+                      {/* 칸 설명은 올리면(2026-12-10 — 칸마다 작은 회색 두 줄) */}
                     </button>
                   </li>
                 );

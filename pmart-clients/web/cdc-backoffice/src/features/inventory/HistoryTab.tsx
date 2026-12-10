@@ -89,28 +89,27 @@ export function HistoryTab({ cdcId }: { readonly cdcId: string }) {
   const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v });
   return (
     <div className="space-y-3">
-      <p className="max-w-4xl text-sm text-base-content/60">{t.lead}</p>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
         data-testid="history-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (f.sku.trim() || f.loc.trim()) apply(f);
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.sku}
           <input className="input input-sm w-36 font-mono" value={f.sku} onChange={(e) => set('sku', e.target.value)} data-testid="history-sku" />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.lot}
           <input className="input input-sm w-28 font-mono" value={f.lot} onChange={(e) => set('lot', e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.loc}
           <input className="input input-sm w-52 font-mono" value={f.loc} onChange={(e) => set('loc', e.target.value)} data-testid="history-loc" />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.kind}
           <select className="select select-sm w-36" value={f.kind} onChange={(e) => set('kind', e.target.value)} data-testid="history-kind">
             <option value="">{t.all}</option>
@@ -121,11 +120,11 @@ export function HistoryTab({ cdcId }: { readonly cdcId: string }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.from}
           <input type="date" className="input input-sm w-36" value={f.from} onChange={(e) => set('from', e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-sm text-base-content/70">
           {t.to}
           <input type="date" className="input input-sm w-36" value={f.to} onChange={(e) => set('to', e.target.value)} />
         </label>

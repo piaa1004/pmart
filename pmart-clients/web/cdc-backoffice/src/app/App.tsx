@@ -1,7 +1,7 @@
 // DC 백오피스 화면 틀(2026-11-25 — 백엔드 요청 clients/all/2026-11-25-request-cdc-backoffice). 겉모양은 MFC 백오피스와 같게(사용자 2026-11-25):
 // 공용 콘솔 틀(@pmart/web-ui/console ConsoleShell) — 흰 머리줄·왼쪽 메뉴·위치 줄. 모든 메뉴가 DC 하나(`/c/:cdcId/…`) 아래에 있다.
 import { AppLauncher, UiTextProvider } from '@pmart/web-ui';
-import { AccountMenu, ConsoleBreadcrumb, ConsoleShell, RoleText, type ConsoleNavGroup } from '@pmart/web-ui/console';
+import { AccountMenu, ConsoleBreadcrumb, ConsoleShell, type ConsoleNavGroup } from '@pmart/web-ui/console';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentType, ReactNode } from 'react';
 import { createBrowserRouter, createMemoryRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router';
@@ -106,7 +106,7 @@ function Layout() {
           {...(currentItem ? { current: m.menus[currentItem.key] } : {})}
         />
       }
-      locationAside={session && session.roles.length > 0 ? <RoleText roles={session.roles.map((r) => m.roleName[r] ?? r)} /> : undefined}
+      // 위치 줄 역할 글자는 뺐다(2026-12-10 라이더 백오피스로 통일 — 역할은 내 정보 메뉴에)
       banner={
         <>
           <ConnectionBanner />

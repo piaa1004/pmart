@@ -36,7 +36,7 @@ describe('오늘 흐름', () => {
     const todo = await screen.findByTestId('dash-attention');
     await waitFor(() => expect(within(todo).getByTestId('attn-allocFailed')).toHaveTextContent('재고를 못 찾은 요청'));
     expect(within(todo).getByTestId('attn-allocFailed')).toHaveAttribute('href', '/c/CDC01/trf-wave?state=ALLOCATION_FAILED');
-    expect(within(todo).getByTestId('attn-shortages')).toHaveTextContent('선반에서 물건이 모자란다고');
+    expect(within(todo).getByTestId('attn-shortages')).toHaveAttribute('title', expect.stringContaining('선반에서 물건이 모자란다고')); // 이유는 올리면(2026-12-10 한 줄)
     await waitFor(() => expect(within(todo).getByTestId('attn-receiptBad')).toHaveTextContent('MFC 입고 수량이 안 맞는 출발'));
   });
 });

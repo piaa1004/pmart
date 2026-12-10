@@ -409,7 +409,7 @@ function LocationsTab({ cdcId }: { readonly cdcId: string }) {
   return (
     <div className="space-y-3">
       <div
-        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
         data-list-part="top"
       >
         {select(
