@@ -151,10 +151,10 @@ class CdcAreaHero extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(18)),
-          child: Icon(cdcAreaIcon(area), size: 32, color: PdaColors.primary),
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(17)),
+          child: Icon(cdcAreaIcon(area), size: 30, color: PdaColors.primary),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -224,12 +224,12 @@ class _GuideStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 34,
+            width: 30,
             child: Column(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 30,
+                  height: 30,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
                   child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
@@ -244,7 +244,8 @@ class _GuideStep extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(top: 5, bottom: last ? 0 : 30),
+              // 기준 화면 실측: 단계 사이 67dp(2026-12-11)
+              padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 41),
               child: Text.rich(
                 TextSpan(children: _spans(text)),
                 style: const TextStyle(color: PdaColors.body, fontSize: 17, fontWeight: FontWeight.w500, height: 1.35),
@@ -313,7 +314,11 @@ class CdcItemCard extends StatelessWidget {
     this.footer,
     this.emphasize = false,
     this.doneLabel,
+    this.unitInline = false,
   });
+
+  /// 단위를 숫자 옆에("24개", 피킹 위치 기준 화면). 아니면 숫자 아래("24 / 개", 분배·검품 기준 화면)
+  final bool unitInline;
 
   /// 다 끝난 줄(예: 이 BOX 에 다 담음)이면 흐리게 + 오른쪽에 ✓ 와 이 글자(2026-12-10 사용자 "다 한 건지 표가 안 난다")
   final String? doneLabel;
@@ -331,12 +336,11 @@ class CdcItemCard extends StatelessWidget {
     final done = doneLabel;
     // 2026-12-10 기준 화면: 흰 카드(옅은 선), 지금 스캔하는 상품은 보라 테두리 + 아주 옅은 보라 바탕,
     // 다 끝난 줄은 옅은 보라 카드 + 오른쪽 보라 ✓ 원과 이름(흐리게 하지 않는다)
-    final unitInline = qtyLabel != null && qtyLabel!.length <= 1;
     return AnimatedContainer(
       duration: PdaMotion.of(context, PdaMotion.slow),
       curve: PdaMotion.standard,
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      padding: const EdgeInsets.fromLTRB(17, 13, 16, 13),
       decoration: BoxDecoration(
         color: done != null
             ? const Color(0xFFF3F0FF)
@@ -359,7 +363,7 @@ class CdcItemCard extends StatelessWidget {
                   name,
                   style: const TextStyle(
                     color: PdaColors.ink,
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
                   ),
@@ -374,7 +378,7 @@ class CdcItemCard extends StatelessWidget {
                             : '$sku · LOT ${shortLot(lot!, sku: sku)}'),
                   style: const TextStyle(
                     color: PdaColors.muted,
-                    fontSize: 15,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -384,16 +388,16 @@ class CdcItemCard extends StatelessWidget {
                     child: SwapValue(
                       value: f,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: PdaColors.lilac,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(7),
                         ),
                         child: Text(
                           f,
                           style: const TextStyle(
                             color: PdaColors.tagInk,
-                            fontSize: 13.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -424,7 +428,7 @@ class CdcItemCard extends StatelessWidget {
                 ),
               ],
             )
-          else if (unitInline)
+          else if (unitInline && qtyLabel != null)
             // "24개" — 단위가 한 글자면 숫자 옆에(피킹 기준 화면)
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -436,9 +440,9 @@ class CdcItemCard extends StatelessWidget {
                     '$qty',
                     style: const TextStyle(
                       color: PdaColors.ink,
-                      fontSize: 38,
+                      fontSize: 30,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -1,
+                      letterSpacing: -0.8,
                     ),
                   ),
                 ),
@@ -685,7 +689,7 @@ Widget cdcStepBody({
         ),
       Expanded(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
           children: [
             ...rest.take(fixed),
             CdcStepSwitch(

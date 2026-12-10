@@ -192,7 +192,7 @@ class _ScanInputState extends ConsumerState<ScanInput>
               );
             },
             child: SizedBox(
-              height: 60,
+              height: 56,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -243,11 +243,11 @@ class _ScanInputState extends ConsumerState<ScanInput>
             // 스캔 단추 오른쪽 흰 네모(테두리) 단추(2026-12-10 기준 화면)
             child: Container(
               margin: const EdgeInsets.only(left: 10),
-              width: 60,
-              height: 60,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: PdaColors.line, width: 1.5),
               ),
               child: const Icon(Icons.science_outlined, color: PdaColors.body),

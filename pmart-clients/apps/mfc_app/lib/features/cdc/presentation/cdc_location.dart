@@ -218,7 +218,7 @@ class CdcLocationCard extends StatelessWidget {
                                   value,
                                   style: const TextStyle(
                                     color: PdaColors.primary,
-                                    fontSize: 32,
+                                    fontSize: 28,
                                     height: 1.15,
                                     fontWeight: FontWeight.w800,
                                     fontFeatures: [FontFeature.tabularFigures()],
@@ -269,7 +269,7 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: BoxDecoration(
       color: PdaColors.lilac,
       borderRadius: BorderRadius.circular(9),

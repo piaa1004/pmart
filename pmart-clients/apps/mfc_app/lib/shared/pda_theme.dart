@@ -197,6 +197,8 @@ abstract final class PdaTheme {
         backgroundColor: Colors.white,
         side: const BorderSide(color: Color(0xFFDDDBE5), width: 1.2),
         showCheckmark: false,
+        // 기준 화면 실측 높이 34(2026-12-11)
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         shape: const StadiumBorder(),
         labelStyle: bold.copyWith(fontSize: 14, color: PdaColors.ink),
         selectedColor: PdaColors.primary,

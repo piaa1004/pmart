@@ -32,7 +32,7 @@ class StepHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = PdaMotion.of(context, PdaMotion.slow);
-    const dot = 28.0;
+    const dot = 24.0; // 기준 화면 실측 24dp(2026-12-11)
     Widget circle(int i) {
       final done = i < current, now = i == current;
       return AnimatedContainer(
@@ -56,14 +56,14 @@ class StepHeader extends StatelessWidget {
             ? const PopIn(
                 child: Icon(
                   Icons.check_rounded,
-                  size: 16,
+                  size: 14,
                   color: PdaColors.primary,
                 ),
               )
             : Text(
                 '${i + 1}',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: now ? Colors.white : PdaColors.onBarMuted,
                 ),
@@ -79,15 +79,29 @@ class StepHeader extends StatelessWidget {
           // 지금 단계 표시(시험·화면이 읽는 자리).
           SizedBox.shrink(key: ValueKey('step-$current')),
           LayoutBuilder(builder: (context, box) {
+            // 이름은 다 보이게(기준 화면 — "BOX 닫기"·"상차완료" 가 잘리지 않고 선이 짧아진다). 다 못 들어가면 글자를 줄인다(최소 11)
             final k = names.length;
-            final labelMax = ((box.maxWidth - k * (dot + 7) - (k - 1) * 28) / k).clamp(24.0, 160.0);
+            const base = 14.5;
+            var natural = 0.0;
+            for (final n in names) {
+              final tp = TextPainter(
+                text: TextSpan(text: n, style: const TextStyle(fontFamily: PdaTheme.fontFamily, fontSize: base, fontWeight: FontWeight.w800)),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+              )..layout();
+              natural += tp.width;
+            }
+            // 선은 짧아져도 된다(최소 6 + 좌우 4) — 화면이 기준(390)보다 좁은 360 에서도 이름이 다 보이게
+            final avail = box.maxWidth - k * (dot + 6) - (k - 1) * 14;
+            final fit = natural <= avail;
+            final fs = fit ? base : (base * avail / natural).clamp(11.0, base);
             return Row(
             children: [
               for (final (i, n) in names.indexed) ...[
                 if (i > 0)
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: AnimatedContainer(
                         duration: d,
                         height: 2,
@@ -98,15 +112,15 @@ class StepHeader extends StatelessWidget {
                     ),
                   ),
                 circle(i),
-                const SizedBox(width: 7),
-                // 이름 최대 너비 = 줄 너비를 단계 수로 나눈 몫(넘치면 줄임 — MFC 패킹 단계 다섯). 남는 자리는 선이 차지한다
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: labelMax),
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: fit ? 0 : 1,
+                  fit: FlexFit.loose,
                   child: AnimatedDefaultTextStyle(
                   duration: d,
                   style: TextStyle(
                     fontFamily: PdaTheme.fontFamily,
-                    fontSize: 15,
+                    fontSize: fs,
                     fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
                     color: i == current
                         ? PdaColors.ink
@@ -165,15 +179,16 @@ class StepTrail extends ConsumerWidget {
           };
     final nextText = next == null ? l10n.trailNextLast : l10n.trailNext(next);
     Widget line(String label, String value, Color color, Key key) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
         children: [
+          // 기준 화면 실측: 이름 칸 36dp·글자 13(2026-12-11)
           SizedBox(
-            width: 46,
+            width: 36,
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
@@ -186,7 +201,7 @@ class StepTrail extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: color,
               ),
@@ -235,19 +250,18 @@ class ScanPrompt extends StatelessWidget {
   final String? detail;
 
   static IconData _guess(String t) {
+    // 순서 중요: "고르세요"·"확인하세요" 의 '세' 가 세기로 잡히던 것(2026-12-11)
     if (t.contains('스캔') || t.contains('찍')) {
       return Icons.qr_code_scanner_rounded;
     }
+    if (t.contains('고르') || t.contains('선택')) return Icons.article_outlined;
+    if (t.contains('확인') || t.contains('검')) return Icons.fact_check_outlined;
     if (t.contains('이동') || t.contains('위치') || t.contains('칸')) {
-      return Icons.place_rounded;
+      return Icons.place_outlined;
     }
-    if (t.contains('담') || t.contains('넣')) {
-      return Icons.shopping_basket_rounded;
-    }
-    if (t.contains('세') || t.contains('수량')) return Icons.calculate_rounded;
-    if (t.contains('고르') || t.contains('선택')) return Icons.touch_app_rounded;
-    if (t.contains('확인') || t.contains('검')) return Icons.fact_check_rounded;
-    return Icons.inventory_2_rounded;
+    if (t.contains('담') || t.contains('넣')) return Icons.shopping_basket_outlined;
+    if (t.contains('세어') || t.contains('수량')) return Icons.calculate_outlined;
+    return Icons.inventory_2_outlined;
   }
 
   /// "위치 확인됨 CDC01-…" → 앞 두 낱말은 보라, 나머지(값)는 진하게
@@ -288,22 +302,23 @@ class ScanPrompt extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // 옅은 보라 네모 + 보라 그림(2026-12-10 기준 화면 — 채운 배지 대신)
+                // 기준 화면 실측: 그림 네모 44 · 제목 23.5(2026-12-11)
                 PopIn(
                   child: Container(
-                    width: 38,
-                    height: 38,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: PdaColors.lilac,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       icon ?? _guess(text),
-                      size: 21,
+                      size: 23,
                       color: PdaColors.primary,
                     ),
                   ),
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 13),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,10 +326,10 @@ class ScanPrompt extends StatelessWidget {
                       Text(
                         text,
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          fontSize: 20,
+                          fontSize: 23,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                          height: 1.3,
+                          letterSpacing: -0.6,
+                          height: 1.25,
                         ),
                       ),
                       if (detail case final d?)
@@ -325,7 +340,8 @@ class ScanPrompt extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: PdaColors.body,
+                              color: PdaColors.muted,
+                              fontSize: 15.5,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -354,7 +370,7 @@ class ScanConfirmed extends StatelessWidget {
     final c = text;
     return Container(
                 key: const ValueKey('scan-confirmed'),
-                margin: const EdgeInsets.only(bottom: 14),
+                margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -364,8 +380,8 @@ class ScanConfirmed extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: 24,
+                      height: 24,
                       decoration: const BoxDecoration(
                         color: PdaColors.primary,
                         shape: BoxShape.circle,
@@ -373,7 +389,7 @@ class ScanConfirmed extends StatelessWidget {
                       child: const Icon(
                         Icons.check_rounded,
                         color: Colors.white,
-                        size: 18,
+                        size: 16,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -383,7 +399,7 @@ class ScanConfirmed extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w800,
                           color: PdaColors.ink,
                         ),
@@ -588,7 +604,7 @@ class ProgressLine extends StatelessWidget {
                             TextSpan(
                               text: m.group(0),
                               style: const TextStyle(
-                                fontSize: 22,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w800,
                                 color: PdaColors.ink,
                               ),
@@ -614,7 +630,7 @@ class ProgressLine extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: Container(
-              height: 6,
+              height: 5,
               color: const Color(0xFFECEBF1),
               alignment: Alignment.centerLeft,
               child: TweenAnimationBuilder<double>(
@@ -672,7 +688,7 @@ class ActionBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             // 아래 작업 단추는 두껍게(높이 60·글자 18 굵게) — 장갑 낀 손으로도 잘 눌리게(사용자 2026-11-27 "세로가 얇아 잘 안 눌린다")
             child: Theme(
               data: _thickButtons(Theme.of(context)),
@@ -695,9 +711,10 @@ class ActionBar extends StatelessWidget {
 }
 
 ThemeData _thickButtons(ThemeData t) {
-  const size = WidgetStatePropertyAll(Size(96, 60));
+  // 기준 화면 실측: 아래 단추 높이 57dp·글자 17(2026-12-11)
+  const size = WidgetStatePropertyAll(Size(96, 56));
   const text = WidgetStatePropertyAll(
-    TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
   );
   return t.copyWith(
     filledButtonTheme: FilledButtonThemeData(
@@ -853,6 +870,7 @@ class NoticeBox extends StatelessWidget {
     required this.text,
     this.textKey,
     this.warning = false,
+    this.info = false,
   });
 
   final String text;
@@ -861,13 +879,44 @@ class NoticeBox extends StatelessWidget {
   final Key? textKey;
   final bool warning;
 
+  /// 알림 상자 — 줄 가득 옅은 보라 + ⓘ(기준 화면 "이미 합격 판정이 있어요" — 팁 알약과 다름)
+  final bool info;
+
   @override
   Widget build(BuildContext context) {
     final color = warning ? PdaColors.onWarning : PdaColors.onNotice;
+    if (info) {
+      return EnterFade(
+        offset: 6,
+        child: Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+          decoration: BoxDecoration(
+            color: PdaColors.softer,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: PdaColors.lilac),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline_rounded, size: 18, color: PdaColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  key: textKey,
+                  style: const TextStyle(color: PdaColors.tagInk, fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     // 보통 안내 = 옅은 보라 알약(글 길이만큼, 보라 전구 + 보라 굵은 글 — 2026-12-10 기준 화면), 주의만 노란 띠(줄 가득).
     final box = Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 9, 16, 9),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 7, 16, 7),
       decoration: BoxDecoration(
         color: warning ? PdaColors.warning : PdaColors.lilac,
         borderRadius: BorderRadius.circular(warning ? 12 : 20),
@@ -891,6 +940,8 @@ class NoticeBox extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: warning ? color : PdaColors.tagInk,
                 fontWeight: FontWeight.w700,
+                fontSize: 14,
+                height: 1.4,
               ),
             ),
           ),
@@ -1049,16 +1100,17 @@ class _TaskDoneViewState extends State<TaskDoneView> {
         PopIn(
           haptic: true,
           child: Center(
+            // 기준 화면 실측: 고리 96 · 안 원 68(2026-12-11)
             child: Container(
-              width: 128,
-              height: 128,
+              width: 96,
+              height: 96,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: PdaColors.lilac, shape: BoxShape.circle),
               child: Container(
-                width: 92,
-                height: 92,
+                width: 68,
+                height: 68,
                 decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 52),
+                child: const Icon(Icons.check_rounded, color: Colors.white, size: 38),
               ),
             ),
           ),
@@ -1083,17 +1135,17 @@ class _TaskDoneViewState extends State<TaskDoneView> {
             child: Container(
               key: const ValueKey('done-summary'),
               margin: const EdgeInsets.symmetric(horizontal: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
               decoration: BoxDecoration(color: PdaColors.soft, borderRadius: BorderRadius.circular(20)),
               child: Column(
                 children: [
                   for (final (k, (label, value)) in widget.rows.indexed) ...[
                     if (k > 0) const Divider(height: 1, color: PdaColors.line),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       child: Row(
                         children: [
-                          Text(label, style: const TextStyle(color: PdaColors.muted, fontSize: 16, fontWeight: FontWeight.w500)),
+                          Text(label, style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w500)),
                           const SizedBox(width: 16),
                           Expanded(
                             child: switch (valueNum.firstMatch(value)) {
@@ -1102,7 +1154,7 @@ class _TaskDoneViewState extends State<TaskDoneView> {
                                   children: [
                                     TextSpan(
                                       text: m.group(1),
-                                      style: const TextStyle(color: PdaColors.primary, fontSize: 20, fontWeight: FontWeight.w800),
+                                      style: const TextStyle(color: PdaColors.primary, fontSize: 18, fontWeight: FontWeight.w800),
                                     ),
                                     if ((m.group(2) ?? '').isNotEmpty)
                                       TextSpan(
@@ -1116,7 +1168,7 @@ class _TaskDoneViewState extends State<TaskDoneView> {
                               _ => Text(
                                 value,
                                 textAlign: TextAlign.right,
-                                style: const TextStyle(color: PdaColors.ink, fontSize: 17, fontWeight: FontWeight.w800),
+                                style: const TextStyle(color: PdaColors.ink, fontSize: 15.5, fontWeight: FontWeight.w800),
                               ),
                             },
                           ),
@@ -1506,21 +1558,21 @@ class _CountQtyFieldState extends State<CountQtyField> {
     children: [
       Text(
         widget.label,
-        style: const TextStyle(color: PdaColors.ink, fontSize: 16, fontWeight: FontWeight.w700),
+        style: const TextStyle(color: PdaColors.ink, fontSize: 15, fontWeight: FontWeight.w700),
       ),
       const SizedBox(width: 12),
       Expanded(
         child: SizedBox(
-          height: 56,
+          height: 44,
           child: TextField(
             key: ValueKey(widget.id),
             controller: _text,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: PdaColors.ink),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: Color(0xFFD9D6E3)),
@@ -1540,17 +1592,17 @@ class _CountQtyFieldState extends State<CountQtyField> {
       ),
       const SizedBox(width: 10),
       SizedBox(
-        height: 56,
+        height: 44,
         child: FilledButton(
           key: ValueKey('${widget.id}-add'),
           onPressed: widget.value < widget.max ? widget.onAdd : null,
           style: FilledButton.styleFrom(
-            minimumSize: const Size(92, 56),
+            minimumSize: const Size(72, 44),
             backgroundColor: PdaColors.lilac,
             foregroundColor: PdaColors.primary,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           child: Text(widget.addLabel),
         ),
@@ -1751,7 +1803,7 @@ class MetaPair extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 88,
+          width: 76,
           child: Text(
             label,
             style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w500),

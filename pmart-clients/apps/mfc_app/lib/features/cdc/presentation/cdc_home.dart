@@ -31,11 +31,12 @@ String cdcAreaDesc(AppLocalizations l10n, CdcWorkArea a) => switch (a) {
   CdcWorkArea.load => l10n.cdcAreaLoadDesc,
 };
 
+// 선 그림(기준 화면 — 채운 그림 대신, 2026-12-11)
 IconData cdcAreaIcon(CdcWorkArea a) => switch (a) {
-  CdcWorkArea.pick => Icons.shopping_basket_rounded,
+  CdcWorkArea.pick => Icons.shopping_basket_outlined,
   CdcWorkArea.distribute => Icons.call_split_rounded,
-  CdcWorkArea.inspect => Icons.fact_check_rounded,
-  CdcWorkArea.load => Icons.local_shipping_rounded,
+  CdcWorkArea.inspect => Icons.assignment_turned_in_outlined,
+  CdcWorkArea.load => Icons.local_shipping_outlined,
 };
 
 /// DC 직원(`CDC_WORKER`·`CDC_SUPERVISOR`) 홈(사용자 2026-11-26 "cdc 직원도 들어가면 … 다른 메뉴 뜨도록").
@@ -80,16 +81,16 @@ class CdcHomeScreen extends ConsumerWidget {
           key: const ValueKey('cdc-home-title'),
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
                 color: PdaColors.primary,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 l10n.homeTitle,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 13.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -102,7 +103,7 @@ class CdcHomeScreen extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: PdaColors.ink,
-                  fontSize: 19,
+                  fontSize: 17,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
                 ),
@@ -114,21 +115,21 @@ class CdcHomeScreen extends ConsumerWidget {
           IconButton(
             key: const ValueKey('cdc-board-refresh'),
             tooltip: l10n.retry,
-            icon: const Icon(Icons.refresh_rounded, size: 26),
+            icon: const Icon(Icons.refresh_rounded, size: 24),
             onPressed: () => ref.invalidate(cdcBoardProvider),
           ),
           const WorkplaceSwitchButton(),
           IconButton(
             key: const ValueKey('logout'),
             tooltip: l10n.logout,
-            icon: const Icon(Icons.login_rounded, size: 26),
+            icon: const Icon(Icons.login_rounded, size: 24),
             onPressed: () => _logout(context, ref),
           ),
         ],
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
           child: Column(
             key: const ValueKey('cdc-home'),
             crossAxisAlignment: CrossAxisAlignment.stretch,

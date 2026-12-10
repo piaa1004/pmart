@@ -131,7 +131,8 @@ void main() {
     await scan(t, 'cdc-dist-item-scan', 'SKU-1003');
     expect(find.text('이 묶음에 나눌 것이 남은 상품이 아니에요.'), findsOneWidget);
     await scan(t, 'cdc-dist-item-scan', 'SKU-1001');
-    expect(find.text('칸 1 · MFC-BJG-01'), findsWidgets);
+    expect(find.text('칸 1'), findsWidgets); // 칸 번호 네모·MFC 는 따로(2026-12-11 기준 화면)
+    expect(find.text('MFC-BJG-01'), findsWidgets);
     await tap(t, 'cdc-put-TRF-mock-1');
     expect(find.text('나눔 34 / 집음 52'), findsOneWidget);
     // 칸이 덜 찼으면 다시 상품 스캔 — 칸마다 남은 수는 보기만

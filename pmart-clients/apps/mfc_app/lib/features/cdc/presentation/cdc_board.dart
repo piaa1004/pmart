@@ -68,7 +68,7 @@ class CdcWaitingPill extends StatelessWidget {
     return PopIn(
       child: Container(
         key: ValueKey('cdc-waiting-${area.name}'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: on ? PdaColors.lilac : PdaColors.soft,
           borderRadius: BorderRadius.circular(20),
@@ -76,7 +76,7 @@ class CdcWaitingPill extends StatelessWidget {
         child: Text(
           l10n.cdcWaiting(n),
           style: TextStyle(
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             color: on ? PdaColors.tagInk : PdaColors.muted,
           ),
@@ -167,10 +167,10 @@ class CdcTodayCard extends ConsumerWidget {
                     ),
                   ),
                   Container(
-                    width: 56,
-                    height: 56,
+                    width: 48,
+                    height: 48,
                     decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: const Icon(Icons.arrow_forward_rounded, color: PdaColors.primary, size: 28),
+                    child: const Icon(Icons.arrow_forward_rounded, color: PdaColors.primary, size: 24),
                   ),
                 ],
               ),

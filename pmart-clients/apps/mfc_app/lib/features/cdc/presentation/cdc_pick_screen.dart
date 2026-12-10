@@ -227,6 +227,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       // 작은 회색 "피킹 · T…" + 굵은 단계 제목(2026-12-10 기준 화면 — 피킹은 앱바 그림 없음)
       appBar: AppBar(
         toolbarHeight: 64,
+        titleSpacing: 0, // 기준 화면: 제목이 뒤로 단추 바로 옆(54dp)
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -236,7 +237,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
                   : '${l10n.cdcAreaPick} · ${_task!.label}',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: PdaColors.muted,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -317,7 +318,10 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
         final t = task!;
         final picked = t.lines.fold<int>(0, (a, l) => a + l.pickedQty);
         final short = t.lines.fold<int>(0, (a, l) => a + l.shortQty);
-        return TaskDoneView(
+        // 좌우 16 · 아래 12 여백(2026-12-11 — 단추가 화면 끝에 붙어 있었다)
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: TaskDoneView(
           key: const ValueKey('cdc-done'),
           title: l10n.cdcPickDone,
           message: short > 0
@@ -335,6 +339,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
           nextLabel: l10n.cdcGoDistribute,
           autoNextText: l10n.cdcPickAutoDistribute,
           onNext: () async => context.pushReplacement('/cdc/work/distribute'),
+        ),
         );
       case _Phase.working:
         break;
@@ -435,6 +440,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
           lot: line.lot,
           qty: line.remaining,
           qtyLabel: l10n.cdcQtyUnit,
+          unitInline: true,
         ),
       );
       actions.add(
@@ -459,7 +465,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       body.add(ScanConfirmed(l10n.pickLocConfirmed(line.locationCode)));
       body.add(
         Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          padding: const EdgeInsets.only(top: 6, bottom: 9),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -468,12 +474,12 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
                 child: Text(
                   l10n.cdcPickTake(line.remaining - n),
                   key: const ValueKey('cdc-pick-take'),
-                  style: const TextStyle(color: PdaColors.ink, fontSize: 25, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+                  style: const TextStyle(color: PdaColors.ink, fontSize: 23.5, fontWeight: FontWeight.w800, letterSpacing: -0.6),
                 ),
               ),
               Text(
                 l10n.cdcPickLineOf(open.indexOf(line) + 1, open.length),
-                style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w700),
+                style: const TextStyle(color: PdaColors.muted, fontSize: 14.5, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -616,7 +622,7 @@ class _PickLineCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final left = line.remaining - taken;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
@@ -627,7 +633,8 @@ class _PickLineCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+            // 기준 화면 실측: 지금 상품 카드 99dp·다른 상품 84dp, 이름 17.5·수량 27.5·SKU 14·부족 54x32(2026-12-11)
+            padding: const EdgeInsets.fromLTRB(17, 15, 16, 11),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -638,7 +645,7 @@ class _PickLineCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         line.productName ?? line.sku,
-                        style: const TextStyle(color: PdaColors.ink, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                        style: const TextStyle(color: PdaColors.ink, fontSize: 17.5, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                       ),
                     ),
                     CdcCount(
@@ -647,49 +654,52 @@ class _PickLineCard extends StatelessWidget {
                         '$left',
                         style: TextStyle(
                           color: current ? PdaColors.primary : PdaColors.ink,
-                          fontSize: 32,
+                          fontSize: 27.5,
+                          height: 1.15,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.8,
+                          letterSpacing: -0.6,
                         ),
                       ),
                     ),
                     const SizedBox(width: 2),
-                    Text(l10n.cdcQtyUnit, style: const TextStyle(color: PdaColors.muted, fontSize: 16)),
+                    Text(l10n.cdcQtyUnit, style: const TextStyle(color: PdaColors.muted, fontSize: 15)),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
                         '${line.sku} · LOT ${shortLot(line.lot, sku: line.sku)}',
-                        style: const TextStyle(color: PdaColors.muted, fontSize: 15),
+                        style: const TextStyle(color: PdaColors.muted, fontSize: 13),
                       ),
                     ),
                     if (current)
                       OutlinedButton(
                         key: const ValueKey('cdc-short'),
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 38),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          minimumSize: const Size(54, 32),
+                          fixedSize: const Size.fromHeight(32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           foregroundColor: PdaColors.primary,
                           side: const BorderSide(color: Color(0xFFD9D2F7), width: 1.5),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
                         ),
                         onPressed: onShort,
                         child: Text(l10n.cdcPickShortShort),
                       )
                     else if (state case final st?)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: PdaColors.soft, borderRadius: BorderRadius.circular(8)),
-                        child: Text(st, style: const TextStyle(color: PdaColors.muted, fontSize: 14, fontWeight: FontWeight.w700)),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
+                        decoration: BoxDecoration(color: PdaColors.soft, borderRadius: BorderRadius.circular(7)),
+                        child: Text(st, style: const TextStyle(color: PdaColors.muted, fontSize: 13.5, fontWeight: FontWeight.w700)),
                       ),
                   ],
                 ),
                 if (current && taken > 0) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
@@ -697,7 +707,7 @@ class _PickLineCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
                             value: line.remaining == 0 ? 0 : taken / line.remaining,
-                            minHeight: 7,
+                            minHeight: 5,
                             color: PdaColors.primary,
                             backgroundColor: const Color(0xFFECEBF1),
                           ),
@@ -706,7 +716,7 @@ class _PickLineCard extends StatelessWidget {
                       const SizedBox(width: 12),
                       Text(
                         '${l10n.cdcPickTaken(taken)} / ${line.remaining}',
-                        style: const TextStyle(color: PdaColors.primary, fontSize: 14.5, fontWeight: FontWeight.w800),
+                        style: const TextStyle(color: PdaColors.primary, fontSize: 14, fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
@@ -716,7 +726,7 @@ class _PickLineCard extends StatelessWidget {
           ),
           if (count case final c?)
             Container(
-              padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
+              padding: const EdgeInsets.fromLTRB(17, 12, 14, 12),
               decoration: const BoxDecoration(
                 color: PdaColors.softer,
                 border: Border(top: BorderSide(color: PdaColors.lilac)),

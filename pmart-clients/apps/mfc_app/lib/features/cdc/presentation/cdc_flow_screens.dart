@@ -235,6 +235,7 @@ class _Frame extends StatelessWidget {
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
           toolbarHeight: 64,
+          titleSpacing: 0, // 기준 화면: 제목이 뒤로 단추 바로 옆(54dp)
           title: Row(
             children: [
               CdcBarIcon(area: area),
@@ -248,7 +249,7 @@ class _Frame extends StatelessWidget {
                         title,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: PdaColors.muted,
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -988,7 +989,27 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
       body.add(
         ScanPrompt(
           text: l10n.cdcInspectCheckTitle,
-          detail: l10n.cdcInspectCheckHelp(box.lpn),
+          detail: box.lpn,
+        ),
+      );
+      // 볼 것 꼬리표 줄 "수량 봉인 온도 파손 을 봐요"(기준 화면)
+      body.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final w in l10n.cdcInspectLookItems.split('·'))
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
+                  child: Text(w, style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800)),
+                ),
+              Text(l10n.cdcInspectLookSuffix, style: const TextStyle(color: PdaColors.muted, fontSize: 14.5)),
+            ],
+          ),
         ),
       );
       for (final c in box.contents) {
@@ -1002,9 +1023,24 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
           ),
         );
       }
+      // 이름은 칸 위(굵게 + 회색 덧말), 칸 안은 예시(기준 화면)
       body.add(
         Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          padding: const EdgeInsets.only(top: 6, bottom: 8),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: l10n.cdcInspectTempLabel, style: const TextStyle(color: PdaColors.ink, fontWeight: FontWeight.w800)),
+                TextSpan(text: '  ${l10n.cdcInspectTempNote}', style: const TextStyle(color: PdaColors.muted, fontWeight: FontWeight.w500)),
+              ],
+            ),
+            style: const TextStyle(fontSize: 14.5),
+          ),
+        ),
+      );
+      body.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
           child: TextField(
             key: const ValueKey('cdc-temp'),
             controller: _temp,
@@ -1012,10 +1048,15 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
               decimal: true,
               signed: true,
             ),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
-              labelText: l10n.cdcInspectTemp,
-              helperText: l10n.cdcInspectTempHelp,
+              hintText: l10n.cdcInspectTempHint,
               suffixText: '°C',
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFD9D6E3)),
+              ),
             ),
           ),
         ),
@@ -1026,6 +1067,7 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
             text: l10n.cdcInspectAgain(
               box.passed ? l10n.cdcInspectPassed : l10n.cdcInspectFailed,
             ),
+            info: true,
           ),
         );
       }
@@ -1548,16 +1590,16 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
                                 children: [
                                   TextSpan(
                                     text: s.mfcId,
-                                    style: const TextStyle(color: PdaColors.ink, fontWeight: FontWeight.w800),
+                                    style: const TextStyle(color: PdaColors.ink, fontWeight: FontWeight.w800, fontSize: 14.5),
                                   ),
                                   if (s.knownNumbers.isNotEmpty)
                                     TextSpan(
                                       text: '  ${s.knownNumbers.join(' · ')}',
-                                      style: const TextStyle(color: PdaColors.muted, fontWeight: FontWeight.w500),
+                                      style: const TextStyle(color: PdaColors.muted, fontWeight: FontWeight.w500, fontSize: 13.5),
                                     ),
                                 ],
                               ),
-                              style: const TextStyle(fontSize: 16),
+                              style: const TextStyle(fontSize: 15),
                             ),
                           ),
                         ],
@@ -2058,37 +2100,57 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
     String? detail,
     bool strong = false,
     String keyPrefix = 'cdc-slot',
-  }) => Container(
-    key: ValueKey('$keyPrefix-${t.trfId}'),
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(
-        color: strong ? PdaColors.primary : PdaColors.line,
-        width: strong ? 2 : 1,
-      ),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.cdcDistSlot(n, t.mfcId),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              if (detail != null)
-                Text(detail, style: const TextStyle(color: PdaColors.muted)),
-            ],
+  }) =>
+      // 기준 화면: 고를 칸 = 왼쪽 옅은 보라 "칸 1" 네모 + MFC 굵게 + 회색 한 줄 / 지금 넣는 칸(strong) = 보라 테두리, 작은 "칸 1" 위 MFC 아래
+      Container(
+        key: ValueKey('$keyPrefix-${t.trfId}'),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: EdgeInsets.fromLTRB(strong ? 17 : 16, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: strong ? PdaColors.primary : PdaColors.line,
+            width: strong ? 2 : 1,
           ),
         ),
-        trailing,
-      ],
-    ),
-  );
+        child: Row(
+          children: [
+            if (!strong) ...[
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: PdaColors.softer, borderRadius: BorderRadius.circular(14)),
+                child: Text(
+                  l10n.cdcDistSlotNo(n),
+                  style: const TextStyle(color: PdaColors.primary, fontSize: 15.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (strong)
+                    Text(
+                      l10n.cdcDistSlotNo(n),
+                      style: const TextStyle(color: PdaColors.primary, fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                  Text(
+                    t.mfcId,
+                    style: const TextStyle(color: PdaColors.ink, fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  if (detail != null)
+                    Text(detail, style: const TextStyle(color: PdaColors.muted, fontSize: 14.5)),
+                ],
+              ),
+            ),
+            trailing,
+          ],
+        ),
+      );
 
   /// 칸(TRF)에 넣을 것이 남았나 — 다 넣었고 넣은 것이 있으면 BOX 를 닫을 차례
   bool _slotFull(String trfId, Map<String, List<CdcSortItem>> all) =>
