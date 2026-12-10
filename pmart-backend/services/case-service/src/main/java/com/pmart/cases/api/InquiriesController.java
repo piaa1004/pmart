@@ -165,7 +165,9 @@ public class InquiriesController implements InquiriesApi {
       @Nullable InquiryDeliveryIssue deliveryIssue,
       @Nullable String customerId,
       @Nullable String riderId,
-      @Nullable String centerId) {
+      @Nullable String centerId,
+      @Nullable InquiryCategory category,
+      @Nullable String inquiryNumber) {
     var page =
         service.list(
             status == null ? null : status.getValue(),
@@ -175,6 +177,8 @@ public class InquiriesController implements InquiriesApi {
             requesterType == null ? null : requesterType.getValue(),
             deliveryIssue == null ? null : deliveryIssue.getValue(),
             centerId,
+            category == null ? null : category.getValue(),
+            inquiryNumber,
             cursor,
             size);
     var out = new ListInquiries200Response();

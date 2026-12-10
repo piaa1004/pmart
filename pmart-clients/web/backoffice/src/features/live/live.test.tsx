@@ -25,7 +25,7 @@ describe('실시간 배송 현황', () => {
     expect(screen.queryByText('D74939254')).not.toBeInTheDocument();
     const first = rows[0]!;
     expect(within(first).getByRole('link', { name: 'D74939251' })).toHaveAttribute('href', '/deliveries/DLV-LIVE-1');
-    expect(within(first).getByRole('link', { name: '74939251' })).toHaveAttribute('href', '/orders/ORD-LIVE-1');
+    expect(within(first).queryByRole('link', { name: '74939251' })).toBeNull(); // 주문은 배송 상세에서(배송 번호가 주문 번호를 담아 두 번 쓰지 않음, 2026-12-10)
     expect(within(first).getByText('약속 지남')).toBeInTheDocument();
     expect(within(first).getByRole('link', { name: '라이더 도움요청 P1' })).toHaveAttribute('href', '/cases/CASE-MOCK-1');
     expect(within(first).getByText('기한 넘김')).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe('실시간 배송 현황', () => {
     renderAt('/live-delivery', as.cs);
     const rows = await screen.findAllByTestId('live-row');
     const eta = (id: string) => within(rows.find((r) => r.textContent?.includes(id))!).getByTestId('live-eta');
-    expect(eta('D74939251')).toHaveTextContent(/도착 예정 .*10:12/);
+    expect(eta('D74939251')).toHaveTextContent(/도착 예정 .*11:12/); // 약속 = 시간대 끝 11:00 — 11:12 도착이라 12분 늦음(2026-12-10 목 데이터 바로잡음)
     expect(eta('D74939251')).toHaveTextContent('12분 늦음');
     expect(eta('D74939252')).toHaveTextContent('도착 예정 확인 중');
     expect(within(rows.find((r) => r.querySelector('a[href="/deliveries/DLV-LIVE-3"]'))!).getByTestId('live-eta')).toHaveTextContent('도착 예정 확인 중');
@@ -152,7 +152,7 @@ describe('실시간 배송 현황 — 화면 번호(bff 0.14.0, ADR-0070)', () =
     renderAt('/live-delivery', as.cs);
     const row = rowWith(await screen.findAllByTestId('live-row'), 'D74939251');
     expect(within(row).getByTestId('live-delivery')).toHaveTextContent('D74939251');
-    expect(within(row).getByTestId('live-order')).toHaveTextContent('74939251');
+    expect(within(row).queryByTestId('live-order')).toBeNull(); // D74939251 이 이미 주문 번호를 담아 두 번 쓰지 않는다(2026-12-10)
     expect(within(row).getByTestId('live-rider')).toHaveTextContent(/^R4781$/); // ADR-0085 목록은 번호만
     expect(within(within(row).getByTestId('live-rider')).getByTestId('rider-label')).toHaveAttribute('title', '김*수');
     // 시스템 ID 는 글자로 보이지 않는다(링크 href 에만)
@@ -184,6 +184,6 @@ describe('실시간 배송 현황 — 화면 번호(bff 0.14.0, ADR-0070)', () =
     expect(rider).toHaveTextContent('번호 확인 불가');
     expect(rider).not.toHaveTextContent('번호 없음');
     expect(within(screen.getByRole('region', { name: '가져온 곳' })).getByText(/못 불러온 정보: .*라이더/, { selector: '.badge-error' })).toHaveAttribute('title', expect.stringMatching(/rider-service/));
-    expect(within(row).getByTestId('live-order')).toHaveTextContent('74939251');
+    expect(within(row).getByTestId('live-delivery')).toHaveTextContent('D74939251');
   });
 });

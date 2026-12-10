@@ -232,6 +232,10 @@ public class InquiryStore {
       @Nullable String deliveryIssue,
       /** 0.40.0 센터 거르기 — 그 센터 + 센터 없는 문의(늘 함께, 사용자 결정 b). */
       @Nullable String centerId,
+      /** 0.47.0 문의 종류 완전 일치. */
+      @Nullable String category,
+      /** 0.47.0 화면 번호 완전 일치(호출 쪽이 대문자·공백 정리). */
+      @Nullable String inquiryNumber,
       @Nullable String cursor,
       int size) {
     StringBuilder sql = new StringBuilder(SELECT + " WHERE 1=1");
@@ -262,6 +266,14 @@ public class InquiryStore {
     if (deliveryIssue != null) {
       sql.append(" AND q.delivery_issue = ?");
       args.add(deliveryIssue);
+    }
+    if (category != null) {
+      sql.append(" AND q.category = ?");
+      args.add(category);
+    }
+    if (inquiryNumber != null) {
+      sql.append(" AND UPPER(q.inquiry_number) = ?");
+      args.add(inquiryNumber);
     }
     if (cursor != null) {
       sql.append(

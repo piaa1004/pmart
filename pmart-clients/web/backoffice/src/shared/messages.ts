@@ -3186,6 +3186,8 @@ export const messages = {
     statusFilter: '상태',
     all: '전체',
     status: { RECEIVED: '접수', ANSWERED: '답변 완료', CLOSED: '종료' } as Readonly<Record<string, string>>,
+    number: '문의 번호',
+    numberHint: '문의 번호(Q-1119-0003)로 찾기',
     categoryName: {
       ORDER: '주문',
       DELIVERY: '배송',

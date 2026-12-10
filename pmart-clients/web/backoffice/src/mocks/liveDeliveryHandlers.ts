@@ -57,7 +57,7 @@ const row = (n: number, extra: Partial<Row>): Row => ({
 
 /** 진행 중 4 + 끝난 1, 다른 센터 1. 미배정 5건(쪽 넘김 시험용 — 상태 UNASSIGNED, 2건씩) */
 const rows: readonly Row[] = [
-  row(1, { execution: 'PICKED_UP', dispatch: 'PICKED_UP', promisedAt: '2026-11-16T01:00:00.000Z', openCases: [{ caseId: 'CASE-MOCK-1', kind: 'RIDER_HELP', priority: 'P1', overdue: true }], eta: { status: 'AVAILABLE', at: '2026-11-16T01:12:00.000Z', delay: 720 } }),
+  row(1, { execution: 'PICKED_UP', dispatch: 'PICKED_UP', promisedAt: '2026-11-16T02:00:00.000Z' /* 계약: promisedAt = 도착 시간대 끝(10:00~11:00 → 11:00 KST). 2026-12-10 — 예전 10:00(시작)으로 넣어 10:12 도착이 "12분 늦음"으로 보였다 */, openCases: [{ caseId: 'CASE-MOCK-1', kind: 'RIDER_HELP', priority: 'P1', overdue: true }], eta: { status: 'AVAILABLE', at: '2026-11-16T02:12:00.000Z', delay: 720 } }),
   row(2, { execution: 'FAILURE_REPORTED', type: 'RESHIPMENT', eta: { status: 'LOCATING', at: null, delay: null }, riderNumber: null, riderName: null }),
   row(3, { mfcId: 'MFC-MOKPO-01', execution: 'ARRIVED_AT_STORE', eta: { status: 'ETA_PENDING', at: null, delay: null }, orderNumber: null, deliveryNumber: null }),
   row(4, { execution: 'COMPLETED', dispatch: 'CLOSED' }),

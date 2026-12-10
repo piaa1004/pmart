@@ -250,6 +250,10 @@ public class InquiryService {
       @Nullable String deliveryIssue,
       /** 0.40.0 직원 센터 거르기(그 센터 + 센터 없는 문의). 고객·라이더 토큰은 무시. */
       @Nullable String centerFilter,
+      /** 0.47.0 문의 종류 완전 일치(본인 것 안에서도). */
+      @Nullable String category,
+      /** 0.47.0 화면 번호 완전 일치(앞뒤 공백·대소문자 무시). */
+      @Nullable String inquiryNumber,
       @Nullable String cursor,
       int size) {
     PmartPrincipal p = principal();
@@ -320,6 +324,10 @@ public class InquiryService {
             blankToNull(orderId),
             deliveryIssue,
             center,
+            category,
+            inquiryNumber == null || inquiryNumber.isBlank()
+                ? null
+                : inquiryNumber.strip().toUpperCase(java.util.Locale.ROOT),
             cursor,
             size);
     boolean more = rows.size() > size;

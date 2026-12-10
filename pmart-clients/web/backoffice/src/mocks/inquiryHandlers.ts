@@ -271,7 +271,18 @@ export const inquiryHandlers = [
     const start = Number(url.searchParams.get('cursor') ?? '0');
     // centerId(0.40.0): 그 센터 + 센터 없는 문의는 늘 함께(사용자 결정 b)
     const centerId = url.searchParams.get('centerId');
-    const all = inquiries.filter((i) => r.kinds.includes(kindOf(i)) && (!wanted || kindOf(i) === wanted) && (!status || i.status === status) && (!centerId || centerOf(i) === centerId || centerOf(i) === null));
+    // category·inquiryNumber(0.47.0): 종류 완전 일치, 화면 번호 완전 일치(대소문자·공백 무시)
+    const category = url.searchParams.get('category');
+    const number = (url.searchParams.get('inquiryNumber') ?? '').trim().toUpperCase();
+    const all = inquiries.filter(
+      (i) =>
+        r.kinds.includes(kindOf(i)) &&
+        (!wanted || kindOf(i) === wanted) &&
+        (!status || i.status === status) &&
+        (!centerId || centerOf(i) === centerId || centerOf(i) === null) &&
+        (!category || i.category === category) &&
+        (!number || mockInquiryNumber(i.inquiryId).toUpperCase() === number),
+    );
     const slice = all.slice(start, start + PAGE);
     return HttpResponse.json({
       // 목록은 InquirySummary — 본문·답변은 싣지 않는다.

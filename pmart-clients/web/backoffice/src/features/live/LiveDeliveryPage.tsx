@@ -410,15 +410,18 @@ function LiveTable({ items, composedAt, casesTruncated = false, riderFailed = fa
                     <DisplayNumber number={it.deliveryNumber} />
                   )}
                 </span>
+                {/* 주문 번호는 배송 번호가 없을 때만(2026-12-10 사용자 "같은 배송번호가 2번씩" — D74939251 이 이미 주문 74939251) */}
+                {!it.deliveryNumber && (
                 <span className="ml-2 text-xs font-normal text-base-content/60" data-testid="live-order">
-                  {it.orderId ? (
-                    <Link className="hover:text-primary hover:underline" to={`/orders/${encodeURIComponent(it.orderId)}`}>
-                      <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
-                    </Link>
-                  ) : (
-                    <DisplayNumber number={it.orderNumber} />
-                  )}
-                </span>
+                    {it.orderId ? (
+                      <Link className="hover:text-primary hover:underline" to={`/orders/${encodeURIComponent(it.orderId)}`}>
+                        <DisplayNumber number={it.orderNumber} systemId={it.orderId} />
+                      </Link>
+                    ) : (
+                      <DisplayNumber number={it.orderNumber} />
+                    )}
+                  </span>
+                )}
               </td>
               <td>
                 <span className="flex items-center gap-2 whitespace-nowrap">

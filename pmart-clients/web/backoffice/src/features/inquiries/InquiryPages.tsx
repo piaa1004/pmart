@@ -23,7 +23,7 @@ import { CommandFeedback } from '../../shared/Feedback';
 import { canSeeIntakes, CsIntakeLog } from '../csIntakes/CsIntakePages';
 import { InquiryPhotos } from './InquiryPhotos';
 import { ago, Avatar, Card, EmptyBox, Icon, ICON, MetaList } from './HelpdeskParts';
-import { CodeLabel, DetailHeader, NextAction, StatusBadge, type Tone, StatCard, StatStrip, AllDone, ListHeader, listCount, refreshOf } from '../../shared/admin';
+import { CodeLabel, DetailHeader, NextAction, PropertyFilter, StatusBadge, type Tone, StatCard, StatStrip, AllDone, ListHeader, listCount, refreshOf } from '../../shared/admin';
 import { DisplayNumber, RiderLabel, SystemNumbers } from '../../shared/displayNumber';
 import { useDeliveryNumber, useOrderNumbers, useRiderLabels } from '../../shared/numberLookups';
 import { SavedViews } from '../../shared/SavedViews';
@@ -44,6 +44,10 @@ type RequesterType = components['schemas']['InquiryRequesterType'];
 const basePath = (kind: RequesterType) => (kind === 'RIDER' ? '/rider-inquiries' : '/inquiries');
 
 const STATUSES: readonly InquiryStatus[] = ['RECEIVED', 'ANSWERED', 'CLOSED'];
+/** 문의 종류(case InquiryCategory) — 고객 = ORDER~OTHER, 라이더 = SETTLEMENT·ACCOUNT·APP_ERROR·OTHER */
+const ALL_CATEGORIES = ['ORDER', 'DELIVERY', 'PAYMENT', 'REFUND', 'PRODUCT', 'ACCOUNT', 'OTHER', 'SETTLEMENT', 'APP_ERROR'] as const;
+type Category = (typeof ALL_CATEGORIES)[number];
+const CATEGORIES: readonly Category[] = ALL_CATEGORIES;
 const MAX_REPLY = 4000; // 계약 replyInquiry body maxLength
 
 const isStatus = (v: string | null): v is InquiryStatus => v !== null && (STATUSES as readonly string[]).includes(v);
@@ -103,16 +107,19 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
   const [search, setSearch] = useSearchParams();
   const raw = search.get('status');
   const status = isStatus(raw) ? raw : undefined;
+  // 종류·문의 번호로 찾기(case 0.47.0, 2026-12-10 사용자 "종류나 문의 번호로 검색하는 기능도 없다") — 서버가 거른다
+  const category = CATEGORIES.find((c) => c === search.get('category'));
+  const number = (search.get('number') ?? '').trim();
 
   // 머리줄 센터 고르기(case 0.40.0 R-17 centerId) — 그 센터 문의 + 센터 없는 문의(늘 함께)
   const center = useCenterScope();
   const query = useInfiniteQuery({
-    queryKey: ['inquiries', 'list', kind, status ?? 'ALL', center],
+    queryKey: ['inquiries', 'list', kind, status ?? 'ALL', center, category ?? '', number],
     queryFn: ({ pageParam }) =>
       request(
         'GET',
         api.cases.GET('/inquiries', {
-          params: { query: { requesterType: kind, ...(status ? { status } : {}), ...(center ? { centerId: center } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
+          params: { query: { requesterType: kind, ...(status ? { status } : {}), ...(center ? { centerId: center } : {}), ...(category ? { category } : {}), ...(number ? { inquiryNumber: number } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
         }),
       ),
     initialPageParam: undefined as string | undefined,
@@ -164,8 +171,27 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
           })}
         </StatStrip>
       </section>
-      {/* 내 보기(2026-11-18 Saleor 참고) — 지금 주소 조건을 이름 붙여 저장 */}
-      <SavedViews listKey={rider ? 'rider-inquiries' : 'inquiries'} />
+      {/* 찾기 한 줄(라이더 목록처럼): [문의 번호][조회] | [필터: 종류] */}
+      <div className="rounded-box border border-base-300 bg-base-100 px-5 py-3" data-list-part="top">
+        <PropertyFilter
+          props={[
+            { key: 'number', label: m.inquiries.number, text: { maxLength: 32, hint: m.inquiries.numberHint } },
+            // 고객 문의 = ORDER~OTHER, 라이더 문의 = SETTLEMENT·ACCOUNT·APP_ERROR·OTHER(계약 InquiryCategory 설명)
+            { key: 'category', label: m.inquiries.category, options: CATEGORIES.filter((c) => (rider ? ['SETTLEMENT', 'ACCOUNT', 'APP_ERROR', 'OTHER'] : ['ORDER', 'DELIVERY', 'PAYMENT', 'REFUND', 'PRODUCT', 'ACCOUNT', 'OTHER']).includes(c)).map((c) => ({ value: c, label: m.inquiries.categoryName[c] ?? c })) },
+          ]}
+          value={{ number: number || undefined, category }}
+          onChange={(patch) => {
+            const next = new URLSearchParams(search);
+            for (const [k, v] of Object.entries(patch)) {
+              if (v) next.set(k, v);
+              else next.delete(k);
+            }
+            setSearch(next);
+          }}
+          testId="inquiry-filter"
+          lead={<SavedViews listKey={rider ? 'rider-inquiries' : 'inquiries'} />}
+        />
+      </div>
       <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm" data-testid="inquiry-list-card">
         {/* 상태 탭(밑줄) — 누르면 바로 서버에 묻는다(URL ?status=) */}
         <div role="radiogroup" aria-label={m.inquiries.statusFilter} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-base-300 px-3">
@@ -177,7 +203,13 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => setSearch(t.value ? { status: t.value } : {})}
+                onClick={() => {
+                  const next = new URLSearchParams(search);
+                  next.delete('wait');
+                  if (t.value) next.set('status', t.value);
+                  else next.delete('status');
+                  setSearch(next);
+                }}
                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-3 text-sm transition-colors ${on ? 'border-primary font-semibold text-base-content' : 'border-transparent text-base-content/55 hover:text-base-content'}`}
               >
                 {t.label}
@@ -215,10 +247,11 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                 <thead>
                   <tr>
                     <th>{m.inquiries.subject}</th>
+                    <th>{m.inquiries.number}</th>
                     <th>{m.inquiries.category}</th>
                     <th>{m.inquiries.statusLabel}</th>
-                    <th className="text-right">{m.inquiries.createdAt}</th>
-                    <th className="text-right">{m.inquiries.answeredAt}</th>
+                    <th>{m.inquiries.createdAt}</th>
+                    <th>{m.inquiries.answeredAt}</th>
                     {/* 마지막으로 답한 직원(case 0.36.0, 2026-11-23) — 답 없으면 "-" */}
                     <th>{m.inquiries.lastAnsweredBy}</th>
                   </tr>
@@ -240,9 +273,7 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                           </span>
                         )}
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="font-mono text-xs text-base-content/50" data-testid="inquiry-number">
-                            {i.inquiryNumber ?? m.displayNumber.missing}
-                          </span>
+
                           {i.origin === 'ASSISTANT_HANDOFF' && <span className="badge badge-ghost badge-xs">{m.inquiries.fromAssistant}</span>}
                           {i.origin === 'STAFF_INTAKE' && (
                             <span className="badge badge-ghost badge-xs" data-testid="inquiry-channel">{m.inquiries.fromStaff} · {codeOf(m.csIntake.channelName, i.channel)}</span>
@@ -267,6 +298,11 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                         </div>
                         </div>
                       </td>
+                      <td className="whitespace-nowrap">
+                        <span className="font-mono text-sm text-base-content/70" data-testid="inquiry-number">
+                          {i.inquiryNumber ?? m.displayNumber.missing}
+                        </span>
+                      </td>
                       <td>
                         <CategoryTag value={i.category} />
                       </td>
@@ -279,10 +315,10 @@ export function InquiryListPage({ kind = 'CUSTOMER' }: { readonly kind?: Request
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap text-right">
+                      <td className="whitespace-nowrap tabular-nums">
                         <Time iso={i.createdAt} />
                       </td>
-                      <td className="whitespace-nowrap text-right">
+                      <td className="whitespace-nowrap tabular-nums">
                         <Time iso={i.answeredAt} />
                       </td>
                       <td className="whitespace-nowrap" data-testid="inquiry-answered-by">

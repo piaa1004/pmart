@@ -162,6 +162,28 @@ class InquiryCenterIT extends PostgresKafkaContainerSupport {
   }
 
   @Test
+  void staffFiltersByCategoryAndInquiryNumber() {
+    // 0.47.0(2026-12-10 사용자 "종류나 문의 번호로 검색하는 기능도 없다") — 종류 완전 일치, 화면 번호 완전 일치(공백·대소문자 무시)
+    String suffix = UUID.randomUUID().toString().substring(0, 6);
+    String me = TestJwt.customer("CU-N-" + suffix);
+    String admin = TestJwt.operator("admin-n", List.of("OPERATOR_ADMIN"), List.of());
+    orderOf("ORD-N-" + suffix, "MFC-N-" + suffix);
+    String delivery = ask(me, "ORD-N-" + suffix, "DELIVERY");
+    String account = ask(me, null, "ACCOUNT");
+
+    Map<String, JsonNode> byDelivery = list(admin, "&category=DELIVERY&requesterType=CUSTOMER");
+    assertThat(byDelivery).containsKey(delivery).doesNotContainKey(account);
+    assertThat(byDelivery.values())
+        .allSatisfy(i -> assertThat(i.path("category").asString()).isEqualTo("DELIVERY"));
+
+    String number = list(admin, "&category=ACCOUNT").get(account).path("inquiryNumber").asString();
+    assertThat(number).isNotBlank();
+    assertThat(list(admin, "&inquiryNumber=" + number.toLowerCase(java.util.Locale.ROOT)).keySet())
+        .containsExactly(account);
+    assertThat(list(admin, "&inquiryNumber=Q-0000-0000")).isEmpty();
+  }
+
+  @Test
   void slowRiderServiceDoesNotHoldRiderInquiry() {
     // 0.40.1: rider-service 가 응답 시간 제한(2초)보다 늦으면 기다리지 않고 센터 없이 받는다
     String suffix = UUID.randomUUID().toString().substring(0, 6);
