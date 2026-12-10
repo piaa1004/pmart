@@ -27,7 +27,7 @@ import { useSeenIds } from '../../shared/recentViews';
 import { useNewIds, useNow } from '../../shared/motion';
 import { useStaffText } from '../../shared/employeeLabels';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent, type ReactNode, useRef } from 'react';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ProblemFailure, request } from '@pmart/web-core';
@@ -38,7 +38,7 @@ import type { components } from '../../api/generated/case';
 import { useCenterScope } from '../../shared/centerScope';
 import { useApi } from '../../app/ApiContext';
 import { useSession } from '../../app/SessionContext';
-import { CodeLabel, NextAction, Notice, PageHeader, StatusBadge, type Tone, AllDone, ListHeader, listCount, refreshOf, ActionsMenu } from '../../shared/admin';
+import { CodeLabel, NextAction, Notice, PageHeader, StatusBadge, type Tone, AllDone, ListHeader, listCount, refreshOf, ActionsMenu, Caret, InlineDetail, useInlineOpen } from '../../shared/admin';
 import { SavedViews } from '../../shared/SavedViews';
 import { useRecordRecent } from '../../shared/recentViews';
 import { TabCount } from '../../app/MenuAlerts';
@@ -180,12 +180,15 @@ const DELIVERY_REF_TYPES = ['deliveryId', 'recoveryDeliveryId', 'reshipmentDeliv
  * 목록의 관련 칸(bff 0.14.0, ADR-0070) — 배송·주문은 linked[].displayNumber, 라이더는 riders[](가린 이름 + 번호). 링크는 시스템 ID 로.
  * 번호가 없으면 ID 끝 8자리 + "번호 없음". 연결 원천을 못 읽었으면(UNKNOWN) 또는 rider-service 실패면 "번호 확인 불가". 그 밖 refs 는 그대로.
  */
-function ListRefs({ c, riderFailed }: { readonly c: InboxItem; readonly riderFailed: boolean }) {
-  const refs = c.linkedRefs ?? [];
-  if (refs.length === 0) return <span>{text(c.subjectRef)}</span>;
+function ListRefs({ c, riderFailed, one = false }: { readonly c: InboxItem; readonly riderFailed: boolean; /** 목록 한 줄: 대표 하나(주문 → 배송 → 그 밖) + "외 N"(2026-12-10 라이더 목록처럼 — 나머지는 미리보기) */ readonly one?: boolean }) {
+  const all = c.linkedRefs ?? [];
+  if (all.length === 0) return <span>{text(c.subjectRef)}</span>;
+  const rank = (k: string | undefined) => (k === 'orderId' ? 0 : DELIVERY_REF_TYPES.includes(k ?? '') ? 1 : k === 'riderId' ? 2 : 3);
+  const refs = one ? [...all].filter((r) => r.id).sort((a, b) => rank(a.kind) - rank(b.kind)).slice(0, 1) : all;
+  const rest = one ? all.filter((r) => r.id).length - refs.length : 0;
   const linkedOf = (kind: 'DELIVERY' | 'ORDER', id: string) => (c.linked ?? []).find((l) => l.kind === kind && l.id === id);
   return (
-    <span className="flex flex-wrap gap-x-2">
+    <span className={`flex gap-x-2 ${one ? 'whitespace-nowrap' : 'flex-wrap'}`}>
       {refs.map((r) => {
         const refType = r.kind ?? '';
         const refId = r.id ?? '';
@@ -211,8 +214,16 @@ function ListRefs({ c, riderFailed }: { readonly c: InboxItem; readonly riderFai
           );
         return refLink(refType, refId);
       })}
+      {rest > 0 && <span className="text-base-content/55">{m.cases.moreRefs(rest)}</span>}
     </span>
   );
+}
+
+/** 연결 상태 한 줄 — 새 메시지 있는 도움요청 → 확인 못 함 → 첫 것 순으로 하나, 나머지는 "외 N"(2026-12-10) */
+function pickLinked(list: readonly Linked[], seenAt: string | null | undefined): readonly Linked[] {
+  const fresh = (l: Linked) => l.kind === 'HELP_REQUEST' && l.source?.confidence !== 'UNKNOWN' && hasNewRiderMessage(l.lastRiderMessageAt, seenAt);
+  const score = (l: Linked) => (fresh(l) ? 0 : l.source?.confidence === 'UNKNOWN' ? 1 : 2);
+  return [...list].sort((a, b) => score(a) - score(b)).slice(0, 1);
 }
 
 /** 연결 배송·주문 한 칸 — 원천 값을 기존 상태 이름표로만 옮긴다(합치거나 해석하지 않음) */
@@ -425,6 +436,7 @@ export function CaseListPage() {
   const { me, admin, team, agent } = useCaseRoles();
   // 미리보기 칸(2026-11-18) — 줄을 누르면 목록을 떠나지 않고 오른쪽에 요약
   const pv = usePreview((id) => `/cases/${encodeURIComponent(id)}`);
+  const inline = useInlineOpen();
   // 반품 회수 실패(CS 팀)는 상담원·관리자만 — 지원센터에는 안 보인다(서버도 목록에서 뺀다)
   const kinds = admin ? [...DELIVERY_KINDS, ...CS_KINDS, ...ORDER_KINDS] : agent ? [...DELIVERY_KINDS, ...CS_KINDS] : DELIVERY_KINDS;
   const [params, setParams] = useSearchParams();
@@ -587,9 +599,11 @@ export function CaseListPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(r.items ?? []).map((c, i) => (
+                    {(r.items ?? []).map((c, i) => {
+                      const open = inline.isOpen(c.caseId ?? `case-${i}`);
+                      return (
+                      <Fragment key={c.caseId ?? `case-${i}`}>
                       <tr
-                        key={c.caseId ?? `case-${i}`}
                         data-testid="case-row"
                         {...pv.row(c.caseId)}
                         className={`${pv.row(c.caseId).className ?? ''} ${c.overdue && pv.id !== c.caseId ? 'bg-error/5 shadow-[inset_3px_0_0_var(--color-error)]' : ''} ${c.caseId && fresh.has(c.caseId) ? 'row-new' : ''}`}
@@ -602,7 +616,21 @@ export function CaseListPage() {
                             )}
                           </td>
                         )}
-                        <td>
+                        <td className="whitespace-nowrap">
+                          {/* ▸ 펼치기(2026-12-10 라이더 목록처럼) — 한 줄에 대표만 두고 관련 번호·연결 상태 전체는 줄 아래로 */}
+                          <button
+                            type="button"
+                            className="mr-1 text-base-content/50 hover:text-primary"
+                            aria-expanded={open}
+                            aria-label={m.cases.expandRow}
+                            data-testid="case-expand"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              inline.toggle(c.caseId ?? `case-${i}`);
+                            }}
+                          >
+                            <Caret open={open} />
+                          </button>
                           <PriorityBadge p={c.priority} />
                         </td>
                         <td className="max-w-sm">
@@ -629,7 +657,7 @@ export function CaseListPage() {
                           </span>
                         </td>
                         <td className="text-xs">
-                          {/* 화면 번호(bff 0.14.0, ADR-0070 — main #137) */}<ListRefs c={c} riderFailed={riderSourceFailed(r.unavailableSources)} />
+                          {/* 화면 번호(bff 0.14.0, ADR-0070 — main #137) */}<ListRefs one c={c} riderFailed={riderSourceFailed(r.unavailableSources)} />
                         </td>
                         {/* 연결 상태·담당·상태 칸이 좁아 한 글자씩 꺾이던 것(2026-11-20 화면 점검) — 최소 폭·줄바꿈 막기 */}
                         {/* 2026-12-10: 연결 상태를 가로 한 줄로 펴서 표가 화면보다 넓어졌다(처리 기한·담당·상태가 잘리고 메뉴가 눌림) — 세로로 쌓는다 */}
@@ -637,8 +665,8 @@ export function CaseListPage() {
                           {(c.linked ?? []).length === 0 ? (
                             <span className="opacity-70">{m.none}</span>
                           ) : (
-                            <ul className="flex flex-col gap-0.5 whitespace-nowrap text-xs">
-                              {(c.linked ?? []).map((l) => (
+                            <ul className="flex items-center gap-2 whitespace-nowrap text-xs">
+                              {pickLinked(c.linked ?? [], c.myLastSeenAt).map((l) => (
                                 <LinkedState
                                   key={`${l.kind ?? ''}:${l.id ?? ''}`}
                                   l={l}
@@ -664,7 +692,29 @@ export function CaseListPage() {
                           <StatusBadge tone={stateTone(c)}>{c.state ? <CodeLabel code={c.state} names={m.cases.stateName} /> : m.none}</StatusBadge>
                         </td>
                       </tr>
+                      {open && (
+                        <InlineDetail colSpan={pickable.length > 0 ? 8 : 7} {...(c.caseId ? { to: `/cases/${encodeURIComponent(c.caseId)}` } : {})} testId="case-inline">
+            <div className="space-y-2 text-sm" data-testid="case-preview-links">
+              <div>
+                <p className="mb-1 text-xs font-semibold text-base-content/60">{m.cases.refs}</p>
+                <ListRefs c={c} riderFailed={riderSourceFailed(r.unavailableSources)} />
+              </div>
+              {(c.linked ?? []).length > 0 && (
+                <div>
+                  <p className="mb-1 text-xs font-semibold text-base-content/60">{m.cases.linked}</p>
+                  <ul className="space-y-0.5">
+                    {(c.linked ?? []).map((l) => (
+                      <LinkedState key={`${l.kind ?? ''}:${l.id ?? ''}`} l={l} role={l.kind === 'DELIVERY' ? deliveryRoleOf(c.linkedRefs, l.id) : null} seenAt={c.myLastSeenAt} />
                     ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+                        </InlineDetail>
+                      )}
+                      </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

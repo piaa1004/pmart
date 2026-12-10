@@ -574,6 +574,8 @@ export const messages = {
     linkedRecovery: '회수 배송',
     linkedReshipment: '재발송 배송',
     recoveryNote: '회수가 끝나도 직접 완료 처리해요',
+    moreRefs: (n: number) => `외 ${n}`,
+    expandRow: '관련 번호·연결 상태 펼치기',
     linkedOrder: '주문',
     linkedUnknown: '확인 불가',
     linkedMissing: '정보를 찾지 못함',

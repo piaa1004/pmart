@@ -52,7 +52,9 @@ describe('오배송 회수 진행', () => {
   it('사건함 연결 상태: 원래 배송과 회수 배송을 나눠 보인다', async () => {
     renderAt('/cases?tab=closed', as.riderOps);
     const row = (await screen.findAllByTestId('case-row')).find((r) => r.textContent?.includes('오배송'))!;
-    const linked = within(row).getAllByTestId('case-linked').map((l) => l.textContent);
+    // 목록 줄은 대표 하나(2026-12-10) — 전체는 줄 앞 ▸ 를 눌러 그 줄 아래로
+    await userEvent.click(within(row).getByTestId('case-expand'));
+    const linked = within(await screen.findByTestId('case-preview-links')).getAllByTestId('case-linked').map((l) => l.textContent);
     expect(linked).toContain('배송 전달 완료');
     expect(linked).toContain('회수 배송 회수 중');
     expect(linked).toContain('재발송 배송 배정');
