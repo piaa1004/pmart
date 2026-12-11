@@ -82,6 +82,43 @@ class GatewayRoutingSecurityTest {
                     .withBody("{\"ok\":true}")));
   }
 
+  /**
+   * S-6(2026-12-11): 내부 API(/internal)는 인증이 없어 게이트웨이의 거부가 유일한 방어선이다. 경로를 비틀어도 4xx 이고, 업스트림에 요청이
+   * <b>도착하지 않아야</b> 한다.
+   */
+  @Test
+  void internalPathVariantsNeverReachUpstream() {
+    List<String> variants =
+        List.of(
+            "/api/v1/internal/x",
+            "//api/v1/internal/x",
+            "/api/v1/./internal/x",
+            "/api/v1/products/../internal/x",
+            "/api/v1/products/%2e%2e/internal/x",
+            "/api/v1/%2e%2e/v1/internal/x",
+            "/api/v1%2Finternal/x",
+            "/api/v1/internal%2Fx",
+            "/API/V1/INTERNAL/x",
+            "/api/v1/Internal/x",
+            "/api/v1/internal;a=b/x",
+            "/api/v1/internal/x/",
+            "/internal/x",
+            "/internal;a=b/x",
+            "/./internal/x",
+            "/%69nternal/x");
+    for (String v : variants) {
+      client
+          .mutateWith(mockJwt())
+          .get()
+          .uri(java.net.URI.create(v))
+          .exchange()
+          .expectStatus()
+          .value(s -> assertThat(s).as(v).isBetween(400, 499));
+    }
+    // 어떤 모양으로도 업스트림에 닿지 않았다(정상 요청이 섞이지 않는 시험이라 전부 0)
+    upstream.verify(0, getRequestedFor(anyUrl()));
+  }
+
   @Test
   void everyScaffoldedServiceHasAnUpstreamAndAtLeastOneRoute() {
     List<String> routeIds = routeLocator.getRoutes().map(Route::getId).collectList().block();

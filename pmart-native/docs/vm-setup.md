@@ -41,7 +41,7 @@ LAN 에 있던 것(앱 53개, DB·Kafka·Vault·Keycloak·ES, 감시·로그·AP
 | 8090 | Swagger UI | 명세의 servers = 게이트웨이 8443 |
 | 3000 | Grafana | admin / `pmart-local`(`GRAFANA_ADMIN_PASSWORD`) |
 | 5601 | Kibana | 앱 로그 `pmart-logs-*` |
-| 15180 · 15181 · 15182 | 시뮬레이터 MFC · 라이더 · CDC(**HTTPS** — socat TLS + Let's Encrypt → vite, `runtime/sim/entrypoint-tls.sh`, `launcher/7-sim.sh up …`) | 2026-12-03 사용자 "로컬 안 씀" → 도메인으로. 라이더 시뮬레이터 카카오 지도 = 시뮬레이션 카카오 앱 JavaScript SDK 도메인에 `https://<도메인>:15181` |
+| 15180 · 15181 · 15182 | 시뮬레이터 MFC · 라이더 · CDC(**HTTPS** — socat TLS + Let's Encrypt → vite, `runtime/sim/entrypoint-tls.sh`, `launcher/7-sim.sh up …`) | 2026-12-03 사용자 "로컬 안 씀" → 도메인으로. **2026-12-11 부터 VM Tailscale 주소에만 열고 공개 방화벽에서 뺐다**(시뮬레이터는 127.0.0.1 요청이면 직원·라이더 토큰을 주는데 socat 뒤에서는 밖의 요청도 127.0.0.1 로 보인다 — `PMART_SIM_BIND`, `launcher/_common.sh`). 라이더 시뮬레이터 카카오 지도 = 시뮬레이션 카카오 앱 JavaScript SDK 도메인에 `https://<도메인>:15181` |
 
 공개하지 않는 포트(VM 127.0.0.1 만) — PC 에서 `ops/run-vm.sh tunnel` 을 켜 두면 PC localhost 로 닿는다:
 

@@ -14,7 +14,7 @@
 set -eu
 . "$(dirname "$0")/_gcp.sh"
 VM="${PMART_RUN_VM:-pmart-run}"; ADDR="$VM-ip"; FW="$VM-allow"; TAG="$VM"
-PORTS="tcp:443,tcp:8443,tcp:8444,tcp:8445,tcp:8446,tcp:8447,tcp:8090,tcp:3000,tcp:5601,tcp:15180-15182"   # runtime/infra.yml netns 의 공개 포트와 같게
+PORTS="tcp:443,tcp:8443,tcp:8444,tcp:8445,tcp:8446,tcp:8447,tcp:8090,tcp:3000,tcp:5601"   # runtime/infra.yml netns 의 공개 포트와 같게. 시뮬레이터 15180~15182 는 뺐다(2026-12-11 S-12 — Tailscale 주소로만)
 static_ip() { g compute addresses describe "$ADDR" --region="$REGION" --format='value(address)' 2>/dev/null | tr -d '\r'; }
 # 2026-12-03 사용자 "고정 IP 쓰지마" → 임시 IP(켤 때마다 바뀜) + DuckDNS 도메인. VM 의 지금 IP 는 그때그때 읽는다
 vm_ip() { local ip; ip="$(ip_of "$VM")"; [ -n "$ip" ] || { echo "VM $VM 의 공개 IP 가 없다(꺼져 있나? ops/run-vm.sh start)" >&2; exit 1; }; echo "$ip"; }

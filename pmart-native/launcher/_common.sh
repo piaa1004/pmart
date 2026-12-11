@@ -24,6 +24,13 @@ no_build_running() {
     echo "지금 이미지 빌드 중이다 — 끝난 뒤에 다시"; exit 1
   fi
 }
+# 시뮬레이터 포트는 Tailscale 주소에만 연다(2026-12-11 S-12 — 공개 IP 로 열면 밖에서 직원·라이더 토큰을 받을 수 있다). runtime/.env 에
+# PMART_SIM_BIND 를 적었으면 그 값, 아니면 이 VM 의 Tailscale 주소, 둘 다 없으면 infra.yml 기본값 127.0.0.1(터널로만).
+if [ -z "${PMART_SIM_BIND:-}" ]; then
+  PMART_SIM_BIND="$(sed -n -E 's/^PMART_SIM_BIND=([^[:space:]#]*).*/\1/p' "$RT/.env" 2>/dev/null | tail -1)"
+  [ -n "$PMART_SIM_BIND" ] || PMART_SIM_BIND="$(tailscale ip -4 2>/dev/null | head -1 || true)"
+  [ -n "$PMART_SIM_BIND" ] && export PMART_SIM_BIND || unset PMART_SIM_BIND
+fi
 # VM 고정 공개 IP(runtime/.env 의 PMART_PUBLIC_HOST) — 화면에 주소를 보여 줄 때만 쓴다
 pub() { sed -n -E 's/^PMART_PUBLIC_HOST=([^[:space:]#]*).*/\1/p' "$RT/.env" 2>/dev/null | tail -1; }
 addrs() { local h; h="$(pub)"; echo "백오피스 https://$h (hr :8444 · mfc :8445 · rider :8446 · cdc :8447) · 게이트웨이 https://$h:8443 · Swagger :8090 · Grafana :3000 · Kibana :5601"; }
