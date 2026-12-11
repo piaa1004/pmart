@@ -50,6 +50,8 @@ export const claimTone = (s: string | null | undefined, type?: string | null): T
 function ClaimStateLabel({ type, state }: { readonly type: string | null | undefined; readonly state: string | null | undefined }) {
   if (!state) return <>{m.none}</>;
   if (isAwaitingExchangeApproval(type, state)) return <>{m.claims.exchange.awaitingState}</>;
+  // 고객 사유 교환의 교환비 결제 대기 — 반품의 "회수비 결제 대기" 대신
+  if (type === 'EXCHANGE' && state === 'FEE_PENDING') return <>{m.claims.exchange.feePendingState}</>;
   return <CodeLabel code={state} names={m.claims.stateName} />;
 }
 
@@ -324,6 +326,10 @@ export function ClaimListPage() {
             </Link>
             <Link className="btn btn-sm" to="/return-intake">
               {cl.newReturn}
+            </Link>
+            {/* 교환 접수(claim 0.17.0~0.19.0 — 직원 EXCHANGE) */}
+            <Link className="btn btn-sm" to="/exchange-intake" data-testid="claim-new-exchange">
+              {cl.newExchange}
             </Link>
           </>
         }

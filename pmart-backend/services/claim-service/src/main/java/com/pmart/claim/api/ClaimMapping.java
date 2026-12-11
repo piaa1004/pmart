@@ -7,6 +7,7 @@ import com.pmart.claim.api.generated.model.ClaimLineInspection;
 import com.pmart.claim.api.generated.model.ClaimPickup;
 import com.pmart.claim.api.generated.model.ClaimReason;
 import com.pmart.claim.api.generated.model.ClaimReshipment;
+import com.pmart.claim.api.generated.model.ClaimReshipmentLateDiscovery;
 import com.pmart.claim.api.generated.model.ClaimState;
 import com.pmart.claim.api.generated.model.ClaimSummary;
 import com.pmart.claim.api.generated.model.ClaimType;
@@ -27,6 +28,7 @@ import com.pmart.claim.infrastructure.ClaimStore.LineRow;
 import com.pmart.claim.infrastructure.ClaimStore.PickupRow;
 import com.pmart.claim.infrastructure.ClaimStore.RefundRow;
 import com.pmart.claim.infrastructure.ExchangeStore;
+import com.pmart.common.security.PmartPrincipal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -37,7 +39,16 @@ final class ClaimMapping {
 
   private ClaimMapping() {}
 
+  /** 지금 요청한 사람이 직원(OPERATOR)이면 직원용 칸까지(0.19.0 lateDiscovery.note·recordedBy). */
   static Claim claim(ClaimView v) {
+    return claim(
+        v,
+        PmartPrincipal.current()
+            .map(p -> p.type() == PmartPrincipal.PrincipalType.OPERATOR)
+            .orElse(false));
+  }
+
+  static Claim claim(ClaimView v, boolean staffView) {
     ClaimRow c = v.claim();
     boolean isReturn = "RETURN".equals(c.type());
     boolean isExchange = ExchangeRules.EXCHANGE.equals(c.type());
@@ -114,7 +125,7 @@ final class ClaimMapping {
               .refundIntentId(f.refundIntentId()));
     }
     if (isExchange) {
-      exchange(out, v);
+      exchange(out, v, staffView);
     }
     if (isExchange && !v.pickups().isEmpty()) {
       out.pickup(pickup(v, c)); // 0.18.0 기존 상품 회수(회수비 없음 — feeRefundOnCancel 없음)
@@ -174,7 +185,7 @@ final class ClaimMapping {
   }
 
   /** 교환(0.17.0 ADR-0087): 교환비·재발송·증빙 사진. */
-  private static void exchange(Claim out, ClaimView v) {
+  private static void exchange(Claim out, ClaimView v, boolean staffView) {
     ClaimRow c = v.claim();
     out.fees(new ClaimFees().exchangeRoundTripFee(Math.toIntExact(ExchangeRules.fee(c.reason()))));
     out.evidenceRefs(new java.util.ArrayList<>(v.evidenceRefs()));
@@ -192,6 +203,14 @@ final class ClaimMapping {
             .approvalRequired(x.approvalRequired())
             .pickupNote(x.pickupNote())
             .redeliveryNote(x.redeliveryNote());
+    if (x.discoveredAt() != null) {
+      // 0.19.0 — 안 날은 모두에게, 근거 메모·접수 직원은 직원 응답에만
+      r.lateDiscovery(
+          new ClaimReshipmentLateDiscovery()
+              .discoveredAt(x.discoveredAt())
+              .note(staffView ? x.lateNote() : null)
+              .recordedBy(staffView ? x.lateRecordedBy() : null));
+    }
     for (LineRow l : v.lines()) {
       ExchangeStore.ExchangeLineRow e = v.exchangeLines().get(l.claimLineId());
       if (e != null && e.cancelledQty() > 0) {

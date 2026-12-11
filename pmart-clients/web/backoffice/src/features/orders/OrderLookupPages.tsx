@@ -24,6 +24,7 @@ import { addSeoulDays, isSeoulDate, label, seoulDayEnd, seoulDayStart, seoulToda
 import { ClaimsOfOrder } from '../claims/ClaimPages';
 import { AFTER_PREPARING, OrderCancelAction, OrderCancelForm } from '../claims/OrderCancel';
 import { useSession } from '../../app/SessionContext';
+import { ExchangeIntakeLink } from '../claims/ExchangeIntake';
 import { ReturnIntakeLink } from '../claims/ReturnClaim';
 import { DeliveriesOf } from '../deliveries/DeliveryPages';
 import { EmptyBox, Icon, KindChip, ListFoot, SideFields, Timeline, When } from '../lookup/parts';
@@ -613,7 +614,15 @@ export function OrderDetailPage() {
                 <Section
                   id="order-claims"
                   title={m.orders.claims}
-                  aside={o.lines.some((l) => (l.handedOverQty ?? 0) > (l.returnedQty ?? 0)) ? <ReturnIntakeLink orderId={o.orderId} /> : undefined}
+                  aside={
+                    o.lines.some((l) => (l.handedOverQty ?? 0) > (l.returnedQty ?? 0)) ? (
+                      <span className="flex flex-wrap gap-2">
+                        <ReturnIntakeLink orderId={o.orderId} />
+                        {/* 교환 접수(claim 0.17.0) — 전달 완료 수량이 있을 때만 */}
+                        {o.lines.some((l) => (l.deliveredQty ?? 0) > (l.returnedQty ?? 0)) && <ExchangeIntakeLink orderId={o.orderId} />}
+                      </span>
+                    ) : undefined
+                  }
                 >
                   <ClaimsOfOrder orderId={o.orderId} />
                 </Section>

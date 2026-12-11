@@ -15,7 +15,7 @@
 // - 라이더가 수거했거나 센터가 받은 회수품이 있으면 취소 버튼 없음(서버 409) — 받은 만큼만 끝내기. 결과는 feePayment.refundDecision·환불(kind RETURN_FEE).
 // - 받은 만큼만 끝내기(CLOSE_AS_RECEIVED): IN_PROGRESS·RECOVERY_FAILED 에서 센터가 받은 수량이 요청보다 적을 때 — 남은 수량은 환불 없음·다시 반품 접수 불가.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { request } from '@pmart/web-core';
@@ -47,10 +47,11 @@ const REJECT_TEXT: Readonly<Record<string, string>> = {
   CONFIG_REQUIRED: m.configRequired,
 };
 
-const CARD = 'min-w-0 space-y-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm';
+/** 접수 양식 카드(반품·교환 접수 공통) */
+export const CARD = 'min-w-0 space-y-3 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm';
 
-/** 단계 머리(번호 동그라미 + 이름) */
-function StepTitle({ n, title }: { readonly n: number; readonly title: string }) {
+/** 단계 머리(번호 동그라미 + 이름) — 반품·교환 접수 공통 */
+export function StepTitle({ n, title }: { readonly n: number; readonly title: string }) {
   return (
     <h2 className="flex items-center gap-2 font-semibold">
       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content" aria-hidden="true">
@@ -268,14 +269,14 @@ function ReturnForm({ orderId }: { readonly orderId: string }) {
   );
 }
 
-/** 고객센터 "반품 접수" — 주문 ID 로 시작(주문 상세에서 ?orderId= 로 들어온다) */
-export function ReturnIntakePage() {
+/** 주문 ID 로 시작하는 고객센터 접수 화면 틀(반품·교환 공통) — 주문 불러오기 띠 + 양식(주문 상세에서 ?orderId= 로 들어온다) */
+export function OrderIntakeShell({ title, enterOrder, children }: { readonly title: string; readonly enterOrder: string; readonly children: (orderId: string) => ReactNode }) {
   const [params, setParams] = useSearchParams();
   const orderId = params.get('orderId') ?? '';
   const [draft, setDraft] = useState(orderId);
   return (
     <section className="max-w-7xl space-y-4">
-      <PageHeader title={m.title} />
+      <PageHeader title={title} />
       {/* 화면(2026-11-18): 주문 불러오기 띠 → 두 칸 접수 양식(① 품목 ② 사유 | ③ 본인 확인·접수) */}
       <form
         className="flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3 text-sm shadow-sm"
@@ -294,9 +295,19 @@ export function ReturnIntakePage() {
         </label>
         <button type="submit" className="btn btn-sm btn-primary">
           {m.loadOrder}
-        </button>      </form>
-      {orderId ? <ReturnForm key={orderId} orderId={orderId} /> : <EmptyBox icon="return">{m.enterOrder}</EmptyBox>}
+        </button>
+      </form>
+      {orderId ? children(orderId) : <EmptyBox icon="return">{enterOrder}</EmptyBox>}
     </section>
+  );
+}
+
+/** 고객센터 "반품 접수" — 주문 ID 로 시작(주문 상세에서 ?orderId= 로 들어온다) */
+export function ReturnIntakePage() {
+  return (
+    <OrderIntakeShell title={m.title} enterOrder={m.enterOrder}>
+      {(orderId) => <ReturnForm key={orderId} orderId={orderId} />}
+    </OrderIntakeShell>
   );
 }
 

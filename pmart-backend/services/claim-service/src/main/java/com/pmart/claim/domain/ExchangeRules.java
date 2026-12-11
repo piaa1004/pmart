@@ -1,6 +1,7 @@
 package com.pmart.claim.domain;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -267,15 +268,102 @@ public final class ExchangeRules {
 
   /** 접수 기한 검사(0.18.0) — 지난 품목 목록(비면 통과). 수령시각을 모르는 품목은 검사하지 않는다. */
   public static List<Expired> expiredLines(String reason, List<WindowLine> lines, Instant now) {
+    return expiredLines(reason, lines, null, now);
+  }
+
+  /**
+   * 접수 기한 검사(0.19.0 — 직원이 안 날을 적었으면 3개월이 지난 회사 잘못 품목은 안 날 + 30일로 잰다). 지난 품목 목록(비면 통과). 수령시각을 모르는
+   * 품목은 검사하지 않는다.
+   */
+  public static List<Expired> expiredLines(
+      String reason, List<WindowLine> lines, @Nullable LocalDate discoveredAt, Instant now) {
     List<Expired> out = new ArrayList<>();
     for (WindowLine l : lines) {
-      Instant d = deadline(reason, l.receivedAt(), l.storageType());
-      if (d != null && !withinWindow(d, now)) {
-        out.add(
-            new Expired(l.orderLineId(), l.receivedAt(), d, windowRule(reason, l.storageType())));
+      LineWindow w = lineWindow(reason, l.receivedAt(), l.storageType(), discoveredAt, now);
+      Instant got = l.receivedAt();
+      if (got != null
+          && w.deadline() != null
+          && w.rule() != null
+          && !withinWindow(w.deadline(), now)) {
+        out.add(new Expired(l.orderLineId(), got, w.deadline(), w.rule()));
       }
     }
     return out;
+  }
+
+  // ---------- 안 날부터 30일(0.19.0 직원 접수만 — 2026-12-11 사용자 "직원 접수에는 기한을 넘기는 장치도") ----------
+
+  public static final String RULE_DEFECT_AWARE_30D = "DEFECT_AWARE_30D";
+
+  /** 안 날부터 며칠(계약 — 안 날 + 30일 그날 끝까지). */
+  public static final int AWARE_DAYS = 30;
+
+  /** 늦게 안 근거 메모 글자 수(계약 lateDiscovery.note 1~500). */
+  public static final int MAX_LATE_NOTE = 500;
+
+  /** 안 날 + 30일 그날 끝(23:59:59.999 Asia/Seoul). */
+  public static Instant awareDeadline(LocalDate discoveredAt) {
+    return discoveredAt.plusDays(AWARE_DAYS + 1L).atStartOfDay(SEOUL).toInstant().minusMillis(1);
+  }
+
+  /**
+   * 직원이 적은 "늦게 안 경우"(lateDiscovery) 입력 검사 — 문제면 문장(400), 괜찮으면 null. 회사 잘못 사유만, 안 날·메모 필수, 안 날은
+   * 오늘(한국 날짜) 이전이고 품목 수령일(한국 날짜, 아는 것만) 이후.
+   *
+   * @param receivedAts 신청 품목의 실제 수령시각(모르는 품목은 빼고 — 없으면 수령일 검사를 하지 않는다)
+   */
+  public static @Nullable String lateDiscoveryRejection(
+      String reason,
+      @Nullable LocalDate discoveredAt,
+      @Nullable String note,
+      Collection<Instant> receivedAts,
+      Instant now) {
+    if (!FAULT_WINDOW_REASONS.contains(reason)) {
+      return "안 날부터 30일(lateDiscovery)은 상품·배달 문제 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY)에만 씁니다: "
+          + reason;
+    }
+    if (discoveredAt == null) {
+      return "안 날(lateDiscovery.discoveredAt)이 필요합니다.";
+    }
+    if (note == null || note.isBlank()) {
+      return "늦게 안 근거(lateDiscovery.note)가 필요합니다.";
+    }
+    if (note.length() > MAX_LATE_NOTE) {
+      return "늦게 안 근거(lateDiscovery.note)는 " + MAX_LATE_NOTE + "자까지입니다.";
+    }
+    if (discoveredAt.isAfter(LocalDate.ofInstant(now, SEOUL))) {
+      return "안 날(" + discoveredAt + ")이 오늘보다 뒤입니다.";
+    }
+    for (Instant got : receivedAts) {
+      LocalDate receivedDay = LocalDate.ofInstant(got, SEOUL);
+      if (discoveredAt.isBefore(receivedDay)) {
+        return "안 날(" + discoveredAt + ")이 상품을 받은 날(" + receivedDay + ")보다 앞입니다.";
+      }
+    }
+    return null;
+  }
+
+  /** 품목 하나에 적용할 기한 규칙·기한(계약 ClaimLine.windowRule·windowDeadline). 수령시각을 모르면 둘 다 null. */
+  public record LineWindow(@Nullable String rule, @Nullable Instant deadline) {}
+
+  /**
+   * 품목 기한(0.19.0): 평소 규칙(7일·24시간·3개월)대로이되, 직원이 안 날을 적었고 회사 잘못 사유이며 3개월이 지났으면 안 날 + 30일
+   * (DEFECT_AWARE_30D). 3개월 안이면 그대로 DEFECT_3M. 둘 중 하나만 맞으면 된다 — 30일도 지났으면 기한 지남(호출자가 판정).
+   */
+  public static LineWindow lineWindow(
+      String reason,
+      @Nullable Instant receivedAt,
+      @Nullable String storageType,
+      @Nullable LocalDate discoveredAt,
+      Instant now) {
+    Instant d = deadline(reason, receivedAt, storageType);
+    if (d == null) {
+      return new LineWindow(null, null);
+    }
+    if (discoveredAt != null && FAULT_WINDOW_REASONS.contains(reason) && !withinWindow(d, now)) {
+      return new LineWindow(RULE_DEFECT_AWARE_30D, awareDeadline(discoveredAt));
+    }
+    return new LineWindow(windowRule(reason, storageType), d);
   }
 
   /** 자격 조회 한 줄(계약 ExchangeEligibility.lines·unavailable). 기한 칸은 수령시각을 모르면 null. */

@@ -123,7 +123,9 @@ public class ClaimsController implements ClaimsApi {
         b.getFaultCode() == null ? null : b.getFaultCode().getValue(),
         b.getIdentityCheck() == null ? null : b.getIdentityCheck().getMethod().getValue(),
         b.getIdentityCheck() == null ? null : b.getIdentityCheck().getNote(),
-        b.getCaseRef());
+        b.getCaseRef(),
+        b.getLateDiscovery() == null ? null : b.getLateDiscovery().getDiscoveredAt(),
+        b.getLateDiscovery() == null ? null : b.getLateDiscovery().getNote());
   }
 
   /** 0.17.0 ADR-0087: 교환 신청 자격(고객 본인 주문). */

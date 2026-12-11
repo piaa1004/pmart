@@ -22,6 +22,7 @@ import com.pmart.common.web.PmartException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -72,7 +73,46 @@ public class ExchangeService {
       @Nullable String faultCode,
       @Nullable String identityMethod,
       @Nullable String identityNote,
-      @Nullable String caseRef) {}
+      @Nullable String caseRef,
+      @Nullable LocalDate discoveredAt,
+      @Nullable String lateNote) {
+
+    /** 0.17.0·0.18.0 모양(안 날 없음). */
+    public CreateExchange(
+        String orderId,
+        List<ExchangeRules.Requested> lines,
+        String reason,
+        @Nullable String reasonDetail,
+        String channel,
+        List<String> evidenceRefs,
+        @Nullable String pickupNote,
+        @Nullable String redeliveryNote,
+        @Nullable String faultCode,
+        @Nullable String identityMethod,
+        @Nullable String identityNote,
+        @Nullable String caseRef) {
+      this(
+          orderId,
+          lines,
+          reason,
+          reasonDetail,
+          channel,
+          evidenceRefs,
+          pickupNote,
+          redeliveryNote,
+          faultCode,
+          identityMethod,
+          identityNote,
+          caseRef,
+          null,
+          null);
+    }
+
+    /** 0.19.0 직원이 "늦게 안 경우"를 적었나. */
+    boolean lateDiscovery() {
+      return discoveredAt != null || lateNote != null;
+    }
+  }
 
   /** 자격 조회 한 줄(계약 ExchangeEligibility lines·unavailable). */
   public record EligibilityLine(
@@ -250,6 +290,19 @@ public class ExchangeService {
     if (reasonProblem != null) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, reasonProblem);
     }
+    if (in.lateDiscovery()) {
+      // 0.19.0 — 안 날부터 30일은 고객센터 접수만(고객 앱 400). 수령일 검사는 수령시각을 읽은 뒤(open)
+      if (!staff) {
+        throw new PmartException(
+            ErrorCode.VALIDATION_FAILED, "안 날부터 30일(lateDiscovery)은 고객센터 접수에서만 씁니다.");
+      }
+      String late =
+          ExchangeRules.lateDiscoveryRejection(
+              in.reason(), in.discoveredAt(), in.lateNote(), List.of(), clock.instant());
+      if (late != null) {
+        throw new PmartException(ErrorCode.VALIDATION_FAILED, late);
+      }
+    }
     if (tooLong(in.pickupNote()) || tooLong(in.redeliveryNote())) {
       throw new PmartException(
           ErrorCode.VALIDATION_FAILED, "회수·재배달 요청사항은 각 " + ExchangeRules.MAX_NOTE + "자까지입니다.");
@@ -317,6 +370,23 @@ public class ExchangeService {
     Instant now = clock.instant();
     // 0.18.0 접수 기한 — 품목 실제 수령시각(모르면 기한 없이 받는다 — 지어내지 않음, 상담원·백오피스가 receivedAt 빈 칸으로 본다)
     Map<String, Instant> received = exchanges.receivedAt(in.orderId());
+    LocalDate discoveredAt = staff ? in.discoveredAt() : null;
+    if (staff && in.lateDiscovery()) {
+      // 0.19.0 — 안 날은 신청 품목의 수령일(한국 날짜) 이후여야 한다(수령시각 모르는 품목은 빼고)
+      String late =
+          ExchangeRules.lateDiscoveryRejection(
+              in.reason(),
+              in.discoveredAt(),
+              in.lateNote(),
+              in.lines().stream()
+                  .map(r -> received.get(r.orderLineId()))
+                  .filter(java.util.Objects::nonNull)
+                  .toList(),
+              now);
+      if (late != null) {
+        throw new PmartException(ErrorCode.VALIDATION_FAILED, late);
+      }
+    }
     List<ExchangeRules.Expired> expired =
         ExchangeRules.expiredLines(
             in.reason(),
@@ -328,6 +398,7 @@ public class ExchangeService {
                             received.get(r.orderLineId()),
                             storage.get(byLine.get(r.orderLineId()).sku())))
                 .toList(),
+            discoveredAt,
             now);
     if (!expired.isEmpty()) {
       throw new PmartException(
@@ -335,7 +406,9 @@ public class ExchangeService {
           HttpStatus.UNPROCESSABLE_CONTENT,
           "교환 신청 기한이 지난 상품이 있습니다("
               + (ExchangeRules.FAULT_WINDOW_REASONS.contains(in.reason())
-                  ? "상품·배달 문제는 받으신 뒤 3개월"
+                  ? discoveredAt != null
+                      ? "상품·배달 문제는 받으신 뒤 3개월 또는 안 날부터 30일"
+                      : "상품·배달 문제는 받으신 뒤 3개월"
                   : "받으신 뒤 7일, 냉장·냉동은 24시간")
               + ").",
           false,
@@ -378,6 +451,7 @@ public class ExchangeService {
       String t = storage.get(l.sku());
       types.add(t);
       Instant got = received.get(r.orderLineId());
+      ExchangeRules.LineWindow w = ExchangeRules.lineWindow(in.reason(), got, t, discoveredAt, now);
       extra.add(
           new ExchangeLineRow(
               lineId,
@@ -386,8 +460,8 @@ public class ExchangeService {
               ReturnRules.bundleSize(l.originalQty(), l.freeQuantity()),
               null,
               got,
-              ExchangeRules.deadline(in.reason(), got, t),
-              got == null ? null : ExchangeRules.windowRule(in.reason(), t)));
+              w.deadline(),
+              w.rule()));
     }
     boolean approval = ExchangeRules.approvalRequired(types);
     String state =
@@ -427,15 +501,19 @@ public class ExchangeService {
     store.insert(c, rows);
     ExchangeRow x =
         new ExchangeRow(
-            claimId,
-            approval,
-            blankToNull(in.pickupNote()),
-            blankToNull(in.redeliveryNote()),
-            null,
-            null,
-            null,
-            null,
-            null);
+                claimId,
+                approval,
+                blankToNull(in.pickupNote()),
+                blankToNull(in.redeliveryNote()),
+                null,
+                null,
+                null,
+                null,
+                null)
+            .withLateDiscovery(
+                discoveredAt,
+                discoveredAt == null ? null : in.lateNote(),
+                discoveredAt == null ? null : who.subject());
     exchanges.insert(x, extra, claimId, now);
     photos.attach(claimId, who.subject(), in.evidenceRefs());
     events.claimOpened(c, rows);

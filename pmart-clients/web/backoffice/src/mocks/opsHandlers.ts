@@ -11,7 +11,7 @@ import type { components as DispatchC } from '../api/generated/delivery-dispatch
 import type { components as ExecutionC } from '../api/generated/delivery-execution';
 import type { components as OrderC } from '../api/generated/order';
 import type { components as RiderC } from '../api/generated/rider';
-import { expectedVersion, idempotent, keyOf, operator, problem, unauthorized } from './support';
+import { expectedVersion, idempotent, imageKindOf, keyOf, multipartOf, operator, problem, unauthorized } from './support';
 import { MOCK_EMPLOYEE_LABELS } from './hrLabelHandlers';
 import { mockCustomerOfOrder } from './customerHandlers';
 
@@ -187,6 +187,8 @@ interface OpsState {
   sagas: Array<{ sagaId: string; orderId: string; sagaType: string; state: string; step: string; reasonCode: string; reasonMessage: string; since: string; requeryable: boolean; resolved: boolean }>;
   /** bff 0.4.0 MFC 중지 실패·인계 거절(처리 대기 RETRY). retry = 다시 시도했을 때 결과(목) */
   mfcPending: Array<{ kind: 'MFC_STOP_FAILED' | 'MFC_HANDOVER_REJECTED'; refId: string; orderId: string; mfcId: string; state: string; reasonCode: string; reasonMessage: string; since: string; retry: 'APPLIED' | 'REJECTED'; done: boolean; lastRetry: { operatorId: string | null; reason: string | null; retriedAt: string } | null }>;
+  /** claim 0.17.0 직원이 올린 교환 증빙 사진(photoId → 올린 직원). 클레임에 붙기 전에는 올린 사람만 쓸 수 있다 */
+  evidenceUploads: Map<string, string>;
   /** bff 명령 결과(짝 조회) */
   bffResults: Map<string, { requestId: string; status: 'APPLIED'; occurredAt: string }>;
 }
@@ -357,6 +359,7 @@ function seed(): OpsState {
       },
     ],
     cancellations: new Map(),
+    evidenceUploads: new Map(),
     /** execution 0.6.0 도움요청 대화(DLV-MOCK-1:HLP-MOCK-1) — seq 오름차순 */
     helpMessages: [
       { messageId: 'HMSG-MOCK-1', seq: 1, senderType: 'RIDER', senderId: 'RID-MOCK-1', body: '호출해도 응답이 없어요. 문 앞에 두고 가도 될까요?', photoRefs: ['PHOTO-MOCK-1'], createdAt: ago(1) },
@@ -474,6 +477,100 @@ function createCancel(body: ClaimC['schemas']['CreateClaimRequest']) {
   ops.claims.unshift(claim);
   return { status: 201, body: claim };
 }
+/** claim 0.17.0~0.19.0 직원 교환 접수(ADR-0087) — 목 규칙(서버 규칙을 줄인 것) */
+const EXCHANGE_FEE_REASONS = ['CHANGE_OF_MIND', 'ADDRESS_ERROR'];
+const EXCHANGE_FAULT_WINDOW = ['DEFECT', 'WRONG_ITEM', 'NOT_AS_ADVERTISED', 'DAMAGED_IN_DELIVERY'];
+const DAY_MS = 86_400_000;
+/** 3개월(달력 월, 없는 날은 말일) — 목은 Date 의 달 더하기로 줄인다 */
+const plusMonths = (iso: string, n: number) => {
+  const d = new Date(iso);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.getTime();
+};
+const seoulDay = (t: number) => new Date(t + 9 * 3_600_000).toISOString().slice(0, 10);
+function createExchange(body: ClaimC['schemas']['CreateClaimRequest'], operatorId: string) {
+  if (!body.identityCheck?.method || (body.identityCheck.method === 'OTHER' && !body.identityCheck.note)) return problem(400, 'VALIDATION_FAILED');
+  if (body.reason === 'MISSING_ITEM' || body.faultCode || body.channel === 'CUSTOMER_APP') return problem(400, 'VALIDATION_FAILED');
+  if ((body.pickupNote?.length ?? 0) > 50 || (body.redeliveryNote?.length ?? 0) > 50) return problem(400, 'VALIDATION_FAILED');
+  const fee = EXCHANGE_FEE_REASONS.includes(body.reason);
+  const late = body.lateDiscovery;
+  // 0.19.0: 회사 잘못 기한 사유에만, 안 날은 오늘(한국)까지·메모 필수
+  if (late && (!EXCHANGE_FAULT_WINDOW.includes(body.reason) || !/^\d{4}-\d{2}-\d{2}$/.test(late.discoveredAt) || late.discoveredAt > seoulDay(Date.now()) || !late.note.trim())) return problem(400, 'VALIDATION_FAILED');
+  const order = ops.orders.find((o) => o.orderId === body.orderId);
+  if (!order) return problem(404, 'ORDER_NOT_FOUND');
+  const lines = body.lines;
+  if (!lines || lines.length === 0) return problem(400, 'VALIDATION_FAILED');
+  if (ops.claims.some((c) => c.type === 'EXCHANGE' && c.orderId === body.orderId && !['CANCELLED', 'CLOSED', 'REJECTED', 'WITHDRAWN'].includes(c.state ?? ''))) return problem(422, 'DUPLICATE_CLAIM');
+  for (const l of lines) {
+    const line = order.lines.find((x) => x.orderLineId === l.orderLineId);
+    if (!line || (line.deliveredQty ?? 0) === 0) return problem(422, 'NOT_HANDED_OVER');
+    const taken = ops.claims
+      .filter((c) => (c.type === 'RETURN' || c.type === 'EXCHANGE') && c.orderId === body.orderId && !['CANCELLED', 'REJECTED', 'WITHDRAWN'].includes(c.state ?? ''))
+      .flatMap((c) => c.lines ?? [])
+      .filter((x) => x.orderLineId === l.orderLineId)
+      .reduce((n, x) => n + (x.requestedQty ?? 0), 0);
+    if (l.qty > (line.deliveredQty ?? 0) - (line.returnedQty ?? 0) - taken) return problem(422, 'QUANTITY_EXCEEDS_AVAILABLE');
+    const paid = line.paidQuantity ?? 0;
+    const free = line.freeQuantity ?? 0;
+    if (paid > 0 && free > 0) {
+      const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+      if (l.qty % ((line.originalQty ?? paid + free) / gcd(paid, free)) !== 0) return problem(422, 'RETURN_BUNDLE_REQUIRED');
+    }
+  }
+  // 회사 잘못·기타 = 사유 내용 + 내가 올린 사진 1~3장
+  const refs = body.evidenceRefs ?? [];
+  if (!fee) {
+    if (!body.reasonDetail?.trim() || refs.length < 1 || refs.length > 3) return problem(422, 'EVIDENCE_REQUIRED');
+    if (refs.some((r) => ops.evidenceUploads.get(r) !== operatorId)) return problem(422, 'PHOTO_NOT_FOUND');
+  }
+  // 기한(목: 받은 시각 = 주문 확정 시각) — 고객 사유·기타 7일, 회사 잘못 3개월, 늦게 안 하자는 안 날 + 30일
+  const received = order.confirmedAt;
+  const now = Date.now();
+  const faultWindow = EXCHANGE_FAULT_WINDOW.includes(body.reason);
+  const threeMonths = plusMonths(received, 3);
+  const lateDeadline = late ? Date.parse(`${late.discoveredAt}T00:00:00+09:00`) + 31 * DAY_MS - 1 : 0;
+  const rule: 'GENERAL_7D' | 'DEFECT_3M' | 'DEFECT_AWARE_30D' = !faultWindow ? 'GENERAL_7D' : now <= threeMonths || !late ? 'DEFECT_3M' : 'DEFECT_AWARE_30D';
+  const deadline = rule === 'GENERAL_7D' ? Date.parse(received) + 7 * DAY_MS : rule === 'DEFECT_3M' ? threeMonths : lateDeadline;
+  if (now > deadline) return problem(422, 'CLAIM_WINDOW_EXPIRED', lines.map((l) => ({ field: `lines[${l.orderLineId}]`, reason: `${rule} — 받은 시각 ${received}, 기한 ${new Date(deadline).toISOString()}` })));
+  const nowIso = new Date().toISOString();
+  const claimId = `CLM-EXC-${ops.claims.length + 1}`;
+  const claim: Claim = {
+    claimId,
+    claimSeq: ops.claims.filter((c) => c.type === 'EXCHANGE' && c.orderId === body.orderId).length + 1,
+    orderId: body.orderId,
+    type: 'EXCHANGE',
+    channel: body.channel ?? 'CS',
+    // 교환비 있으면 결제 먼저(FEE_PENDING), 없으면 목은 상온으로 보고 바로 진행
+    state: fee ? 'FEE_PENDING' : 'IN_PROGRESS',
+    reason: body.reason,
+    ...(body.reasonDetail ? { reasonDetail: body.reasonDetail } : {}),
+    ...(refs.length > 0 ? { evidenceRefs: refs } : {}),
+    openedAt: nowIso,
+    version: 1,
+    fees: { exchangeRoundTripFee: fee ? 9000 : 0 },
+    ...(fee ? { feePayment: { amount: 9000, orderName: '교환비', state: 'WAITING' as const, paymentAttemptId: `PAY-EXC-${ops.claims.length + 1}`, deadlineAt: new Date(now + DAY_MS).toISOString() } } : {}),
+    reshipment: {
+      state: fee ? 'NOT_APPLICABLE' : 'APPROVED',
+      approvalRequired: false,
+      ...(body.pickupNote ? { pickupNote: body.pickupNote } : {}),
+      ...(body.redeliveryNote ? { redeliveryNote: body.redeliveryNote } : {}),
+      // 0.19.0 안 날부터 30일로 받은 것만 남는다(3개월 안이면 쓰이지 않음)
+      lateDiscovery: rule === 'DEFECT_AWARE_30D' && late ? { discoveredAt: late.discoveredAt, note: late.note, recordedBy: operatorId } : null,
+    },
+    lines: lines.map((l, i) => {
+      const line = order.lines.find((x) => x.orderLineId === l.orderLineId);
+      return { claimLineId: `${claimId}-L${i + 1}`, orderLineId: l.orderLineId, sku: line?.sku ?? '', productName: line?.productName ?? null, optionLabel: line?.optionLabel ?? null, imageUrl: null, requestedQty: l.qty, decision: 'PENDING' as const, deliveredAt: received, windowDeadline: new Date(deadline).toISOString(), windowRule: rule };
+    }),
+  };
+  // 붙은 사진은 클레임을 볼 수 있는 직원이 본다
+  refs.forEach((r) => ops.evidenceUploads.delete(r));
+  ops.claims.unshift(claim);
+  return { status: 201, body: claim };
+}
+
 const LOOKUP = ['CS_AGENT', 'OPERATOR_ADMIN', 'RIDER_OPS'];
 const ADMIN = ['OPERATOR_ADMIN'];
 /** rider 0.4.0·dispatch 0.3.2·execution 0.4.0(BOD-1): 라이더 운영 역할도 계정 제한·검토·배차 취소·실패 결정 */
@@ -888,13 +985,30 @@ export const opsHandlers = [
     const found = ops.claims.find((c) => c.claimId === params['claimId']);
     return found ? HttpResponse.json(found) : problem(404, 'NOT_FOUND');
   }),
+  // ---- claim 0.17.0 교환 증빙 사진 올리기(한 장씩, 같은 키 = 같은 photoId) ----
+  http.post(`${API_BASE}/claims/evidence-photos`, async ({ request }) => {
+    const { denied, who } = allow(request, ...CS);
+    if (denied) return denied;
+    const form = await multipartOf(request);
+    return idempotent(request, async () => {
+      const file = form.get('file');
+      const isFile = (x: unknown): x is Blob => typeof x === 'object' && x !== null && typeof (x as Blob).arrayBuffer === 'function';
+      if (!isFile(file)) return problem(422, 'PHOTO_INVALID');
+      const kind = await imageKindOf(file);
+      if (!kind || file.size > 10 * 1024 * 1024) return problem(422, 'PHOTO_INVALID');
+      const photoId = `CEP-UP-${ops.evidenceUploads.size + 1}-${keyOf(request).slice(0, 8)}`;
+      ops.evidenceUploads.set(photoId, who?.subject ?? '');
+      return { status: 201, body: { photoId, contentType: kind, sizeBytes: file.size, uploadedAt: new Date().toISOString() } };
+    });
+  }),
   // ---- claim 0.2.0 반품(고객센터만) ----
   http.post(`${API_BASE}/claims`, async ({ request }) => {
-    const { denied } = allow(request, ...CS);
+    const { denied, who } = allow(request, ...CS);
     if (denied) return denied;
     const body = (await request.clone().json()) as ClaimC['schemas']['CreateClaimRequest'];
     return idempotent(request, () => {
       if (body.type === 'CANCEL') return createCancel(body);
+      if (body.type === 'EXCHANGE') return createExchange(body, who?.subject ?? '');
       if (body.type !== 'RETURN') return problem(422, 'UNSUPPORTED_ACTION');
       if (!body.identityCheck?.method || (body.identityCheck.method === 'OTHER' && !body.identityCheck.note)) return problem(400, 'VALIDATION_FAILED');
       const order = ops.orders.find((o) => o.orderId === body.orderId);

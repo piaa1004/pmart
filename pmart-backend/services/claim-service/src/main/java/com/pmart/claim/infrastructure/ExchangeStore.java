@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +35,40 @@ public class ExchangeStore {
       @Nullable String resultOutcome,
       @Nullable String decidedBy,
       @Nullable Instant pickupDoneAt,
-      @Nullable String pickupDoneBy) {
+      @Nullable String pickupDoneBy,
+      @Nullable LocalDate discoveredAt,
+      @Nullable String lateNote,
+      @Nullable String lateRecordedBy) {
+
+    /** 0.18.0 모양(안 날 없음). */
+    public ExchangeRow(
+        String claimId,
+        boolean approvalRequired,
+        @Nullable String pickupNote,
+        @Nullable String redeliveryNote,
+        @Nullable String reshipmentState,
+        @Nullable String shipmentRef,
+        @Nullable String sagaId,
+        @Nullable String resultOutcome,
+        @Nullable String decidedBy,
+        @Nullable Instant pickupDoneAt,
+        @Nullable String pickupDoneBy) {
+      this(
+          claimId,
+          approvalRequired,
+          pickupNote,
+          redeliveryNote,
+          reshipmentState,
+          shipmentRef,
+          sagaId,
+          resultOutcome,
+          decidedBy,
+          pickupDoneAt,
+          pickupDoneBy,
+          null,
+          null,
+          null);
+    }
 
     /** 0.17.0 모양(회수 끝 없음). */
     public ExchangeRow(
@@ -58,14 +92,38 @@ public class ExchangeStore {
           resultOutcome,
           decidedBy,
           null,
+          null,
+          null,
+          null,
           null);
+    }
+
+    /** 0.19.0 직원이 적은 "늦게 안 경우"(안 날·근거 메모·접수 직원)를 붙인다. */
+    public ExchangeRow withLateDiscovery(
+        @Nullable LocalDate discoveredAt, @Nullable String note, @Nullable String recordedBy) {
+      return new ExchangeRow(
+          claimId,
+          approvalRequired,
+          pickupNote,
+          redeliveryNote,
+          reshipmentState,
+          shipmentRef,
+          sagaId,
+          resultOutcome,
+          decidedBy,
+          pickupDoneAt,
+          pickupDoneBy,
+          discoveredAt,
+          note,
+          recordedBy);
     }
   }
 
   /**
    * 품목 부가 정보 — 접수 때 온도대·묶음 단위·수령시각·기한, 재고 없어 취소한 수량(누계), 상담원 줄 거절 사유(0.18.0).
    *
-   * @param windowRule GENERAL_7D / FRESH_24H / DEFECT_3M (수령시각을 모르면 null)
+   * @param windowRule GENERAL_7D / FRESH_24H / DEFECT_3M / DEFECT_AWARE_30D(0.19.0) (수령시각을 모르면
+   *     null)
    */
   public record ExchangeLineRow(
       String claimLineId,
@@ -89,11 +147,15 @@ public class ExchangeStore {
   public void insert(ExchangeRow x, List<ExchangeLineRow> lines, String claimId, Instant now) {
     jdbc.update(
         "INSERT INTO claim_exchange (claim_id, approval_required, pickup_note, redelivery_note,"
-            + " created_at, updated_at) VALUES (?,?,?,?,?,?)",
+            + " discovered_at, late_note, late_recorded_by, created_at, updated_at)"
+            + " VALUES (?,?,?,?,?,?,?,?,?)",
         x.claimId(),
         x.approvalRequired(),
         x.pickupNote(),
         x.redeliveryNote(),
+        x.discoveredAt(),
+        x.lateNote(),
+        x.lateRecordedBy(),
         Timestamp.from(now),
         Timestamp.from(now));
     for (ExchangeLineRow l : lines) {
@@ -301,6 +363,9 @@ public class ExchangeStore {
         rs.getString("result_outcome"),
         rs.getString("decided_by"),
         instant(rs.getTimestamp("pickup_done_at")),
-        rs.getString("pickup_done_by"));
+        rs.getString("pickup_done_by"),
+        rs.getObject("discovered_at", LocalDate.class),
+        rs.getString("late_note"),
+        rs.getString("late_recorded_by"));
   }
 }

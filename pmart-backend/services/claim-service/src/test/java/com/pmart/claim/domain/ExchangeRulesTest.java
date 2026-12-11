@@ -6,6 +6,7 @@ import com.pmart.claim.domain.ExchangeRules.CancelledLine;
 import com.pmart.claim.domain.ExchangeRules.Requested;
 import com.pmart.claim.domain.ReturnRules.OrderLine;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -273,6 +274,103 @@ class ExchangeRulesTest {
             ExchangeRules.eligibility(
                     lines, Map.of(), Map.of(), Map.of("L1", got), false, fourMonthsLater)
                 .notAllowedReason())
+        .isNull();
+  }
+
+  @Test
+  void lateDiscoveryExtendsFaultWindowToThirtyDaysFromDiscovery() {
+    // 2026-08-01 10:00 KST 수령 → 3개월 = 2026-11-01 10:00 KST
+    Instant got = Instant.parse("2026-08-01T01:00:00Z");
+    LocalDate found = LocalDate.parse("2026-11-20");
+    // 안 날 + 30일 그날 끝 = 2026-12-20 23:59:59.999 KST
+    Instant end = Instant.parse("2026-12-20T14:59:59.999Z");
+    assertThat(ExchangeRules.awareDeadline(found)).isEqualTo(end);
+
+    // 30일째 마지막 순간까지 받는다(경계 포함), 그 다음은 지남
+    ExchangeRules.LineWindow w = ExchangeRules.lineWindow("DEFECT", got, "AMBIENT", found, end);
+    assertThat(w.rule()).isEqualTo("DEFECT_AWARE_30D");
+    assertThat(w.deadline()).isEqualTo(end);
+    List<ExchangeRules.WindowLine> req =
+        List.of(
+            new ExchangeRules.WindowLine("L1", got, "AMBIENT"),
+            new ExchangeRules.WindowLine("L3", null, "AMBIENT")); // 수령시각 모름 — 막지 않음
+    assertThat(ExchangeRules.expiredLines("DEFECT", req, found, end)).isEmpty();
+    List<ExchangeRules.Expired> late =
+        ExchangeRules.expiredLines("DEFECT", req, found, end.plusMillis(1));
+    assertThat(late).extracting(ExchangeRules.Expired::orderLineId).containsExactly("L1");
+    assertThat(late.get(0).rule()).isEqualTo("DEFECT_AWARE_30D");
+    assertThat(late.get(0).deadline()).isEqualTo(end);
+    // 안 날이 없으면 3개월 지난 품목은 그대로 지남
+    assertThat(ExchangeRules.expiredLines("DEFECT", req, null, end)).hasSize(1);
+    assertThat(ExchangeRules.expiredLines("DEFECT", req, end))
+        .extracting(ExchangeRules.Expired::rule)
+        .containsExactly("DEFECT_3M");
+
+    // 3개월 안이면 넘기는 장치는 쓰이지 않는다 — DEFECT_3M 그대로
+    Instant withinThreeMonths = Instant.parse("2026-10-31T01:00:00Z");
+    ExchangeRules.LineWindow still =
+        ExchangeRules.lineWindow(
+            "WRONG_ITEM", got, "CHILLED", LocalDate.parse("2026-10-30"), withinThreeMonths);
+    assertThat(still.rule()).isEqualTo("DEFECT_3M");
+    assertThat(still.deadline()).isEqualTo(Instant.parse("2026-11-01T01:00:00Z"));
+    // 수령시각 모름 → 규칙·기한 없음
+    assertThat(ExchangeRules.lineWindow("DEFECT", null, null, found, end))
+        .isEqualTo(new ExchangeRules.LineWindow(null, null));
+
+    // 입력 검사: 회사 잘못 사유만
+    Instant today = Instant.parse("2026-12-11T03:00:00Z"); // 2026-12-11 12:00 KST
+    List<Instant> receipts = List.of(got);
+    for (String ok : List.of("DEFECT", "WRONG_ITEM", "NOT_AS_ADVERTISED", "DAMAGED_IN_DELIVERY")) {
+      assertThat(ExchangeRules.lateDiscoveryRejection(ok, found, "상담 기록", receipts, today))
+          .isNull();
+    }
+    for (String no : List.of("CHANGE_OF_MIND", "ADDRESS_ERROR", "OTHER")) {
+      assertThat(ExchangeRules.lateDiscoveryRejection(no, found, "상담 기록", receipts, today))
+          .isNotNull();
+    }
+    // 수령일(한국 날짜) 당일은 되고 그 전날은 안 된다
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection(
+                "DEFECT", LocalDate.parse("2026-08-01"), "메모", receipts, today))
+        .isNull();
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection(
+                "DEFECT", LocalDate.parse("2026-07-31"), "메모", receipts, today))
+        .contains("받은 날");
+    // 한국 날짜로 잰다: 2026-08-01 00:30 KST(UTC 로는 07-31) 수령이면 07-31 은 안 된다
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection(
+                "DEFECT",
+                LocalDate.parse("2026-07-31"),
+                "메모",
+                List.of(Instant.parse("2026-07-31T15:30:00Z")),
+                today))
+        .isNotNull();
+    // 오늘(한국 날짜)까지, 내일은 안 된다 — 2026-12-11 23:30 KST(UTC 로는 같은 날 14:30)
+    Instant lateTonight = Instant.parse("2026-12-11T14:30:00Z");
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection(
+                "DEFECT", LocalDate.parse("2026-12-11"), "메모", receipts, lateTonight))
+        .isNull();
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection(
+                "DEFECT", LocalDate.parse("2026-12-12"), "메모", receipts, lateTonight))
+        .contains("오늘");
+    // 안 날·메모 필수, 메모 500자까지
+    assertThat(ExchangeRules.lateDiscoveryRejection("DEFECT", null, "메모", receipts, today))
+        .isNotNull();
+    assertThat(ExchangeRules.lateDiscoveryRejection("DEFECT", found, " ", receipts, today))
+        .isNotNull();
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection("DEFECT", found, "가".repeat(500), receipts, today))
+        .isNull();
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection("DEFECT", found, "가".repeat(501), receipts, today))
+        .isNotNull();
+    // 수령시각을 모르면 수령일 검사는 하지 않는다
+    assertThat(
+            ExchangeRules.lateDiscoveryRejection(
+                "DEFECT", LocalDate.parse("2020-01-01"), "메모", List.of(), today))
         .isNull();
   }
 

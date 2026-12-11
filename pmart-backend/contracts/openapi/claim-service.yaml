@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: claim-service
-  version: 0.18.0
+  version: 0.19.0
   description: |
+    0.19.0(2026-12-11, 사용자 "안 날부터 30일 이거 지금 직원 접수에는 기한을 넘기는 장치도 만들어"): 직원 EXCHANGE 접수에 `lateDiscovery`(하자 등을 안 날·근거 메모) —
+      회사 잘못 사유이고 받은 뒤 3개월이 지났어도 안 날부터 30일 이내면 받는다(줄 windowRule DEFECT_AWARE_30D). 고객 토큰은 쓸 수 없다(400).
     0.18.0(2026-12-11, ADR-0087 보탬 — 사용자 "회수는 새 배송건·배차로", "교환 접수 기한은 알아서", "부분 승인도", "피킹 중 품절도 전체 취소"):
       교환 기존 상품 회수는 재배달과 **따로인 회수 배송**(사건 ReturnPickupRequested claimType EXCHANGE — 반품 회수와 같은 배차·MFC 반납·검수 길). 교환 클레임은 재발송 결과와 회수 수령이 모두 끝나야 CLOSED.
       교환 접수 기한(자격 줄 `receivedAt`·`changeOfMindDeadlineAt`·`faultDeadlineAt`, unavailable reason `WINDOW_EXPIRED`, 접수 422 CLAIM_WINDOW_EXPIRED).
@@ -79,6 +81,9 @@ paths:
         [0.17.0 — ADR-0087 교환] type EXCHANGE 는 고객 토큰(channel CUSTOMER_APP)·직원 토큰(CS_AGENT·OPERATOR_ADMIN, identityCheck 필수 — RETURN 과 같음) 모두 받는다.
         - 품목: 품목별 qty ≤ 교환 가능 수량(= order `deliveredQty`(전달 완료) − 이 주문의 진행·완료 반품·교환 수량, 결정 8 — 넘으면 422 QUANTITY_EXCEEDS_AVAILABLE, 인계 없음 422 NOT_HANDED_OVER).
           1+1·2+1 줄은 반품과 같은 묶음 단위(422 RETURN_BUNDLE_REQUIRED). exchangeSku 는 받지 않는다(같은 SKU·같은 수량만 — 다른 값 400).
+          [0.19.0 직원만] lateDiscovery(discoveredAt 한국 날짜·note 필수)가 있으면 회사 잘못 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY)의 3개월이 지난 품목도
+          안 날 + 30일(그날 23:59:59.999 Asia/Seoul까지) 안이면 받는다 — 그 품목 windowRule DEFECT_AWARE_30D, 안 날·메모·접수 직원은 클레임에 남는다. discoveredAt 은 수령일 이후·오늘 이전이어야 한다(아니면 400).
+          고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR·OTHER)에 쓰거나 고객 토큰이 보내면 400. 3개월 안이면 그대로 DEFECT_3M(넘기는 장치는 쓰이지 않음). 안 날 + 30일도 지났으면 422 CLAIM_WINDOW_EXPIRED.
           [0.18.0] 기한(위 접수 기한 그대로, 품목 실제 수령시각 기준): 고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR)·OTHER = 7일, 그 품목이 CHILLED·FROZEN 이면 24시간. 회사 잘못 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY) = 3개월(달력 월, 없는 날은 말일 — 신선도 같음, 신선은 어차피 상담원 승인). 지난 품목이 있으면 422 CLAIM_WINDOW_EXPIRED(details 에 품목).
         - 사유: MISSING_ITEM 은 교환 사유가 아니다(교환할 실물이 없음 — 결정 7) 400. 고객 사유 CHANGE_OF_MIND·ADDRESS_ERROR 는 교환비(반품 회수비와 같은 9,000원 — 결정 4) FEE_PENDING → 결제 뒤 다음 단계.
           그 밖(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY·OTHER)은 회사 잘못으로 교환비 없음이고, reasonDetail(1자 이상)·evidenceRefs(1~3장, `POST /claims/evidence-photos` 로 먼저 올린 내 사진)가 필수(없으면 422 EVIDENCE_REQUIRED, 남의·없는 사진 422 PHOTO_NOT_FOUND).
@@ -1021,6 +1026,14 @@ components:
           description: 직원 접수(RETURN·CANCEL — 0.4.0) 필수
         caseRef: { type: string, maxLength: 64, description: '직원 접수(RETURN·CANCEL) — 연결할 CS 접수·사건 ID(선택, 기록만)', x-added-in: '2026-11-17' }
         pickupNote: { type: string, maxLength: 50, x-added-in: '2026-12-11', description: '(0.17.0 EXCHANGE 만) 회수할 때 라이더 요청사항' }
+        lateDiscovery:
+          type: object
+          x-added-in: '2026-12-11'
+          description: '(0.19.0 직원 EXCHANGE 만) 하자 등을 늦게 안 경우 — 안 날부터 30일 기한(DEFECT_AWARE_30D)으로 받는다'
+          required: [discoveredAt, note]
+          properties:
+            discoveredAt: { type: string, format: date, description: 하자·오배송 등을 안 날(한국 날짜) }
+            note: { type: string, minLength: 1, maxLength: 500, description: 늦게 안 근거(상담 기록 요약) }
         redeliveryNote: { type: string, maxLength: 50, x-added-in: '2026-12-11', description: '(0.17.0 EXCHANGE 만) 재배달할 때 라이더 요청사항' }
     ClaimLine:
       type: object
@@ -1105,6 +1118,14 @@ components:
             state: { type: string, enum: [NOT_APPLICABLE, APPROVED, FULFILLMENT_CREATED, IN_PROGRESS, DELIVERED, OUT_OF_STOCK] }
             shipmentId: { type: string }
             approvalRequired: { type: boolean, x-added-in: '2026-12-11', description: '(0.17.0) 냉장·냉동(또는 온도대 모름) 품목이 있어 상담원 승인이 필요한 교환' }
+            lateDiscovery:
+              type: [object, 'null']
+              x-added-in: '2026-12-11'
+              description: '(0.19.0) 직원이 접수 때 적은 "안 날"(기록으로 남김 — 실제로 30일 기한이 쓰인 줄은 windowRule DEFECT_AWARE_30D). note·recordedBy 는 직원 토큰 응답에만(고객 응답은 null)'
+              properties:
+                discoveredAt: { type: string, format: date }
+                note: { type: [string, 'null'] }
+                recordedBy: { type: [string, 'null'], description: 접수 직원 ID }
             pickupNote: { type: string, x-added-in: '2026-12-11' }
             redeliveryNote: { type: string, x-added-in: '2026-12-11' }
             cancelledLines:

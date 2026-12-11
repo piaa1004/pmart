@@ -56,6 +56,39 @@ export const hash = (value: unknown) => {
 };
 
 /**
+ * multipart/form-data 본문 읽기 — `request.formData()` 대신(2026-12-11).
+ * 시험(Vitest jsdom)에서는 전역 File 이 jsdom 것이라 Node fetch(undici)의 formData() 가 파일 칸을 만들다 멈춘다
+ * (undici 가 만든 File 이 전역 File 의 인스턴스가 아니어서 assert 실패). 그래서 바이트를 직접 나눠 이 환경의 File 로 만든다 — 브라우저 목 모드에서도 같다.
+ */
+export async function multipartOf(request: Request): Promise<{ get: (name: string) => string | File | null }> {
+  const boundary = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(request.headers.get('content-type') ?? '');
+  const fields = new Map<string, string | File>();
+  const delimiter = boundary ? `--${boundary[1] ?? boundary[2]}` : null;
+  if (delimiter) {
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    const latin1 = new TextDecoder('latin1').decode(bytes); // 1바이트 = 1글자 — 위치가 바이트 위치와 같다
+    const utf8 = (from: number, to: number) => new TextDecoder().decode(bytes.subarray(from, to));
+    let at = latin1.indexOf(delimiter);
+    while (at !== -1) {
+      const start = at + delimiter.length;
+      if (latin1.startsWith('--', start)) break; // 끝 표시
+      const headEnd = latin1.indexOf('\r\n\r\n', start);
+      const next = latin1.indexOf(`\r\n${delimiter}`, headEnd);
+      if (headEnd === -1 || next === -1) break;
+      const head = utf8(start, headEnd);
+      const name = /name="([^"]*)"/i.exec(head)?.[1];
+      const filename = /filename="([^"]*)"/i.exec(head)?.[1];
+      const type = /content-type:\s*([^\r\n]+)/i.exec(head)?.[1]?.trim() ?? '';
+      if (name !== undefined && !fields.has(name)) {
+        fields.set(name, filename === undefined ? utf8(headEnd + 4, next) : new File([bytes.slice(headEnd + 4, next)], filename, { type }));
+      }
+      at = next + 2;
+    }
+  }
+  return { get: (name) => fields.get(name) ?? null };
+}
+
+/**
  * 사진 형식 — 서버처럼 파일 앞부분(매직 바이트)으로 판정(2026-11-24 사용자 "목업 서버에서는 아무 사진이나 다 올라가는데 정상임?" —
  * 목은 이름표(MIME)만 보고 받아 실서버와 달랐다). JPEG FF D8 FF · PNG 89 50 4E 47 · WEBP "RIFF"…"WEBP". 그 밖은 null.
  */

@@ -52,6 +52,7 @@ const SkuHandlingPage = lazy(() => import('../features/handlings/SkuHandlingPage
 const ClaimDetailPage = lazy(() => import('../features/claims/ClaimPages').then((x) => ({ default: x.ClaimDetailPage })));
 const ClaimListPage = lazy(() => import('../features/claims/ClaimPages').then((x) => ({ default: x.ClaimListPage })));
 const ReturnIntakePage = lazy(() => import('../features/claims/ReturnClaim').then((x) => ({ default: x.ReturnIntakePage })));
+const ExchangeIntakePage = lazy(() => import('../features/claims/ExchangeIntake').then((x) => ({ default: x.ExchangeIntakePage })));
 const PendingPage = lazy(() => import('../features/pending/PendingPage').then((x) => ({ default: x.PendingPage })));
 const PiiAccessLogDetailPage = lazy(() => import('../features/piiAccess/PiiAccessLogPages').then((x) => ({ default: x.PiiAccessLogDetailPage })));
 const PiiAccessLogListPage = lazy(() => import('../features/piiAccess/PiiAccessLogPages').then((x) => ({ default: x.PiiAccessLogListPage })));
@@ -447,6 +448,7 @@ const routes: RouteObject[] = [
       { path: 'claims', element: guarded(<ClaimListPage />) },
       { path: 'claims/:claimId', element: guarded(<ClaimDetailPage />) },
       { path: 'return-intake', element: guarded(<ReturnIntakePage />) },
+      { path: 'exchange-intake', element: guarded(<ExchangeIntakePage />) },
       { path: 'deliveries', element: guarded(<DeliveryOpenPage />) },
       { path: 'deliveries/:deliveryId', element: guarded(<DeliveryDetailPage />) },
       // 라이더 찾기·제한 검토는 라이더 백오피스로(2026-11-18, ADR-0068) — 옛 주소는 안내, 상세만 보기로 남김(다른 화면이 여기로 연결)

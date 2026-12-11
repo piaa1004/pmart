@@ -1,3 +1,5 @@
+// 맨 앞: openapi-fetch 가 createClient 때 전역 Request 를 잡으므로 목·API 모듈보다 먼저 바꿔 둔다
+import './multipartRequest';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';

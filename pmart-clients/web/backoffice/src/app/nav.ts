@@ -110,6 +110,8 @@ export const navGroups: readonly NavGroup[] = [
       { to: '/claims', label: m.nav.claims },
       // 반품 접수(claim 0.2.0 — 백엔드 요청 2026-11-17 request-return-recovery §2). 상담원·관리자
       { to: '/return-intake', label: m.nav.returnIntake },
+      // 교환 접수(claim 0.17.0~0.19.0 — 직원 EXCHANGE, 안 날부터 30일). 상담원·관리자
+      { to: '/exchange-intake', label: m.nav.exchangeIntake },
       // 후속 처리(case 0.8.0 의무, owner=CS) — 상담원이 고객 연락 등의 결과를 남긴다
       { to: '/follow-ups/cs', label: m.nav.csFollowUps },
       // 리뷰 신고 확인(review 0.7.0 BR-90)·FAQ 답 의견(customer-assistant 0.4.0 BR-91) — 2026-11-23, 상담원·관리자
