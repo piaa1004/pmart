@@ -1926,23 +1926,30 @@ void main() {
     final router = GoRouter.of(t.element(find.byType(Scaffold).first));
     unawaited(router.push('/orders/order-seed-2/return-exchange'));
     await shot('1-entry');
+    // 4단계(사용자 레퍼런스 2026-12-11): 교환 고르고 진행 → 상품 → 이유 → 회수·재배달 확인.
     await tap('rr-go-exchange');
+    await tap('rr-proceed');
     await shot('4-pick');
-    size(7270);
-    await t.pumpAndSettle();
     await tap('rr-line-ol-3');
+    await tap('rr-next-2');
     await tap('rr-reason-dislike');
-    await shot('3-full');
-    size(2180);
-    await t.pumpAndSettle();
+    await shot('3-reason');
     await tap('rr-group-product');
     await tap('rr-reason-spoiled');
     await t.ensureVisible(find.byKey(const ValueKey('rr-reason-spoiled')));
     await shot('5-2-product');
+    await tap('rr-group-changeOfMind');
+    await tap('rr-reason-dislike');
+    await tap('rr-next-3');
     await tap('rr-note-pickup');
     await shot('7-pickup-sheet');
     await t.tapAt(const Offset(20, 20));
     await t.pumpAndSettle();
+    // 4 → 3 → 2 단계, 그다음 뒤로 가기가 "신청을 취소할까요?".
+    for (var i = 0; i < 2; i++) {
+      await t.pageBack();
+      await t.pumpAndSettle();
+    }
     await t.pageBack();
     await shot('2-leave');
   });

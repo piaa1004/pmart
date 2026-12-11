@@ -6,8 +6,8 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 접수 기한 | 일반 교환·반품: 실제 수령 후 **7일**. 신선식품(냉장/냉동): **24시간**. 하자·오배송·광고 상이 **교환**: 수령 후 **3개월** 또는 안 날(알 수 있었던 날)부터 **30일** 중 하나 |
-| 기한 계산 | Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능. 3개월은 달력 월(없는 날은 말일). 분할배송은 신청 품목의 실제 수령시각 |
+| 접수 기한 | 반품: 실제 수령 후 **7일**, 신선식품(냉장/냉동) **24시간**. **교환(2026-12-11 사용자 "교환은 받은 날부터 7일 안에만")**: 받은 날 + **7일 그날 밤 12시**까지 — 사유와 관계없이(하자·오배송도), 냉장·냉동 단순 변심·기타만 받은 뒤 **24시간**. 3개월·안 날부터 30일 특례 없음 |
+| 기한 계산 | Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능. 교환 7일은 받은 한국 날짜 + 7일 그날 23:59:59.999. 분할배송은 신청 품목의 실제 수령시각 |
 | 주소 | 회수·재배달 주소는 원주문 주소 고정 |
 | 비용 | 단순 변심 교환 왕복 9,000원 합계. 상품/배달 문제는 0원. 일반 반품 회수비·환불 개시점·거절품 처분 `[팀 확인 필요]` |
 | 환불 금액 | 원주문 가격 스냅샷·품목별 할인 안분. 현재 가격 재계산 금지. `추가 환불 가능 한도 = 승인액 − 성공 누적 − 불명 점유` |
@@ -61,7 +61,7 @@ A 20,000 + B 10,000, 쿠폰 3,000(비례 안분, 원 미만 버림, 잔여 원�
 | 상황 | 처리 |
 |---|---|
 | 기한 경계(7일째 23:59 Asia/Seoul) | 접수 가능 |
-| 신선식품 24h 경과, 사유=하자 | 특례(3개월/인지 30일)로 심사. 일반 기한으로 거절 금지 |
+| 신선식품 24h 경과, 사유=하자 | 교환은 7일 기한으로 받는다(24시간은 단순 변심·기타만 — 2026-12-11) |
 | 인지 시각 불명 | 증빙 보완 심사 |
 | 환불 성공·쿠폰 복원 실패(3차) | 환불 유지, 복원만 별도 재처리 |
 | PG 응답 유실 | 같은 환불 요청 ID 조회. 새 금액 취소 중복 실행 금지 |
@@ -159,8 +159,8 @@ claim-service 쪽만. 재발송(회수 + 새 배송)은 order-orchestration 재�
 | 회수 진행 | delivery | 반품과 같은 사건·규칙: 수거·반납·실패, 1번째 실패 자동 재요청, 2번째 RECOVERY_FAILED + `ReturnRecoveryFailed`, 라이더·우리 잘못은 횟수 밖 |
 | 회수 끝 | claim | `ReturnDelivered` 로 승인 수량을 모두 받음(수거 사건이 빠졌으면 반납 줄로 셈, `ReturnItemReceived` 가 모두 받았어도 같음) 또는 상담원 `recovery-actions` CLOSE_AS_RECEIVED(받은 것이 없어도 — 회수 종료) → `claim_exchange.pickup_done_at` |
 | 종결 | claim | 재발송 결과(SHIPPED·PARTIALLY_CANCELLED·CANCELLED)와 회수 끝이 **둘 다** 있어야 — 늦게 온 쪽이 닫는다. CLOSED(EXCHANGE_SHIPPED·EXCHANGE_PARTIALLY_CANCELLED) / CANCELLED(EXCHANGE_OUT_OF_STOCK). 회수 실패(RECOVERY_FAILED) 중에는 닫지 않는다 |
-| 접수 기한 | claim | 품목 실제 수령시각 = claim 이 받아 둔 `DeliveryCompleted`(배송·주문 줄마다, `claim_line_receipt`) 중 그 줄의 가장 늦은 전달. 단순 변심·주소 오류·기타 7일(냉장·냉동 24시간), 상품·배달 문제 3개월(한국 달력, 없는 날은 말일). 경계시각까지 가능. 지나면 422 CLAIM_WINDOW_EXPIRED(details 에 품목), 자격 조회 줄에 receivedAt·두 기한, 3개월도 지난 줄은 unavailable WINDOW_EXPIRED |
-| 안 날부터 30일(0.19.0·V11) | CS_AGENT·OPERATOR_ADMIN | 사용자 "안 날부터 30일 이거 지금 직원 접수에는 기한을 넘기는 장치도 만들어". 직원 EXCHANGE 접수에 `lateDiscovery`(discoveredAt 한국 날짜·note 1~500자). 상품·배달 문제 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY)만, 3개월이 지난 품목은 안 날 + 30일 그날 끝(23:59:59.999 KST)까지 받는다 — 줄 windowRule DEFECT_AWARE_30D. 3개월 안이면 그대로 DEFECT_3M, 30일도 지났으면 422 CLAIM_WINDOW_EXPIRED. 고객 토큰·고객 사유·안 날이 수령일 전이거나 오늘 뒤면 400. 수령시각 모르는 품목은 지금처럼 막지 않는다. 안 날·메모·적은 직원은 `claim_exchange` 에 — 응답 `reshipment.lateDiscovery` 의 note·recordedBy 는 직원 응답에만(고객 null), 메모는 로그에 남기지 않는다 |
+| 접수 기한 | claim | 품목 실제 수령시각 = claim 이 받아 둔 `DeliveryCompleted`(배송·주문 줄마다, `claim_line_receipt`) 중 그 줄의 가장 늦은 전달. (0.20.0) 받은 한국 날짜 + 7일 그날 끝(windowRule GENERAL_7D — 상품·배달 문제도), 냉장·냉동 단순 변심·주소 오류·기타는 받은 뒤 24시간(FRESH_24H). 경계시각까지 가능. 지나면 422 CLAIM_WINDOW_EXPIRED(details 에 품목), 자격 조회 줄에 receivedAt·두 기한, 7일이 지난 줄은 unavailable WINDOW_EXPIRED |
+| 안 날부터 30일 | — | 0.19.0 으로 만들었다가 배포 전에 뺐다(2026-12-11 사용자 "교환은 받은 날부터 7일 안에만" — 0.20.0). V11 마이그레이션도 지움(어디에도 적용 전) |
 | 부분 승인 | CS_AGENT·OPERATOR_ADMIN | 줄마다 APPROVED(approvedQty, 묶음 배수) 또는 REJECTED(rejectReason). 승인 줄이 하나라도 있으면 진행 — 재발송·회수 모두 승인 수량만, 거절 수량은 점유하지 않음. 전부 거절이면 REJECTED |
 | 결과 단계 | orchestration | `stage` WORK_REQUESTED(기본)·PICKING_SHORTAGE, (사가·단계)마다 한 번. 취소 품목은 쌓이고, 승인 수량을 모두 취소하면 CANCELLED 로 본다. CANCELLED 면 낸 교환비를 한 번 돌려줌. 회수가 먼저 끝나 이미 CLOSED 인 교환의 피킹 중 품절은 기록·교환비 돌려주기만(CLOSED 그대로, ClaimClosed 다시 안 냄) |
 

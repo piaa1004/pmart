@@ -23,8 +23,10 @@ import org.jspecify.annotations.Nullable;
  *   <li>모두 상온이면 바로 진행, 냉장·냉동·온도대 모름이 하나라도 있으면 상담원 승인 대기(결정 3).
  *   <li>고객 사유(변심·주문 실수)는 교환비 = 반품 회수비 9,000원(결정 4), 그 밖은 회사 잘못 — 상세 이유·사진 1~3장 필수(결정 8).
  *   <li>"일부 안 왔어요"(MISSING_ITEM)는 교환 사유가 아니다(결정 7 — 오배송·누락 문의로).
- *   <li>0.18.0(2026-12-11): 접수 기한(품목 실제 수령시각 기준 7일·신선 24시간·회사 잘못 3개월, Asia/Seoul, 경계 포함), 상담원 부분
- *       승인, 재발송 결과 단계(작업 지시·피킹 중 품절)와 누적 취소, 종결 = 재발송 결과 + 기존 상품 회수 둘 다 끝.
+ *   <li>0.20.0(2026-12-11 사용자 "교환은 받은 날부터 7일 안에만"): 접수 기한 = 받은 한국 날짜 + 7일 그날 끝(사유와 관계없이), 고객 사유·기타의
+ *       냉장·냉동은 받은 뒤 24시간. 회사 잘못 3개월 없앰.
+ *   <li>0.18.0(2026-12-11): 접수 기한(품목 실제 수령시각 기준, Asia/Seoul, 경계 포함), 상담원 부분 승인, 재발송 결과 단계(작업 지시·피킹
+ *       중 품절)와 누적 취소, 종결 = 재발송 결과 + 기존 상품 회수 둘 다 끝.
  * </ul>
  */
 public final class ExchangeRules {
@@ -211,34 +213,45 @@ public final class ExchangeRules {
   /** 기한 판정 달력(ADR-0010 — 기한·달력 판정만 Asia/Seoul). */
   public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
-  /** 회사 잘못(상품·배달 문제) 사유 — 기한 3개월. OTHER 는 교환비는 없지만 기한은 고객 사유와 같은 7일(계약 0.18.0). */
+  /** 회사 잘못(상품·배달 문제) 사유 — 신선이어도 24시간이 아니라 7일(0.20.0). OTHER 는 교환비는 없지만 기한은 고객 사유와 같다. */
   public static final Set<String> FAULT_WINDOW_REASONS =
       Set.of("DEFECT", "WRONG_ITEM", "NOT_AS_ADVERTISED", "DAMAGED_IN_DELIVERY");
 
   public static final String RULE_GENERAL_7D = "GENERAL_7D";
   public static final String RULE_FRESH_24H = "FRESH_24H";
-  public static final String RULE_DEFECT_3M = "DEFECT_3M";
+
+  /** 받은 날 + 며칠(0.20.0 — 받은 날을 빼고 센 그날 끝까지). */
+  public static final int WINDOW_DAYS = 7;
 
   /** 신선(냉장·냉동). 온도대를 모르면 신선으로 보지 않는다(계약은 CHILLED·FROZEN 만 24시간 — 모름은 어차피 상담원 승인). */
   public static boolean fresh(@Nullable String storageType) {
     return "CHILLED".equals(storageType) || "FROZEN".equals(storageType);
   }
 
-  /** 고객 사유·기타 기한: 수령 + 7일, 신선이면 + 24시간. */
+  /** 7일 기한: 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 Asia/Seoul — 12/11 수령이면 12/18 밤 12시까지). */
+  public static Instant sevenDayDeadline(Instant receivedAt) {
+    return LocalDate.ofInstant(receivedAt, SEOUL)
+        .plusDays(WINDOW_DAYS + 1L)
+        .atStartOfDay(SEOUL)
+        .toInstant()
+        .minusMillis(1);
+  }
+
+  /** 고객 사유·기타 기한: 7일 기한, 신선이면 받은 시각 + 24시간. */
   public static Instant changeOfMindDeadline(Instant receivedAt, @Nullable String storageType) {
     ZonedDateTime r = receivedAt.atZone(SEOUL);
-    return (fresh(storageType) ? r.plusHours(24) : r.plusDays(7)).toInstant();
+    return fresh(storageType) ? r.plusHours(24).toInstant() : sevenDayDeadline(receivedAt);
   }
 
-  /** 상품·배달 문제 기한: 수령 + 3개월(달력 월 — 없는 날은 그달 말일, 신선도 같음). */
+  /** 상품·배달 문제 기한: 7일 기한(신선도 같음 — 0.20.0, 3개월 없앰). */
   public static Instant faultDeadline(Instant receivedAt) {
-    return receivedAt.atZone(SEOUL).plusMonths(3).toInstant();
+    return sevenDayDeadline(receivedAt);
   }
 
-  /** 사유·온도대에 맞는 기한 규칙(계약 ClaimLine.windowRule). */
+  /** 사유·온도대에 맞는 기한 규칙(계약 ClaimLine.windowRule — GENERAL_7D·FRESH_24H). */
   public static String windowRule(String reason, @Nullable String storageType) {
     if (FAULT_WINDOW_REASONS.contains(reason)) {
-      return RULE_DEFECT_3M;
+      return RULE_GENERAL_7D;
     }
     return fresh(storageType) ? RULE_FRESH_24H : RULE_GENERAL_7D;
   }
@@ -268,102 +281,15 @@ public final class ExchangeRules {
 
   /** 접수 기한 검사(0.18.0) — 지난 품목 목록(비면 통과). 수령시각을 모르는 품목은 검사하지 않는다. */
   public static List<Expired> expiredLines(String reason, List<WindowLine> lines, Instant now) {
-    return expiredLines(reason, lines, null, now);
-  }
-
-  /**
-   * 접수 기한 검사(0.19.0 — 직원이 안 날을 적었으면 3개월이 지난 회사 잘못 품목은 안 날 + 30일로 잰다). 지난 품목 목록(비면 통과). 수령시각을 모르는
-   * 품목은 검사하지 않는다.
-   */
-  public static List<Expired> expiredLines(
-      String reason, List<WindowLine> lines, @Nullable LocalDate discoveredAt, Instant now) {
     List<Expired> out = new ArrayList<>();
     for (WindowLine l : lines) {
-      LineWindow w = lineWindow(reason, l.receivedAt(), l.storageType(), discoveredAt, now);
-      Instant got = l.receivedAt();
-      if (got != null
-          && w.deadline() != null
-          && w.rule() != null
-          && !withinWindow(w.deadline(), now)) {
-        out.add(new Expired(l.orderLineId(), got, w.deadline(), w.rule()));
+      Instant d = deadline(reason, l.receivedAt(), l.storageType());
+      if (d != null && !withinWindow(d, now)) {
+        out.add(
+            new Expired(l.orderLineId(), l.receivedAt(), d, windowRule(reason, l.storageType())));
       }
     }
     return out;
-  }
-
-  // ---------- 안 날부터 30일(0.19.0 직원 접수만 — 2026-12-11 사용자 "직원 접수에는 기한을 넘기는 장치도") ----------
-
-  public static final String RULE_DEFECT_AWARE_30D = "DEFECT_AWARE_30D";
-
-  /** 안 날부터 며칠(계약 — 안 날 + 30일 그날 끝까지). */
-  public static final int AWARE_DAYS = 30;
-
-  /** 늦게 안 근거 메모 글자 수(계약 lateDiscovery.note 1~500). */
-  public static final int MAX_LATE_NOTE = 500;
-
-  /** 안 날 + 30일 그날 끝(23:59:59.999 Asia/Seoul). */
-  public static Instant awareDeadline(LocalDate discoveredAt) {
-    return discoveredAt.plusDays(AWARE_DAYS + 1L).atStartOfDay(SEOUL).toInstant().minusMillis(1);
-  }
-
-  /**
-   * 직원이 적은 "늦게 안 경우"(lateDiscovery) 입력 검사 — 문제면 문장(400), 괜찮으면 null. 회사 잘못 사유만, 안 날·메모 필수, 안 날은
-   * 오늘(한국 날짜) 이전이고 품목 수령일(한국 날짜, 아는 것만) 이후.
-   *
-   * @param receivedAts 신청 품목의 실제 수령시각(모르는 품목은 빼고 — 없으면 수령일 검사를 하지 않는다)
-   */
-  public static @Nullable String lateDiscoveryRejection(
-      String reason,
-      @Nullable LocalDate discoveredAt,
-      @Nullable String note,
-      Collection<Instant> receivedAts,
-      Instant now) {
-    if (!FAULT_WINDOW_REASONS.contains(reason)) {
-      return "안 날부터 30일(lateDiscovery)은 상품·배달 문제 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY)에만 씁니다: "
-          + reason;
-    }
-    if (discoveredAt == null) {
-      return "안 날(lateDiscovery.discoveredAt)이 필요합니다.";
-    }
-    if (note == null || note.isBlank()) {
-      return "늦게 안 근거(lateDiscovery.note)가 필요합니다.";
-    }
-    if (note.length() > MAX_LATE_NOTE) {
-      return "늦게 안 근거(lateDiscovery.note)는 " + MAX_LATE_NOTE + "자까지입니다.";
-    }
-    if (discoveredAt.isAfter(LocalDate.ofInstant(now, SEOUL))) {
-      return "안 날(" + discoveredAt + ")이 오늘보다 뒤입니다.";
-    }
-    for (Instant got : receivedAts) {
-      LocalDate receivedDay = LocalDate.ofInstant(got, SEOUL);
-      if (discoveredAt.isBefore(receivedDay)) {
-        return "안 날(" + discoveredAt + ")이 상품을 받은 날(" + receivedDay + ")보다 앞입니다.";
-      }
-    }
-    return null;
-  }
-
-  /** 품목 하나에 적용할 기한 규칙·기한(계약 ClaimLine.windowRule·windowDeadline). 수령시각을 모르면 둘 다 null. */
-  public record LineWindow(@Nullable String rule, @Nullable Instant deadline) {}
-
-  /**
-   * 품목 기한(0.19.0): 평소 규칙(7일·24시간·3개월)대로이되, 직원이 안 날을 적었고 회사 잘못 사유이며 3개월이 지났으면 안 날 + 30일
-   * (DEFECT_AWARE_30D). 3개월 안이면 그대로 DEFECT_3M. 둘 중 하나만 맞으면 된다 — 30일도 지났으면 기한 지남(호출자가 판정).
-   */
-  public static LineWindow lineWindow(
-      String reason,
-      @Nullable Instant receivedAt,
-      @Nullable String storageType,
-      @Nullable LocalDate discoveredAt,
-      Instant now) {
-    Instant d = deadline(reason, receivedAt, storageType);
-    if (d == null) {
-      return new LineWindow(null, null);
-    }
-    if (discoveredAt != null && FAULT_WINDOW_REASONS.contains(reason) && !withinWindow(d, now)) {
-      return new LineWindow(RULE_DEFECT_AWARE_30D, awareDeadline(discoveredAt));
-    }
-    return new LineWindow(windowRule(reason, storageType), d);
   }
 
   /** 자격 조회 한 줄(계약 ExchangeEligibility.lines·unavailable). 기한 칸은 수령시각을 모르면 null. */
@@ -396,8 +322,8 @@ public final class ExchangeRules {
 
   /**
    * 교환 신청 자격(결정 8 + 0.18.0 기한). 품목별 신청 가능 = 전달 완료 − 진행·완료 반품·교환(묶음 줄은 묶음 배수로 내림). 0 이면
-   * unavailable(NOT_HANDED_OVER·ALREADY_CLAIMED), 남았어도 3개월 기한까지 지났으면 WINDOW_EXPIRED. 신청 불가 이유는 받은
-   * 상품 없음 → 진행 중 교환 → (남은 품목이 모두 기한 지남 WINDOW_EXPIRED | 남은 것 없음 NOTHING_LEFT) 순.
+   * unavailable(NOT_HANDED_OVER·ALREADY_CLAIMED), 남았어도 상품·배달 문제 기한(7일)까지 지났으면 WINDOW_EXPIRED. 신청 불가
+   * 이유는 받은 상품 없음 → 진행 중 교환 → (남은 품목이 모두 기한 지남 WINDOW_EXPIRED | 남은 것 없음 NOTHING_LEFT) 순.
    *
    * @param receivedAt orderLineId → 실제 수령시각(모르면 없음 — 기한 칸 null, 기한으로 막지 않는다)
    */

@@ -87,12 +87,18 @@ class ReturnableLine {
   /// 그 품목을 실제로 받은 시각(claim 0.18.0 `receivedAt` — 서버 값). 모르면 null.
   final DateTime? receivedAt;
 
-  /// 단순 변심·실수(고객 사유) 교환 기한(claim 0.18.0 — 7일, 냉장·냉동 24시간). 서버 값만 쓰고 앱이 계산하지 않는다.
+  /// 단순 변심·실수(고객 사유)·기타 교환 기한(claim 0.20.0 — 받은 날 + 7일 그날 끝(서울), 냉장·냉동은 받은 뒤 24시간).
+  /// 서버 값만 쓰고 앱이 계산하지 않는다.
   /// null 이면 서버가 주지 않았다(막지 않는다 — 최종 판정은 서버).
   final DateTime? changeOfMindDeadlineAt;
 
-  /// 상품·배달 문제(회사 잘못) 교환 기한(claim 0.18.0 — 3개월). 서버 값만.
+  /// 상품·배달 문제(회사 잘못) 교환 기한(claim 0.20.0 — 받은 날 + 7일 그날 끝, 신선도 같음). 서버 값만.
   final DateTime? faultDeadlineAt;
+
+  /// 두 기한이 같은 시각인가(상온 품목은 0.20.0 부터 늘 같다) — 화면은 한 줄로만 보인다. 비교만 하고 계산하지 않는다.
+  bool get deadlinesSame =>
+      changeOfMindDeadlineAt != null &&
+      changeOfMindDeadlineAt == faultDeadlineAt;
 
   /// [now] 가 서버가 준 변심 기한을 지났나(기한을 모르면 false — 서버가 판정한다).
   bool changeOfMindExpiredAt(DateTime now) => switch (changeOfMindDeadlineAt) {
@@ -123,7 +129,7 @@ enum UnavailableReason {
   /// 이미 반품·교환을 신청했다.
   alreadyClaimed,
 
-  /// 교환 기한(상품·배달 문제 3개월까지)이 모두 지났다(claim 0.18.0).
+  /// 교환 기한(상품·배달 문제 기한 — 0.20.0 받은 날 + 7일)이 모두 지났다(claim 0.18.0).
   windowExpired,
   unknown,
 }
@@ -247,7 +253,7 @@ enum ReturnDraftProblem {
   /// 변심 사유인데 변심 교환 기한이 지난 품목을 골랐다.
   changeOfMindExpired,
 
-  /// 상품·배달 문제 사유인데 그 기한(3개월)이 지난 품목을 골랐다.
+  /// 상품·배달 문제 사유인데 그 기한(서버 값)이 지난 품목을 골랐다.
   faultExpired,
   needDetail,
   needPhoto,

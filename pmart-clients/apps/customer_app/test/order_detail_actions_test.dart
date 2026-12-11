@@ -56,6 +56,9 @@ void main() {
     await openDetail(t, 'order-seed-2');
     expect(key('order-track'), findsNothing);
     expect(key('order-inquiry'), findsOneWidget);
+    // 사용자 레퍼런스(2026-12-11): [채팅상담][고객센터] 아래 가운데 "반품·교환 신청하기 >" 한 줄.
+    expect(key('order-chat'), findsOneWidget);
+    expect(find.text('반품·교환 신청하기'), findsOneWidget);
     await t.tap(key('order-return-exchange'));
     await t.pumpAndSettle();
     final entry = t.widget<ReturnExchangeEntryScreen>(

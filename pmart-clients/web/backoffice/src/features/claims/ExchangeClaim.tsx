@@ -5,7 +5,6 @@
 //   교환은 재발송 결과와 회수 수령이 모두 끝나야 종료 — 종료 판정은 서버 상태 그대로.
 // - 증빙 사진: `Claim.evidenceRefs`(photoId) → `GET /claims/evidence-photos/{photoId}`. 토큰이 필요해 <img src> 로 바로 못 쓰고 blob URL 로 그린다
 //   (문의 사진 InquiryPhotos 와 같은 방식). 못 보는 사진 404·403·503 은 "불러오지 못함"(빈칸·성공으로 보이지 않게). 사진 내용·URL 은 로그에 남기지 않는다.
-// - (0.19.0) 직원이 "안 날부터 30일"로 받은 교환은 `reshipment.lateDiscovery`(안 날·근거·접수 직원)를 보인다 — 직원 응답에만 note·recordedBy.
 // - 승인/거절(결정 3, 0.18.0 부분 승인): `POST /claims/{id}/decisions` — EXCHANGE 의 UNDER_REVIEW 만, CS_AGENT·OPERATOR_ADMIN 만(그 밖 서버 403).
 //   클레임 줄마다 한 번씩 APPROVED(approvedQty 1~신청 수량, 묶음 배수) 또는 REJECTED(rejectReason 필수). 하나라도 승인이면 IN_PROGRESS, 전부 거절이면 REJECTED(서버 판정).
 //   응답은 CommandResponse(202) — status 4값을 그대로 다룬다.
@@ -25,7 +24,7 @@ import { CodeLabel, Notice, StatusBadge } from '../../shared/admin';
 import { CommandFeedback } from '../../shared/Feedback';
 import { messages } from '../../shared/messages';
 import { label, text } from '../../shared/ops';
-import { SideFields, StaffName } from '../lookup/parts';
+import { SideFields } from '../lookup/parts';
 
 const m = messages.claims.exchange;
 type Claim = components['schemas']['Claim'];
@@ -158,21 +157,6 @@ export function ExchangeProgress({ claim }: { readonly claim: Claim }) {
           [m.redeliveryNote, <span key="d" data-testid="exchange-redelivery-note">{text(r?.redeliveryNote)}</span>],
         ]}
       />
-      {r?.lateDiscovery && (
-        <div className="space-y-1 rounded-box border border-info/40 bg-info/5 px-3 py-2" data-testid="exchange-late-discovery">
-          <h3 className="text-sm font-semibold">{m.lateDiscovery}</h3>
-          <p className="text-xs text-base-content/60" data-testid="exchange-late-hint">
-            {(claim.lines ?? []).some((l) => l.windowRule === 'DEFECT_AWARE_30D') ? m.lateHint : m.lateRecordOnly}
-          </p>
-          <SideFields
-            rows={[
-              [m.lateDiscoveredAt, <span key="ld" data-testid="exchange-late-date">{text(r.lateDiscovery.discoveredAt)}</span>],
-              [m.lateNote, <span key="ln" className="whitespace-pre-wrap" data-testid="exchange-late-note">{text(r.lateDiscovery.note)}</span>],
-              [m.lateRecordedBy, <span key="lr" data-testid="exchange-late-recorded-by"><StaffName id={r.lateDiscovery.recordedBy} /></span>],
-            ]}
-          />
-        </div>
-      )}
       <p className="text-xs text-base-content/60">{m.closeRule}</p>
       {cancelled.length > 0 && (
         <div className="space-y-1" data-testid="exchange-cancelled-lines">

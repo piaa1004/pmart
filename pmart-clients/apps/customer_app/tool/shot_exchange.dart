@@ -1,4 +1,4 @@
-// 교환 신청·교환 상세(ADR-0087, claim 0.17.0~0.19.0)를 폰 폭(1080px = 360dp)으로 찍는다 — 빌드 전 사용자 확인용(2026-12-11).
+// 주문 상세 · 반품·교환 4단계 · 교환 상세(ADR-0087, claim 0.20.0)를 폰 폭(1080px = 360dp)으로 찍는다 — 레퍼런스 비교용(2026-12-11).
 //   flutter test tool/shot_exchange.dart --update-goldens --dart-define=SHOT_DIR=<절대 경로>
 // 목 저장소(MockReturnRequestRepository·MockClaimsRepository)로 그린다. 상품 사진은 자리표시.
 import 'dart:convert';
@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pmart_ui/pmart_ui.dart' show initPmartFormatting;
 
@@ -40,6 +41,51 @@ Future<void> _fonts() async {
   await loader.load();
 }
 
+/// 레퍼런스처럼 품목이 여럿이고 못 받은(품절) 품목이 있는 배송 완료 주문 — 비교 캡처용(목 주문을 덮어쓴다).
+void _richOrder(MockOrdersRepository orders) {
+  if (orders.overrides.containsKey('order-seed-2')) return;
+  final base = orders.orderJson('order-seed-2')!;
+  Map<String, Object?> line(
+    String id,
+    String productId,
+    String name,
+    int price, {
+    int delivered = 1,
+  }) => {
+    'orderLineId': id,
+    'productId': productId,
+    'sku': 'E-$id',
+    'productName': name,
+    'unitPrice': price,
+    'lineAmount': price,
+    'originalQty': 1,
+    'deliveredQty': delivered,
+    if (delivered == 0) 'cancelledBeforeShipQty': 1,
+  };
+  final extra = [
+    line('ol-31', 'P-0001', '국내산 애호박 1개', 2990),
+    line('ol-32', 'P-0005', '친환경 깐알감자 500g', 3190),
+    line('ol-33', 'P-0006', '밀양 청홍고추 150g', 5490, delivered: 0),
+    line('ol-34', 'P-0007', '더 부드러운 식빵 380g (6개입)', 4090, delivered: 0),
+  ];
+  orders.overrides['order-seed-2'] = {
+    ...base,
+    'lines': [...(base['lines']! as List), ...extra],
+    'shipments': [
+      {
+        'shipmentId': 'sh-3',
+        'deliveryId': 'dlv-s3',
+        'lines': [
+          {'orderLineId': 'ol-3', 'qty': 2},
+          {'orderLineId': 'ol-31', 'qty': 1},
+          {'orderLineId': 'ol-32', 'qty': 1},
+        ],
+        'state': 'DELIVERED',
+      },
+    ],
+  };
+}
+
 void main() {
   setUpAll(initPmartFormatting);
   Finder key(String k) => find.byKey(ValueKey(k));
@@ -61,6 +107,7 @@ void main() {
     WidgetTester t, {
     bool freshSeed = false,
     Map<String, Duration> receivedAgo = const {},
+    String? detailShot,
   }) async {
     if (_dir.isEmpty) fail('SHOT_DIR 필요');
     await t.runAsync(_fonts);
@@ -73,8 +120,11 @@ void main() {
     await t.pumpWidget(
       testApp([
         returnRequestRepositoryProvider.overrideWith((ref) {
+          final orders =
+              ref.watch(ordersRepositoryProvider) as MockOrdersRepository;
+          _richOrder(orders);
           mock = MockReturnRequestRepository(
-            orders: ref.watch(ordersRepositoryProvider) as MockOrdersRepository,
+            orders: orders,
             claims: ref.watch(claimsRepositoryProvider) as MockClaimsRepository,
             latency: Duration.zero,
           );
@@ -88,6 +138,12 @@ void main() {
       ]),
     );
     await t.pumpAndSettle();
+    // 주문 상세부터 품목 여럿·품절 품목이 보이게(레퍼런스 비교용).
+    _richOrder(
+      ProviderScope.containerOf(t.element(find.byType(CustomerApp)))
+              .read(ordersRepositoryProvider)
+          as MockOrdersRepository,
+    );
     await t.tap(find.text('마이페이지').last);
     await t.pumpAndSettle();
     await t.tap(key('my-login'));
@@ -106,54 +162,67 @@ void main() {
       t.getTopLeft(key('order-order-seed-2')) + const Offset(24, 24),
     );
     await t.pumpAndSettle();
+    if (detailShot != null) await shot(t, detailShot);
     await t.ensureVisible(key('order-return-exchange'));
     await t.pumpAndSettle();
     await t.tap(key('order-return-exchange'));
     await t.pumpAndSettle();
   }
 
+  Future<void> goExchange(WidgetTester t) async {
+    await tapVisible(t, 'rr-go-exchange');
+    await tapVisible(t, 'rr-proceed');
+  }
+
   Future<void> fillFault(WidgetTester t) async {
-    await tapVisible(t, 'rr-line-ol-3');
     await tapVisible(t, 'rr-group-product');
     await tapVisible(t, 'rr-reason-spoiled');
     await t.ensureVisible(key('rr-detail'));
     await t.enterText(key('rr-detail'), '상해 있었어요');
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
+    await t.ensureVisible(key('rr-reason-spoiled'));
+    await t.pumpAndSettle();
   }
 
-  testWidgets('1 진입 · 2 교환 신청서(기한) · 3 상품 문제 입력 · 4 상세(회수)', (t) async {
-    await openEntry(t);
-    await shot(t, 'ex1_entry');
-    await t.tap(key('rr-go-exchange'));
+  testWidgets('0 주문 상세 · 1~4 단계 · 5 교환 상세(회수)', (t) async {
+    await openEntry(t, detailShot: 'ex0_order_detail');
+    await shot(t, 'ex1_step1');
+    await goExchange(t);
+    await shot(t, 'ex2_step2');
+    await t.scrollUntilVisible(
+      key('rr-unavailable-ol-34'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await t.drag(find.byType(Scrollable).last, const Offset(0, -600));
     await t.pumpAndSettle();
-    await shot(t, 'ex2_form_deadlines');
+    await shot(t, 'ex2c_step2_bottom');
+    await tapVisible(t, 'rr-line-ol-3');
+    await shot(t, 'ex2b_step2_picked');
+    await tapVisible(t, 'rr-next-2');
+    await shot(t, 'ex3_step3');
     await fillFault(t);
-    await t.ensureVisible(key('rr-submit'));
-    await t.pumpAndSettle();
-    await shot(t, 'ex3_form_fault_filled');
+    await shot(t, 'ex3b_step3_fault_filled');
+    await tapVisible(t, 'rr-next-3');
+    await shot(t, 'ex4_step4');
     await tapVisible(t, 'rr-submit');
-    await shot(t, 'ex4_detail_pickup');
+    await shot(t, 'ex5_claim_detail');
   });
 
-  testWidgets('5 변심 기한 지난 품목', (t) async {
-    await openEntry(t, receivedAgo: {'ol-3': const Duration(days: 8)});
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
-    await shot(t, 'ex5_change_of_mind_expired');
-  });
-
-  testWidgets('6 부분 승인 상세', (t) async {
-    await openEntry(t, freshSeed: true);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
-    await fillFault(t);
-    await tapVisible(t, 'rr-submit');
-    await shot(t, 'ex6a_detail_under_review');
-    final id = mock.claims.claims.keys.last;
-    mock.claims.decideExchange(id, approved: {'ol-3': 1});
-    await t.pump(const Duration(seconds: 3));
-    await t.pumpAndSettle();
-    await shot(t, 'ex6b_detail_partial_approved');
+  testWidgets('6 반품 고름 · 7 냉장 변심 기한 지난 품목(두 줄 기한)', (t) async {
+    await openEntry(
+      t,
+      freshSeed: true,
+      receivedAgo: {'ol-3': const Duration(days: 2)},
+    );
+    await tapVisible(t, 'rr-go-return');
+    await shot(t, 'ex6_step1_return');
+    await goExchange(t);
+    await shot(t, 'ex7_step2_fresh_expired');
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
+    await tapVisible(t, 'rr-reason-dislike');
+    await shot(t, 'ex7b_step3_split_deadlines');
   });
 }

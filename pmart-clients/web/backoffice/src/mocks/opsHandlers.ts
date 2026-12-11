@@ -477,28 +477,19 @@ function createCancel(body: ClaimC['schemas']['CreateClaimRequest']) {
   ops.claims.unshift(claim);
   return { status: 201, body: claim };
 }
-/** claim 0.17.0~0.19.0 직원 교환 접수(ADR-0087) — 목 규칙(서버 규칙을 줄인 것) */
+/** claim 0.17.0~0.20.0 직원 교환 접수(ADR-0087) — 목 규칙(서버 규칙을 줄인 것) */
 const EXCHANGE_FEE_REASONS = ['CHANGE_OF_MIND', 'ADDRESS_ERROR'];
-const EXCHANGE_FAULT_WINDOW = ['DEFECT', 'WRONG_ITEM', 'NOT_AS_ADVERTISED', 'DAMAGED_IN_DELIVERY'];
 const DAY_MS = 86_400_000;
-/** 3개월(달력 월, 없는 날은 말일) — 목은 Date 의 달 더하기로 줄인다 */
-const plusMonths = (iso: string, n: number) => {
-  const d = new Date(iso);
-  const day = d.getUTCDate();
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() + n);
-  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
-  return d.getTime();
+/** 0.20.0 교환 기한 = 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 KST). 목은 온도대를 몰라 냉장·냉동 24시간은 다루지 않는다 */
+const sevenDayDeadline = (iso: string) => {
+  const day = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 10);
+  return Date.parse(`${day}T00:00:00+09:00`) + 8 * DAY_MS - 1;
 };
-const seoulDay = (t: number) => new Date(t + 9 * 3_600_000).toISOString().slice(0, 10);
 function createExchange(body: ClaimC['schemas']['CreateClaimRequest'], operatorId: string) {
   if (!body.identityCheck?.method || (body.identityCheck.method === 'OTHER' && !body.identityCheck.note)) return problem(400, 'VALIDATION_FAILED');
   if (body.reason === 'MISSING_ITEM' || body.faultCode || body.channel === 'CUSTOMER_APP') return problem(400, 'VALIDATION_FAILED');
   if ((body.pickupNote?.length ?? 0) > 50 || (body.redeliveryNote?.length ?? 0) > 50) return problem(400, 'VALIDATION_FAILED');
   const fee = EXCHANGE_FEE_REASONS.includes(body.reason);
-  const late = body.lateDiscovery;
-  // 0.19.0: 회사 잘못 기한 사유에만, 안 날은 오늘(한국)까지·메모 필수
-  if (late && (!EXCHANGE_FAULT_WINDOW.includes(body.reason) || !/^\d{4}-\d{2}-\d{2}$/.test(late.discoveredAt) || late.discoveredAt > seoulDay(Date.now()) || !late.note.trim())) return problem(400, 'VALIDATION_FAILED');
   const order = ops.orders.find((o) => o.orderId === body.orderId);
   if (!order) return problem(404, 'ORDER_NOT_FOUND');
   const lines = body.lines;
@@ -526,14 +517,11 @@ function createExchange(body: ClaimC['schemas']['CreateClaimRequest'], operatorI
     if (!body.reasonDetail?.trim() || refs.length < 1 || refs.length > 3) return problem(422, 'EVIDENCE_REQUIRED');
     if (refs.some((r) => ops.evidenceUploads.get(r) !== operatorId)) return problem(422, 'PHOTO_NOT_FOUND');
   }
-  // 기한(목: 받은 시각 = 주문 확정 시각) — 고객 사유·기타 7일, 회사 잘못 3개월, 늦게 안 하자는 안 날 + 30일
+  // 기한(목: 받은 시각 = 주문 확정 시각) — 0.20.0 받은 날 + 7일 그날 끝, 사유와 관계없이
   const received = order.confirmedAt;
   const now = Date.now();
-  const faultWindow = EXCHANGE_FAULT_WINDOW.includes(body.reason);
-  const threeMonths = plusMonths(received, 3);
-  const lateDeadline = late ? Date.parse(`${late.discoveredAt}T00:00:00+09:00`) + 31 * DAY_MS - 1 : 0;
-  const rule: 'GENERAL_7D' | 'DEFECT_3M' | 'DEFECT_AWARE_30D' = !faultWindow ? 'GENERAL_7D' : now <= threeMonths || !late ? 'DEFECT_3M' : 'DEFECT_AWARE_30D';
-  const deadline = rule === 'GENERAL_7D' ? Date.parse(received) + 7 * DAY_MS : rule === 'DEFECT_3M' ? threeMonths : lateDeadline;
+  const rule = 'GENERAL_7D' as const;
+  const deadline = sevenDayDeadline(received);
   if (now > deadline) return problem(422, 'CLAIM_WINDOW_EXPIRED', lines.map((l) => ({ field: `lines[${l.orderLineId}]`, reason: `${rule} — 받은 시각 ${received}, 기한 ${new Date(deadline).toISOString()}` })));
   const nowIso = new Date().toISOString();
   const claimId = `CLM-EXC-${ops.claims.length + 1}`;
@@ -557,8 +545,6 @@ function createExchange(body: ClaimC['schemas']['CreateClaimRequest'], operatorI
       approvalRequired: false,
       ...(body.pickupNote ? { pickupNote: body.pickupNote } : {}),
       ...(body.redeliveryNote ? { redeliveryNote: body.redeliveryNote } : {}),
-      // 0.19.0 적은 안 날·근거는 30일 규칙을 쓰지 않았어도(3개월 안) 기록으로 남는다(계약 Claim.reshipment.lateDiscovery)
-      lateDiscovery: late ? { discoveredAt: late.discoveredAt, note: late.note, recordedBy: operatorId } : null,
     },
     // 서버처럼: 교환비 없는 상온 교환은 접수와 함께 기존 상품 회수 요청(ReturnPickupRequested), 교환비는 결제 뒤
     ...(fee ? {} : { pickup: { addressFixedToOrder: true, state: 'REQUESTED' as const, attempts: 1, failedAttempts: 0 } }),

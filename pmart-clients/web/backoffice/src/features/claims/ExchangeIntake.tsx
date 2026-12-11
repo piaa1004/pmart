@@ -1,18 +1,17 @@
-// 고객센터 교환 접수 — claim-service 0.17.0~0.19.0(ADR-0087). 직원(CS_AGENT·OPERATOR_ADMIN)이 고객 대신 EXCHANGE 를 접수한다.
-// - 접수: `POST /claims` {orderId, type EXCHANGE, channel CS, lines(orderLineId·qty), reason, reasonDetail?, evidenceRefs?, identityCheck, pickupNote?, redeliveryNote?, lateDiscovery?} → 201 Claim.
+// 고객센터 교환 접수 — claim-service 0.17.0~0.20.0(ADR-0087). 직원(CS_AGENT·OPERATOR_ADMIN)이 고객 대신 EXCHANGE 를 접수한다.
+// - 접수: `POST /claims` {orderId, type EXCHANGE, channel CS, lines(orderLineId·qty), reason, reasonDetail?, evidenceRefs?, identityCheck, pickupNote?, redeliveryNote?} → 201 Claim.
 //   본인 확인은 반품과 같다(방법만, OTHER 면 메모). exchangeSku 는 보내지 않는다(같은 SKU·같은 수량만). caseRef 는 계약상 RETURN·CANCEL 용이라 보내지 않는다.
 // - 사유: 고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR) = 교환비(FEE_PENDING — 고객이 앱에서 결제). 그 밖(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY·OTHER)
 //   = 교환비 없음, reasonDetail(1자 이상) + 사진 1~3장 필수. MISSING_ITEM 은 교환 사유가 아니라 고르지 못하게 뺀다(서버 400).
 // - 사진: 접수 단추를 누를 때 `POST /claims/evidence-photos`(multipart, 한 장씩) 로 올린 뒤 photoId 를 evidenceRefs 에 넣는다.
 //   장마다 멱등 키를 따로 쓰되 접수 행위의 키에서 만든다(`<접수 키>-photo-<n>`) — "같은 요청으로 결과 확인"(resend)은 같은 사진 키를 다시 써서 같은 photoId 를 받는다.
 //   새로 누르면(새 행위) 새 키 — 붙지 않은 옛 사진은 서버가 24시간 뒤 지운다.
-// - (0.19.0) 늦게 안 하자 `lateDiscovery {discoveredAt(한국 날짜), note}` — 회사 잘못 기한 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY)일 때만 칸을 보이고 보낸다.
-//   받은 뒤 3개월이 지났어도 안 날 + 30일 안이면 서버가 받는다(줄 windowRule DEFECT_AWARE_30D). 안 날은 오늘까지(max) — 수령일 이후인지는 서버가 본다(400).
+// - (0.20.0) 기한은 받은 날 + 7일 그날 밤 12시(사유와 관계없이), 냉장·냉동 단순 변심·기타만 받은 뒤 24시간. 직원도 넘기는 장치 없음(0.19.0 안 날부터 30일은 배포 전에 뺐다).
 // - 기한: 직원은 교환 자격 조회(고객 전용 — 품목 receivedAt·기한)를 못 읽고, 직원 주문 상세에는 품목 수령 시각이 없다 → 화면은 규칙만 안내, 판정은 서버.
-//   422 CLAIM_WINDOW_EXPIRED 면 details(field `lines[<orderLineId>]`)를 품목 이름으로 바꿔 보이고, 회사 잘못 사유면 "안 날 적기"를 권한다.
+//   422 CLAIM_WINDOW_EXPIRED 면 details(field `lines[<orderLineId>]`)를 품목 이름으로 바꿔 보인다.
 // - 결과: 201 Claim(반영) → 클레임 상세로 간다. 혹시 CommandResponse 로 오면 ACCEPTED 는 성공으로 보이지 않고, 결과 불명은 같은 키로 다시 보낸다(CommandFeedback).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ProblemFailure, request } from '@pmart/web-core';
@@ -24,7 +23,7 @@ import { useApi } from '../../app/ApiContext';
 import { DataTable } from '../../shared/admin';
 import { CommandFeedback } from '../../shared/Feedback';
 import { messages } from '../../shared/messages';
-import { label, seoulToday, text } from '../../shared/ops';
+import { label, text } from '../../shared/ops';
 import { multipart } from '../products/ProductImportPage';
 import { bundleSizeOf } from './ExchangeClaim';
 import { CARD, OrderIntakeShell, StepTitle } from './ReturnClaim';
@@ -40,12 +39,9 @@ type OrderLine = OrderC['schemas']['OrderLine'];
 export const EXCHANGE_REASONS: readonly Reason[] = ['CHANGE_OF_MIND', 'ADDRESS_ERROR', 'DEFECT', 'WRONG_ITEM', 'NOT_AS_ADVERTISED', 'DAMAGED_IN_DELIVERY', 'OTHER'];
 /** 고객 사유 — 교환비(FEE_PENDING), 사진·사유 내용 필요 없음 */
 const FEE_REASONS: readonly Reason[] = ['CHANGE_OF_MIND', 'ADDRESS_ERROR'];
-/** 회사 잘못 기한(3개월) 사유 — 이때만 "안 날부터 30일"(0.19.0 lateDiscovery)을 쓸 수 있다. OTHER 는 7일 기한이라 빠진다 */
-const LATE_REASONS: readonly Reason[] = ['DEFECT', 'WRONG_ITEM', 'NOT_AS_ADVERTISED', 'DAMAGED_IN_DELIVERY'];
 const METHODS: readonly Method[] = ['ORDER_DETAILS_MATCH', 'APP_SIGNED_IN_CHAT', 'OTHER'];
 
 export const needsEvidence = (r: Reason | '') => r !== '' && !FEE_REASONS.includes(r);
-export const lateDiscoveryAllowed = (r: Reason | '') => r !== '' && LATE_REASONS.includes(r);
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
@@ -104,16 +100,10 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
   const [reasonDetail, setReasonDetail] = useState('');
   const [photos, setPhotos] = useState<readonly File[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [lateOn, setLateOn] = useState(false);
-  const [lateDate, setLateDate] = useState('');
-  const [lateNote, setLateNote] = useState('');
   const [pickupNote, setPickupNote] = useState('');
   const [redeliveryNote, setRedeliveryNote] = useState('');
   const [method, setMethod] = useState<Method | ''>('');
   const [methodNote, setMethodNote] = useState('');
-  const lateRef = useRef<HTMLInputElement>(null);
-  const lateDateHintId = useId();
-  const today = seoulToday();
 
   const create = useCommand(async ({ body, photos: files }: Vars, key) => {
     try {
@@ -148,14 +138,10 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
   });
   const bundleErrors = chosen.filter((c) => c.qty % c.bundle !== 0).map((c) => m.bundleError(lineName(c.line), c.bundle));
   const evidence = needsEvidence(reason);
-  const lateAllowed = lateDiscoveryAllowed(reason);
-  const lateUsed = lateAllowed && lateOn;
-  const lateDateOk = /^\d{4}-\d{2}-\d{2}$/.test(lateDate) && lateDate <= today;
-  const lateOk = !lateUsed || (lateDateOk && lateNote.trim().length > 0);
   const detailOk = !evidence || reasonDetail.trim().length > 0;
   const photosOk = !evidence || (photos.length >= 1 && photos.length <= MAX_PHOTOS);
   const noteOk = method !== 'OTHER' || methodNote.trim().length > 0;
-  const valid = chosen.length > 0 && bundleErrors.length === 0 && reason !== '' && detailOk && photosOk && lateOk && method !== '' && noteOk;
+  const valid = chosen.length > 0 && bundleErrors.length === 0 && reason !== '' && detailOk && photosOk && method !== '' && noteOk;
   const failure = create.phase.kind === 'rejected' ? create.phase.failure : undefined;
   const code = failure ? failureCode(failure) : undefined;
   const expired = code === 'CLAIM_WINDOW_EXPIRED' ? expiredLinesOf(failure) : [];
@@ -184,7 +170,6 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
         identityCheck: { method, ...(methodNote.trim() ? { note: methodNote.trim() } : {}) },
         ...(pickupNote.trim() ? { pickupNote: pickupNote.trim() } : {}),
         ...(redeliveryNote.trim() ? { redeliveryNote: redeliveryNote.trim() } : {}),
-        ...(lateUsed ? { lateDiscovery: { discoveredAt: lateDate, note: lateNote.trim() } } : {}),
       },
     });
   };
@@ -194,7 +179,6 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
     reason === '' && m.reason,
     !detailOk && m.reasonDetail,
     !photosOk && m.photosShort,
-    !lateOk && m.lateShort,
     method === '' && messages.csIntake.method,
     !noteOk && messages.returns.methodNoteRequired,
   ].filter(Boolean);
@@ -328,48 +312,6 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
                 </div>
               )}
 
-              {/* (0.19.0) 안 날부터 30일 — 회사 잘못 기한 사유일 때만 */}
-              {lateAllowed && (
-                <div className="space-y-2 rounded-box border border-base-300 bg-base-200/40 p-3" data-testid="exchange-late">
-                  <label className="flex items-start gap-2 text-sm font-medium">
-                    <input ref={lateRef} type="checkbox" className="checkbox checkbox-sm" checked={lateOn} onChange={(e) => setLateOn(e.target.checked)} />
-                    <span>
-                      {m.late.toggle}
-                      <span className="block text-xs font-normal text-base-content/60">{m.late.hint}</span>
-                    </span>
-                  </label>
-                  {lateOn && (
-                    <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
-                      {/* 도움말은 label 밖(aria-describedby) — 이름표 이름이 "안 날(필수)" 그대로 */}
-                      <div className="flex flex-col gap-1 text-sm">
-                        <label className="flex flex-col gap-1">
-                          {m.late.date}
-                          <input
-                            type="date"
-                            className="input input-sm w-44"
-                            max={today}
-                            value={lateDate}
-                            aria-describedby={lateDateHintId}
-                            onChange={(e) => setLateDate(e.target.value)}
-                          />
-                        </label>
-                        <span id={lateDateHintId} className="text-xs text-base-content/55">
-                          {m.late.dateHint}
-                        </span>
-                      </div>
-                      <label className="flex flex-col gap-1 text-sm">
-                        {m.late.note}
-                        <textarea className="textarea textarea-sm w-full" rows={2} maxLength={500} placeholder={m.late.notePlaceholder} value={lateNote} onChange={(e) => setLateNote(e.target.value)} />
-                      </label>
-                      {lateDate !== '' && lateDate > today && (
-                        <p className="text-xs text-error sm:col-span-2" data-testid="exchange-late-future">
-                          {m.late.dateFuture}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
               <p className="text-xs text-base-content/55">{m.windowHint}</p>
             </fieldset>
 
@@ -429,12 +371,6 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
                     <dd>{m.summaryPhotos(photos.length)}</dd>
                   </div>
                 )}
-                {lateUsed && lateDate && (
-                  <div>
-                    <dt>{m.late.toggle}</dt>
-                    <dd data-testid="exchange-summary-late">{m.summaryLate(lateDate)}</dd>
-                  </div>
-                )}
                 <div>
                   <dt>{messages.csIntake.method}</dt>
                   <dd>{method ? messages.csIntake.methodName[method] : messages.products.summary.notYet}</dd>
@@ -468,27 +404,7 @@ function ExchangeForm({ orderId }: { readonly orderId: string }) {
                       })}
                     </ul>
                   )}
-                  {lateAllowed ? (
-                    lateOn ? (
-                      <p>{m.windowLateExpired}</p>
-                    ) : (
-                      <div className="space-y-1" data-testid="exchange-window-suggest-late">
-                        <p>{m.windowSuggestLate}</p>
-                        <button
-                          type="button"
-                          className="btn btn-xs"
-                          onClick={() => {
-                            setLateOn(true);
-                            lateRef.current?.scrollIntoView?.({ block: 'center' });
-                          }}
-                        >
-                          {m.windowOpenLate}
-                        </button>
-                      </div>
-                    )
-                  ) : (
-                    <p>{m.windowCustomer}</p>
-                  )}
+                  <p>{m.windowCustomer}</p>
                 </div>
               )}
               <CommandFeedback command={create} unknown={{ body: m.unknown }}>

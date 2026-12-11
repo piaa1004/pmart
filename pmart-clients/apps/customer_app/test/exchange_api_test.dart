@@ -67,10 +67,10 @@ void main() {
         'bundleSize': 1,
         'storageType': 'AMBIENT',
         'approvalRequired': false,
-        // claim 0.18.0 품목별 기한(서버 값): 상온 변심 7일, 상품·배달 문제 3개월.
+        // claim 0.20.0 품목별 기한(서버 값): 받은 서울 날짜 + 7일 그날 끝 — 상온은 두 기한이 같다.
         'receivedAt': '2026-12-10T05:00:00Z',
-        'changeOfMindDeadlineAt': '2026-12-17T05:00:00Z',
-        'faultDeadlineAt': '2027-03-10T05:00:00Z',
+        'changeOfMindDeadlineAt': '2026-12-17T14:59:59.999Z',
+        'faultDeadlineAt': '2026-12-17T14:59:59.999Z',
       },
       {
         'orderLineId': 'ol-2',
@@ -178,8 +178,15 @@ void main() {
       expect(water.changeOfMindAllowed, isTrue); // 변심 교환도 받는다(결정 4)
       expect(water.bundleSize, 1);
       expect(water.receivedAt, DateTime.utc(2026, 12, 10, 5));
-      expect(water.changeOfMindDeadlineAt, DateTime.utc(2026, 12, 17, 5));
-      expect(water.faultDeadlineAt, DateTime.utc(2027, 3, 10, 5));
+      expect(
+        water.changeOfMindDeadlineAt,
+        DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
+      );
+      expect(
+        water.faultDeadlineAt,
+        DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
+      );
+      expect(water.deadlinesSame, isTrue);
 
       final milk = e.lines.last;
       expect(milk.title, '우유');
@@ -200,19 +207,20 @@ void main() {
     },
   );
 
-  test('기한(0.18.0): 서버 기한과 지금을 견주기만 — 변심 사유는 변심 기한, 문제 사유는 3개월 기한', () async {
+  test('기한(0.20.0): 서버 기한과 지금을 견주기만 — 상온은 두 기한이 같아 함께 지난다', () async {
     final e = await repo((_, _) => const FakeReply(200, body: eligibilityJson))
         .eligibility('o-1');
     final water = e.lines.first;
-    final before = DateTime.utc(2026, 12, 17, 4, 59);
-    final after = DateTime.utc(2026, 12, 17, 5);
+    final before = DateTime.utc(2026, 12, 17, 14, 59);
+    final after = DateTime.utc(2026, 12, 17, 14, 59, 59, 999);
     expect(water.changeOfMindExpiredAt(before), isFalse);
     expect(water.changeOfMindExpiredAt(after), isTrue); // 기한 시각부터는 지남
+    expect(water.faultExpiredAt(after), isTrue); // 회사 잘못 사유도 같은 7일(3개월 없음)
     expect(water.selectableFor(ReturnReason.dislike, after), isFalse);
     expect(water.selectableFor(ReturnReason.wrongAddress, after), isFalse);
-    expect(water.selectableFor(ReturnReason.spoiled, after), isTrue);
+    expect(water.selectableFor(ReturnReason.spoiled, after), isFalse);
+    expect(water.selectableFor(ReturnReason.spoiled, before), isTrue);
     expect(water.selectableFor(null, after), isTrue);
-    expect(water.faultExpiredAt(DateTime.utc(2027, 3, 10, 5)), isTrue);
     // 기한을 모르면 막지 않는다(서버가 판정).
     expect(e.lines.last.selectableFor(ReturnReason.dislike, after), isTrue);
 
@@ -242,9 +250,35 @@ void main() {
         reason: ReturnReason.spoiled,
         detail: '상했어요',
         photos: 1,
-        now: DateTime.utc(2027, 3, 11),
+        now: after,
       ),
       [ReturnDraftProblem.faultExpired],
+    );
+  });
+
+  test('기한(0.20.0): 냉장·냉동은 변심 24시간이 먼저 끝나고 상품·배달 문제는 7일까지(서버 값)', () {
+    final milk = ReturnableLine(
+      orderLineId: 'ol-9',
+      title: '우유',
+      orderedQty: 1,
+      requestableQty: 1,
+      receivedAt: DateTime.utc(2026, 12, 10, 5),
+      changeOfMindDeadlineAt: DateTime.utc(2026, 12, 11, 5),
+      faultDeadlineAt: DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
+    );
+    final between = DateTime.utc(2026, 12, 12);
+    expect(milk.deadlinesSame, isFalse);
+    expect(milk.selectableFor(ReturnReason.dislike, between), isFalse);
+    expect(milk.selectableFor(ReturnReason.spoiled, between), isTrue);
+    expect(
+      returnDraftProblems(
+        picked: [milk],
+        reason: ReturnReason.spoiled,
+        detail: '상했어요',
+        photos: 1,
+        now: between,
+      ),
+      isEmpty,
     );
   });
 
@@ -720,6 +754,12 @@ void main() {
         l10n.rrDeadlineChangeOfMind('12.17(목) 14:00'),
         '단순 변심 교환 12.17(목) 14:00까지',
       );
+      // 그날 끝(claim 0.20.0 "받은 날 + 7일 23:59:59.999")은 날짜만.
+      expect(
+        rrDeadlineText(DateTime.utc(2026, 12, 18, 14, 59, 59, 999), now),
+        '12.18(금)',
+      );
+      expect(l10n.rrDeadlineBoth('12.18(금)'), '교환 신청 기한 12.18(금)까지');
     });
   });
 }

@@ -597,15 +597,46 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
             .withRequestBody(matchingJsonPath("$.amount", WireMock.equalTo("9000"))));
   }
 
-  /** 0.18.0 접수 기한(DeliveryCompleted 수령시각) → 회수가 먼저 끝나고 작업 지시 결과로 CLOSED → 그 뒤 피킹 중 품절은 기록만. */
+  /**
+   * 0.20.0 접수 기한(DeliveryCompleted 수령시각 — 받은 한국 날짜 + 7일 그날 끝, 사유와 관계없이) → 회수가 먼저 끝나고 작업 지시 결과로
+   * CLOSED → 그 뒤 피킹 중 품절은 기록만.
+   */
   @Test
   void windowFromDeliveryThenShortageAfterClose() throws InterruptedException {
-    String orderId = "ORD-EXW-" + UUID.randomUUID();
+    // 10일 전에 받은 주문 — 변심도 회사 잘못도 7일이 지나 422(3개월 없음, 0.20.0)
+    String oldOrder = "ORD-EXW-" + UUID.randomUUID();
     String account = "CU-EXW-" + UUID.randomUUID();
     String customer = TestJwt.customer(account);
+    order(oldOrder, account, AMBIENT_SKU);
+    deliveryCompleted(oldOrder, Instant.now().minus(java.time.Duration.ofDays(10)));
+    until(
+        () ->
+            jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM claim_line_receipt WHERE order_id = ?",
+                    Integer.class,
+                    oldOrder)
+                == 1);
+    Res late = post(customer, "/claims", exchangeBody(oldOrder, 2, "CHANGE_OF_MIND"));
+    assertThat(late.status()).isEqualTo(422);
+    assertThat(late.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
+    Map<String, Object> lateFault = exchangeBody(oldOrder, 2, "DAMAGED_IN_DELIVERY");
+    lateFault.put("reasonDetail", "찌그러져 왔어요");
+    lateFault.put("evidenceRefs", List.of(photo(account)));
+    Res lateFaultRes = post(customer, "/claims", lateFault);
+    assertThat(lateFaultRes.status()).isEqualTo(422);
+    assertThat(lateFaultRes.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
+    assertThat(
+            get(customer, "/claims/exchange-eligibility?orderId=" + oldOrder)
+                .body()
+                .path("notAllowedReason")
+                .asString())
+        .isEqualTo("WINDOW_EXPIRED");
+
+    // 3일 전에 받은 주문 — 기한 = 받은 날 + 7일 그날 밤 12시(KST)
+    String orderId = "ORD-EXW-" + UUID.randomUUID();
     order(orderId, account, AMBIENT_SKU);
     // DB 는 마이크로초까지 — 비교가 나노초에서 어긋나지 않게 자른다
-    Instant got = Instant.now().minus(java.time.Duration.ofDays(10)).truncatedTo(ChronoUnit.MICROS);
+    Instant got = Instant.now().minus(java.time.Duration.ofDays(3)).truncatedTo(ChronoUnit.MICROS);
     deliveryCompleted(orderId, got);
     until(
         () ->
@@ -619,15 +650,18 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
             .body()
             .path("lines")
             .path(0);
+    java.time.ZoneId seoul = java.time.ZoneId.of("Asia/Seoul");
+    Instant endOfSeventh =
+        java.time.LocalDate.ofInstant(got, seoul)
+            .plusDays(8)
+            .atStartOfDay(seoul)
+            .toInstant()
+            .minusMillis(1);
     assertThat(Instant.parse(line.path("receivedAt").asString())).isEqualTo(got);
     assertThat(Instant.parse(line.path("changeOfMindDeadlineAt").asString()))
-        .isEqualTo(got.plus(java.time.Duration.ofDays(7)));
-    assertThat(line.path("faultDeadlineAt").asString()).isNotBlank();
+        .isEqualTo(endOfSeventh);
+    assertThat(Instant.parse(line.path("faultDeadlineAt").asString())).isEqualTo(endOfSeventh);
 
-    // 단순 변심 7일 지남 → 422, 회사 잘못은 3개월이라 받는다
-    Res late = post(customer, "/claims", exchangeBody(orderId, 2, "CHANGE_OF_MIND"));
-    assertThat(late.status()).isEqualTo(422);
-    assertThat(late.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
     Map<String, Object> body = exchangeBody(orderId, 2, "DAMAGED_IN_DELIVERY");
     body.put("reasonDetail", "찌그러져 왔어요");
     body.put("evidenceRefs", List.of(photo(account)));
@@ -635,7 +669,7 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(created.status()).isEqualTo(201);
     String claimId = created.body().path("claimId").asString();
     assertThat(created.body().path("lines").path(0).path("windowRule").asString())
-        .isEqualTo("DEFECT_3M");
+        .isEqualTo("GENERAL_7D");
     assertThat(Instant.parse(created.body().path("lines").path(0).path("deliveredAt").asString()))
         .isEqualTo(got);
 
@@ -684,99 +718,6 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(outboxPayloads("ClaimClosed", claimId)).hasSize(1);
     assertThat(outboxPayloads("ClaimClosed", claimId).get(0).path("outcome").asString())
         .isEqualTo("EXCHANGE_SHIPPED");
-  }
-
-  /** 0.19.0 직원 "안 날부터 30일": 3개월 지난 하자도 안 날 + 30일 안이면 받는다. 고객 토큰·고객 사유·수령 전 날짜는 400. */
-  @Test
-  void staffLateDiscoveryAcceptsAfterThreeMonths() throws InterruptedException {
-    String orderId = "ORD-EXL-" + UUID.randomUUID();
-    String account = "CU-EXL-" + UUID.randomUUID();
-    String customer = TestJwt.customer(account);
-    order(orderId, account, AMBIENT_SKU);
-    Instant got = Instant.now().minus(java.time.Duration.ofDays(120));
-    deliveryCompleted(orderId, got);
-    until(
-        () ->
-            jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM claim_line_receipt WHERE order_id = ?",
-                    Integer.class,
-                    orderId)
-                == 1);
-    java.time.ZoneId seoul = java.time.ZoneId.of("Asia/Seoul");
-    java.time.LocalDate found = java.time.LocalDate.now(seoul).minusDays(5);
-
-    // 고객 토큰은 lateDiscovery 를 쓸 수 없다
-    Map<String, Object> mine = exchangeBody(orderId, 1, "DEFECT");
-    mine.put("reasonDetail", "포장 안이 곰팡이");
-    mine.put("evidenceRefs", List.of(photo(account)));
-    mine.put("lateDiscovery", Map.of("discoveredAt", found.toString(), "note", "고객 말"));
-    Res byCustomer = post(customer, "/claims", mine);
-    assertThat(byCustomer.status()).isEqualTo(400);
-    assertThat(byCustomer.body().path("code").asString()).isEqualTo("VALIDATION_FAILED");
-
-    // 직원 — 안 날 없이는 3개월이 지나 422
-    Map<String, Object> staff = exchangeBody(orderId, 1, "DEFECT");
-    staff.put("channel", "CS");
-    staff.put("identityCheck", Map.of("method", "ORDER_DETAILS_MATCH"));
-    staff.put("reasonDetail", "포장 안이 곰팡이");
-    staff.put("evidenceRefs", List.of(photo("STAFF-CS-1")));
-    Res expired = post(cs, "/claims", staff);
-    assertThat(expired.status()).isEqualTo(422);
-    assertThat(expired.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
-    // 고객 사유에는 못 쓴다(400), 받은 날 전 안 날도 400, 안 날 + 30일이 지났으면 422
-    Map<String, Object> mind = new LinkedHashMap<>(staff);
-    mind.put("reason", "CHANGE_OF_MIND");
-    mind.put("lateDiscovery", Map.of("discoveredAt", found.toString(), "note", "상담 기록"));
-    assertThat(post(cs, "/claims", mind).status()).isEqualTo(400);
-    Map<String, Object> beforeReceipt = new LinkedHashMap<>(staff);
-    beforeReceipt.put(
-        "lateDiscovery",
-        Map.of(
-            "discoveredAt",
-            java.time.LocalDate.ofInstant(got, seoul).minusDays(1).toString(),
-            "note",
-            "상담 기록"));
-    assertThat(post(cs, "/claims", beforeReceipt).status()).isEqualTo(400);
-    Map<String, Object> tooLate = new LinkedHashMap<>(staff);
-    tooLate.put(
-        "lateDiscovery",
-        Map.of(
-            "discoveredAt",
-            java.time.LocalDate.now(seoul).minusDays(31).toString(),
-            "note",
-            "상담 기록"));
-    Res tooLateRes = post(cs, "/claims", tooLate);
-    assertThat(tooLateRes.status()).isEqualTo(422);
-    assertThat(tooLateRes.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
-
-    // 안 날 + 30일 안 → 받는다(DEFECT_AWARE_30D, 기한 = 안 날 + 30일 그날 끝 KST)
-    staff.put(
-        "lateDiscovery",
-        Map.of("discoveredAt", found.toString(), "note", "11월 말 개봉하다 곰팡이 확인(상담 기록)"));
-    Res created = post(cs, "/claims", staff);
-    assertThat(created.status()).isEqualTo(201);
-    String claimId = created.body().path("claimId").asString();
-    JsonNode line = created.body().path("lines").path(0);
-    assertThat(line.path("windowRule").asString()).isEqualTo("DEFECT_AWARE_30D");
-    assertThat(Instant.parse(line.path("windowDeadline").asString()))
-        .isEqualTo(found.plusDays(31).atStartOfDay(seoul).toInstant().minusMillis(1));
-    JsonNode ld = created.body().path("reshipment").path("lateDiscovery");
-    assertThat(ld.path("discoveredAt").asString()).isEqualTo(found.toString());
-    assertThat(ld.path("note").asString()).isEqualTo("11월 말 개봉하다 곰팡이 확인(상담 기록)");
-    assertThat(ld.path("recordedBy").asString()).isEqualTo("STAFF-CS-1");
-    // 고객 응답에는 안 날만(메모·직원은 null)
-    JsonNode seen =
-        get(customer, "/claims/" + claimId).body().path("reshipment").path("lateDiscovery");
-    assertThat(seen.path("discoveredAt").asString()).isEqualTo(found.toString());
-    assertThat(seen.path("note").isNull() || seen.path("note").isMissingNode()).isTrue();
-    assertThat(seen.path("recordedBy").isNull() || seen.path("recordedBy").isMissingNode())
-        .isTrue();
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT late_recorded_by FROM claim_exchange WHERE claim_id = ?",
-                String.class,
-                claimId))
-        .isEqualTo("STAFF-CS-1");
   }
 
   /** 0.18.0 교환 회수 실패: 1번째 자동 재요청 → 2번째 RECOVERY_FAILED → 상담원 회수 종료로 닫힘(교환 취소는 없음). */

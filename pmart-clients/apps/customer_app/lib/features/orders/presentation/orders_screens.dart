@@ -744,18 +744,22 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
       VoidCallback onTap, {
       bool strong = false,
       PmartLineIcons? lead,
+      double height = 46,
+      double radius = 8,
     }) => Expanded(
       child: OutlinedButton(
         key: ValueKey(key),
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(46),
+          minimumSize: Size.fromHeight(height),
           foregroundColor: scheme.onSurface,
           side: BorderSide(
             color: strong ? scheme.onSurface : scheme.outlineVariant,
             width: strong ? 1.4 : 1,
           ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+          ),
           textStyle: theme.textTheme.titleSmall?.copyWith(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -1259,8 +1263,29 @@ class OrderDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
             ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+        // 사용자 레퍼런스(2026-12-11 주문내역): 왼쪽 제목, 오른쪽 ⌂ ⟳ 장바구니.
+        centerTitle: false,
+        titleSpacing: pmartLeftTitleSpacing,
         title: Text(l10n.orderDetailTitle),
-        actions: const [CartIconButton(), SizedBox(width: 6)],
+        actions: [
+          IconButton(
+            key: const ValueKey('order-detail-home'),
+            visualDensity: VisualDensity.compact,
+            tooltip: l10n.navHome,
+            icon: const PmartLineIcon(PmartLineIcons.home, size: 23),
+            onPressed: () => context.go('/'),
+          ),
+          IconButton(
+            key: const ValueKey('order-detail-refresh'),
+            visualDensity: VisualDensity.compact,
+            tooltip: MaterialLocalizations.of(context)
+                .refreshIndicatorSemanticLabel,
+            icon: const PmartLineIcon(PmartLineIcons.refresh, size: 23),
+            onPressed: () => ref.invalidate(provider),
+          ),
+          const CartIconButton(),
+          const SizedBox(width: 6),
+        ],
       ),
       body: UiStateView<OrderDetail>(
         loading: (_) => const PmartDetailSkeleton(image: false),
@@ -1358,19 +1383,23 @@ class _OrderBody extends ConsumerWidget {
       VoidCallback onTap, {
       bool strong = false,
       PmartLineIcons? lead,
+      double height = 46,
+      double radius = 8,
     }) => Expanded(
       child: OutlinedButton(
         key: ValueKey(key),
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(46),
+          minimumSize: Size.fromHeight(height),
           foregroundColor: scheme.onSurface,
           backgroundColor: scheme.surface,
           side: BorderSide(
             color: strong ? scheme.onSurface : scheme.outlineVariant,
             width: strong ? 1.4 : 1,
           ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+          ),
           textStyle: theme.textTheme.titleSmall?.copyWith(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -1404,12 +1433,17 @@ class _OrderBody extends ConsumerWidget {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       // 사용자 2026-11-21 "주문상세 너무 다닥다닥" — 레퍼런스 9-1 3-1 간격(블록 사이 16~24, 구획 사이 32, 카드 안 18).
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 레퍼런스 9-1 3-2: 요약 카드 — 큰 제목(예약 시간 또는 상태 문장), 방식·주문번호, 카드 안 작은 단추, 센터 줄
-          _DetailBox(
+          // 머리줄 아래 회색 띠(사용자 레퍼런스 2026-12-11).
+          const _Bleed(height: 8, child: PmartSectionGap()),
+          const SizedBox(height: 24),
+          // 요약(사용자 레퍼런스 2026-12-11 "주문내역"): 테두리 없이 — 작은 보라 단계 문장, 센터 이름(크게),
+          // 대표 상품·결제금액 한 줄, 회색 줄(방식·상태 · 주문일시 · 주문번호), 작은 단추.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 // 배송 단계 문구(배송현황·홈 현황판과 같은 제목, 사용자 2026-11-21). 예약 확정(준비 전)이면
@@ -1425,12 +1459,42 @@ class _OrderBody extends ConsumerWidget {
                   reshipping: o.hasOpenShipment,
                 ).title,
                 key: const ValueKey('order-headline'),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
                 ),
               ),
-              const SizedBox(height: 8),
+              if (o.mfcName case final name?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  name,
+                  key: const ValueKey('order-center'),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+              // 대표 상품 "○○ 외 N개 55,590원"(결제금액은 서버 값 — 없으면 금액을 붙이지 않는다).
+              if (o.lines case [final first, ...]) ...[
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    o.lines.length > 1
+                        ? l10n.ordersRepresentative(
+                            first.title,
+                            o.lines.length - 1,
+                          )
+                        : first.title,
+                    if (o.quote?.totalAmount case final total?)
+                      formatKrw(total),
+                  ].join(' '),
+                  key: const ValueKey('order-summary'),
+                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15),
+                ),
+              ],
+              const SizedBox(height: 14),
               DefaultTextStyle.merge(
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -1502,23 +1566,6 @@ class _OrderBody extends ConsumerWidget {
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-              if (o.mfcName case final name?) ...[
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      name,
-                      key: const ValueKey('order-center'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
           ),
           // 주문 상태마다 버튼이 다르다(레퍼런스 9-1·9-2, 사용자 2026-11-21) — 문의는 접수일 뿐 주문을 바꾸지 않는다.
@@ -1530,36 +1577,96 @@ class _OrderBody extends ConsumerWidget {
                 final actions when actions.isNotEmpty => actions,
                 _ => null,
               }
-              case final actions?) ...[
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                for (final (i, a) in actions.indexed) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  switch (a) {
-                    OrderDetailAction.returnExchange => wide(
-                      'order-return-exchange',
-                      l10n.orderReturnExchange,
-                      // 반품·교환 신청(레퍼런스 12). 교환은 앱에서 접수(claim 0.17.0, ADR-0087), 반품은 그 화면이 고객센터 문의로 잇는다.
-                      () => visit('/orders/${o.orderId}/return-exchange'),
-                    ),
-                    OrderDetailAction.inquiry => wide(
-                      'order-inquiry',
-                      l10n.orderInquiry,
-                      () => visit('/orders/${o.orderId}/help'),
-                      lead: PmartLineIcons.questionBubble,
-                    ),
-                    OrderDetailAction.track => wide(
-                      'order-track',
-                      l10n.ordersTrack,
-                      () => visit('/orders/${o.orderId}/tracking'),
-                      strong: true,
-                    ),
-                  },
+              case final actions?)
+            if (actions.contains(OrderDetailAction.returnExchange)) ...[
+              // 배송 완료(사용자 레퍼런스 2026-12-11): [채팅상담] [고객센터] 두 칸, 그 아래 가는 줄 사이
+              // 가운데 "반품·교환 신청하기 >" 한 줄(테두리 상자 없음) — 반품·교환 신청(교환은 claim, 반품은 고객센터로 잇는다).
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  wide(
+                    'order-chat',
+                    l10n.orderChat,
+                    () => visit('/support/chat'),
+                    lead: PmartLineIcons.questionBubble,
+                    height: 49,
+                    radius: 4,
+                  ),
+                  const SizedBox(width: 6),
+                  wide(
+                    'order-inquiry',
+                    l10n.orderCustomerCenter,
+                    () => visit('/orders/${o.orderId}/help'),
+                    lead: PmartLineIcons.headset,
+                    height: 49,
+                    radius: 4,
+                  ),
                 ],
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 20),
+              _Bleed(
+                height: 61,
+                child: Column(
+                  children: [
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    InkWell(
+                      key: const ValueKey('order-return-exchange'),
+                      onTap: () =>
+                          visit('/orders/${o.orderId}/return-exchange'),
+                      child: SizedBox(
+                        height: 52,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              l10n.orderReturnExchangeRow,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const PmartLineIcon(
+                              PmartLineIcons.chevronRight,
+                              size: 15,
+                              strokeWidth: 2.2,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const PmartSectionGap(),
+                  ],
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (final (i, a) in actions.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    switch (a) {
+                      OrderDetailAction.returnExchange => wide(
+                        'order-return-exchange',
+                        l10n.orderReturnExchange,
+                        () => visit('/orders/${o.orderId}/return-exchange'),
+                      ),
+                      OrderDetailAction.inquiry => wide(
+                        'order-inquiry',
+                        l10n.orderInquiry,
+                        () => visit('/orders/${o.orderId}/help'),
+                        lead: PmartLineIcons.questionBubble,
+                      ),
+                      OrderDetailAction.track => wide(
+                        'order-track',
+                        l10n.ordersTrack,
+                        () => visit('/orders/${o.orderId}/tracking'),
+                        strong: true,
+                      ),
+                    },
+                  ],
+                ],
+              ),
+            ],
           // 오배송 다시 배송비 결제(있을 때만). 알림 "결제 필요"(목적지 ORDER)를 열면 이 주문 상세로 온다.
           RedeliveryPaymentsSection(orderId: o.orderId),
           for (final s in o.staleSources)
@@ -1888,6 +1995,26 @@ class _DetailTitle extends StatelessWidget {
     child: Text(
       text,
       style: Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 16),
+    ),
+  );
+}
+
+/// 화면 좌우 여백(16)을 넘어 가장자리까지 그린다(가는 줄·구획 띠). 높이는 [height] 로 정한다.
+class _Bleed extends StatelessWidget {
+  const _Bleed({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) => SizedBox(
+      height: height,
+      child: OverflowBox(
+        minWidth: c.maxWidth + 32,
+        maxWidth: c.maxWidth + 32,
+        child: child,
+      ),
     ),
   );
 }

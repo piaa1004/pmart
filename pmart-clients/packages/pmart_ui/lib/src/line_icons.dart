@@ -100,6 +100,9 @@ enum PmartLineIcons {
   /// 되돌리기(↶ — 꺾인 화살표).
   undo,
 
+  /// 맞바꾸기(⇆ — 위 오른쪽 화살표, 아래 왼쪽 화살표: 교환).
+  swap,
+
   /// 할인(% — 두 동그라미 + 사선).
   percent,
 
@@ -690,6 +693,23 @@ class _LinePainter extends CustomPainter {
           ..close();
         canvas.drawPath(star(const Offset(10, 13), 7), line);
         canvas.drawPath(star(const Offset(18, 5.6), 2.8), line);
+      case PmartLineIcons.swap:
+        canvas.drawLine(const Offset(4, 8), const Offset(19, 8), line);
+        canvas.drawPath(
+          Path()
+            ..moveTo(15.5, 4.5)
+            ..lineTo(19, 8)
+            ..lineTo(15.5, 11.5),
+          line,
+        );
+        canvas.drawLine(const Offset(20, 16), const Offset(5, 16), line);
+        canvas.drawPath(
+          Path()
+            ..moveTo(8.5, 12.5)
+            ..lineTo(5, 16)
+            ..lineTo(8.5, 19.5),
+          line,
+        );
       case PmartLineIcons.undo:
         canvas.drawPath(
           Path()

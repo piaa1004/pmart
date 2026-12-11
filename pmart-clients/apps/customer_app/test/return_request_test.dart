@@ -106,16 +106,19 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  bool submitEnabled(WidgetTester t) =>
+  bool enabled(WidgetTester t, String k) =>
       t
           .widget<FilledButton>(
             find.descendant(
-              of: key('rr-submit'),
+              of: key(k),
               matching: find.byType(FilledButton),
+              matchRoot: true,
             ),
           )
           .onPressed !=
       null;
+
+  bool submitEnabled(WidgetTester t) => enabled(t, 'rr-submit');
 
   String? stateText(WidgetTester t) => t.widget<Text>(key('claim-state')).data;
 
@@ -126,20 +129,49 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('어떤 처리 → 교환 → 품목·변심 사유 → 접수하면 처리 내역으로(배달팁은 서버 값)', (t) async {
-    await openEntry(t);
-    expect(find.text('어떤 처리를 원하세요?'), findsOneWidget);
-    await t.tap(key('rr-go-exchange'));
+  /// ① 상품 교환을 고르고 [교환 진행하기] → ② 상품 선택.
+  Future<void> goExchange(WidgetTester t) async {
+    await tapVisible(t, 'rr-go-exchange');
+    await tapVisible(t, 'rr-proceed');
+  }
+
+  /// ② ol-3 고르고 → ③ 상품 문제(상함) + 상세 이유 + 사진 → ④.
+  Future<void> fillFault(WidgetTester t, {String detail = '상해 있었어요'}) async {
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
+    await tapVisible(t, 'rr-group-product');
+    await tapVisible(t, 'rr-reason-spoiled');
+    await t.ensureVisible(key('rr-detail'));
+    await t.enterText(key('rr-detail'), detail);
     await t.pumpAndSettle();
-    expect(find.text('교환 신청'), findsOneWidget);
-    expect(submitEnabled(t), isFalse);
+    await tapVisible(t, 'rr-photo-add');
+    await tapVisible(t, 'rr-next-3');
+  }
+
+  testWidgets('① 교환 → ② 상품 → ③ 변심 사유 → ④ 확인·접수하면 처리 내역으로(배달팁은 서버 값)', (
+    t,
+  ) async {
+    await openEntry(t);
+    expect(find.text('반품·교환 (1/4)'), findsOneWidget);
+    expect(find.text('어떤 처리를 원하세요?'), findsOneWidget);
+    // 교환 칸 오른쪽 금액 = 서버 교환비(changeOfMindFee).
+    expect(t.widget<Text>(key('rr-entry-right-exchange')).data, '9,000원');
+    await goExchange(t);
+    expect(find.text('반품·교환 (2/4)'), findsOneWidget);
+    expect(enabled(t, 'rr-next-2'), isFalse);
 
     await tapVisible(t, 'rr-line-ol-3');
     // 받은 2개 모두 고른 채로 시작한다 — 수량 조절은 2개 이상일 때만.
     expect(key('rr-qty-ol-3'), findsOneWidget);
-    expect(submitEnabled(t), isFalse); // 이유를 아직 고르지 않았다
+    expect(enabled(t, 'rr-next-2'), isTrue);
+    await tapVisible(t, 'rr-next-2');
+    expect(find.text('반품·교환 (3/4)'), findsOneWidget);
+    expect(enabled(t, 'rr-next-3'), isFalse); // 이유를 아직 고르지 않았다
     await tapVisible(t, 'rr-reason-dislike');
-    expect(find.text('배달팁 9,000원'), findsOneWidget);
+    expect(enabled(t, 'rr-next-3'), isTrue);
+    await tapVisible(t, 'rr-next-3');
+    expect(find.text('반품·교환 (4/4)'), findsOneWidget);
+    expect(t.widget<Text>(key('rr-fee')).data, '9,000원');
     expect(submitEnabled(t), isTrue);
 
     await tapVisible(t, 'rr-submit');
@@ -160,59 +192,63 @@ void main() {
     t,
   ) async {
     await openEntry(t, freshSeed: true);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
     expect(find.text('상담원 확인'), findsOneWidget);
     expect(find.text('신선보장'), findsOneWidget);
     await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
     await tapVisible(t, 'rr-reason-dislike');
-    expect(find.text('배달팁 9,000원'), findsOneWidget);
+    await tapVisible(t, 'rr-next-3');
+    expect(t.widget<Text>(key('rr-fee')).data, '9,000원');
     expect(submitEnabled(t), isTrue);
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
     expect(mock.submitted, hasLength(1));
   });
 
-  testWidgets('반품은 늘 흐리게 — 고객센터로(BR-95 회신 2026-11-25: 앱 접수는 교환만)', (t) async {
+  testWidgets('상품 반품을 고르면 고객센터 안내 + [고객센터 문의하기](BR-95: 앱 접수는 교환만)', (t) async {
     await openEntry(t);
+    expect(key('rr-not-allowed-return'), findsNothing); // 처음엔 교환이 골라져 있다
+    await tapVisible(t, 'rr-go-return');
     expect(key('rr-not-allowed-return'), findsOneWidget);
     expect(find.textContaining('반품(환불)은 고객센터에서'), findsOneWidget);
     expect(key('rr-not-allowed-exchange'), findsNothing);
-    await t.tap(key('rr-go-return'));
-    await t.pumpAndSettle();
+    expect(key('rr-proceed'), findsNothing);
     expect(find.byType(ReturnRequestFormScreen), findsNothing);
-    await t.tap(key('rr-inquiry-return'));
-    await t.pumpAndSettle();
+    await tapVisible(t, 'rr-inquiry-return');
     expect(find.byType(InquiryFormScreen), findsOneWidget);
   });
 
   testWidgets('교환 이유에 "일부 안 왔어요"·"배달완료인데 안 왔어요"는 없다(오배송·누락 문의로)', (t) async {
     await openEntry(t);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
     await tapVisible(t, 'rr-group-delivery');
     expect(key('rr-reason-damaged'), findsOneWidget);
     expect(key('rr-reason-partlyMissing'), findsNothing);
     expect(key('rr-reason-notArrived'), findsNothing);
   });
 
-  testWidgets('상품문제 사유는 상세 이유·사진이 있어야 보낼 수 있다(무료)', (t) async {
+  testWidgets('상품문제 사유는 상세 이유·사진이 있어야 다음으로 간다(무료)', (t) async {
     await openEntry(t);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
     await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
     await tapVisible(t, 'rr-group-product');
     await tapVisible(t, 'rr-reason-spoiled');
     expect(find.text('필수'), findsOneWidget);
-    expect(find.text('무료'), findsOneWidget);
-    expect(submitEnabled(t), isFalse);
+    expect(enabled(t, 'rr-next-3'), isFalse);
 
     await t.ensureVisible(key('rr-detail'));
     await t.enterText(key('rr-detail'), '뚜껑을 여니 상해 있었어요');
     await t.pumpAndSettle();
-    expect(submitEnabled(t), isFalse); // 사진이 아직 없다
+    expect(enabled(t, 'rr-next-3'), isFalse); // 사진이 아직 없다
     await tapVisible(t, 'rr-photo-add');
     expect(key('rr-photo-0'), findsOneWidget);
+    expect(enabled(t, 'rr-next-3'), isTrue);
+    await tapVisible(t, 'rr-next-3');
+    expect(t.widget<Text>(key('rr-fee')).data, '무료');
     expect(submitEnabled(t), isTrue);
 
     await tapVisible(t, 'rr-submit');
@@ -226,15 +262,16 @@ void main() {
 
   testWidgets('냉장·냉동 + 상품문제 교환은 상담원 확인 중으로 보인다(ADR-0087 결정 3)', (t) async {
     await openEntry(t, freshSeed: true);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
     await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
     await tapVisible(t, 'rr-group-delivery');
     await tapVisible(t, 'rr-reason-damaged');
     await t.ensureVisible(key('rr-detail'));
     await t.enterText(key('rr-detail'), '상자가 찌그러져 왔어요');
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
+    await tapVisible(t, 'rr-next-3');
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
     expect(stateText(t), '상담원이 확인하고 있어요');
@@ -244,11 +281,19 @@ void main() {
     );
   });
 
-  testWidgets('입력하다 뒤로 가면 "신청을 취소할까요?" — 아니요면 남고, 신청 취소면 나간다', (t) async {
+  testWidgets('뒤로 가기는 앞 단계로(입력 그대로), 상품 단계에서 입력이 있으면 "신청을 취소할까요?"', (t) async {
     await openEntry(t);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
     await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
+    await tapVisible(t, 'rr-reason-dislike');
+
+    // ③ → ② : 묻지 않고 앞 단계로, 고른 품목은 그대로.
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('반품·교환 (2/4)'), findsOneWidget);
+    expect(find.text('교환 신청을 취소할까요?'), findsNothing);
+    expect(enabled(t, 'rr-next-2'), isTrue);
 
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -267,10 +312,11 @@ void main() {
 
   testWidgets('결과를 모르면 입력을 잠그고 [다시 확인]은 같은 키로 — 클레임은 하나', (t) async {
     await openEntry(t, flakySubmit: true);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
     await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
     await tapVisible(t, 'rr-reason-wrongOrder');
+    await tapVisible(t, 'rr-next-3');
     await tapVisible(t, 'rr-submit');
 
     expect(find.byType(ClaimScreen), findsNothing);
@@ -297,62 +343,110 @@ void main() {
     expect(mock.submitted, hasLength(1));
   });
 
-  testWidgets('신청 창구가 없으면(목 저장소 못 고름): 두 칸 모두 흐리게 + 고객센터 문의로', (t) async {
+  testWidgets('신청 창구가 없으면(목 저장소 못 고름): 교환 칸에 까닭 + 고객센터 문의로', (t) async {
     await openEntry(t, unavailable: true);
-    expect(key('rr-not-allowed-return'), findsOneWidget);
     expect(key('rr-not-allowed-exchange'), findsOneWidget);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    expect(key('rr-proceed'), findsNothing);
+    await tapVisible(t, 'rr-go-exchange');
     expect(find.byType(ReturnRequestFormScreen), findsNothing);
-    await t.tap(key('rr-inquiry-return'));
-    await t.pumpAndSettle();
+    await tapVisible(t, 'rr-inquiry-exchange');
     expect(find.byType(InquiryFormScreen), findsOneWidget);
   });
 
-  testWidgets('품목마다 서버 교환 기한을 보인다(claim 0.18.0 — 변심·상품·배달 문제)', (t) async {
+  testWidgets('이유 단계에 고른 품목의 서버 교환 기한 — 상온은 두 기한이 같아 한 줄(claim 0.20.0)', (
+    t,
+  ) async {
     await openEntry(t);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+    await goExchange(t);
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
     expect(key('rr-deadlines-ol-3'), findsOneWidget);
-    expect(key('rr-com-deadline-ol-3'), findsOneWidget);
-    expect(key('rr-fault-deadline-ol-3'), findsOneWidget);
-    expect(find.textContaining('단순 변심 교환 '), findsOneWidget);
-    expect(find.textContaining('상품·배달 문제 교환 '), findsOneWidget);
-    expect(key('rr-com-expired-ol-3'), findsNothing);
+    expect(key('rr-deadline-ol-3'), findsOneWidget);
+    expect(key('rr-com-deadline-ol-3'), findsNothing);
+    expect(key('rr-fault-deadline-ol-3'), findsNothing);
+    // 받은 날 + 7일 그날 끝 → 날짜만(시각 없음).
+    expect(
+      t.widget<Text>(key('rr-deadline-ol-3')).data,
+      matches(RegExp(r'^교환 신청 기한 \d+\.\d+\(.\)까지$')),
+    );
   });
 
-  testWidgets('변심 기한이 지난 품목은 변심 사유로 고를 수 없다 — 문제 사유로는 고른다', (t) async {
-    await openEntry(t, receivedAgo: {'ol-3': const Duration(days: 8)});
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
+  test('목 기한(서버 흉내, claim 0.20.0): 받은 서울 날짜 + 7일 23:59:59.999 — 사유와 관계없이, 냉장·냉동 변심만 24시간', () async {
+    // 2026-12-11 15:00 서울에 받음(06:00Z) → 12-18 23:59:59.999 서울 = 12-18T14:59:59.999Z.
+    final orders = MockOrdersRepository(
+      now: () => DateTime.utc(2026, 12, 11, 7),
+      latency: Duration.zero,
+    );
+    final m = MockReturnRequestRepository(
+      orders: orders,
+      claims: MockClaimsRepository(),
+      latency: Duration.zero,
+    )..freshProducts.remove('P-0002');
+    // 상온: 두 기한이 같다(받은 날 + 7일 그날 끝).
+    final ambient = (await m.eligibility('order-seed-2')).lines.single;
+    expect(ambient.receivedAt, DateTime.utc(2026, 12, 11, 6));
+    expect(ambient.deadlinesSame, isTrue);
+    expect(
+      ambient.faultDeadlineAt,
+      DateTime.utc(2026, 12, 18, 14, 59, 59, 999),
+    );
+    // 냉장·냉동: 고객 사유만 받은 뒤 24시간, 상품·배달 문제는 같은 7일.
+    m.freshProducts.add('P-0002');
+    final fresh = (await m.eligibility('order-seed-2')).lines.single;
+    expect(fresh.changeOfMindDeadlineAt, DateTime.utc(2026, 12, 12, 6));
+    expect(fresh.faultDeadlineAt, DateTime.utc(2026, 12, 18, 14, 59, 59, 999));
+    expect(fresh.deadlinesSame, isFalse);
+  });
+
+  testWidgets('냉장·냉동 변심 기한(24시간)만 지난 품목: 변심 사유는 막고 상품 문제로는 신청한다(7일 안)', (
+    t,
+  ) async {
+    await openEntry(
+      t,
+      freshSeed: true,
+      receivedAgo: {'ol-3': const Duration(days: 2)},
+    );
+    await goExchange(t);
+    // 상품 단계에서 변심 기한이 지났음을 미리 보인다.
     expect(key('rr-com-expired-ol-3'), findsOneWidget);
     expect(find.text('단순 변심 교환 기간이 지났어요'), findsOneWidget);
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
+    // 두 기한이 달라 두 줄: 변심은 지남, 상품·배달 문제 기한은 남음.
+    expect(key('rr-com-expired-ol-3'), findsOneWidget);
+    expect(key('rr-fault-deadline-ol-3'), findsOneWidget);
+    expect(find.textContaining('상품·배달 문제 교환 '), findsOneWidget);
 
     await tapVisible(t, 'rr-reason-dislike');
-    await tapVisible(t, 'rr-line-ol-3');
-    expect(submitEnabled(t), isFalse); // 고르지 못했다
-    expect(mock.submitted, isEmpty);
+    expect(enabled(t, 'rr-next-3'), isFalse);
+    expect(t.widget<Text>(key('rr-problem')).data, '단순 변심 교환 기간이 지났어요');
 
-    // 상품 문제 사유(3개월 기한 안)로는 고를 수 있다.
     await tapVisible(t, 'rr-group-product');
     await tapVisible(t, 'rr-reason-spoiled');
-    await tapVisible(t, 'rr-line-ol-3');
     await t.ensureVisible(key('rr-detail'));
     await t.enterText(key('rr-detail'), '상해 있었어요');
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
-    expect(submitEnabled(t), isTrue);
+    expect(enabled(t, 'rr-next-3'), isTrue);
 
-    // 고른 뒤 변심 사유로 바꾸면 막고 까닭을 보인다.
+    // 다시 변심 사유로 바꾸면 막고 까닭을 보인다.
     await tapVisible(t, 'rr-group-changeOfMind');
     await tapVisible(t, 'rr-reason-wrongOrder');
-    expect(submitEnabled(t), isFalse);
-    expect(key('rr-problem'), findsOneWidget);
+    expect(enabled(t, 'rr-next-3'), isFalse);
     expect(t.widget<Text>(key('rr-problem')).data, '단순 변심 교환 기간이 지났어요');
+
+    await tapVisible(t, 'rr-group-product');
+    await tapVisible(t, 'rr-reason-spoiled');
+    await tapVisible(t, 'rr-next-3');
+    await tapVisible(t, 'rr-submit');
+    expect(find.byType(ClaimScreen), findsOneWidget);
+    expect(mock.submitted.single.reason, ReturnReason.spoiled);
   });
 
-  testWidgets('모든 품목 기한이 지나면 교환 칸을 흐리게 — 까닭(WINDOW_EXPIRED) 문구', (t) async {
-    await openEntry(t, receivedAgo: {'ol-3': const Duration(days: 120)});
+  testWidgets('받은 날 + 7일이 지나면(상온 — 사유와 관계없이) 교환 칸에 까닭(WINDOW_EXPIRED)', (
+    t,
+  ) async {
+    await openEntry(t, receivedAgo: {'ol-3': const Duration(days: 8)});
     expect(key('rr-not-allowed-exchange'), findsOneWidget);
     expect(find.text('모든 상품의 교환 신청 기간이 지났어요. 고객센터로 문의해 주세요.'), findsOneWidget);
   });
@@ -361,15 +455,8 @@ void main() {
     t,
   ) async {
     await openEntry(t);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-line-ol-3');
-    await tapVisible(t, 'rr-group-product');
-    await tapVisible(t, 'rr-reason-spoiled');
-    await t.ensureVisible(key('rr-detail'));
-    await t.enterText(key('rr-detail'), '상해 있었어요');
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-photo-add');
+    await goExchange(t);
+    await fillFault(t);
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
 
@@ -382,15 +469,8 @@ void main() {
     t,
   ) async {
     await openEntry(t);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-line-ol-3');
-    await tapVisible(t, 'rr-group-product');
-    await tapVisible(t, 'rr-reason-spoiled');
-    await t.ensureVisible(key('rr-detail'));
-    await t.enterText(key('rr-detail'), '상해 있었어요');
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-photo-add');
+    await goExchange(t);
+    await fillFault(t);
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
 
@@ -424,15 +504,8 @@ void main() {
 
   testWidgets('교환 상세: 부분 승인(0.18.0) — 줄의 승인 수량·요청 수량, 승인되면 회수 요청', (t) async {
     await openEntry(t, freshSeed: true);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-line-ol-3');
-    await tapVisible(t, 'rr-group-product');
-    await tapVisible(t, 'rr-reason-spoiled');
-    await t.ensureVisible(key('rr-detail'));
-    await t.enterText(key('rr-detail'), '상해 있었어요');
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-photo-add');
+    await goExchange(t);
+    await fillFault(t);
     await tapVisible(t, 'rr-submit');
     expect(stateText(t), '상담원이 확인하고 있어요');
     expect(key('claim-pickup'), findsNothing);
@@ -456,15 +529,8 @@ void main() {
 
   testWidgets('교환 상세: 거절된 줄은 "교환 안 됨" + 서버 거절 사유', (t) async {
     await openEntry(t, freshSeed: true);
-    await t.tap(key('rr-go-exchange'));
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-line-ol-3');
-    await tapVisible(t, 'rr-group-product');
-    await tapVisible(t, 'rr-reason-spoiled');
-    await t.ensureVisible(key('rr-detail'));
-    await t.enterText(key('rr-detail'), '상해 있었어요');
-    await t.pumpAndSettle();
-    await tapVisible(t, 'rr-photo-add');
+    await goExchange(t);
+    await fillFault(t);
     await tapVisible(t, 'rr-submit');
     expect(stateText(t), '상담원이 확인하고 있어요');
 

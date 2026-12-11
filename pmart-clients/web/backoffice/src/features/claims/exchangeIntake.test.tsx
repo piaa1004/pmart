@@ -1,12 +1,11 @@
-// 고객센터 교환 접수(claim 0.17.0~0.19.0, ADR-0087) — 직원 EXCHANGE: 사진(evidence-photos)·교환비·안 날부터 30일(lateDiscovery)·기한 지남
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+// 고객센터 교환 접수(claim 0.17.0~0.20.0, ADR-0087) — 직원 EXCHANGE: 사진(evidence-photos)·교환비·기한 지남(받은 날부터 7일)
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API_BASE } from '../../api/client';
 import { problem } from '../../mocks/support';
-import { seoulToday } from '../../shared/ops';
 import { as, renderAt } from '../../test/render';
 import { server } from '../../test/server';
 
@@ -99,14 +98,13 @@ describe('교환 접수(직원)', () => {
     expect(photos[1]!.headers.get('Idempotency-Key')).toBe(photos[0]!.headers.get('Idempotency-Key'));
   });
 
-  it('단순 변심: 사진·안 날 칸 없음, 교환비 안내 → 사진 없이 접수 → 상세 "교환비 결제 대기"', async () => {
+  it('단순 변심: 사진 칸 없음, 교환비 안내 → 사진 없이 접수 → 상세 "교환비 결제 대기"', async () => {
     const user = userEvent.setup();
     const view = renderAt('/exchange-intake?orderId=ORD-MOCK-1001', as.cs);
     await fillExchange(user, '단순 변심');
     expect(screen.getByTestId('exchange-fee-hint')).toHaveTextContent('교환비 9,000원');
     expect(screen.getByTestId('exchange-summary-fee')).toHaveTextContent('고객이 앱에서 결제');
     expect(screen.queryByTestId('exchange-photos')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('exchange-late')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('회수 요청사항(선택, 50자)'), '문 앞에 둘게요');
     await user.click(submit());
     await waitFor(() => expect(screen.getByTestId('claim-state')).toHaveTextContent('교환비 결제 대기'));
@@ -122,70 +120,26 @@ describe('교환 접수(직원)', () => {
     });
   });
 
-  it('"하자를 늦게 알았어요"는 회사 잘못 기한 사유에만 — 고객 사유·기타로 바꾸면 숨고 보내지 않는다', async () => {
-    const user = userEvent.setup();
-    const view = renderAt('/exchange-intake?orderId=ORD-MOCK-1001', as.cs);
-    await fillExchange(user, '다른 상품');
-    await user.click(within(screen.getByTestId('exchange-late')).getByRole('checkbox', { name: /하자를 늦게 알았어요/ }));
-    fireEvent.change(screen.getByLabelText('안 날(필수)'), { target: { value: seoulToday() } });
-    await user.type(screen.getByLabelText('늦게 안 근거(필수, 500자)'), '고객이 상자를 늦게 열었다고 함');
-    for (const r of ['단순 변심', '주소 오류', '기타']) {
-      await user.selectOptions(screen.getByLabelText('사유(필수)'), r);
-      expect(screen.queryByTestId('exchange-late')).not.toBeInTheDocument();
-    }
-    await user.selectOptions(screen.getByLabelText('사유(필수)'), '단순 변심');
-    await user.click(submit());
-    await waitFor(() => expect(screen.getByTestId('claim-state')).toHaveTextContent('교환비 결제 대기'));
-    expect(await claimPosts(view.sent)[0]!.json()).not.toHaveProperty('lateDiscovery');
-  });
-
-  it('422 CLAIM_WINDOW_EXPIRED: 품목별 안내 + "안 날 적기" → 안 날·근거를 적어 다시 접수(lateDiscovery {discoveredAt, note})', async () => {
+  it('422 CLAIM_WINDOW_EXPIRED: 품목별 안내 + 받은 날부터 7일 안내 — 성공으로 보이지 않고, 기한 넘기는 칸은 없다(0.20.0)', async () => {
     server.use(
       http.post(
         `${API_BASE}/claims`,
-        () => problem(422, 'CLAIM_WINDOW_EXPIRED', [{ field: 'lines[ORD-MOCK-1001-L1]', reason: 'DEFECT_3M — 받은 시각 2026-08-01T05:00:00Z, 기한 2026-11-01T14:59:59Z' }]),
+        () => problem(422, 'CLAIM_WINDOW_EXPIRED', [{ field: 'lines[ORD-MOCK-1001-L1]', reason: 'GENERAL_7D — 받은 시각 2026-12-01T05:00:00Z, 기한 2026-12-08T14:59:59Z' }]),
         { once: true },
       ),
     );
     const user = userEvent.setup();
     const view = renderAt('/exchange-intake?orderId=ORD-MOCK-1001', as.cs);
     await fillExchange(user, '상품 불량');
+    expect(screen.queryByRole('checkbox', { name: /늦게 알았어요/ })).not.toBeInTheDocument();
     await addFaultEvidence(user, [photo('a.png')]);
     await user.click(submit());
 
     const box = await screen.findByTestId('exchange-window-expired');
-    expect(within(box).getByTestId('exchange-window-expired-line')).toHaveTextContent('사과 1.5kg — DEFECT_3M');
+    expect(within(box).getByTestId('exchange-window-expired-line')).toHaveTextContent('사과 1.5kg — GENERAL_7D');
+    expect(box).toHaveTextContent('받은 날부터 7일');
     expect(screen.queryByTestId('claim-state')).not.toBeInTheDocument(); // 성공으로 보이지 않음
-    await user.click(within(box).getByRole('button', { name: '안 날 적기' }));
-    expect(screen.getByRole('checkbox', { name: /하자를 늦게 알았어요/ })).toBeChecked();
-    expect(submit()).toBeDisabled(); // 안 날·근거 전
-    const date = screen.getByLabelText('안 날(필수)');
-    expect(date).toHaveAttribute('max', seoulToday());
-    fireEvent.change(date, { target: { value: seoulToday() } });
-    await user.type(screen.getByLabelText('늦게 안 근거(필수, 500자)'), '12월에 처음 상자를 열어 곰팡이 확인(상담 기록)');
-    expect(screen.getByTestId('exchange-summary-late')).toHaveTextContent(`안 날 ${seoulToday()}`);
-    await user.click(submit());
-    await waitFor(() => expect(screen.getByTestId('claim-state')).toHaveTextContent('처리 중'));
-
-    const claims = claimPosts(view.sent);
-    expect(claims).toHaveLength(2);
-    expect(claims[1]!.headers.get('Idempotency-Key')).not.toBe(claims[0]!.headers.get('Idempotency-Key')); // 새로 누름 = 새 키
-    expect(await claims[1]!.json()).toMatchObject({
-      type: 'EXCHANGE',
-      reason: 'DEFECT',
-      lateDiscovery: { discoveredAt: seoulToday(), note: '12월에 처음 상자를 열어 곰팡이 확인(상담 기록)' },
-    });
-  });
-
-  it('고객 사유가 기한 지남이면 안 날 칸 대신 사유 안내', async () => {
-    server.use(http.post(`${API_BASE}/claims`, () => problem(422, 'CLAIM_WINDOW_EXPIRED', [{ field: 'lines[ORD-MOCK-1001-L1]', reason: 'GENERAL_7D — 받은 시각 …' }]), { once: true }));
-    const user = userEvent.setup();
-    renderAt('/exchange-intake?orderId=ORD-MOCK-1001', as.cs);
-    await fillExchange(user, '단순 변심');
-    await user.click(submit());
-    const box = await screen.findByTestId('exchange-window-expired');
-    expect(box).toHaveTextContent('받은 뒤 7일');
-    expect(within(box).queryByRole('button', { name: '안 날 적기' })).not.toBeInTheDocument();
+    expect(await claimPosts(view.sent)[0]!.json()).not.toHaveProperty('lateDiscovery');
   });
 
   it('1+1 줄은 묶음 단위가 아니면 보낼 수 없다', async () => {
@@ -205,51 +159,14 @@ describe('교환 접수(직원)', () => {
   });
 });
 
-describe('교환 상세 — 안 날부터 30일로 받은 교환', () => {
-  it('reshipment.lateDiscovery(안 날·근거·접수 직원)를 보인다', async () => {
-    server.use(
-      http.get(`${API_BASE}/claims/CLM-MOCK-LATE`, () =>
-        HttpResponse.json({
-          claimId: 'CLM-MOCK-LATE',
-          claimSeq: 1,
-          orderId: 'ORD-MOCK-1001',
-          type: 'EXCHANGE',
-          state: 'IN_PROGRESS',
-          channel: 'CS',
-          reason: 'DEFECT',
-          reasonDetail: '곰팡이',
-          openedAt: new Date().toISOString(),
-          version: 1,
-          reshipment: { state: 'APPROVED', approvalRequired: false, lateDiscovery: { discoveredAt: '2026-12-03', note: '12월 3일에 처음 열어 봄(상담 기록)', recordedBy: 'op-cs-1' } },
-          lines: [{ claimLineId: 'CL-LATE-1', orderLineId: 'ORD-MOCK-1001-L1', sku: 'E-00000001', productName: '사과 1.5kg', requestedQty: 1, decision: 'PENDING', windowRule: 'DEFECT_AWARE_30D', windowDeadline: '2027-01-02T14:59:59.999Z' }],
-        }),
-      ),
-    );
-    renderAt('/claims/CLM-MOCK-LATE', as.cs);
-    const late = await screen.findByTestId('exchange-late-discovery');
-    expect(within(late).getByTestId('exchange-late-date')).toHaveTextContent('2026-12-03');
-    expect(within(late).getByTestId('exchange-late-note')).toHaveTextContent('12월 3일에 처음 열어 봄');
-    expect(await within(late).findByText(/최상담/)).toBeInTheDocument();
-    expect(within(late).getByTestId('exchange-late-hint')).toHaveTextContent('3개월이 지났지만');
-  });
-
-  it('3개월 안에 받은 교환에 적은 안 날은 기록으로만 — 30일 규칙 문구가 아니다', async () => {
+describe('교환 상세', () => {
+  it('상품 불량(상온·교환비 없음) 접수 → 상세에 회수 요청', async () => {
     const user = userEvent.setup();
     renderAt('/exchange-intake?orderId=ORD-MOCK-1001', as.cs);
     await fillExchange(user, '상품 불량');
     await addFaultEvidence(user, [photo('a.png')]);
-    await user.click(within(screen.getByTestId('exchange-late')).getByRole('checkbox', { name: /하자를 늦게 알았어요/ }));
-    fireEvent.change(screen.getByLabelText('안 날(필수)'), { target: { value: seoulToday() } });
-    await user.type(screen.getByLabelText('늦게 안 근거(필수, 500자)'), '상담 기록');
     await user.click(submit());
-    const late = await screen.findByTestId('exchange-late-discovery');
-    expect(within(late).getByTestId('exchange-late-hint')).toHaveTextContent('기록으로만');
-    expect(screen.getByTestId('exchange-pickup-state')).toHaveTextContent('회수 요청'); // 상온·교환비 없음 = 접수와 함께 회수 요청
-  });
-
-  it('lateDiscovery 가 없으면(null) 칸이 없다', async () => {
-    renderAt('/claims/CLM-MOCK-EX', as.cs);
-    await screen.findByTestId('claim-exchange');
-    expect(screen.queryByTestId('exchange-late-discovery')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('claim-state')).toHaveTextContent('처리 중'));
+    expect(screen.getByTestId('exchange-pickup-state')).toHaveTextContent('회수 요청');
   });
 });

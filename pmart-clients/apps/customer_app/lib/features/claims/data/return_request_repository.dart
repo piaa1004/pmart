@@ -174,7 +174,7 @@ api.CreateClaimRequest exchangeClaimRequest(
 );
 
 /// 계약 교환 자격 → 앱 값. 반품은 늘 false(고객센터만), 변심 교환은 모든 품목에서 받는다(결정 4 — 교환비).
-/// claim 0.18.0: 품목별 수령시각·변심 기한·상품·배달 문제 기한, 불가 까닭(WINDOW_EXPIRED 포함)을 그대로 싣는다.
+/// claim 0.18.0(0.20.0 기한 규칙): 품목별 수령시각·변심 기한·상품·배달 문제 기한, 불가 까닭(WINDOW_EXPIRED 포함)을 그대로 싣는다.
 /// 이름이 빠진 품목은 주문 상세 품목 제목(없으면 SKU — 주문 화면과 같은 규칙)으로.
 ReturnEligibility exchangeEligibilityFromContract(
   api.ExchangeEligibility e, {
@@ -292,7 +292,8 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
 
   DateTime get _now => orders.now().toUtc();
 
-  /// 서버 기한 흉내(claim 0.18.0): 고객 사유 7일(냉장·냉동 24시간), 회사 잘못 3개월(달력 월, 없는 날은 말일).
+  /// 서버 기한 흉내(claim 0.20.0): 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 Asia/Seoul) — 사유와 관계없이.
+  /// 냉장·냉동 품목의 고객 사유(변심·주소 잘못·기타)만 받은 시각 + 24시간. 회사 잘못 기한 = 7일 그날 끝(신선도 같음).
   /// 목은 서버 대신이라 여기서만 기한을 만든다 — 화면·실서버 연결은 서버 값만 쓴다.
   ({DateTime receivedAt, DateTime changeOfMind, DateTime fault}) _window(
     String orderLineId, {
@@ -301,23 +302,17 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
     final received = _now.subtract(
       receivedAgoByLine[orderLineId] ?? receivedAgo,
     );
-    final monthIndex = received.month - 1 + 3;
-    final year = received.year + monthIndex ~/ 12;
-    final month = monthIndex % 12 + 1;
-    final lastDay = DateTime.utc(year, month + 1, 0).day;
+    // 서울은 서머타임이 없어 UTC+9 고정.
+    const seoul = Duration(hours: 9);
+    final local = received.add(seoul);
     final fault = DateTime.utc(
-      year,
-      month,
-      received.day > lastDay ? lastDay : received.day,
-      received.hour,
-      received.minute,
-      received.second,
-    );
+      local.year,
+      local.month,
+      local.day + 8,
+    ).subtract(seoul).subtract(const Duration(milliseconds: 1));
     return (
       receivedAt: received,
-      changeOfMind: received.add(
-        fresh ? const Duration(hours: 24) : const Duration(days: 7),
-      ),
+      changeOfMind: fresh ? received.add(const Duration(hours: 24)) : fault,
       fault: fault,
     );
   }
