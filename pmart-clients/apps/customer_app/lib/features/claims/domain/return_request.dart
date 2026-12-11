@@ -71,7 +71,7 @@ class ReturnableLine {
   /// 지금 신청할 수 있는 수량(받은 수량 − 진행·완료 클레임).
   final int requestableQty;
 
-  /// 단순 변심·실수로 신청할 수 있는지(신선식품·냉동 등은 안 됨 — 서버 값). false 면 "교환 제한" 표시.
+  /// 단순 변심·실수로 신청할 수 있는지(냉장·냉동은 안 됨 — claim 0.21.0 서버 값 `changeOfMindAllowed`). false 면 "교환 제한" 표시.
   final bool changeOfMindAllowed;
 
   /// 신선보장 상품 — "신선하지 않으면 교환해드립니다".
@@ -87,7 +87,7 @@ class ReturnableLine {
   /// 그 품목을 실제로 받은 시각(claim 0.18.0 `receivedAt` — 서버 값). 모르면 null.
   final DateTime? receivedAt;
 
-  /// 단순 변심·실수(고객 사유)·기타 교환 기한(claim 0.20.0 — 받은 날 + 7일 그날 끝(서울), 냉장·냉동은 받은 뒤 24시간).
+  /// 단순 변심·실수(고객 사유)·기타 기한(claim 0.21.0 — 받은 날 + 7일 그날 끝(서울), 냉장·냉동은 null — 변심 불가).
   /// 서버 값만 쓰고 앱이 계산하지 않는다.
   /// null 이면 서버가 주지 않았다(막지 않는다 — 최종 판정은 서버).
   final DateTime? changeOfMindDeadlineAt;
@@ -174,7 +174,7 @@ class UnavailableLine {
   final UnavailableReason? reason;
 }
 
-/// 한 주문의 반품·교환 신청 자격(서버 판정 — claim 0.17.0 교환 자격. 반품은 늘 false).
+/// 한 주문의 반품·교환 신청 자격(서버 판정 — claim 0.17.0 교환 자격, 0.21.0 고객 앱 반품).
 @immutable
 class ReturnEligibility {
   const ReturnEligibility({
@@ -184,14 +184,20 @@ class ReturnEligibility {
     required this.lines,
     required this.unavailable,
     this.changeOfMindFee,
+    this.returnFeePartial,
+    this.returnFeeFull,
     this.pickupAddress,
     this.notAllowedReason,
+    this.returnNotAllowedReason,
   });
 
   final String orderId;
 
   /// 교환 불가일 때 서버가 준 까닭(claim `notAllowedReason`). 없으면 null — 일반 안내.
   final ExchangeNotAllowedReason? notAllowedReason;
+
+  /// 반품 불가일 때 서버가 준 까닭(claim 0.21.0 `returnNotAllowedReason` — 진행 중 교환은 반품을 막지 않는다).
+  final ExchangeNotAllowedReason? returnNotAllowedReason;
 
   /// 앱에서 반품·교환을 신청할 수 있는 주문인지. false 면 그 칸을 흐리게 하고 고객센터 안내.
   final bool returnAllowed;
@@ -200,8 +206,23 @@ class ReturnEligibility {
   final List<ReturnableLine> lines;
   final List<UnavailableLine> unavailable;
 
-  /// 단순 변심·실수일 때 내는 배달팁(서버 값 — 지금 정책 9,000원). null 이면 모름(금액을 지어내지 않는다).
+  /// 단순 변심·실수 교환 배달팁(서버 값 — 지금 정책 9,000원). null 이면 모름(금액을 지어내지 않는다).
   final int? changeOfMindFee;
+
+  /// 단순 변심·실수 반품 배달팁(claim 0.21.0 서버 값 — 일부 4,500원·전체 9,000원). null 이면 모름.
+  final int? returnFeePartial;
+  final int? returnFeeFull;
+
+  /// 이 선택으로 반품하면 받은 상품이 하나도 남지 않나(전체 반품 배달팁) — 서버 판정 규칙(이번 반품 뒤 전달 완료 수량이
+  /// 남지 않음)을 화면 표시용으로만 따른다. 기한이 지나 고를 수 없는 품목이 있으면 남는다. 최종 금액은 접수 뒤 서버 값.
+  bool fullReturn(Map<String, int> picked) =>
+      lines.isNotEmpty &&
+      lines.every((l) => picked[l.orderLineId] == l.requestableQty) &&
+      unavailable.every((u) => u.reason != UnavailableReason.windowExpired);
+
+  /// 단순 변심·실수 반품 배달팁(서버 값 중 고르기만). 모르면 null.
+  int? returnFeeFor(Map<String, int> picked) =>
+      fullReturn(picked) ? returnFeeFull : returnFeePartial;
 
   /// 회수·재배달 주소(원주문 주소 고정 — 정책).
   final ShippingAddress? pickupAddress;

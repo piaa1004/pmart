@@ -10,6 +10,7 @@ import com.pmart.claim.infrastructure.ClaimStore.FeeRow;
 import com.pmart.claim.infrastructure.ClaimStore.LineRow;
 import com.pmart.claim.infrastructure.ClaimStore.PickupRow;
 import com.pmart.claim.infrastructure.ClaimStore.RefundRow;
+import com.pmart.claim.infrastructure.ExchangeStore;
 import com.pmart.claim.infrastructure.Upstreams;
 import com.pmart.common.messaging.EventEnvelope;
 import com.pmart.common.messaging.RequestIdempotency;
@@ -68,7 +69,12 @@ public class ReturnService {
 
   private static final Logger log = LoggerFactory.getLogger(ReturnService.class);
 
-  /** 반품 접수 명령(계약 CreateClaimRequest 의 RETURN 부분). */
+  /**
+   * 반품 접수 명령(계약 CreateClaimRequest 의 RETURN 부분).
+   *
+   * @param evidenceRefs 0.21.0 고객 앱 — 상품·배달 문제 사유 사진(직원 접수는 비움)
+   * @param pickupNote 0.21.0 고객 앱 — 회수 라이더 요청사항(50자)
+   */
   public record CreateReturn(
       String orderId,
       List<ClaimRules.Requested> lines,
@@ -78,7 +84,9 @@ public class ReturnService {
       @Nullable String faultCode,
       @Nullable String identityMethod,
       @Nullable String identityNote,
-      @Nullable String caseRef) {}
+      @Nullable String caseRef,
+      List<String> evidenceRefs,
+      @Nullable String pickupNote) {}
 
   /**
    * 상담원 후속 조치(멱등 비교용 — 경로의 claimId 포함).
@@ -103,6 +111,8 @@ public class ReturnService {
   private final ReturnFeeService fees;
   private final RefundService refunds;
   private final ExchangeReshipments exchanges;
+  private final ExchangeStore exchangeStore;
+  private final EvidencePhotoService photos;
   private final TransactionTemplate tx;
   private final ClaimProperties props;
   private final Clock clock;
@@ -116,6 +126,8 @@ public class ReturnService {
       ReturnFeeService fees,
       RefundService refunds,
       ExchangeReshipments exchanges,
+      ExchangeStore exchangeStore,
+      EvidencePhotoService photos,
       TransactionTemplate tx,
       ClaimProperties props,
       Clock clock) {
@@ -127,6 +139,8 @@ public class ReturnService {
     this.fees = fees;
     this.refunds = refunds;
     this.exchanges = exchanges;
+    this.exchangeStore = exchangeStore;
+    this.photos = photos;
     this.tx = tx;
     this.props = props;
     this.clock = clock;
@@ -136,6 +150,9 @@ public class ReturnService {
 
   public ClaimView create(
       String idempotencyKey, String sourceSystem, PmartPrincipal who, CreateReturn in) {
+    if (who.type() == PmartPrincipal.PrincipalType.CUSTOMER) {
+      return createByCustomer(idempotencyKey, sourceSystem, who, in);
+    }
     requireStaff(who);
     String identity = ReturnRules.identityRejection(in.identityMethod(), in.identityNote());
     if (identity != null) {
@@ -151,9 +168,8 @@ public class ReturnService {
     if (SYSTEM_REASONS.contains(in.reason())) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, "시스템 전용 사유입니다: " + in.reason());
     }
-    long fee = ReturnRules.fee(in.faultCode());
     Duration wait = props.returnFeePaymentWait();
-    if (fee > 0 && wait == null) {
+    if (in.faultCode() == null && wait == null) {
       throw PmartException.configRequired("pmart.claim.return-fee-payment-wait");
     }
     Duration deadline = props.returnDeadline();
@@ -164,6 +180,116 @@ public class ReturnService {
     if (order == null) {
       throw PmartException.notFound("ORDER_NOT_FOUND", "주문이 없습니다.");
     }
+    List<ReturnRules.OrderLine> lines = orderLines(order);
+    String claimId =
+        idempotency
+            .execute(
+                new RequestKey(sourceSystem, idempotencyKey, "createReturnClaim", who.subject()),
+                in,
+                String.class,
+                () -> open(who.subject(), in, in.faultCode(), order, lines, wait, deadline, null))
+            .value();
+    return ClaimView.of(store, claimId);
+  }
+
+  /**
+   * 고객 앱 반품(0.21.0, 2026-12-12) — 본인 주문(아니면 404), 사유 CHANGE_OF_MIND·ADDRESS_ERROR(회수비) 또는 상품·배달
+   * 문제(면제 — reasonDetail·사진 1~3장 필수), 교환과 같은 기한(받은 날 + 7일)·냉장·냉동은 상품·배달 문제만. 회수비 면제 사유는 서버가 사유로
+   * 정한다.
+   */
+  private ClaimView createByCustomer(
+      String idempotencyKey, String sourceSystem, PmartPrincipal who, CreateReturn in) {
+    if (!"CUSTOMER_APP".equals(in.channel())) {
+      throw new PmartException(
+          ErrorCode.VALIDATION_FAILED, "고객 반품은 고객 앱 채널(CUSTOMER_APP)입니다: " + in.channel());
+    }
+    if (in.faultCode() != null || in.identityMethod() != null || in.caseRef() != null) {
+      throw new PmartException(ErrorCode.VALIDATION_FAILED, "면제 사유·본인 확인·사건 연결은 고객센터 접수에만 씁니다.");
+    }
+    if (!ReturnRules.CUSTOMER_RETURN_REASONS.contains(in.reason())) {
+      throw new PmartException(ErrorCode.VALIDATION_FAILED, "앱 반품 사유가 아닙니다: " + in.reason());
+    }
+    if (in.pickupNote() != null && in.pickupNote().length() > ExchangeRules.MAX_NOTE) {
+      throw new PmartException(
+          ErrorCode.VALIDATION_FAILED, "회수 요청사항은 " + ExchangeRules.MAX_NOTE + "자까지입니다.");
+    }
+    // 남의 주문은 다른 검사보다 먼저 404(있는지조차 알리지 않는다)
+    JsonNode order = upstreams.order(in.orderId());
+    if (order == null || !who.subject().equals(order.path("accountId").asString())) {
+      throw PmartException.notFound("ORDER_NOT_FOUND", "주문이 없습니다.");
+    }
+    List<ReturnRules.OrderLine> lines = orderLines(order);
+    try {
+      ExchangeRules.checkEvidence(in.reason(), in.reasonDetail(), in.evidenceRefs());
+    } catch (ClaimRules.Rejection r) {
+      throw new PmartException(
+          r.code(), HttpStatus.UNPROCESSABLE_CONTENT, r.getMessage(), false, List.of());
+    }
+    String faultCode = ReturnRules.customerFaultCode(in.reason());
+    Duration wait = props.returnFeePaymentWait();
+    if (faultCode == null && wait == null) {
+      throw PmartException.configRequired("pmart.claim.return-fee-payment-wait");
+    }
+    Duration deadline = props.returnDeadline();
+    if (deadline == null) {
+      throw PmartException.configRequired("pmart.claim.return-deadline");
+    }
+    try {
+      // 먼저 거르기(받은 상품 없음·줄 없음 — 온도대 조회 전). 잠금 뒤 open 에서 점유까지 다시 본다
+      ReturnRules.checkReturnable(
+          lines,
+          in.lines().stream()
+              .map(r -> new ReturnRules.Requested(r.orderLineId(), r.qty()))
+              .toList(),
+          Map.of());
+    } catch (ClaimRules.Rejection r) {
+      throw new PmartException(
+          r.code(), HttpStatus.UNPROCESSABLE_CONTENT, r.getMessage(), false, List.of());
+    }
+    Map<String, String> skuOf = new HashMap<>();
+    lines.forEach(l -> skuOf.put(l.orderLineId(), l.sku()));
+    List<String> skus =
+        in.lines().stream()
+            .map(r -> skuOf.get(r.orderLineId()))
+            .filter(java.util.Objects::nonNull)
+            .distinct()
+            .toList();
+    Map<String, String> storage = skus.isEmpty() ? Map.of() : upstreams.storageTypes(skus);
+    String claimId =
+        idempotency
+            .execute(
+                new RequestKey(
+                    sourceSystem, idempotencyKey, "createCustomerReturnClaim", who.subject()),
+                in,
+                String.class,
+                () -> {
+                  Map<String, Instant> received = exchangeStore.receivedAt(in.orderId());
+                  ExchangeService.checkWindow(
+                      "반품",
+                      in.reason(),
+                      in.lines().stream()
+                          .filter(r -> skuOf.containsKey(r.orderLineId()))
+                          .map(
+                              r ->
+                                  new ExchangeRules.WindowLine(
+                                      r.orderLineId(),
+                                      received.get(r.orderLineId()),
+                                      storage.get(skuOf.get(r.orderLineId()))))
+                          .toList(),
+                      clock.instant());
+                  String id = open(who.subject(), in, faultCode, order, lines, wait, deadline, who);
+                  photos.attach(id, who.subject(), in.evidenceRefs());
+                  return id;
+                })
+            .value();
+    return ClaimView.of(store, claimId);
+  }
+
+  private static @Nullable String blankToNull(@Nullable String s) {
+    return s == null || s.isBlank() ? null : s;
+  }
+
+  private static List<ReturnRules.OrderLine> orderLines(JsonNode order) {
     List<ReturnRules.OrderLine> lines = new ArrayList<>();
     for (JsonNode l : order.path("lines")) {
       lines.add(
@@ -176,34 +302,33 @@ public class ReturnService {
               l.path("discountShare").asLong(0),
               l.path("freeQuantity").asInt(0))); // ADR-0090 A4 묶음 단위
     }
-    String claimId =
-        idempotency
-            .execute(
-                new RequestKey(sourceSystem, idempotencyKey, "createReturnClaim", who.subject()),
-                in,
-                String.class,
-                () -> open(who.subject(), in, order, lines, fee, wait, deadline))
-            .value();
-    return ClaimView.of(store, claimId);
+    return lines;
   }
 
+  /**
+   * @param customer 고객 앱 접수면 그 고객(created_by 를 비운다), 직원이면 null
+   */
   private String open(
-      String staffId,
+      String actorId,
       CreateReturn in,
+      @Nullable String faultCode,
       JsonNode order,
       List<ReturnRules.OrderLine> orderLines,
-      long fee,
       @Nullable Duration wait,
-      Duration deadline) {
+      Duration deadline,
+      @Nullable PmartPrincipal customer) {
     store.lockOrderForReturn(in.orderId());
     List<ReturnRules.Requested> requested =
         in.lines().stream().map(r -> new ReturnRules.Requested(r.orderLineId(), r.qty())).toList();
+    Map<String, Integer> occupied = store.returnOccupied(in.orderId());
     try {
-      ReturnRules.checkReturnable(orderLines, requested, store.returnOccupied(in.orderId()));
+      ReturnRules.checkReturnable(orderLines, requested, occupied);
     } catch (ClaimRules.Rejection r) {
       throw new PmartException(
           r.code(), HttpStatus.UNPROCESSABLE_CONTENT, r.getMessage(), false, List.of());
     }
+    // 0.21.0 — 일부 4,500 / 전체 9,000(잠금 뒤 점유로 판정)
+    long fee = ReturnRules.returnFee(faultCode, orderLines, requested, occupied);
     Map<String, ReturnRules.OrderLine> byLine = new HashMap<>();
     orderLines.forEach(l -> byLine.put(l.orderLineId(), l));
     Map<String, JsonNode> orderLineNodes = new HashMap<>(); // BR-92 — 품목 상품 사본
@@ -259,22 +384,26 @@ public class ReturnService {
             now,
             null,
             now,
-            in.faultCode(),
+            faultCode,
             in.identityMethod(),
             in.identityNote(),
             in.caseRef(),
-            staffId,
+            customer == null ? actorId : null,
             order.path("mfcId").asString(null),
             null,
             now.plus(deadline));
     store.insert(c, rows);
-    events.claimOpened(c, rows);
+    if (customer != null) {
+      // 회수 요청(면제면 바로 아래)보다 먼저 — ReturnPickups 가 이 요청사항을 읽는다
+      store.insertReturnNote(claimId, blankToNull(in.pickupNote()), now);
+    }
+    events.claimOpened(c, rows, fee);
     if (fee > 0 && wait != null) {
       fees.open(c, fee, now.plus(wait), now);
       log.info("반품 {} 주문 {} 접수 — 회수비 {}원 결제 대기", claimId, in.orderId(), fee);
     } else {
       pickups.request(c, "SYSTEM", now);
-      log.info("반품 {} 주문 {} 접수 — 회수비 면제({}), 회수 요청", claimId, in.orderId(), in.faultCode());
+      log.info("반품 {} 주문 {} 접수 — 회수비 면제({}), 회수 요청", claimId, in.orderId(), faultCode);
     }
     return claimId;
   }

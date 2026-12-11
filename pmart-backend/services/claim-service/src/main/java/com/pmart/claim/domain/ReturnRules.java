@@ -33,8 +33,11 @@ public final class ReturnRules {
 
   private ReturnRules() {}
 
-  /** 회수비(원) — 업무 원문 Delivery 381행, D-7(사용자 "응 그대로"). */
+  /** 회수비(원) — 업무 원문 Delivery 381행, D-7(사용자 "응 그대로"). 교환비(왕복)와 전체 반품 회수비. */
   public static final long RECOVERY_FEE = 9_000;
+
+  /** 일부 반품 회수비(편도) — 2026-12-12 사용자 "일부 4,500 · 전체 9,000"(계약 0.21.0). */
+  public static final long PARTIAL_RECOVERY_FEE = 4_500;
 
   /** 자동으로 내는 회수 요청 수(사용자 2026-11-17 "2번 시도 뒤 상담원 재연락"). 횟수에 드는 실패만 센다. */
   public static final int AUTO_PICKUP_ATTEMPTS = 2;
@@ -237,10 +240,63 @@ public final class ReturnRules {
     return null;
   }
 
-  /** 회수비 — 회사 잘못 사유가 있으면 0(면제). */
+  /** 회수비 — 회사 잘못 사유가 있으면 0(면제). 일부·전체를 모를 때(옛 호출) 전체 값. */
   public static long fee(@Nullable String faultCode) {
     return faultCode == null ? RECOVERY_FEE : 0;
   }
+
+  /**
+   * 반품 회수비(0.21.0) — 면제면 0, 아니면 이 접수로 그 주문의 남은 전달 완료 수량을 모두 반품하면 전체(9,000), 하나라도 남으면 일부(4,500).
+   *
+   * @param occupied 이 주문의 진행·완료 반품·교환 수량(행별, 이번 접수 전)
+   */
+  public static long returnFee(
+      @Nullable String faultCode,
+      List<OrderLine> lines,
+      List<Requested> requested,
+      Map<String, Integer> occupied) {
+    if (faultCode != null) {
+      return 0;
+    }
+    return fullReturn(lines, requested, occupied) ? RECOVERY_FEE : PARTIAL_RECOVERY_FEE;
+  }
+
+  /** 이번 반품 뒤 그 주문에 반품·교환되지 않은 전달 완료 수량이 남지 않는가. */
+  public static boolean fullReturn(
+      List<OrderLine> lines, List<Requested> requested, Map<String, Integer> occupied) {
+    Map<String, Integer> asked = new HashMap<>();
+    requested.forEach(r -> asked.merge(r.orderLineId(), r.qty(), Integer::sum));
+    for (OrderLine l : lines) {
+      int left =
+          l.deliveredQty()
+              - occupied.getOrDefault(l.orderLineId(), 0)
+              - asked.getOrDefault(l.orderLineId(), 0);
+      if (left > 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** 고객 앱 반품 사유 → 회수비 면제 사유(0.21.0 — 고객은 faultCode 를 보내지 않는다). 고객 사유면 null. */
+  public static @Nullable String customerFaultCode(String reason) {
+    return switch (reason) {
+      case "DEFECT", "NOT_AS_ADVERTISED" -> "DEFECTIVE";
+      case "WRONG_ITEM" -> "MISDELIVERY";
+      case "DAMAGED_IN_DELIVERY" -> "DAMAGED_IN_DELIVERY";
+      default -> null;
+    };
+  }
+
+  /** 고객 앱 반품 사유(0.21.0) — 고객 사유 + 상품·배달 문제. OTHER·MISSING_ITEM 은 아니다. */
+  public static final Set<String> CUSTOMER_RETURN_REASONS =
+      Set.of(
+          "CHANGE_OF_MIND",
+          "ADDRESS_ERROR",
+          "DEFECT",
+          "WRONG_ITEM",
+          "NOT_AS_ADVERTISED",
+          "DAMAGED_IN_DELIVERY");
 
   public static boolean feeWaived(@Nullable String faultCode) {
     return faultCode != null;

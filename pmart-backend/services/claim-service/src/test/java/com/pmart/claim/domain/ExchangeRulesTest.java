@@ -204,15 +204,15 @@ class ExchangeRulesTest {
     Instant got = Instant.parse("2026-12-01T01:00:00Z");
     Instant endOf8th = Instant.parse("2026-12-08T14:59:59.999Z");
     assertThat(ExchangeRules.deadline("CHANGE_OF_MIND", got, "AMBIENT")).isEqualTo(endOf8th);
-    // 냉장·냉동 고객 사유·기타는 받은 시각 + 24시간
-    assertThat(ExchangeRules.deadline("OTHER", got, "FROZEN"))
-        .isEqualTo(Instant.parse("2026-12-02T01:00:00Z"));
+    // 0.21.0 — 24시간 규칙 없음: 냉장·냉동도 7일(고객 사유·기타는 따로 막는다)
+    assertThat(ExchangeRules.deadline("OTHER", got, "FROZEN")).isEqualTo(endOf8th);
+    assertThat(ExchangeRules.changeOfMindDeadline(got, "FROZEN")).isNull();
     // 온도대 모름은 신선으로 보지 않는다(7일)
     assertThat(ExchangeRules.deadline("ADDRESS_ERROR", got, null)).isEqualTo(endOf8th);
     // 회사 잘못도 7일(신선도 — 24시간 아님, 3개월 없음)
     assertThat(ExchangeRules.deadline("DEFECT", got, "CHILLED")).isEqualTo(endOf8th);
     assertThat(ExchangeRules.windowRule("DEFECT", "CHILLED")).isEqualTo("GENERAL_7D");
-    assertThat(ExchangeRules.windowRule("CHANGE_OF_MIND", "CHILLED")).isEqualTo("FRESH_24H");
+    assertThat(ExchangeRules.windowRule("CHANGE_OF_MIND", "CHILLED")).isEqualTo("GENERAL_7D");
     assertThat(ExchangeRules.windowRule("OTHER", "AMBIENT")).isEqualTo("GENERAL_7D");
     // 한국 날짜로 잰다: 12-01 00:30 KST(UTC 로는 11-30 15:30) → 12-08 밤 12시(UTC 날짜였으면 하루 이름)
     assertThat(ExchangeRules.faultDeadline(Instant.parse("2026-11-30T15:30:00Z")))
@@ -227,6 +227,40 @@ class ExchangeRulesTest {
     assertThat(ExchangeRules.withinWindow(null, Instant.MAX)).isTrue();
     // 수령시각 모름 → 기한 없음
     assertThat(ExchangeRules.deadline("DEFECT", null, null)).isNull();
+  }
+
+  @Test
+  void freshLinesTakeOnlyProductOrDeliveryProblems() {
+    // 0.21.0 — 레퍼런스 "신선식품, 냉동식품은 상품이나 배달에 문제가 있을 경우에만 반품·교환"
+    List<ExchangeRules.WindowLine> req =
+        List.of(
+            new ExchangeRules.WindowLine("L1", null, "AMBIENT"),
+            new ExchangeRules.WindowLine("L2", null, "CHILLED"),
+            new ExchangeRules.WindowLine("L3", null, "FROZEN"),
+            new ExchangeRules.WindowLine("L4", null, null));
+    assertThat(ExchangeRules.freshFaultOnlyLines("CHANGE_OF_MIND", req))
+        .containsExactly("L2", "L3");
+    assertThat(ExchangeRules.freshFaultOnlyLines("OTHER", req)).containsExactly("L2", "L3");
+    assertThat(ExchangeRules.freshFaultOnlyLines("DAMAGED_IN_DELIVERY", req)).isEmpty();
+    assertThat(ExchangeRules.freshFaultOnlyLines("DEFECT", req)).isEmpty();
+    ExchangeRules.Eligibility e =
+        ExchangeRules.eligibility(
+            lines,
+            Map.of(),
+            Map.of("E-00000001", "FROZEN"),
+            Map.of("L1", Instant.parse("2026-12-01T01:00:00Z")),
+            false,
+            Instant.parse("2026-12-02T01:00:00Z"));
+    assertThat(e.lines().get(0).changeOfMindAllowed()).isFalse();
+    assertThat(e.lines().get(0).changeOfMindDeadline()).isNull();
+    assertThat(e.lines().get(0).faultDeadline()).isNotNull();
+  }
+
+  @Test
+  void returnEligibilityIgnoresExchangeInProgress() {
+    ExchangeRules.Eligibility e = ExchangeRules.eligibility(lines, Map.of(), Map.of(), true);
+    assertThat(e.notAllowedReason()).isEqualTo("EXCHANGE_IN_PROGRESS");
+    assertThat(e.returnNotAllowedReason()).isNull();
   }
 
   @Test

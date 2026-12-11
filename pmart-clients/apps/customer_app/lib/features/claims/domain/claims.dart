@@ -439,6 +439,10 @@ abstract final class ClaimProblemCode {
   static const returnBundleRequired = 'RETURN_BUNDLE_REQUIRED';
   static const notHandedOver = 'NOT_HANDED_OVER';
 
+  /// 냉장·냉동은 상품·배달 문제 사유만(claim 0.21.0).
+  static const freshFaultOnly = 'FRESH_FAULT_ONLY';
+  static const notDeliveredYet = 'NOT_DELIVERED_YET';
+
   /// 앱 내부 표시: 서버가 501(미구현)로 답했다. 서버 code 가 아니다.
   static const notImplemented = 'CLIENT_NOT_IMPLEMENTED';
 }

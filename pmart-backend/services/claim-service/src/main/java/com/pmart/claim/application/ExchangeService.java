@@ -92,14 +92,19 @@ public class ExchangeService {
       boolean approvalRequired,
       @Nullable String unavailableReason,
       @Nullable Instant receivedAt,
+      boolean changeOfMindAllowed,
       @Nullable Instant changeOfMindDeadlineAt,
       @Nullable Instant faultDeadlineAt) {}
 
+  /** 자격 조회 결과 — 0.21.0 반품(returnNotAllowedReason null 이면 가능, 회수비 일부·전체). */
   public record Eligibility(
       String orderId,
       boolean exchangeAllowed,
       @Nullable String notAllowedReason,
       long changeOfMindFee,
+      @Nullable String returnNotAllowedReason,
+      long returnFeePartial,
+      long returnFeeFull,
       List<EligibilityLine> lines) {}
 
   /** 멱등 비교용(경로의 claimId 포함). 줄은 계약 ClaimDecisionRequest.lines(0.18.0 부분 승인 — approvedQty). */
@@ -204,6 +209,7 @@ public class ExchangeService {
               ExchangeRules.approvalRequired(l.storageType()),
               l.unavailableReason(),
               l.receivedAt(),
+              l.changeOfMindAllowed(),
               l.changeOfMindDeadline(),
               l.faultDeadline()));
     }
@@ -212,6 +218,9 @@ public class ExchangeService {
         e.notAllowedReason() == null,
         e.notAllowedReason(),
         ExchangeRules.fee("CHANGE_OF_MIND"),
+        e.returnNotAllowedReason(),
+        ReturnRules.PARTIAL_RECOVERY_FEE,
+        ReturnRules.RECOVERY_FEE,
         out);
   }
 
@@ -317,36 +326,18 @@ public class ExchangeService {
     Instant now = clock.instant();
     // 0.18.0 접수 기한 — 품목 실제 수령시각(모르면 기한 없이 받는다 — 지어내지 않음, 상담원·백오피스가 receivedAt 빈 칸으로 본다)
     Map<String, Instant> received = exchanges.receivedAt(in.orderId());
-    List<ExchangeRules.Expired> expired =
-        ExchangeRules.expiredLines(
-            in.reason(),
-            in.lines().stream()
-                .map(
-                    r ->
-                        new ExchangeRules.WindowLine(
-                            r.orderLineId(),
-                            received.get(r.orderLineId()),
-                            storage.get(byLine.get(r.orderLineId()).sku())))
-                .toList(),
-            now);
-    if (!expired.isEmpty()) {
-      throw new PmartException(
-          "CLAIM_WINDOW_EXPIRED",
-          HttpStatus.UNPROCESSABLE_CONTENT,
-          "교환 신청 기한이 지난 상품이 있습니다("
-              + (ExchangeRules.FAULT_WINDOW_REASONS.contains(in.reason())
-                  ? "받으신 날부터 7일"
-                  : "받으신 날부터 7일, 냉장·냉동 단순 변심은 24시간")
-              + ").",
-          false,
-          expired.stream()
-              .map(
-                  x ->
-                      new PmartException.Detail(
-                          "lines[" + x.orderLineId() + "]",
-                          x.rule() + " — 받은 시각 " + x.receivedAt() + ", 기한 " + x.deadline()))
-              .toList());
-    }
+    checkWindow(
+        "교환",
+        in.reason(),
+        in.lines().stream()
+            .map(
+                r ->
+                    new ExchangeRules.WindowLine(
+                        r.orderLineId(),
+                        received.get(r.orderLineId()),
+                        storage.get(byLine.get(r.orderLineId()).sku())))
+            .toList(),
+        now);
     String claimId = "CLM-" + UUID.randomUUID();
     List<String> types = new ArrayList<>();
     List<LineRow> rows = new ArrayList<>();
@@ -805,6 +796,42 @@ public class ExchangeService {
     return PmartPrincipal.current()
         .map(PmartPrincipal::subject)
         .orElse(RequestIdempotency.ANONYMOUS);
+  }
+
+  /**
+   * 접수 기한·온도대 검사(교환·고객 반품 같이 — 0.21.0). 냉장·냉동 품목을 상품·배달 문제 아닌 사유로 신청하면 422 FRESH_FAULT_ONLY, 기한이 지난
+   * 품목이 있으면 422 CLAIM_WINDOW_EXPIRED(details 에 품목).
+   */
+  static void checkWindow(
+      String what, String reason, List<ExchangeRules.WindowLine> lines, Instant now) {
+    List<String> fresh = ExchangeRules.freshFaultOnlyLines(reason, lines);
+    if (!fresh.isEmpty()) {
+      throw new PmartException(
+          "FRESH_FAULT_ONLY",
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          "신선식품·냉동식품은 상품이나 배달에 문제가 있을 때만 " + what + "할 수 있습니다.",
+          false,
+          fresh.stream()
+              .map(
+                  id ->
+                      new PmartException.Detail("lines[" + id + "]", "CHILLED·FROZEN — " + reason))
+              .toList());
+    }
+    List<ExchangeRules.Expired> expired = ExchangeRules.expiredLines(reason, lines, now);
+    if (!expired.isEmpty()) {
+      throw new PmartException(
+          "CLAIM_WINDOW_EXPIRED",
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          what + " 신청 기한이 지난 상품이 있습니다(받으신 날부터 7일).",
+          false,
+          expired.stream()
+              .map(
+                  x ->
+                      new PmartException.Detail(
+                          "lines[" + x.orderLineId() + "]",
+                          x.rule() + " — 받은 시각 " + x.receivedAt() + ", 기한 " + x.deadline()))
+              .toList());
+    }
   }
 
   private static PmartException unprocessable(String code, String message) {

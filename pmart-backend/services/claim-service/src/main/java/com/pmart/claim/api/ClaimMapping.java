@@ -123,8 +123,14 @@ final class ClaimMapping {
       if (c.faultCode() != null) {
         out.faultCode(ReturnFaultCode.fromValue(c.faultCode()));
       }
-      out.fees(new ClaimFees().returnPickupFee(Math.toIntExact(ReturnRules.fee(c.faultCode()))));
+      // 0.21.0 — 일부 4,500·전체 9,000: 접수 때 정한 금액(회수비 표), 면제면 0
+      long fee =
+          v.fee() != null
+              ? v.fee().amount()
+              : ReturnRules.feeWaived(c.faultCode()) ? 0 : ReturnRules.fee(null);
+      out.fees(new ClaimFees().returnPickupFee(Math.toIntExact(fee)));
       out.pickup(pickup(v, c));
+      out.evidenceRefs(new java.util.ArrayList<>(v.evidenceRefs())); // 0.21.0 고객 앱 반품 사진
     }
     return out;
   }

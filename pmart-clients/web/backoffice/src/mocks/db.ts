@@ -107,7 +107,7 @@ function seedContentDrafts(): Map<string, ContentDraft> {
       name: '사과 1.5kg',
       description: '아삭한 부사 사과',
       storageGuide: '냉장 보관',
-      returnGuide: '신선식품은 받은 뒤 24시간 안에',
+      returnGuide: '신선식품은 상품이나 배달에 문제가 있을 때만 반품·교환',
       notices: ['원산지: 국산', '품종: 부사'],
     },
     // 대표 이미지(2026-11-19 상품 조회 썸네일 — 목은 사과 그림 SVG)

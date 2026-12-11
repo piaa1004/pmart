@@ -3,7 +3,6 @@ package com.pmart.claim.domain;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -117,11 +116,11 @@ public final class ExchangeRules {
     }
     if (reasonDetail == null || reasonDetail.isBlank()) {
       throw new ClaimRules.Rejection(
-          "EVIDENCE_REQUIRED", "상품·배달 문제 교환은 상세 이유(reasonDetail)가 필요합니다.");
+          "EVIDENCE_REQUIRED", "상품·배달 문제 반품·교환은 상세 이유(reasonDetail)가 필요합니다.");
     }
     if (evidenceRefs.isEmpty()) {
       throw new ClaimRules.Rejection(
-          "EVIDENCE_REQUIRED", "상품·배달 문제 교환은 사진(evidenceRefs) 1~" + MAX_PHOTOS + "장이 필요합니다.");
+          "EVIDENCE_REQUIRED", "상품·배달 문제 반품·교환은 사진(evidenceRefs) 1~" + MAX_PHOTOS + "장이 필요합니다.");
     }
   }
 
@@ -213,17 +212,19 @@ public final class ExchangeRules {
   /** 기한 판정 달력(ADR-0010 — 기한·달력 판정만 Asia/Seoul). */
   public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
-  /** 회사 잘못(상품·배달 문제) 사유 — 신선이어도 24시간이 아니라 7일(0.20.0). OTHER 는 교환비는 없지만 기한은 고객 사유와 같다. */
+  /**
+   * 회사 잘못(상품·배달 문제) 사유 — 냉장·냉동 품목은 이 사유로만 반품·교환한다(0.21.0, 2026-12-12 사용자 "레퍼런스대로 변심 불가"). OTHER 는
+   * 교환비는 없지만 여기 들지 않는다.
+   */
   public static final Set<String> FAULT_WINDOW_REASONS =
       Set.of("DEFECT", "WRONG_ITEM", "NOT_AS_ADVERTISED", "DAMAGED_IN_DELIVERY");
 
   public static final String RULE_GENERAL_7D = "GENERAL_7D";
-  public static final String RULE_FRESH_24H = "FRESH_24H";
 
   /** 받은 날 + 며칠(0.20.0 — 받은 날을 빼고 센 그날 끝까지). */
   public static final int WINDOW_DAYS = 7;
 
-  /** 신선(냉장·냉동). 온도대를 모르면 신선으로 보지 않는다(계약은 CHILLED·FROZEN 만 24시간 — 모름은 어차피 상담원 승인). */
+  /** 신선(냉장·냉동). 온도대를 모르면 신선으로 보지 않는다(계약은 CHILLED·FROZEN 만 — 모름은 어차피 상담원 승인). */
   public static boolean fresh(@Nullable String storageType) {
     return "CHILLED".equals(storageType) || "FROZEN".equals(storageType);
   }
@@ -237,10 +238,26 @@ public final class ExchangeRules {
         .minusMillis(1);
   }
 
-  /** 고객 사유·기타 기한: 7일 기한, 신선이면 받은 시각 + 24시간. */
-  public static Instant changeOfMindDeadline(Instant receivedAt, @Nullable String storageType) {
-    ZonedDateTime r = receivedAt.atZone(SEOUL);
-    return fresh(storageType) ? r.plusHours(24).toInstant() : sevenDayDeadline(receivedAt);
+  /** 고객 사유·기타 기한: 7일 기한. 신선이면 null(고객 사유·기타로는 받지 않는다 — 0.21.0). */
+  public static @Nullable Instant changeOfMindDeadline(
+      Instant receivedAt, @Nullable String storageType) {
+    return fresh(storageType) ? null : sevenDayDeadline(receivedAt);
+  }
+
+  /** 그 사유로 이 품목을 받을 수 있나(0.21.0) — 냉장·냉동은 상품·배달 문제 사유만. */
+  public static boolean reasonAllowedFor(String reason, @Nullable String storageType) {
+    return !fresh(storageType) || FAULT_WINDOW_REASONS.contains(reason);
+  }
+
+  /** 사유가 맞지 않는 냉장·냉동 품목(0.21.0 — 비면 통과, 아니면 422 FRESH_FAULT_ONLY). */
+  public static List<String> freshFaultOnlyLines(String reason, List<WindowLine> lines) {
+    List<String> out = new ArrayList<>();
+    for (WindowLine l : lines) {
+      if (!reasonAllowedFor(reason, l.storageType())) {
+        out.add(l.orderLineId());
+      }
+    }
+    return out;
   }
 
   /** 상품·배달 문제 기한: 7일 기한(신선도 같음 — 0.20.0, 3개월 없앰). */
@@ -248,12 +265,9 @@ public final class ExchangeRules {
     return sevenDayDeadline(receivedAt);
   }
 
-  /** 사유·온도대에 맞는 기한 규칙(계약 ClaimLine.windowRule — GENERAL_7D·FRESH_24H). */
+  /** 기한 규칙(계약 ClaimLine.windowRule — 0.21.0 부터 GENERAL_7D 하나). */
   public static String windowRule(String reason, @Nullable String storageType) {
-    if (FAULT_WINDOW_REASONS.contains(reason)) {
-      return RULE_GENERAL_7D;
-    }
-    return fresh(storageType) ? RULE_FRESH_24H : RULE_GENERAL_7D;
+    return RULE_GENERAL_7D;
   }
 
   /** 사유에 맞는 접수 기한. 수령시각을 모르면 null(기한을 지어내지 않는다 — 호출자가 기한 없이 받는다). */
@@ -262,9 +276,7 @@ public final class ExchangeRules {
     if (receivedAt == null) {
       return null;
     }
-    return FAULT_WINDOW_REASONS.contains(reason)
-        ? faultDeadline(receivedAt)
-        : changeOfMindDeadline(receivedAt, storageType);
+    return sevenDayDeadline(receivedAt); // 0.21.0 — 사유·온도대와 관계없이(신선 고객 사유는 따로 막는다)
   }
 
   /** 기한 안인가 — 경계시각까지 가능. 기한이 없으면(수령시각 모름) 안으로 본다. */
@@ -303,13 +315,24 @@ public final class ExchangeRules {
       @Nullable Instant changeOfMindDeadline,
       @Nullable Instant faultDeadline) {
 
+    /** 고객 사유·기타로 받을 수 있는 품목(0.21.0 — 냉장·냉동 false). */
+    public boolean changeOfMindAllowed() {
+      return !fresh(storageType);
+    }
+
     public boolean available() {
       return unavailableReason == null;
     }
   }
 
-  /** 자격 조회 결과. notAllowedReason 이 null 이면 신청 가능. */
-  public record Eligibility(List<EligibleLine> lines, @Nullable String notAllowedReason) {}
+  /**
+   * 자격 조회 결과. notAllowedReason 이 null 이면 교환 신청 가능, returnNotAllowedReason 이 null 이면 반품 신청 가능(0.21.0
+   * — 진행 중 교환과 무관).
+   */
+  public record Eligibility(
+      List<EligibleLine> lines,
+      @Nullable String notAllowedReason,
+      @Nullable String returnNotAllowedReason) {}
 
   /** 수령시각 없이(기한 검사 없음 — 옛 호출·시험용). */
   public static Eligibility eligibility(
@@ -357,13 +380,15 @@ public final class ExchangeRules {
       expired |= "WINDOW_EXPIRED".equals(why);
       out.add(new EligibleLine(l, requestable, bundle, storage, why, received, mind, fault));
     }
+    String returnNotAllowed =
+        delivered == 0
+            ? "NOT_HANDED_OVER"
+            : any ? null : expired ? "WINDOW_EXPIRED" : "NOTHING_LEFT";
     String notAllowed =
         delivered == 0
             ? "NOT_HANDED_OVER"
-            : exchangeInProgress
-                ? "EXCHANGE_IN_PROGRESS"
-                : any ? null : expired ? "WINDOW_EXPIRED" : "NOTHING_LEFT";
-    return new Eligibility(out, notAllowed);
+            : exchangeInProgress ? "EXCHANGE_IN_PROGRESS" : returnNotAllowed;
+    return new Eligibility(out, notAllowed, returnNotAllowed);
   }
 
   // ---------- 상담원 결정(0.18.0 부분 승인) ----------

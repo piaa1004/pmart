@@ -301,10 +301,11 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
     String orderId = "ORD-" + UUID.randomUUID();
     order(orderId, account, 10);
 
-    // 고객 앱 반품 422, 역할 없는 직원 403, 상담원 취소는 상품준비 뒤라 422(ADR-0060), 본인 확인 없음 400
+    // 고객 앱 반품은 고객 앱 채널·본인 확인 없이(0.21.0 — 상담원 본문 그대로면 400), 역할 없는 직원 403, 상담원 취소는 상품준비 뒤라
+    // 422(ADR-0060), 본인 확인 없음 400
     assertThat(
             post(customer, "/claims", returnBody(orderId, 3, null)).body().path("code").asString())
-        .isEqualTo("UNSUPPORTED_ACTION");
+        .isEqualTo("VALIDATION_FAILED");
     assertThat(
             post(
                     TestJwt.operator("STAFF-RO", List.of("RIDER_OPS"), List.of()),
@@ -325,7 +326,7 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(post(cs, "/claims", returnBody(orderId, 11, null)).body().path("code").asString())
         .isEqualTo("QUANTITY_EXCEEDS_AVAILABLE");
 
-    // 접수: 고객 사유 → 회수비 결제 대기, 결제 시도(주문 참조 RTF-<claim>, 9,000원, 고객 계정)
+    // 접수: 고객 사유 → 회수비 결제 대기, 결제 시도(주문 참조 RTF-<claim>, 일부 반품 4,500원 — 0.21.0, 고객 계정)
     paymentStarts("x", 1, "pay-fee-1-" + orderId.substring(4, 12));
     String attempt1 = "pay-fee-1-" + orderId.substring(4, 12);
     String key = UUID.randomUUID().toString();
@@ -335,7 +336,7 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(opened.body().path("type").asString()).isEqualTo("RETURN");
     assertThat(opened.body().path("state").asString()).isEqualTo("FEE_PENDING");
     assertThat(opened.body().path("channel").asString()).isEqualTo("CS");
-    assertThat(opened.body().path("fees").path("returnPickupFee").asInt()).isEqualTo(9_000);
+    assertThat(opened.body().path("fees").path("returnPickupFee").asInt()).isEqualTo(4_500);
     assertThat(opened.body().path("feePayment").path("state").asString()).isEqualTo("WAITING");
     // 같은 키 재생
     assertThat(
@@ -353,13 +354,13 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
             customer,
             "/claims/" + claimId,
             b -> attempt1.equals(b.path("feePayment").path("paymentAttemptId").asString(null)));
-    assertThat(waiting.body().path("feePayment").path("amount").asInt()).isEqualTo(9_000);
+    assertThat(waiting.body().path("feePayment").path("amount").asInt()).isEqualTo(4_500);
     assertThat(waiting.body().path("feePayment").path("orderName").asString()).isEqualTo("반품 회수비");
     deps.verify(
         postRequestedFor(urlPathEqualTo("/api/v1/internal/payments"))
             .withHeader("Idempotency-Key", WireMock.equalTo(claimId + ":FEE:1"))
             .withRequestBody(matchingJsonPath("$.orderId", WireMock.equalTo("RTF-" + claimId)))
-            .withRequestBody(matchingJsonPath("$.amount", WireMock.equalTo("9000")))
+            .withRequestBody(matchingJsonPath("$.amount", WireMock.equalTo("4500")))
             .withRequestBody(matchingJsonPath("$.customerRef", WireMock.equalTo(account))));
     assertThat(outbox("ClaimOpened", claimId)).isEqualTo(1);
     until(() -> outbox("ReturnFeePaymentRequested", claimId) == 1);
@@ -967,7 +968,7 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(fee.path("refundDecision").asString()).isEqualTo("REFUND");
     JsonNode refund = expired.body().path("refunds").path(0);
     assertThat(refund.path("kind").asString()).isEqualTo("RETURN_FEE");
-    assertThat(refund.path("amount").asInt()).isEqualTo(9_000);
+    assertThat(refund.path("amount").asInt()).isEqualTo(4_500);
     assertThat(refund.path("paymentAttemptId").asString()).isEqualTo(feeAttempt);
     assertThat(fee.path("refundIntentId").asString())
         .isEqualTo(refund.path("refundIntentId").asString());
@@ -977,7 +978,7 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
         postRequestedFor(
                 urlPathEqualTo("/api/v1/internal/payments/" + feeAttempt + "/cancellations"))
             .withHeader("Idempotency-Key", WireMock.equalTo("REFUND-" + intentId))
-            .withRequestBody(matchingJsonPath("$.amount", WireMock.equalTo("9000")))
+            .withRequestBody(matchingJsonPath("$.amount", WireMock.equalTo("4500")))
             .withRequestBody(matchingJsonPath("$.scope", WireMock.equalTo("FULL")))
             .withRequestBody(matchingJsonPath("$.reason", WireMock.equalTo("RETURN"))));
     assertThat(outboxPayloads("RefundIntentCreated", claimId).get(0).path("kind").asString())
@@ -989,7 +990,7 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
     result.put("refundIntentId", intentId);
     result.put("paymentAttemptId", feeAttempt);
     result.put("pgTransactionId", "tcxl_fee");
-    result.put("amount", 9_000);
+    result.put("amount", 4_500);
     result.put("result", "SUCCESS");
     send("order.payment.v1", "RefundResult", "PaymentAttempt", feeAttempt, result);
     Res done =

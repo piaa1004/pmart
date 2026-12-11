@@ -48,7 +48,7 @@ class ReturnPickups {
     String note =
         ExchangeRules.EXCHANGE.equals(c.type())
             ? exchanges.find(c.claimId()).map(ExchangeStore.ExchangeRow::pickupNote).orElse(null)
-            : null;
+            : store.returnPickupNote(c.claimId()).orElse(null); // 0.21.0 고객 앱 반품
     events.returnPickupRequested(c, store.lines(c.claimId()), id, attempt, note, now);
     log.info("{} {} 회수 요청 {}번째 ({})", c.type(), c.claimId(), attempt, requestedBy);
     return p;

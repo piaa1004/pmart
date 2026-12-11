@@ -30,7 +30,7 @@ describe('콘텐츠 등록 — 승인된 상품 고르기(쳐서 찾기, 2026-11
     expect(field('상세설명')).toHaveValue('아삭한 부사 사과');
     expect(field('고시 정보("항목: 값", 줄마다 하나)')).toHaveValue('원산지: 국산\n품종: 부사');
     expect(field('보관 안내')).toHaveValue('냉장 보관');
-    expect(field('반품 안내')).toHaveValue('신선식품은 받은 뒤 24시간 안에');
+    expect(field('반품 안내')).toHaveValue('신선식품은 상품이나 배달에 문제가 있을 때만 반품·교환');
   });
 
   it('게시된 콘텐츠가 없는 상품은 상품명(관리용 명칭)만 채우고 나머지는 비워 둔다', async () => {

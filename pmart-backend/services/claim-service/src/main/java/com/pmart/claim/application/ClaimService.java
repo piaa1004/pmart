@@ -94,7 +94,7 @@ public class ClaimService {
           store.refundSeqs(c.claimId()),
           exchange ? store.exchange(c.claimId()).orElse(null) : null,
           exchange ? store.exchangeLines(c.claimId()) : java.util.Map.of(),
-          exchange ? store.evidenceRefs(c.claimId()) : List.of());
+          ret || exchange ? store.evidenceRefs(c.claimId()) : List.of()); // 0.21.0 고객 앱 반품 사진
     }
   }
 
@@ -178,13 +178,15 @@ public class ClaimService {
               extras.faultCode(),
               extras.identityMethod(),
               extras.identityNote(),
-              extras.caseRef()));
+              extras.caseRef(),
+              List.of(),
+              null));
     }
     if (who.type() != PmartPrincipal.PrincipalType.CUSTOMER) {
       throw unsupported("고객 앱의 취소 접수와 고객센터의 반품 접수만 받습니다.");
     }
     if ("RETURN".equals(in.type())) {
-      throw unsupported("받으신 뒤 반품·회수는 고객센터로 문의해 주세요.");
+      throw unsupported("고객 반품(RETURN)은 반품 접수 경로로 받습니다."); // 컨트롤러가 ReturnService 로 보낸다(0.21.0)
     }
     if (!"CANCEL".equals(in.type())) {
       throw unsupported("교환(EXCHANGE)은 교환 접수 경로로 받습니다."); // 컨트롤러가 ExchangeService 로 보낸다(0.17.0)

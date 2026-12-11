@@ -31,6 +31,13 @@ public class ClaimEvents {
   }
 
   public void claimOpened(ClaimRow c, List<LineRow> lines) {
+    claimOpened(c, lines, ReturnRules.fee(c.faultCode()));
+  }
+
+  /**
+   * @param returnFee 반품 회수비(0.21.0 — 일부 4,500·전체 9,000·면제 0). 반품 밖은 쓰지 않는다.
+   */
+  public void claimOpened(ClaimRow c, List<LineRow> lines, long returnFee) {
     Map<String, Object> p = new LinkedHashMap<>();
     p.put("claimId", c.claimId());
     p.put("orderId", c.orderId());
@@ -56,7 +63,7 @@ public class ClaimEvents {
       if (c.faultCode() != null) {
         p.put("faultCode", c.faultCode());
       }
-      p.put("returnFee", ReturnRules.fee(c.faultCode()));
+      p.put("returnFee", returnFee);
     }
     if (com.pmart.claim.domain.ExchangeRules.EXCHANGE.equals(c.type())) {
       // 교환(ADR-0087, 2026-12-11): 채널·계정·교환비 — 알림·사건함 표시용(필드 추가)

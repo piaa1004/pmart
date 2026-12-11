@@ -466,6 +466,26 @@ public class ClaimStore {
     return photoReads.ofClaim(claimId);
   }
 
+  /** 고객 앱 반품 회수 요청사항(0.21.0, V11 claim_return). */
+  public void insertReturnNote(String claimId, @Nullable String pickupNote, Instant now) {
+    jdbc.update(
+        "INSERT INTO claim_return (claim_id, pickup_note, created_at) VALUES (?, ?, ?)",
+        claimId,
+        pickupNote,
+        Timestamp.from(now));
+  }
+
+  public Optional<String> returnPickupNote(String claimId) {
+    return jdbc
+        .query(
+            "SELECT pickup_note FROM claim_return WHERE claim_id = ?",
+            (rs, i) -> rs.getString(1),
+            claimId)
+        .stream()
+        .filter(java.util.Objects::nonNull)
+        .findFirst();
+  }
+
   // ---------- 클레임 ----------
 
   public void insert(ClaimRow c, List<LineRow> lines) {

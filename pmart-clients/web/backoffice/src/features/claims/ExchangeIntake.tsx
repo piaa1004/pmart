@@ -6,7 +6,7 @@
 // - 사진: 접수 단추를 누를 때 `POST /claims/evidence-photos`(multipart, 한 장씩) 로 올린 뒤 photoId 를 evidenceRefs 에 넣는다.
 //   장마다 멱등 키를 따로 쓰되 접수 행위의 키에서 만든다(`<접수 키>-photo-<n>`) — "같은 요청으로 결과 확인"(resend)은 같은 사진 키를 다시 써서 같은 photoId 를 받는다.
 //   새로 누르면(새 행위) 새 키 — 붙지 않은 옛 사진은 서버가 24시간 뒤 지운다.
-// - (0.20.0) 기한은 받은 날 + 7일 그날 밤 12시(사유와 관계없이), 냉장·냉동 단순 변심·기타만 받은 뒤 24시간. 직원도 넘기는 장치 없음(0.19.0 안 날부터 30일은 배포 전에 뺐다).
+// - (0.21.0) 기한은 받은 날 + 7일 그날 밤 12시(사유와 관계없이). 냉장·냉동은 상품·배달 문제 사유만(422 FRESH_FAULT_ONLY). 직원도 넘기는 장치 없음.
 // - 기한: 직원은 교환 자격 조회(고객 전용 — 품목 receivedAt·기한)를 못 읽고, 직원 주문 상세에는 품목 수령 시각이 없다 → 화면은 규칙만 안내, 판정은 서버.
 //   422 CLAIM_WINDOW_EXPIRED 면 details(field `lines[<orderLineId>]`)를 품목 이름으로 바꿔 보인다.
 // - 결과: 201 Claim(반영) → 클레임 상세로 간다. 혹시 CommandResponse 로 오면 ACCEPTED 는 성공으로 보이지 않고, 결과 불명은 같은 키로 다시 보낸다(CommandFeedback).
@@ -57,6 +57,7 @@ const REJECT_TEXT: Readonly<Record<string, string>> = {
   EVIDENCE_REQUIRED: m.evidenceRequired,
   PHOTO_NOT_FOUND: m.photoNotFound,
   PHOTO_INVALID: m.photoInvalid,
+  FRESH_FAULT_ONLY: m.freshFaultOnly, // claim 0.21.0
 };
 
 const lineName = (l: OrderLine) => `${text(l.productName ?? l.sku)}${l.optionLabel ? ` · ${l.optionLabel}` : ''}`;

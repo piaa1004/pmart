@@ -603,7 +603,7 @@ class CancelClaimFlowIT extends PostgresKafkaContainerSupport {
     order(orderId, account, "CONFIRMED");
     paymentAccepts(orderId);
 
-    // 남의 주문 404, 부분 취소 422, 반품 422(아직 없음)
+    // 남의 주문 404, 부분 취소 422, 반품 422(아직 안 받음)
     assertThat(
             post(TestJwt.customer("CU-OTHER"), UUID.randomUUID().toString(), cancel(orderId, 10))
                 .status())
@@ -615,7 +615,8 @@ class CancelClaimFlowIT extends PostgresKafkaContainerSupport {
     ret.put("type", "RETURN");
     Res returns = post(me, UUID.randomUUID().toString(), ret);
     assertThat(returns.status()).isEqualTo(422);
-    assertThat(returns.body().path("code").asString()).isEqualTo("UNSUPPORTED_ACTION");
+    assertThat(returns.body().path("code").asString())
+        .isEqualTo("NOT_DELIVERED_YET"); // 0.21.0 고객 앱 반품 — 받은 뒤에만
 
     // 접수 → STOP_PENDING, 같은 키 재생, 다른 키는 중복 접수
     String key = UUID.randomUUID().toString();

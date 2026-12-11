@@ -20,6 +20,7 @@ import 'package:customer_app/features/claims/presentation/return_request_screens
         rrDeadlineText,
         rrExchangeNotAllowedText,
         rrRejectText,
+        rrReturnNotAllowedText,
         rrUnavailableReasonText;
 import 'package:customer_app/l10n/gen/app_localizations.dart';
 import 'package:customer_app/shared/providers.dart';
@@ -50,7 +51,9 @@ void main() {
     'orderId': 'o-1',
     'exchangeAllowed': true,
     'notAllowedReason': null,
-    'returnAllowed': false,
+    'returnAllowed': true,
+    'returnFeePartial': 4500,
+    'returnFeeFull': 9000,
     'changeOfMindFee': 9000,
     'lines': [
       {
@@ -150,62 +153,57 @@ void main() {
     },
   );
 
-  test(
-    '자격: GET /claims/exchange-eligibility → 반품은 늘 false, 승인 필요·묶음·신청 불가·교환비',
-    () async {
-      final e = await repo(
-        (_, _) => const FakeReply(200, body: eligibilityJson),
-      ).eligibility('o-1');
+  test('자격: GET /claims/exchange-eligibility → 반품 가능·배달팁(일부·전체), 승인 필요·묶음·신청 불가·교환비', () async {
+    final e = await repo((_, _) => const FakeReply(200, body: eligibilityJson))
+        .eligibility('o-1');
 
-      final req = adapter.requests.single;
-      expect(req.method, 'GET');
-      expect(req.uri.path, '/api/v1/claims/exchange-eligibility');
-      expect(req.uri.queryParameters, {'orderId': 'o-1'});
+    final req = adapter.requests.single;
+    expect(req.method, 'GET');
+    expect(req.uri.path, '/api/v1/claims/exchange-eligibility');
+    expect(req.uri.queryParameters, {'orderId': 'o-1'});
 
-      expect(e.orderId, 'o-1');
-      expect(e.returnAllowed, isFalse);
-      expect(e.exchangeAllowed, isTrue);
-      expect(e.changeOfMindFee, 9000);
-      expect(e.pickupAddress, isNull); // 주문 저장소 없음 — 주소를 지어내지 않는다
+    expect(e.orderId, 'o-1');
+    expect(e.returnAllowed, isTrue);
+    expect(e.returnFeePartial, 4500);
+    expect(e.returnFeeFull, 9000);
+    expect(e.exchangeAllowed, isTrue);
+    expect(e.changeOfMindFee, 9000);
+    expect(e.pickupAddress, isNull); // 주문 저장소 없음 — 주소를 지어내지 않는다
 
-      final water = e.lines.first;
-      expect(water.orderLineId, 'ol-1');
-      expect(water.title, '생수 · 2L');
-      expect(water.productId, 'P-1');
-      expect(water.orderedQty, 3);
-      expect(water.requestableQty, 3);
-      expect(water.needsAgentApproval, isFalse);
-      expect(water.changeOfMindAllowed, isTrue); // 변심 교환도 받는다(결정 4)
-      expect(water.bundleSize, 1);
-      expect(water.receivedAt, DateTime.utc(2026, 12, 10, 5));
-      expect(
-        water.changeOfMindDeadlineAt,
-        DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
-      );
-      expect(
-        water.faultDeadlineAt,
-        DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
-      );
-      expect(water.deadlinesSame, isTrue);
+    final water = e.lines.first;
+    expect(water.orderLineId, 'ol-1');
+    expect(water.title, '생수 · 2L');
+    expect(water.productId, 'P-1');
+    expect(water.orderedQty, 3);
+    expect(water.requestableQty, 3);
+    expect(water.needsAgentApproval, isFalse);
+    expect(water.changeOfMindAllowed, isTrue); // 변심 교환도 받는다(결정 4)
+    expect(water.bundleSize, 1);
+    expect(water.receivedAt, DateTime.utc(2026, 12, 10, 5));
+    expect(
+      water.changeOfMindDeadlineAt,
+      DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
+    );
+    expect(water.faultDeadlineAt, DateTime.utc(2026, 12, 17, 14, 59, 59, 999));
+    expect(water.deadlinesSame, isTrue);
 
-      final milk = e.lines.last;
-      expect(milk.title, '우유');
-      expect(milk.needsAgentApproval, isTrue);
-      expect(milk.bundleSize, 2);
-      expect(milk.unitPrice, isNull);
-      // 기한을 주지 않은 줄은 null — 앱이 지어내지 않는다.
-      expect(milk.changeOfMindDeadlineAt, isNull);
-      expect(milk.faultDeadlineAt, isNull);
+    final milk = e.lines.last;
+    expect(milk.title, '우유');
+    expect(milk.needsAgentApproval, isTrue);
+    expect(milk.bundleSize, 2);
+    expect(milk.unitPrice, isNull);
+    // 기한을 주지 않은 줄은 null — 앱이 지어내지 않는다.
+    expect(milk.changeOfMindDeadlineAt, isNull);
+    expect(milk.faultDeadlineAt, isNull);
 
-      expect(e.notAllowedReason, isNull);
-      expect(e.unavailable, hasLength(2));
-      expect(e.unavailable.first.orderLineId, 'ol-3');
-      expect(e.unavailable.first.title, '감자');
-      expect(e.unavailable.first.qty, 1);
-      expect(e.unavailable.first.reason, UnavailableReason.alreadyClaimed);
-      expect(e.unavailable.last.reason, UnavailableReason.windowExpired);
-    },
-  );
+    expect(e.notAllowedReason, isNull);
+    expect(e.unavailable, hasLength(2));
+    expect(e.unavailable.first.orderLineId, 'ol-3');
+    expect(e.unavailable.first.title, '감자');
+    expect(e.unavailable.first.qty, 1);
+    expect(e.unavailable.first.reason, UnavailableReason.alreadyClaimed);
+    expect(e.unavailable.last.reason, UnavailableReason.windowExpired);
+  });
 
   test('기한(0.20.0): 서버 기한과 지금을 견주기만 — 상온은 두 기한이 같아 함께 지난다', () async {
     final e = await repo((_, _) => const FakeReply(200, body: eligibilityJson))
@@ -256,20 +254,29 @@ void main() {
     );
   });
 
-  test('기한(0.20.0): 냉장·냉동은 변심 24시간이 먼저 끝나고 상품·배달 문제는 7일까지(서버 값)', () {
+  test('냉장·냉동(0.21.0): 변심은 안 되고(서버 changeOfMindAllowed false) 상품·배달 문제는 7일까지(서버 값)', () {
     final milk = ReturnableLine(
       orderLineId: 'ol-9',
       title: '우유',
       orderedQty: 1,
       requestableQty: 1,
+      changeOfMindAllowed: false,
       receivedAt: DateTime.utc(2026, 12, 10, 5),
-      changeOfMindDeadlineAt: DateTime.utc(2026, 12, 11, 5),
       faultDeadlineAt: DateTime.utc(2026, 12, 17, 14, 59, 59, 999),
     );
     final between = DateTime.utc(2026, 12, 12);
     expect(milk.deadlinesSame, isFalse);
-    expect(milk.selectableFor(ReturnReason.dislike, between), isFalse);
     expect(milk.selectableFor(ReturnReason.spoiled, between), isTrue);
+    expect(
+      returnDraftProblems(
+        picked: [milk],
+        reason: ReturnReason.dislike,
+        detail: '',
+        photos: 0,
+        now: between,
+      ),
+      [ReturnDraftProblem.changeOfMindRestricted],
+    );
     expect(
       returnDraftProblems(
         picked: [milk],
@@ -443,25 +450,53 @@ void main() {
     expect(adapter.requests.where((o) => !isPhoto(o)), isEmpty);
   });
 
-  test('반품(RETURN)·교환 사유가 아닌 이유는 보내지 않고 UNSUPPORTED_ACTION', () async {
-    final r = repo((_, _) => const FakeReply(201, body: claimJson));
-    for (final d in [
-      draft(type: ReturnRequestType.returnItems),
-      draft(reason: ReturnReason.notArrived),
-    ]) {
-      await expectLater(
-        r.submit(d, key: IdempotencyKey('k-4')),
-        throwsA(
-          isA<ProblemFailure>().having(
-            (f) => f.problem.code,
-            'code',
-            ClaimProblemCode.unsupportedAction,
-          ),
-        ),
+  test(
+    '반품(0.21.0): POST /claims type RETURN — 재배달 요청사항 없음, 사진·회수 요청사항은 같이',
+    () async {
+      await repo((o, _) {
+        if (isPhoto(o)) return photoReply(o);
+        return const FakeReply(201, body: claimJson);
+      }).submit(
+        draft(type: ReturnRequestType.returnItems),
+        key: IdempotencyKey('k-r'),
       );
-    }
-    expect(adapter.requests, isEmpty);
-  });
+      final create = adapter.requests.where((o) => !isPhoto(o)).single;
+      final body = jsonDecode(create.data as String) as Map<String, dynamic>;
+      expect(body['type'], 'RETURN');
+      expect(body['channel'], 'CUSTOMER_APP');
+      expect(body['reason'], 'DEFECT');
+      expect(body['evidenceRefs'], hasLength(2));
+      expect(body['pickupNote'], '문 앞에 둘게요');
+      expect(body['redeliveryNote'], isNull);
+      expect(body['faultCode'], isNull); // 서버가 사유로 정한다
+    },
+  );
+
+  test(
+    '반품·교환 사유가 아닌 이유(일부 안 옴·배달완료인데 안 옴)는 보내지 않고 UNSUPPORTED_ACTION',
+    () async {
+      final r = repo((_, _) => const FakeReply(201, body: claimJson));
+      for (final d in [
+        draft(
+          type: ReturnRequestType.returnItems,
+          reason: ReturnReason.partlyMissing,
+        ),
+        draft(reason: ReturnReason.notArrived),
+      ]) {
+        await expectLater(
+          r.submit(d, key: IdempotencyKey('k-4')),
+          throwsA(
+            isA<ProblemFailure>().having(
+              (f) => f.problem.code,
+              'code',
+              ClaimProblemCode.unsupportedAction,
+            ),
+          ),
+        );
+      }
+      expect(adapter.requests, isEmpty);
+    },
+  );
 
   test('이유 대응표(BR-95 R4 + claim 0.17.0)', () {
     expect(
@@ -695,7 +730,7 @@ void main() {
       );
       expect(
         rrRejectText(l10n, ClaimProblemCode.quantityExceedsAvailable),
-        '교환할 수 있는 수량이 바뀌었어요. 상품과 수량을 다시 골라 주세요.',
+        '신청할 수 있는 수량이 바뀌었어요. 상품과 수량을 다시 골라 주세요.',
       );
       expect(
         rrRejectText(l10n, ClaimProblemCode.photoInvalid),
@@ -703,7 +738,11 @@ void main() {
       );
       expect(
         rrRejectText(l10n, ClaimProblemCode.claimWindowExpired),
-        '교환 신청 기간이 지났어요. 고객센터로 문의해 주세요.',
+        '신청 기간이 지났어요. 고객센터로 문의해 주세요.',
+      );
+      expect(
+        rrRejectText(l10n, ClaimProblemCode.freshFaultOnly),
+        '신선식품, 냉동식품은 상품이나 배달에 문제가 있을 경우에만 반품·교환할 수 있어요.',
       );
       expect(rrRejectText(l10n, 'SOMETHING_NEW'), l10n.rrRejected);
     });
@@ -734,7 +773,11 @@ void main() {
       );
       expect(
         rrUnavailableReasonText(l10n, UnavailableReason.windowExpired),
-        '교환 신청 기간이 지났어요',
+        '신청 기간이 지났어요',
+      );
+      expect(
+        rrReturnNotAllowedText(l10n, ExchangeNotAllowedReason.nothingLeft),
+        '반품할 수 있는 상품이 남아 있지 않아요.',
       );
       expect(rrUnavailableReasonText(l10n, null), isNull);
     });
@@ -752,14 +795,14 @@ void main() {
       );
       expect(
         l10n.rrDeadlineChangeOfMind('12.17(목) 14:00'),
-        '단순 변심 교환 12.17(목) 14:00까지',
+        '단순 변심 12.17(목) 14:00까지',
       );
       // 그날 끝(claim 0.20.0 "받은 날 + 7일 23:59:59.999")은 날짜만.
       expect(
         rrDeadlineText(DateTime.utc(2026, 12, 18, 14, 59, 59, 999), now),
         '12.18(금)',
       );
-      expect(l10n.rrDeadlineBoth('12.18(금)'), '교환 신청 기한 12.18(금)까지');
+      expect(l10n.rrDeadlineBoth('12.18(금)'), '신청 기한 12.18(금)까지');
     });
   });
 }

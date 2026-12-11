@@ -12,8 +12,7 @@ import '../domain/return_request.dart';
 import 'claims_repository.dart' show claimFromContract;
 import 'mock_claims_repository.dart';
 
-/// 고객 반품·교환 신청(레퍼런스 12). 고객 앱은 **교환만** 접수한다(claim 0.17.0, ADR-0087 — BR-95 해소).
-/// 반품은 고객센터만 — 자격은 늘 false 이고 접수는 422 UNSUPPORTED_ACTION.
+/// 고객 반품·교환 신청(레퍼런스 12). 교환(claim 0.17.0, ADR-0087)과 반품(claim 0.21.0 — 고객 앱 반품)을 같은 4단계로 접수한다.
 abstract interface class ReturnRequestRepository {
   /// 이 주문의 신청 자격·품목. 실패는 던진다(빈 목록으로 바꾸지 않는다).
   Future<ReturnEligibility> eligibility(String orderId);
@@ -50,11 +49,11 @@ final class UnavailableReturnRequestRepository
   );
 }
 
-/// 앱 이유 → 계약 ClaimReason(BR-95 요청서 R4 표 + claim 0.17.0).
-/// - 변심·실수(교환비 9,000원 — 결정 4): 마음에 안 듦·잘못 주문 → CHANGE_OF_MIND, 주소 잘못 → ADDRESS_ERROR.
+/// 앱 이유 → 계약 ClaimReason(BR-95 요청서 R4 표 + claim 0.17.0·0.21.0 — 반품도 같은 대응).
+/// - 변심·실수(교환 9,000원, 반품 일부 4,500원·전체 9,000원): 마음에 안 듦·잘못 주문 → CHANGE_OF_MIND, 주소 잘못 → ADDRESS_ERROR.
 /// - 상품 문제(교환비 없음, 상세 이유·사진 필수): 설명과 다름 → NOT_AS_ADVERTISED, 기능·변질·이물질·기한 지남 → DEFECT.
 /// - 배달 문제(교환비 없음, 상세 이유·사진 필수): 파손 → DAMAGED_IN_DELIVERY, 일부·모두 다른 상품 → WRONG_ITEM.
-/// - 일부 안 옴·배달완료인데 안 옴 → MISSING_ITEM: 교환 사유가 아니다(서버 400 — 결정 7). 앱은 교환 이유로 보이지 않는다.
+/// - 일부 안 옴·배달완료인데 안 옴 → MISSING_ITEM: 반품·교환 사유가 아니다(서버 400 — 결정 7). 앱은 이유로 보이지 않는다.
 /// 앱 세부 이유(13개)는 서버에 따로 남지 않는다(계약에 칸이 없음) — 고객이 쓴 상세 이유만 reasonDetail 로 간다.
 api.ClaimReason claimReasonOf(ReturnReason r) => switch (r) {
   ReturnReason.dislike ||
@@ -77,8 +76,8 @@ api.ClaimReason claimReasonOf(ReturnReason r) => switch (r) {
 IdempotencyKey evidencePhotoKey(IdempotencyKey submitKey, int index) =>
     IdempotencyKey('${submitKey.value}-photo-$index');
 
-/// 실서버(claim 0.17.0): 자격 `GET /claims/exchange-eligibility`, 사진 `POST /claims/evidence-photos`,
-/// 접수 `POST /claims` type EXCHANGE channel CUSTOMER_APP.
+/// 실서버(claim 0.17.0·0.21.0): 자격 `GET /claims/exchange-eligibility`, 사진 `POST /claims/evidence-photos`,
+/// 접수 `POST /claims` type EXCHANGE·RETURN channel CUSTOMER_APP.
 final class ApiReturnRequestRepository implements ReturnRequestRepository {
   ApiReturnRequestRepository(Dio dio, {this.orders})
     : _claims = api.PmartApiClaim(dio: dio).getClaimsApi();
@@ -116,9 +115,8 @@ final class ApiReturnRequestRepository implements ReturnRequestRepository {
     ReturnRequestDraft draft, {
     required IdempotencyKey key,
   }) async {
-    // 반품은 고객센터만(ADR-0087 결정 1) — 서버도 고객 RETURN 을 422 로 막는다. 보내지 않는다.
-    if (draft.type != ReturnRequestType.exchange ||
-        !draft.reason.exchangeable) {
+    // 일부 안 옴·배달완료인데 안 옴은 반품·교환 사유가 아니다(서버 400) — 보내지 않는다.
+    if (!draft.reason.exchangeable) {
       throw const ProblemFailure(
         Problem(status: 422, code: ClaimProblemCode.unsupportedAction),
       );
@@ -154,13 +152,16 @@ final class ApiReturnRequestRepository implements ReturnRequestRepository {
   }
 }
 
-/// 교환 접수 본문. 상세 이유·요청사항은 앞뒤 공백을 빼고, 비면 보내지 않는다.
+/// 교환·반품 접수 본문. 상세 이유·요청사항은 앞뒤 공백을 빼고, 비면 보내지 않는다. 반품은 재배달 요청사항이 없다.
 api.CreateClaimRequest exchangeClaimRequest(
   ReturnRequestDraft draft,
   List<String> photoIds,
 ) => api.CreateClaimRequest(
   orderId: draft.orderId,
-  type: api.ClaimType.EXCHANGE,
+  type: switch (draft.type) {
+    ReturnRequestType.exchange => api.ClaimType.EXCHANGE,
+    ReturnRequestType.returnItems => api.ClaimType.RETURN,
+  },
   channel: api.CreateClaimRequestChannelEnum.CUSTOMER_APP,
   lines: [
     for (final l in draft.lines)
@@ -170,10 +171,12 @@ api.CreateClaimRequest exchangeClaimRequest(
   reasonDetail: _blankToNull(draft.detail),
   evidenceRefs: photoIds.isEmpty ? null : photoIds,
   pickupNote: _blankToNull(draft.pickupNote),
-  redeliveryNote: _blankToNull(draft.redeliveryNote),
+  redeliveryNote: draft.type == ReturnRequestType.exchange
+      ? _blankToNull(draft.redeliveryNote)
+      : null,
 );
 
-/// 계약 교환 자격 → 앱 값. 반품은 늘 false(고객센터만), 변심 교환은 모든 품목에서 받는다(결정 4 — 교환비).
+/// 계약 교환 자격 → 앱 값. 반품(claim 0.21.0)도 같은 품목 자격 — 반품 가능·배달팁(일부·전체)은 서버 값, 냉장·냉동은 변심 불가.
 /// claim 0.18.0(0.20.0 기한 규칙): 품목별 수령시각·변심 기한·상품·배달 문제 기한, 불가 까닭(WINDOW_EXPIRED 포함)을 그대로 싣는다.
 /// 이름이 빠진 품목은 주문 상세 품목 제목(없으면 SKU — 주문 화면과 같은 규칙)으로.
 ReturnEligibility exchangeEligibilityFromContract(
@@ -190,7 +193,18 @@ ReturnEligibility exchangeEligibilityFromContract(
       };
   return ReturnEligibility(
     orderId: e.orderId,
-    returnAllowed: false,
+    returnAllowed: e.returnAllowed,
+    returnNotAllowedReason: switch (e.returnNotAllowedReason) {
+      null => null,
+      api.ExchangeEligibilityReturnNotAllowedReasonEnum.NOT_HANDED_OVER =>
+        ExchangeNotAllowedReason.notHandedOver,
+      api.ExchangeEligibilityReturnNotAllowedReasonEnum.NOTHING_LEFT =>
+        ExchangeNotAllowedReason.nothingLeft,
+      api.ExchangeEligibilityReturnNotAllowedReasonEnum.WINDOW_EXPIRED =>
+        ExchangeNotAllowedReason.windowExpired,
+    },
+    returnFeePartial: e.returnFeePartial,
+    returnFeeFull: e.returnFeeFull,
     exchangeAllowed: e.exchangeAllowed,
     notAllowedReason: switch (e.notAllowedReason) {
       null => null,
@@ -218,6 +232,7 @@ ReturnEligibility exchangeEligibilityFromContract(
           orderedQty: l.handedOverQty,
           requestableQty: l.requestableQty,
           needsAgentApproval: l.approvalRequired,
+          changeOfMindAllowed: l.changeOfMindAllowed ?? true,
           bundleSize: switch (l.bundleSize) {
             final b? when b > 1 => b,
             _ => 1,
@@ -270,7 +285,7 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
   final Duration latency;
 
   /// 목 신선식품(냉장 — 신선보장·상담원 승인 뒤 진행, ADR-0087 결정 3) — 감귤·방울토마토.
-  /// 변심 교환도 받는다(결정 4 — 교환비).
+  /// 상품·배달 문제로만 반품·교환한다(claim 0.21.0 — 변심 불가).
   final freshProducts = <String>{'P-0003', 'P-0004'};
 
   /// 목 판매 중지 상품(신청 불가 칸).
@@ -279,12 +294,16 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
   /// 목 교환비(단순 변심) — 반품 회수비와 같은 금액(ADR-0087 결정 4, 서버 정책 값 흉내).
   int changeOfMindFee = 9000;
 
+  /// 목 반품 배달팁(claim 0.21.0 서버 값 흉내) — 일부 4,500원·전체 9,000원.
+  int returnFeePartial = 4500;
+  int returnFeeFull = 9000;
+
   /// 받은 신청(시험용).
   final submitted = <ReturnRequestDraft>[];
 
   final _byKey = <String, String>{};
 
-  /// 목 품목 수령 시각 = 지금 − 이만큼(서버 `receivedAt` 흉내). 기본 1시간 전 — 신선 24시간 기한 안.
+  /// 목 품목 수령 시각 = 지금 − 이만큼(서버 `receivedAt` 흉내). 기본 1시간 전.
   Duration receivedAgo = const Duration(hours: 1);
 
   /// 줄마다 수령 시각을 바꾼다(기한 지남 시험·시연용). orderLineId → 지금 − 이만큼.
@@ -292,10 +311,10 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
 
   DateTime get _now => orders.now().toUtc();
 
-  /// 서버 기한 흉내(claim 0.20.0): 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 Asia/Seoul) — 사유와 관계없이.
-  /// 냉장·냉동 품목의 고객 사유(변심·주소 잘못·기타)만 받은 시각 + 24시간. 회사 잘못 기한 = 7일 그날 끝(신선도 같음).
+  /// 서버 기한 흉내(claim 0.21.0): 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 Asia/Seoul) — 사유와 관계없이.
+  /// 냉장·냉동 품목은 변심 기한이 없다(null — 변심 불가).
   /// 목은 서버 대신이라 여기서만 기한을 만든다 — 화면·실서버 연결은 서버 값만 쓴다.
-  ({DateTime receivedAt, DateTime changeOfMind, DateTime fault}) _window(
+  ({DateTime receivedAt, DateTime? changeOfMind, DateTime fault}) _window(
     String orderLineId, {
     required bool fresh,
   }) {
@@ -312,7 +331,7 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
     ).subtract(seoul).subtract(const Duration(milliseconds: 1));
     return (
       receivedAt: received,
-      changeOfMind: fresh ? received.add(const Duration(hours: 24)) : fault,
+      changeOfMind: fresh ? null : fault,
       fault: fault,
     );
   }
@@ -364,6 +383,7 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
           requestableQty: left,
           freshGuarantee: fresh,
           needsAgentApproval: fresh,
+          changeOfMindAllowed: !fresh,
           receivedAt: w.receivedAt,
           changeOfMindDeadlineAt: w.changeOfMind,
           faultDeadlineAt: w.fault,
@@ -372,10 +392,27 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
     }
     final any = completed && lines.isNotEmpty;
     final inProgress = claims.hasOpenExchange(orderId);
+    final returnWhy = switch (any) {
+      true => null,
+      _
+          when !completed ||
+              order.lines.every((l) => (l.deliveredQty ?? 0) <= 0) =>
+        ExchangeNotAllowedReason.notHandedOver,
+      _
+          when unavailable.isNotEmpty &&
+              unavailable.every(
+                (u) => u.reason == UnavailableReason.windowExpired,
+              ) =>
+        ExchangeNotAllowedReason.windowExpired,
+      _ => ExchangeNotAllowedReason.nothingLeft,
+    };
     return ReturnEligibility(
       orderId: orderId,
-      // 반품은 고객센터로만(BR-95 회신 2026-11-25). 목도 앱 반품 접수를 열지 않는다.
-      returnAllowed: false,
+      // claim 0.21.0 — 고객 앱 반품(진행 중 교환은 반품을 막지 않는다).
+      returnAllowed: returnWhy == null,
+      returnNotAllowedReason: returnWhy,
+      returnFeePartial: returnFeePartial,
+      returnFeeFull: returnFeeFull,
       exchangeAllowed: any && !inProgress,
       notAllowedReason: switch ((any, inProgress)) {
         (true, false) => null,
@@ -406,31 +443,45 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
   }) async {
     await Future<void>.delayed(latency);
     if (!_byKey.containsKey(key.value)) {
-      // 서버처럼 사유별 기한이 지난 품목이 있으면 422 CLAIM_WINDOW_EXPIRED(claim 0.18.0).
+      // 서버처럼: 냉장·냉동을 변심으로 고르면 422 FRESH_FAULT_ONLY(claim 0.21.0), 기한이 지난 품목이 있으면
+      // 422 CLAIM_WINDOW_EXPIRED(claim 0.18.0).
       final fresh = freshLineIds(draft.orderId);
       final now = _now;
       final changeOfMind = draft.reason.group == ReturnReasonGroup.changeOfMind;
+      if (changeOfMind &&
+          draft.lines.any((l) => fresh.contains(l.orderLineId))) {
+        throw const ProblemFailure(
+          Problem(status: 422, code: ClaimProblemCode.freshFaultOnly),
+        );
+      }
       for (final l in draft.lines) {
         final w = _window(l.orderLineId, fresh: fresh.contains(l.orderLineId));
-        if (!now.isBefore(changeOfMind ? w.changeOfMind : w.fault)) {
+        if (!now.isBefore(w.fault)) {
           throw const ProblemFailure(
             Problem(status: 422, code: ClaimProblemCode.claimWindowExpired),
           );
         }
       }
     }
+    final returnFee = draft.type == ReturnRequestType.returnItems
+        ? (await eligibility(draft.orderId))
+              .returnFeeFor({for (final l in draft.lines) l.orderLineId: l.qty})
+        : changeOfMindFee;
     final id =
         _byKey[key.value] ??
         claims.fileCustomerReturn(
           orderId: draft.orderId,
-          needsApproval: draft.lines.any(
-            (p) => freshLineIds(draft.orderId).contains(p.orderLineId),
-          ),
+          // 상담원 승인은 교환만(냉장·냉동 — ADR-0087 결정 3). 반품은 바로 회수.
+          needsApproval:
+              draft.type == ReturnRequestType.exchange &&
+              draft.lines.any(
+                (p) => freshLineIds(draft.orderId).contains(p.orderLineId),
+              ),
           exchange: draft.type == ReturnRequestType.exchange,
           lines: draft.lines,
           reason: wireReason(draft.reason),
           fee: draft.reason.group == ReturnReasonGroup.changeOfMind
-              ? changeOfMindFee
+              ? returnFee
               : null,
           pickupNote: draft.pickupNote,
           redeliveryNote: draft.redeliveryNote,

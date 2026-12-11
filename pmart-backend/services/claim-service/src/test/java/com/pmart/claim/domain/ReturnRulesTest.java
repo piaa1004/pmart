@@ -77,6 +77,26 @@ class ReturnRulesTest {
   }
 
   @Test
+  void returnFeeIsPartialUnlessNothingDeliveredIsLeft() {
+    // lines: L1 전달 10, L2 전달 0 — 0.21.0 일부 4,500 / 전체 9,000
+    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 3)), Map.of()))
+        .isEqualTo(4_500);
+    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 10)), Map.of()))
+        .isEqualTo(9_000);
+    // 앞서 반품·교환한 수량까지 치면 남는 것이 없으면 전체
+    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 4)), Map.of("L1", 6)))
+        .isEqualTo(9_000);
+    // 면제면 0
+    assertThat(ReturnRules.returnFee("DEFECTIVE", lines, List.of(new Requested("L1", 1)), Map.of()))
+        .isZero();
+    assertThat(ReturnRules.customerFaultCode("CHANGE_OF_MIND")).isNull();
+    assertThat(ReturnRules.customerFaultCode("WRONG_ITEM")).isEqualTo("MISDELIVERY");
+    assertThat(ReturnRules.customerFaultCode("DAMAGED_IN_DELIVERY"))
+        .isEqualTo("DAMAGED_IN_DELIVERY");
+    assertThat(ReturnRules.customerFaultCode("NOT_AS_ADVERTISED")).isEqualTo("DEFECTIVE");
+  }
+
+  @Test
   void feeIsWaivedOnlyForCompanyFault() {
     assertThat(ReturnRules.fee(null)).isEqualTo(9_000);
     for (String fault : ReturnRules.FAULT_CODES) {

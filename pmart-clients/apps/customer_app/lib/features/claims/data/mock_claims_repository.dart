@@ -269,10 +269,11 @@ base class MockClaimsRepository
   }) {
     final id = 'claim-${++_seq}';
     // 교환(ADR-0087): 교환비가 있으면 결제 대기, 냉장·냉동이 있으면 상담원 검토, 상온만이면 바로 진행.
+    // 반품(claim 0.21.0): 배달팁이 있으면 결제 대기, 상품·배달 문제면 바로 회수(IN_PROGRESS).
     final state = fee != null
         ? 'FEE_PENDING'
         : !exchange
-        ? 'OPENED'
+        ? 'IN_PROGRESS'
         : needsApproval
         ? 'UNDER_REVIEW'
         : 'IN_PROGRESS';
@@ -292,7 +293,7 @@ base class MockClaimsRepository
       'reason': reason,
       'openedAt': _clock.toIso8601String(),
       'returnDeadlineAt': _clock.add(const Duration(days: 7)).toIso8601String(),
-      if (fee != null) 'fees': {'returnPickupFee': fee},
+      if (fee != null || !exchange) 'fees': {'returnPickupFee': fee ?? 0},
       if (fee != null)
         'feePayment': {
           'amount': fee,
@@ -310,7 +311,7 @@ base class MockClaimsRepository
           'redeliveryNote': ?redeliveryNote,
         },
       // claim 0.18.0: 교환이 진행되면 기존 상품 회수 배송을 따로 요청한다(반품 회수와 같은 길).
-      if (exchange && state == 'IN_PROGRESS')
+      if (state == 'IN_PROGRESS')
         'pickup': {'state': 'REQUESTED', 'attempts': 1, 'failedAttempts': 0},
       'lines': [
         for (final l in lines)

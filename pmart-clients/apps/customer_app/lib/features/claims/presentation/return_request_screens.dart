@@ -70,11 +70,13 @@ String rrRejectText(AppLocalizations l10n, String? code) => switch (code) {
   ClaimProblemCode.duplicateClaim => l10n.rrRejectDuplicate,
   ClaimProblemCode.quantityExceedsAvailable ||
   ClaimProblemCode.returnBundleRequired ||
-  ClaimProblemCode.notHandedOver => l10n.rrRejectQuantity,
+  ClaimProblemCode.notHandedOver ||
+  ClaimProblemCode.notDeliveredYet => l10n.rrRejectQuantity,
   ClaimProblemCode.evidenceRequired ||
   ClaimProblemCode.photoNotFound => l10n.rrRejectEvidence,
   ClaimProblemCode.photoInvalid => l10n.rrRejectPhotoInvalid,
   ClaimProblemCode.claimWindowExpired => l10n.rrRejectWindow,
+  ClaimProblemCode.freshFaultOnly => l10n.rrRejectFreshFaultOnly,
   _ => l10n.rrRejected,
 };
 
@@ -89,6 +91,21 @@ String rrExchangeNotAllowedText(
   ExchangeNotAllowedReason.windowExpired => l10n.rrNotAllowedWindowExpired,
   ExchangeNotAllowedReason.unknown ||
   null => l10n.rrNotAllowed(l10n.rrTypeExchange),
+};
+
+/// 반품 불가 주문 안내(claim 0.21.0 `returnNotAllowedReason`), 모르면 일반 문구.
+String rrReturnNotAllowedText(
+  AppLocalizations l10n,
+  ExchangeNotAllowedReason? reason,
+) => switch (reason) {
+  ExchangeNotAllowedReason.nothingLeft => l10n.rrReturnNotAllowedNothingLeft,
+  ExchangeNotAllowedReason.notHandedOver =>
+    l10n.rrReturnNotAllowedNotHandedOver,
+  ExchangeNotAllowedReason.windowExpired =>
+    l10n.rrReturnNotAllowedWindowExpired,
+  ExchangeNotAllowedReason.exchangeInProgress ||
+  ExchangeNotAllowedReason.unknown ||
+  null => l10n.rrNotAllowed(l10n.rrTypeReturn),
 };
 
 /// 신청 불가 품목 한 줄 까닭(claim `unavailable[].reason`). 모르면 null(펼침 위 일반 안내만).
@@ -133,7 +150,9 @@ Widget _card(ThemeData theme, Widget child, {Key? key, Color? border}) =>
       shape: RoundedRectangleBorder(
         borderRadius: _cardRadius,
         side: border == null
-            ? BorderSide(color: theme.colorScheme.outlineVariant)
+            ? BorderSide(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+              )
             : BorderSide(color: border, width: 1.5),
       ),
       child: child,
@@ -148,6 +167,9 @@ PreferredSizeWidget _stepAppBar(
   final l10n = AppLocalizations.of(context);
   return AppBar(
     centerTitle: true,
+    // 레퍼런스 1/4 를 px 로 잰 값(2026-12-12): 머리줄 48dp, ← 가운데 25dp, ⌂ 25dp 오른쪽 끝 48dp 칸.
+    toolbarHeight: 48,
+    leadingWidth: 50,
     // 레퍼런스 2/4: 목록이 머리줄 밑으로 지나가도 선·그림자 없음
     scrolledUnderElevation: 0,
     titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
@@ -157,10 +179,9 @@ PreferredSizeWidget _stepAppBar(
       IconButton(
         key: const ValueKey('rr-home'),
         tooltip: l10n.navHome,
-        icon: const PmartLineIcon(PmartLineIcons.home, size: 23),
+        icon: const PmartLineIcon(PmartLineIcons.home, size: 25),
         onPressed: onHome ?? () => context.go('/'),
       ),
-      const SizedBox(width: 4),
     ],
   );
 }
@@ -184,15 +205,15 @@ class _StepHead extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.fromLTRB(14.5, 27, 14.5, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 20,
-                height: 20,
+                width: 21,
+                height: 21,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.onSurface,
@@ -208,33 +229,33 @@ class _StepHead extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5.5),
               Text(
                 label,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
+                  fontSize: 15.5,
                   letterSpacing: -0.3,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 9.5),
           Text(
             title,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontSize: 21,
+              fontSize: 21.5,
               height: 1.3,
               letterSpacing: -0.6,
               fontWeight: FontWeight.w800,
             ),
           ),
           if (lead case final lead?) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               lead,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11,
+                fontSize: 12,
                 letterSpacing: -0.6,
                 color: scheme.onSurfaceVariant,
               ),
@@ -255,6 +276,7 @@ class _BottomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PmartBottomBar(
+    // 레퍼런스 2/4 를 px 로 잰 값: 둘레 10dp, 버튼 높이 50dp(1/4 는 빨간 표시가 버튼 가장자리를 덮는다).
     padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -264,7 +286,7 @@ class _BottomButton extends StatelessWidget {
         FilledButtonTheme(
           data: FilledButtonThemeData(
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(46),
+              minimumSize: const Size.fromHeight(50),
               // 레퍼런스: 못 누를 때 옅은 회색 바탕 + 흰 글자.
               disabledBackgroundColor: Theme.of(context)
                   .colorScheme
@@ -277,7 +299,7 @@ class _BottomButton extends StatelessWidget {
                   ?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
             ),
           ),
-          child: SizedBox(height: 46, child: child),
+          child: SizedBox(height: 50, child: child),
         ),
       ],
     ),
@@ -295,33 +317,41 @@ class _GuideSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final grey = theme.textTheme.bodySmall?.copyWith(
+    // 레퍼런스: 안내 글은 회색이 아니라 거의 검정(제목 #353638·본문 #272729).
+    final ink = theme.textTheme.bodySmall?.copyWith(
       fontSize: 12,
-      height: 1.45,
-      letterSpacing: -0.3,
-      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.5,
+      // 레퍼런스 첫 줄이 "…배달팁" 에서 끊긴다 — 글자 사이를 좁혀 같은 곳에서 줄을 바꾼다.
+      letterSpacing: -0.5,
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.95),
     );
     return ColoredBox(
       color: theme.colorScheme.surfaceContainer,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+        padding: const EdgeInsets.fromLTRB(14.5, 14, 14.5, 15.3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: grey?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
+            Text(
+              title,
+              style: ink?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
+              ),
+            ),
+            const SizedBox(height: 1.7),
             for (final b in bullets)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('• ', style: grey),
-                    Expanded(child: Text(b, style: grey)),
+                    SizedBox(width: 8, child: Text('•', style: ink)),
+                    Expanded(child: Text(b, style: ink)),
                   ],
                 ),
               ),
-            if (more case final more?) ...[const SizedBox(height: 12), more],
+            if (more case final more?) ...[const SizedBox(height: 9.7), more],
           ],
         ),
       ),
@@ -330,8 +360,7 @@ class _GuideSection extends StatelessWidget {
 }
 
 /// ① 어떤 처리를 원하세요?(사용자 레퍼런스 1/4). 상품 반품·상품 교환 두 칸 중 하나를 고르고 아래 버튼으로 간다.
-/// 반품은 고객센터로만(결정 — BR-95 회신): 고르면 안내와 [고객센터 문의하기].
-/// 교환이 안 되는 주문은 서버 까닭(notAllowedReason)을 보이고 고객센터로 잇는다.
+/// 반품(claim 0.21.0)·교환 모두 앱에서 신청한다. 안 되는 주문은 서버 까닭을 보이고 고객센터로 잇는다.
 class ReturnExchangeEntryScreen extends ConsumerStatefulWidget {
   const ReturnExchangeEntryScreen({super.key, required this.orderId});
 
@@ -349,7 +378,7 @@ class _ReturnExchangeEntryScreenState
 
   Future<void> _open() async {
     final claimId = await context.push<String>(
-      '/orders/${widget.orderId}/return-exchange/${rrTypeSlug(ReturnRequestType.exchange)}',
+      '/orders/${widget.orderId}/return-exchange/${rrTypeSlug(_type)}',
     );
     if (claimId == null || !mounted) return;
     context.pushReplacement('/claims/$claimId');
@@ -372,8 +401,10 @@ class _ReturnExchangeEntryScreenState
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final exchange = _type == ReturnRequestType.exchange;
-    final go = exchange && e.exchangeAllowed;
+    final go = switch (_type) {
+      ReturnRequestType.exchange => e.exchangeAllowed,
+      ReturnRequestType.returnItems => e.returnAllowed,
+    };
 
     Widget choice(
       ReturnRequestType t, {
@@ -384,6 +415,18 @@ class _ReturnExchangeEntryScreenState
     }) {
       final selected = _type == t;
       final strong = selected && allowed;
+      // 레퍼런스: 고른 칸은 검정 굵게, 안 고른 칸은 회색(아이콘·이름·금액), 신청할 수 없는 칸은 더 흐리게.
+      // 레퍼런스 색(px 측정): 안 고른 칸 이름 #373737·금액 #585858, 고른 칸 검정.
+      final ink = !allowed
+          ? scheme.outline
+          : selected
+          ? scheme.onSurface
+          : scheme.onSurface.withValues(alpha: 0.88);
+      final feeInk = !allowed
+          ? scheme.outline
+          : selected
+          ? scheme.onSurface
+          : scheme.onSurface.withValues(alpha: 0.74);
       return _card(
         theme,
         border: selected ? scheme.primary : null,
@@ -394,28 +437,34 @@ class _ReturnExchangeEntryScreenState
             // 레퍼런스: 두 줄 칸 약 80dp, 한 줄 칸 약 64dp
             padding: EdgeInsets.fromLTRB(
               20,
-              right.length > 1 ? 18 : 22,
+              right.length > 1 ? 20 : 22,
               20,
-              right.length > 1 ? 18 : 22,
+              right.length > 1 ? 21 : 22,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PmartLineIcon(
-                  icon,
-                  size: 20,
-                  color: allowed ? scheme.onSurface : scheme.outline,
+                // 레퍼런스: ↺ 아이콘이 ⇄ 보다 크다(약 21dp·16dp 그림). 이름은 같은 x 에서 시작.
+                SizedBox(
+                  width: 26,
+                  child: Center(
+                    child: PmartLineIcon(
+                      icon,
+                      size: right.length > 1 ? 25 : 22,
+                      color: ink,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     title,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontSize: 16,
                       height: 1.25,
-                      letterSpacing: -0.3,
+                      letterSpacing: -0.6,
                       fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
-                      color: allowed ? null : scheme.outline,
+                      color: ink,
                     ),
                   ),
                 ),
@@ -424,18 +473,17 @@ class _ReturnExchangeEntryScreenState
                   children: [
                     for (final (i, r) in right.indexed)
                       Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
+                        padding: EdgeInsets.zero,
                         child: Text(
                           r,
                           key: i == 0
                               ? ValueKey('rr-entry-right-${rrTypeSlug(t)}')
                               : null,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 15,
+                            fontSize: 14,
+                            height: 1.45,
                             fontWeight: strong ? FontWeight.w600 : null,
-                            color: strong
-                                ? scheme.onSurface
-                                : scheme.onSurfaceVariant,
+                            color: feeInk,
                           ),
                         ),
                       ),
@@ -460,7 +508,6 @@ class _ReturnExchangeEntryScreenState
       ),
     );
 
-    final fee = e.changeOfMindFee;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -476,32 +523,42 @@ class _ReturnExchangeEntryScreenState
                 lead: l10n.rrEntryLead,
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 34, 16, 0),
+                padding: const EdgeInsets.fromLTRB(14.5, 34, 14.5, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 반품 금액은 계약에 없다 — 지어내지 않고 오른쪽 두 줄 "고객센터 / 접수만 가능"(레퍼런스의 두 줄 금액 자리).
-                    // 레퍼런스처럼 반품 칸은 회색 글자(앱에서 바로 신청하는 칸이 아님) — 누르면 고객센터 안내.
+                    // 반품 배달팁(claim 0.21.0 서버 값) — 레퍼런스처럼 "일부 4,500원 / 전체 9,000원" 두 줄. 모르면 적지 않는다.
                     choice(
                       ReturnRequestType.returnItems,
                       icon: PmartLineIcons.returnBox,
                       title: l10n.rrItemReturn,
-                      right: [l10n.rrReturnRight1, l10n.rrReturnRight2],
-                      allowed: false,
+                      right: [
+                        if (e.returnFeePartial case final f?)
+                          l10n.rrReturnRight1(formatKrw(f)),
+                        if (e.returnFeeFull case final f?)
+                          l10n.rrReturnRight2(formatKrw(f)),
+                      ],
+                      allowed: e.returnAllowed,
                     ),
-                    if (!exchange)
-                      // 반품(환불)은 고객센터로만(백엔드 회신 2026-11-25 BR-95 — 결정).
-                      note('rr-not-allowed-return', l10n.rrReturnViaCenter),
-                    const SizedBox(height: 12),
+                    if (!e.returnAllowed &&
+                        _type == ReturnRequestType.returnItems)
+                      note(
+                        'rr-not-allowed-return',
+                        rrReturnNotAllowedText(l10n, e.returnNotAllowedReason),
+                      ),
+                    const SizedBox(height: 15.7),
                     // 교환 배달팁은 서버 값(단순 변심·실수 — 상품·배달 문제는 0원). 모르면 금액을 적지 않는다.
                     choice(
                       ReturnRequestType.exchange,
                       icon: PmartLineIcons.swap,
                       title: l10n.rrItemExchange,
-                      right: [if (fee != null) formatKrw(fee)],
+                      right: [
+                        if (e.changeOfMindFee case final f?) formatKrw(f),
+                      ],
                       allowed: e.exchangeAllowed,
                     ),
-                    if (!e.exchangeAllowed)
+                    if (!e.exchangeAllowed &&
+                        _type == ReturnRequestType.exchange)
                       // 교환은 서버 까닭(notAllowedReason)대로(진행 중 교환·남은 수량 없음·기한 지남 등).
                       note(
                         'rr-not-allowed-exchange',
@@ -515,11 +572,13 @@ class _ReturnExchangeEntryScreenState
         ),
         _GuideSection(
           title: l10n.rrGuideTitle,
+          // 레퍼런스 두 줄: 편도 배달팁(반품 일부 값 — 서버), 신선·냉동은 상품·배달 문제만.
           bullets: [
-            fee == null
-                ? l10n.rrGuideFeeNoAmount
-                : l10n.rrGuideFee(formatKrw(fee)),
-            l10n.rrGuideWindowFresh,
+            switch (e.returnFeePartial) {
+              final f? => l10n.rrGuideFee(formatKrw(f)),
+              null => l10n.rrGuideFeeNoAmount,
+            },
+            l10n.rrGuideFresh,
           ],
           more: InkWell(
             key: const ValueKey('rr-guide-more'),
@@ -548,7 +607,7 @@ class _ReturnExchangeEntryScreenState
               ? FilledButton(
                   key: const ValueKey('rr-proceed'),
                   onPressed: _open,
-                  child: Text(l10n.rrProceed(l10n.rrTypeExchange)),
+                  child: Text(l10n.rrProceed(rrTypeText(l10n, _type))),
                 )
               : FilledButton(
                   key: ValueKey('rr-inquiry-${rrTypeSlug(_type)}'),
@@ -785,7 +844,7 @@ class _ReturnRequestFormScreenState
           Text(
             widget.type == ReturnRequestType.exchange
                 ? rrExchangeNotAllowedText(l10n, e.notAllowedReason)
-                : l10n.rrNotAllowed(type),
+                : rrReturnNotAllowedText(l10n, e.returnNotAllowedReason),
             key: const ValueKey('rr-form-not-allowed'),
             style: theme.textTheme.bodyLarge,
           ),
@@ -882,10 +941,14 @@ class _ReturnRequestFormScreenState
       key: const ValueKey('rr-form'),
       padding: const EdgeInsets.only(bottom: 28),
       children: [
-        _StepHead(step: 2, label: l10n.rrStep2Label, title: l10n.rrStep2Title),
+        _StepHead(
+          step: 2,
+          label: l10n.rrStep2Label(type),
+          title: l10n.rrStep2Title(type),
+        ),
         const SizedBox(height: 24),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14.5),
           child: _card(
             theme,
             Column(
@@ -923,10 +986,15 @@ class _ReturnRequestFormScreenState
                   ),
                 ),
                 for (final l in e.lines) ...[
-                  Divider(height: 1, color: scheme.outlineVariant),
+                  // 레퍼런스: 품목 사이 선은 아주 옅다(#FAFAFA 쯤).
+                  Divider(
+                    height: 1,
+                    color: scheme.outlineVariant.withValues(alpha: 0.3),
+                  ),
                   _LineRow(
                     line: l,
                     type: type,
+                    approval: widget.type == ReturnRequestType.exchange,
                     now: now,
                     qty: _picked[l.orderLineId],
                     onToggle: () => setState(() {
@@ -947,7 +1015,7 @@ class _ReturnRequestFormScreenState
           (
             'rr-sold-out',
             l10n.rrSoldOutTitle,
-            l10n.rrSoldOutNote,
+            l10n.rrSoldOutNote(type),
             [
               for (final u in e.unavailable)
                 if (u.reason == UnavailableReason.notHandedOver) u,
@@ -968,7 +1036,8 @@ class _ReturnRequestFormScreenState
           if (rows.isNotEmpty) ...[
             Padding(
               key: ValueKey(k),
-              padding: const EdgeInsets.fromLTRB(16, 36, 16, 0),
+              // 레퍼런스 px: 카드 아래 → 제목 33dp, 제목 → 빨간 글 26dp, 빨간 글 → 카드 17dp.
+              padding: const EdgeInsets.fromLTRB(14.5, 27.7, 14.5, 0),
               child: Text.rich(
                 TextSpan(
                   children: [
@@ -981,12 +1050,13 @@ class _ReturnRequestFormScreenState
                 ),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontSize: 16,
+                  letterSpacing: -0.4,
                   fontWeight: FontWeight.w400,
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              padding: const EdgeInsets.fromLTRB(14.5, 4, 14.5, 15),
               child: Text(
                 note,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -996,7 +1066,7 @@ class _ReturnRequestFormScreenState
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14.5),
               child: _card(
                 theme,
                 Column(
@@ -1004,7 +1074,10 @@ class _ReturnRequestFormScreenState
                   children: [
                     for (final (i, u) in rows.indexed) ...[
                       if (i > 0)
-                        Divider(height: 1, color: scheme.outlineVariant),
+                        Divider(
+                          height: 1,
+                          color: scheme.outlineVariant.withValues(alpha: 0.3),
+                        ),
                       _UnavailableRow(line: u, showReason: why),
                     ],
                   ],
@@ -1044,13 +1117,13 @@ class _ReturnRequestFormScreenState
       children: [
         _StepHead(
           step: 3,
-          label: l10n.rrStep3Label,
-          title: l10n.rrStep3Title,
+          label: l10n.rrStep3Label(type),
+          title: l10n.rrStep3Title(type),
           lead: l10n.rrEntryLead,
         ),
         const SizedBox(height: 24),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14.5),
           child: _card(
             theme,
             Column(
@@ -1069,9 +1142,8 @@ class _ReturnRequestFormScreenState
                   child: Column(
                     children: [
                       for (final r in ReturnReason.values)
-                        if (r.group == _group &&
-                            (widget.type != ReturnRequestType.exchange ||
-                                r.exchangeable))
+                        // 일부 안 옴·배달완료인데 안 옴은 반품·교환 사유가 아니다(오배송·누락 문의로).
+                        if (r.group == _group && r.exchangeable)
                           RadioListTile<ReturnReason>(
                             key: ValueKey('rr-reason-${r.name}'),
                             value: r,
@@ -1109,13 +1181,13 @@ class _ReturnRequestFormScreenState
         if (group != ReturnReasonGroup.changeOfMind) ...[
           const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14.5),
             child: _card(theme, _detailBlock(context, group)),
           ),
         ],
         // 고른 품목의 교환 신청 기한(claim 0.20.0 서버 값 — 두 기한이 같으면 한 줄).
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 28, 16, 10),
+          padding: const EdgeInsets.fromLTRB(14.5, 28, 14.5, 10),
           child: Text(
             l10n.rrDeadlineTitle,
             style: theme.textTheme.titleMedium?.copyWith(
@@ -1125,7 +1197,7 @@ class _ReturnRequestFormScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14.5),
           child: _card(
             theme,
             Column(
@@ -1170,7 +1242,9 @@ class _ReturnRequestFormScreenState
     final exchange = widget.type == ReturnRequestType.exchange;
     final changeOfMind =
         (_reason?.group ?? _group) == ReturnReasonGroup.changeOfMind;
-    final feeText = switch ((changeOfMind, e.changeOfMindFee)) {
+    // 반품은 일부·전체 배달팁 중 고른 상품에 맞는 서버 값(claim 0.21.0), 교환은 교환 배달팁.
+    final fee = exchange ? e.changeOfMindFee : e.returnFeeFor(_picked);
+    final feeText = switch ((changeOfMind, fee)) {
       (true, final fee?) => formatKrw(fee),
       (true, null) => '',
       (false, _) => l10n.rrFeeFree,
@@ -1198,7 +1272,7 @@ class _ReturnRequestFormScreenState
       children: [
         _StepHead(
           step: 4,
-          label: l10n.rrStep4Label,
+          label: exchange ? l10n.rrStep4Label : l10n.rrStep4LabelReturn,
           title: l10n.rrStep4Title,
           lead: changeOfMind
               ? l10n.rrMethodNoteFee(_typeText)
@@ -1206,7 +1280,7 @@ class _ReturnRequestFormScreenState
         ),
         const SizedBox(height: 24),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14.5),
           child: _card(
             theme,
             Padding(
@@ -1278,11 +1352,11 @@ class _ReturnRequestFormScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 28, 16, 10),
+          padding: const EdgeInsets.fromLTRB(14.5, 28, 14.5, 10),
           child: Text(l10n.rrSummaryTitle, style: title),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14.5),
           child: _card(
             theme,
             Padding(
@@ -1291,7 +1365,7 @@ class _ReturnRequestFormScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   row(
-                    l10n.rrSummaryItems,
+                    l10n.rrSummaryItems(_typeText),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1308,7 +1382,7 @@ class _ReturnRequestFormScreenState
                   ),
                   if (_reason case final r?)
                     row(
-                      l10n.rrSummaryReason,
+                      l10n.rrSummaryReason(_typeText),
                       Text(
                         rrReasonText(l10n, r),
                         style: theme.textTheme.bodyMedium,
@@ -1329,7 +1403,7 @@ class _ReturnRequestFormScreenState
                   Divider(height: 1, color: scheme.outlineVariant),
                   const SizedBox(height: 4),
                   row(
-                    l10n.rrSummaryFee,
+                    l10n.rrSummaryFee(_typeText),
                     Text(
                       feeText,
                       key: const ValueKey('rr-fee'),
@@ -1355,7 +1429,11 @@ class _ReturnRequestFormScreenState
         const SizedBox(height: 28),
         _GuideSection(
           title: l10n.rrFooterTitle,
-          bullets: [l10n.rrGuide3, l10n.rrGuideFresh],
+          bullets: [
+            if (exchange) l10n.rrGuide3,
+            l10n.rrGuideWindow,
+            l10n.rrGuideFresh,
+          ],
         ),
       ],
     );
@@ -1517,8 +1595,8 @@ class _Check extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 22,
-      height: 22,
+      width: 21,
+      height: 21,
       decoration: BoxDecoration(
         color: value ? scheme.primary : scheme.surface,
         borderRadius: BorderRadius.circular(3),
@@ -1562,7 +1640,7 @@ class _QtyPrice extends StatelessWidget {
           Container(
             width: 1,
             height: 12,
-            margin: const EdgeInsets.symmetric(horizontal: 7),
+            margin: const EdgeInsets.symmetric(horizontal: 5),
             color: theme.colorScheme.outlineVariant,
           ),
           Text(formatKrw(a), style: style),
@@ -1637,6 +1715,7 @@ class _LineRow extends StatelessWidget {
   const _LineRow({
     required this.line,
     required this.type,
+    this.approval = true,
     required this.now,
     required this.qty,
     required this.onToggle,
@@ -1645,6 +1724,9 @@ class _LineRow extends StatelessWidget {
 
   final ReturnableLine line;
   final String type;
+
+  /// 냉장·냉동 상담원 확인 표시 — 교환만(반품은 바로 회수, claim 0.21.0).
+  final bool approval;
 
   /// 변심 기한 지남 표시용 지금(서버 기한은 그대로).
   final DateTime now;
@@ -1684,14 +1766,15 @@ class _LineRow extends StatelessWidget {
       key: ValueKey('rr-line-${l.orderLineId}'),
       onTap: onToggle,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 22),
+        // 레퍼런스 2/4 px: 위아래 20.5dp, 체크 21dp, 사진 50dp(x 69dp), 이름 x 134dp.
+        padding: const EdgeInsets.fromLTRB(16, 20.5, 16, 20.5),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _Check(value: checked),
-            const SizedBox(width: 15),
+            const SizedBox(width: 16),
             ProductImage(url: l.imageUrl, size: 50),
-            const SizedBox(width: 15),
+            const SizedBox(width: 16.3),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1699,12 +1782,13 @@ class _LineRow extends StatelessWidget {
                   Text(
                     l.title,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontSize: 15,
-                      height: 1.4,
+                      fontSize: 14.2,
+                      height: 1.3,
+                      letterSpacing: -0.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 11.4),
                   _QtyPrice(
                     qty: l.orderedQty,
                     amount: l.lineAmount ?? l.unitPrice,
@@ -1728,7 +1812,7 @@ class _LineRow extends StatelessWidget {
                       Colors.white,
                       l10n.rrFreshText(type),
                     ),
-                  if (l.needsAgentApproval)
+                  if (approval && l.needsAgentApproval)
                     tag(
                       l10n.rrApprovalTag,
                       theme.colorScheme.secondaryContainer,

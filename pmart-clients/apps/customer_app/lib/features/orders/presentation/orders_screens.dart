@@ -1429,13 +1429,14 @@ class _OrderBody extends ConsumerWidget {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       // 사용자 2026-11-21 "주문상세 너무 다닥다닥" — 레퍼런스 9-1 3-1 간격(블록 사이 16~24, 구획 사이 32, 카드 안 18).
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+      // 좌우 14.5 — 레퍼런스 주문내역 px 측정(2026-12-12, 글자·단추 왼쪽 끝 x 44~47px).
+      padding: const EdgeInsets.fromLTRB(14.5, 0, 14.5, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 머리줄 아래 회색 띠(사용자 레퍼런스 2026-12-11).
           const _Bleed(height: 8, child: PmartSectionGap()),
-          const SizedBox(height: 24),
+          const SizedBox(height: 26),
           // 요약(사용자 레퍼런스 2026-12-11 "주문내역"): 테두리 없이 — 작은 보라 단계 문장, 센터 이름(크게),
           // 대표 상품·결제금액 한 줄, 회색 줄(방식·상태 · 주문일시 · 주문번호), 작은 단추.
           Column(
@@ -1461,25 +1462,25 @@ class _OrderBody extends ConsumerWidget {
                 },
                 key: const ValueKey('order-headline'),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
+                  fontSize: 15.4,
                   fontWeight: FontWeight.w700,
                   color: scheme.primary,
                 ),
               ),
               if (o.mfcName case final name?) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 7),
                 Text(
                   name,
                   key: const ValueKey('order-center'),
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 20,
+                    fontSize: 19.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
               // 대표 상품 "○○ 외 N개 55,590원"(결제금액은 서버 값 — 없으면 금액을 붙이지 않는다).
               if (o.lines case [final first, ...]) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 4.7),
                 Text(
                   [
                     o.lines.length > 1
@@ -1492,12 +1493,17 @@ class _OrderBody extends ConsumerWidget {
                       formatKrw(total),
                   ].join(' '),
                   key: const ValueKey('order-summary'),
-                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 16.5,
+                    height: 1.4,
+                  ),
                 ),
               ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 22),
               DefaultTextStyle.merge(
                 style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 15.4,
+                  height: 1.43,
                   color: scheme.onSurfaceVariant,
                 ),
                 child: Column(
@@ -1600,7 +1606,7 @@ class _OrderBody extends ConsumerWidget {
                     l10n.orderChat,
                     () => visit('/support/chat'),
                     lead: PmartLineIcons.chatBubble,
-                    height: 49,
+                    height: 51.7,
                     radius: 4,
                   ),
                   const SizedBox(width: 6),
@@ -1609,7 +1615,7 @@ class _OrderBody extends ConsumerWidget {
                     l10n.orderCustomerCenter,
                     () => visit('/orders/${o.orderId}/help'),
                     lead: PmartLineIcons.headset,
-                    height: 49,
+                    height: 51.7,
                     radius: 4,
                   ),
                 ],
@@ -1971,7 +1977,7 @@ class _DetailTitle extends StatelessWidget {
   );
 }
 
-/// 화면 좌우 여백(16)을 넘어 가장자리까지 그린다(가는 줄·구획 띠). 높이는 [height] 로 정한다.
+/// 화면 좌우 여백(14.5)을 넘어 가장자리까지 그린다(가는 줄·구획 띠). 높이는 [height] 로 정한다.
 class _Bleed extends StatelessWidget {
   const _Bleed({required this.height, required this.child});
 
@@ -1983,8 +1989,8 @@ class _Bleed extends StatelessWidget {
     builder: (context, c) => SizedBox(
       height: height,
       child: OverflowBox(
-        minWidth: c.maxWidth + 32,
-        maxWidth: c.maxWidth + 32,
+        minWidth: c.maxWidth + 29,
+        maxWidth: c.maxWidth + 29,
         child: child,
       ),
     ),
@@ -2590,7 +2596,7 @@ class _LineTile extends ConsumerWidget {
     ].join(' ');
     return Padding(
       key: ValueKey('line-${l.orderLineId}'),
-      padding: const EdgeInsets.only(top: 17, bottom: 15),
+      padding: const EdgeInsets.only(top: 15.8, bottom: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2647,22 +2653,22 @@ class _LineTile extends ConsumerWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 16,
+                    fontSize: 15.4,
                     fontWeight: FontWeight.w700,
                     height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 7.3),
                 Text(
                   detail,
                   key: ValueKey('line-detail-${l.orderLineId}'),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 14,
+                    fontSize: 13.7,
                     height: 1.35,
                     color: scheme.outline,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 11.3),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -2682,13 +2688,13 @@ class _LineTile extends ConsumerWidget {
                       ),
                     ),
                     SizedBox(
-                      height: 26,
+                      height: 27.3,
                       child: OutlinedButton(
                         key: ValueKey('reorder-${l.orderLineId}'),
                         onPressed: soldOut ? null : onAdd,
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(64, 26),
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          minimumSize: const Size(64, 27.3),
+                          padding: const EdgeInsets.symmetric(horizontal: 7.3),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           foregroundColor: scheme.primary,
                           disabledForegroundColor: scheme.outlineVariant,

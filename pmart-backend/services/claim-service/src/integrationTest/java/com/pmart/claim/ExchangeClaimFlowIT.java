@@ -418,11 +418,77 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(outboxPayloads("ClaimClosed", claimId)).hasSize(1);
     assertThat(outboxPayloads("ClaimClosed", claimId).get(0).path("outcome").asString())
         .isEqualTo("EXCHANGE_SHIPPED");
-    // 고객 반품은 여전히 고객센터로
-    Map<String, Object> ret = exchangeBody(orderId, 1, "CHANGE_OF_MIND");
-    ret.put("type", "RETURN");
-    assertThat(post(customer, "/claims", ret).body().path("code").asString())
-        .isEqualTo("UNSUPPORTED_ACTION");
+  }
+
+  /**
+   * 0.21.0 고객 앱 반품 — 상품 문제는 사진·상세 이유와 함께 회수비 없이 바로 회수 요청(요청사항 라이더에게), 변심 전체 반품은 9,000원, 냉장·냉동은
+   * 상품·배달 문제만.
+   */
+  @Test
+  void customerAppReturnFollowsReasonFreshnessAndFeeTier() throws Exception {
+    String account = "CU-EXR-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    String orderId = "ORD-EXR-" + UUID.randomUUID();
+    order(orderId, account, AMBIENT_SKU);
+
+    Res e = get(customer, "/claims/exchange-eligibility?orderId=" + orderId);
+    assertThat(e.body().path("returnAllowed").asBoolean()).isTrue();
+    assertThat(e.body().path("returnFeePartial").asInt()).isEqualTo(4_500);
+    assertThat(e.body().path("returnFeeFull").asInt()).isEqualTo(9_000);
+    assertThat(e.body().path("lines").path(0).path("changeOfMindAllowed").asBoolean()).isTrue();
+
+    Map<String, Object> defect = exchangeBody(orderId, 1, "DEFECT");
+    defect.put("type", "RETURN");
+    assertThat(post(customer, "/claims", defect).body().path("code").asString())
+        .isEqualTo("EVIDENCE_REQUIRED");
+    Map<String, Object> staffOnly = new LinkedHashMap<>(defect);
+    staffOnly.put("faultCode", "DEFECTIVE");
+    assertThat(post(customer, "/claims", staffOnly).status()).isEqualTo(400);
+    assertThat(post(TestJwt.customer("CU-OTHER"), "/claims", defect).status()).isEqualTo(404);
+    defect.put("reasonDetail", "포장이 터져 왔어요");
+    defect.put("evidenceRefs", List.of(photo(account)));
+    Res created = post(customer, "/claims", defect);
+    assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+    String claimId = created.body().path("claimId").asString();
+    assertThat(created.body().path("type").asString()).isEqualTo("RETURN");
+    assertThat(created.body().path("channel").asString()).isEqualTo("CUSTOMER_APP");
+    assertThat(created.body().path("state").asString()).isEqualTo("IN_PROGRESS");
+    assertThat(created.body().path("faultCode").asString()).isEqualTo("DEFECTIVE");
+    assertThat(created.body().path("fees").path("returnPickupFee").asInt()).isZero();
+    assertThat(created.body().path("evidenceRefs")).hasSize(1);
+    until(() -> pickupRequests(claimId) == 1);
+    assertThat(
+            outboxPayloads("ReturnPickupRequested", claimId).get(0).path("pickupNote").asString())
+        .isEqualTo("문 앞에 둘게요");
+
+    // 나머지 2개 변심 반품 → 남는 것이 없으니 전체 9,000원
+    Map<String, Object> rest = exchangeBody(orderId, 2, "CHANGE_OF_MIND");
+    rest.put("type", "RETURN");
+    Res full = post(customer, "/claims", rest);
+    assertThat(full.status()).as(full.body().toString()).isEqualTo(201);
+    assertThat(full.body().path("state").asString()).isEqualTo("FEE_PENDING");
+    assertThat(full.body().path("fees").path("returnPickupFee").asInt()).isEqualTo(9_000);
+
+    // 냉장 변심 반품·교환은 422 FRESH_FAULT_ONLY, 자격 줄도 변심 불가
+    String chilled = "ORD-EXRC-" + UUID.randomUUID();
+    order(chilled, account, CHILLED_SKU);
+    Map<String, Object> mind = exchangeBody(chilled, 1, "CHANGE_OF_MIND");
+    mind.put("type", "RETURN");
+    assertThat(post(customer, "/claims", mind).body().path("code").asString())
+        .isEqualTo("FRESH_FAULT_ONLY");
+    assertThat(
+            post(customer, "/claims", exchangeBody(chilled, 1, "CHANGE_OF_MIND"))
+                .body()
+                .path("code")
+                .asString())
+        .isEqualTo("FRESH_FAULT_ONLY");
+    JsonNode chilledLine =
+        get(customer, "/claims/exchange-eligibility?orderId=" + chilled)
+            .body()
+            .path("lines")
+            .path(0);
+    assertThat(chilledLine.path("changeOfMindAllowed").asBoolean()).isFalse();
+    assertThat(chilledLine.path("changeOfMindDeadlineAt").isNull()).isTrue();
   }
 
   @Test

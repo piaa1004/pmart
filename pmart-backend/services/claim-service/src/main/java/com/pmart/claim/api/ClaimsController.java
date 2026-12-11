@@ -75,6 +75,14 @@ public class ClaimsController implements ClaimsApi {
               ClaimMapping.claim(
                   exchanges.create(idempotencyKey, xSourceSystem, who, exchange(body, channel))));
     }
+    if (body.getType() == ClaimType.RETURN && who.type() == PmartPrincipal.PrincipalType.CUSTOMER) {
+      // 0.21.0 — 고객 앱 반품은 ReturnService(직원 반품은 아래 ClaimService 를 거쳐 같은 곳)
+      return ResponseEntity.status(HttpStatus.CREATED)
+          .body(
+              ClaimMapping.claim(
+                  returns.create(
+                      idempotencyKey, xSourceSystem, who, customerReturn(body, channel))));
+    }
     ClaimService.ClaimView v =
         claims.create(
             idempotencyKey,
@@ -99,6 +107,27 @@ public class ClaimsController implements ClaimsApi {
                 body.getIdentityCheck() == null ? null : body.getIdentityCheck().getNote(),
                 body.getCaseRef()));
     return ResponseEntity.status(HttpStatus.CREATED).body(ClaimMapping.claim(v));
+  }
+
+  private static ReturnService.CreateReturn customerReturn(CreateClaimRequest b, String channel) {
+    return new ReturnService.CreateReturn(
+        b.getOrderId(),
+        b.getLines() == null
+            ? java.util.List.of()
+            : b.getLines().stream()
+                .map(l -> new ClaimRules.Requested(l.getOrderLineId(), l.getQty()))
+                .toList(),
+        b.getReason().getValue(),
+        b.getReasonDetail(),
+        channel,
+        b.getFaultCode() == null ? null : b.getFaultCode().getValue(),
+        b.getIdentityCheck() == null ? null : b.getIdentityCheck().getMethod().getValue(),
+        b.getIdentityCheck() == null ? null : b.getIdentityCheck().getNote(),
+        b.getCaseRef(),
+        b.getEvidenceRefs() == null
+            ? java.util.List.of()
+            : java.util.List.copyOf(b.getEvidenceRefs()),
+        b.getPickupNote());
   }
 
   private static ExchangeService.CreateExchange exchange(CreateClaimRequest b, String channel) {
@@ -138,7 +167,15 @@ public class ClaimsController implements ClaimsApi {
                 e.notAllowedReason() == null
                     ? null
                     : ExchangeEligibility.NotAllowedReasonEnum.fromValue(e.notAllowedReason()))
-            .returnAllowed(false) // 반품은 고객센터만(결정 1)
+            // 0.21.0 고객 앱 반품
+            .returnAllowed(e.returnNotAllowedReason() == null)
+            .returnNotAllowedReason(
+                e.returnNotAllowedReason() == null
+                    ? null
+                    : ExchangeEligibility.ReturnNotAllowedReasonEnum.fromValue(
+                        e.returnNotAllowedReason()))
+            .returnFeePartial(Math.toIntExact(e.returnFeePartial()))
+            .returnFeeFull(Math.toIntExact(e.returnFeeFull()))
             .changeOfMindFee(Math.toIntExact(e.changeOfMindFee()))
             .lines(new java.util.ArrayList<>())
             .unavailable(new java.util.ArrayList<>());
@@ -164,6 +201,7 @@ public class ClaimsController implements ClaimsApi {
                 .approvalRequired(l.approvalRequired())
                 // 0.18.0 접수 기한(수령시각을 모르면 셋 다 null)
                 .receivedAt(ClaimMapping.odt(l.receivedAt()))
+                .changeOfMindAllowed(l.changeOfMindAllowed())
                 .changeOfMindDeadlineAt(ClaimMapping.odt(l.changeOfMindDeadlineAt()))
                 .faultDeadlineAt(ClaimMapping.odt(l.faultDeadlineAt())));
       } else {

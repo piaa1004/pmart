@@ -480,7 +480,7 @@ function createCancel(body: ClaimC['schemas']['CreateClaimRequest']) {
 /** claim 0.17.0~0.20.0 직원 교환 접수(ADR-0087) — 목 규칙(서버 규칙을 줄인 것) */
 const EXCHANGE_FEE_REASONS = ['CHANGE_OF_MIND', 'ADDRESS_ERROR'];
 const DAY_MS = 86_400_000;
-/** 0.20.0 교환 기한 = 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 KST). 목은 온도대를 몰라 냉장·냉동 24시간은 다루지 않는다 */
+/** 0.20.0 교환 기한 = 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 KST). 목은 온도대를 몰라 냉장·냉동 변심 막기(0.21.0)는 다루지 않는다 */
 const sevenDayDeadline = (iso: string) => {
   const day = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 10);
   return Date.parse(`${day}T00:00:00+09:00`) + 8 * DAY_MS - 1;
@@ -1015,6 +1015,17 @@ export const opsHandlers = [
         if (l.qty > (line.deliveredQty ?? 0) - (line.returnedQty ?? 0) - taken) return problem(422, 'QUANTITY_EXCEEDS_AVAILABLE');
       }
       const fee = !body.faultCode;
+      // claim 0.21.0: 이번 반품 뒤 전달 완료 수량이 남지 않으면 전체 9,000원, 남으면 일부 4,500원
+      const occupied = (id: string) =>
+        ops.claims
+          .filter((c) => (c.type === 'RETURN' || c.type === 'EXCHANGE') && c.orderId === body.orderId && !['CANCELLED', 'REJECTED'].includes(c.state ?? ''))
+          .flatMap((c) => c.lines ?? [])
+          .filter((x) => x.orderLineId === id)
+          .reduce((n, x) => n + (x.requestedQty ?? 0), 0);
+      const full = order.lines.every(
+        (ol) => (ol.deliveredQty ?? 0) - (ol.returnedQty ?? 0) - occupied(ol.orderLineId ?? '') - lines.filter((l) => l.orderLineId === ol.orderLineId).reduce((n, l) => n + l.qty, 0) <= 0,
+      );
+      const amount = full ? 9000 : 4500;
       const claim: Claim = {
         claimId: `CLM-RET-${ops.claims.length + 1}`,
         orderId: body.orderId,
@@ -1027,8 +1038,8 @@ export const opsHandlers = [
         openedAt: new Date().toISOString(),
         returnDeadlineAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
         version: 1,
-        fees: { returnPickupFee: fee ? 9000 : 0 },
-        ...(fee ? { feePayment: { amount: 9000, orderName: '반품 회수비', state: 'WAITING' as const, paymentAttemptId: 'PAY-RET-NEW', deadlineAt: new Date(Date.now() + 86_400_000).toISOString() } } : {}),
+        fees: { returnPickupFee: fee ? amount : 0 },
+        ...(fee ? { feePayment: { amount, orderName: '반품 회수비', state: 'WAITING' as const, paymentAttemptId: 'PAY-RET-NEW', deadlineAt: new Date(Date.now() + 86_400_000).toISOString() } } : {}),
         pickup: { addressFixedToOrder: true, state: fee ? 'NOT_REQUIRED' : 'REQUESTED', attempts: fee ? 0 : 1, failedAttempts: 0 },
         lines: lines.map((l, i) => ({ claimLineId: `CL-RET-${i + 1}`, orderLineId: l.orderLineId, requestedQty: l.qty, decision: 'APPROVED' as const })),
       };

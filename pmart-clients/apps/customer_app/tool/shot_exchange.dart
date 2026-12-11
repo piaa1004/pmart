@@ -29,10 +29,11 @@ final _png = base64Decode(
 );
 
 Future<void> _fonts() async {
+  // 앱은 폰 기본 글꼴을 쓴다(app.dart). 안드로이드 기본 한글 글꼴(Noto Sans KR)로 대신 그린다 —
+  // 맑은 고딕은 글자가 넓고 커서 레퍼런스와 위치·폭을 잴 수 없었다(2026-12-12).
   final loader = FontLoader('Roboto');
   for (final p in [
-    'C:/Windows/Fonts/malgun.ttf',
-    'C:/Windows/Fonts/malgunbd.ttf',
+    'C:/Windows/Fonts/NotoSansKR-VF.ttf',
   ]) {
     loader.addFont(
       Future.value(ByteData.sublistView(File(p).readAsBytesSync())),
@@ -214,19 +215,19 @@ void main() {
     await shot(t, 'ex5_claim_detail');
   });
 
-  testWidgets('6 반품 고름 · 7 냉장 변심 기한 지난 품목(두 줄 기한)', (t) async {
-    await openEntry(
-      t,
-      freshSeed: true,
-      receivedAgo: {'ol-3': const Duration(days: 2)},
-    );
+  testWidgets('6~9 반품 1~4 단계(claim 0.21.0) · 10 냉장 변심 막힘', (t) async {
+    await openEntry(t, freshSeed: true);
     await tapVisible(t, 'rr-go-return');
     await shot(t, 'ex6_step1_return');
-    await goExchange(t);
-    await shot(t, 'ex7_step2_fresh_expired');
+    await tapVisible(t, 'rr-proceed');
+    await shot(t, 'ex7_return_step2');
     await tapVisible(t, 'rr-line-ol-3');
     await tapVisible(t, 'rr-next-2');
     await tapVisible(t, 'rr-reason-dislike');
-    await shot(t, 'ex7b_step3_split_deadlines');
+    await shot(t, 'ex10_return_fresh_blocked');
+    await fillFault(t);
+    await shot(t, 'ex8_return_step3');
+    await tapVisible(t, 'rr-next-3');
+    await shot(t, 'ex9_return_step4');
   });
 }
