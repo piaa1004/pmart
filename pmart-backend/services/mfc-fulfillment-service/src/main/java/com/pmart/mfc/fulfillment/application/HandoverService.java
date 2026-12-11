@@ -159,7 +159,7 @@ public class HandoverService {
                           HandoverRules.qrMatches(p.qrCode(), in.scannedCode()),
                           p.state(),
                           p.shipmentState(),
-                          stops.orderStopped(p.orderId()),
+                          stops.orderStopped(p.orderId(), p.fulfillmentId()),
                           a == null ? null : a.shipmentId(),
                           p.shipmentId(),
                           a == null ? null : a.state(),
@@ -448,7 +448,7 @@ public class HandoverService {
     boolean live =
         HandoverRules.fenceLive(p.fenceState(), p.fenceExpiresAt(), h != null, clock.instant());
     HandoverRules.Verdict v = HandoverRules.verdict(p.state(), live);
-    if (v == HandoverRules.Verdict.READY && stops.orderStopped(p.orderId())) {
+    if (v == HandoverRules.Verdict.READY && stops.orderStopped(p.orderId(), p.fulfillmentId())) {
       v = HandoverRules.Verdict.STOPPED; // 중지 결정 뒤 — 인계 허가 안 함
     }
     return new Resolution(p, v, live, h, stopRequestId);

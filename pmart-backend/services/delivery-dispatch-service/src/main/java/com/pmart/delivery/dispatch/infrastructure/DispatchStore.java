@@ -79,7 +79,9 @@ public class DispatchStore {
       @Nullable String claimId,
       @Nullable String returnLinesJson,
       @Nullable String pickupRequestId,
-      @Nullable Integer deliverySeq) {
+      @Nullable Integer deliverySeq,
+      @Nullable String claimType,
+      @Nullable String pickupNote) {
 
     /** 고객 한집배달(SINGLE, 회수·반납 아님) — 2026-11-18 "한집은 단독". */
     public boolean customerSingle() {
@@ -112,8 +114,16 @@ public class DispatchStore {
     }
 
     /**
+     * 교환 기존 상품 회수(V19, 2026-12-11 — 사용자 "회수배송을 위한 배차를 잡아야지") — 반품 회수와 같은 배송(type RETURN·purpose
+     * CLAIM_RETURN)이고 claim 회수 요청의 claimType 이 EXCHANGE.
+     */
+    public boolean exchangePickup() {
+      return claimReturn() && "EXCHANGE".equals(claimType);
+    }
+
+    /**
      * 교환 재발송(ADR-0087 결정 2, 2026-12-11) — 오배송 재발송과 같은 길(purpose MISDELIVERY_RESHIPMENT)이고 case_id 가
-     * {@code EX-<claimId>}. 라이더가 새 상품을 건네며 기존 상품을 회수한다.
+     * {@code EX-<claimId>}. 라이더는 새 상품만 건넨다 — 기존 상품은 따로 만든 회수 배송({@link #exchangePickup})이 받는다.
      */
     public boolean exchange() {
       return "MISDELIVERY_RESHIPMENT".equals(purpose)
@@ -366,7 +376,7 @@ public class DispatchStore {
 
   /**
    * 고객 반품 회수 배송(CL-1, 2026-11-17) — 바로 배차 대기. 같은 회수 요청 사건(shipment 'CLR-<eventId>')이면 넣지 않고 false.
-   * 호출자가 클레임 잠금({@link #lockClaim})을 먼저 잡는다.
+   * 호출자가 클레임 잠금({@link #lockClaim})을 먼저 잡는다. claimType·pickupNote(V19) 는 교환 기존 상품 회수 표시용.
    */
   public boolean insertClaimReturn(
       String deliveryId,
@@ -377,12 +387,15 @@ public class DispatchStore {
       String linesJson,
       String requestKey,
       @Nullable String pickupRequestId,
+      String claimType,
+      @Nullable String pickupNote,
       Instant now) {
     return jdbc.update(
-            "INSERT INTO delivery (delivery_id, version, type, purpose, order_id, shipment_id, mfc_id,"
-                + " state, claim_id, origin_delivery_id, return_lines, pickup_request_id,"
-                + " request_trigger, created_at, updated_at) VALUES (?, 1, 'RETURN', 'CLAIM_RETURN', ?,"
-                + " ?, ?, 'DISPATCHING', ?, ?, ?::jsonb, ?, 'CLAIM', ?, ?) ON CONFLICT DO NOTHING",
+            "INSERT INTO delivery (delivery_id, version, type, purpose, order_id, shipment_id,"
+                + " mfc_id, state, claim_id, origin_delivery_id, return_lines, pickup_request_id,"
+                + " claim_type, pickup_note, request_trigger, created_at, updated_at) VALUES (?, 1,"
+                + " 'RETURN', 'CLAIM_RETURN', ?, ?, ?, 'DISPATCHING', ?, ?, ?::jsonb, ?, ?, ?,"
+                + " 'CLAIM', ?, ?) ON CONFLICT DO NOTHING",
             deliveryId,
             orderId,
             "CLR-" + requestKey,
@@ -391,6 +404,8 @@ public class DispatchStore {
             originDeliveryId,
             linesJson,
             pickupRequestId,
+            claimType,
+            pickupNote,
             ts(now),
             ts(now))
         == 1;
@@ -526,6 +541,20 @@ public class DispatchStore {
                 + " NULL",
             String.class,
             deliveryId);
+    return r.isEmpty() ? null : r.get(0);
+  }
+
+  /**
+   * 같은 주문의 다른 배송이 받아 둔 주문 요약 사본(처음 것). 회수 배송은 요약을 받지 않아(MFC 출발 배송만 받는다) 교환 회수 상품명을 여기서
+   * 찾는다(2026-12-11). 없으면 null.
+   */
+  public @Nullable String orderSummaryOfOrder(String orderId) {
+    List<String> r =
+        jdbc.queryForList(
+            "SELECT order_summary::text FROM delivery WHERE order_id = ? AND order_summary IS NOT"
+                + " NULL ORDER BY created_at LIMIT 1",
+            String.class,
+            orderId);
     return r.isEmpty() ? null : r.get(0);
   }
 
@@ -1547,7 +1576,9 @@ public class DispatchStore {
         rs.getString("claim_id"),
         rs.getString("return_lines"),
         rs.getString("pickup_request_id"),
-        rs.getObject("delivery_seq", Integer.class));
+        rs.getObject("delivery_seq", Integer.class),
+        rs.getString("claim_type"),
+        rs.getString("pickup_note"));
   }
 
   static AttemptRow attempt(ResultSet rs) throws SQLException {

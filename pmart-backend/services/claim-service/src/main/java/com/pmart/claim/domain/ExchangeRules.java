@@ -1,9 +1,13 @@
 package com.pmart.claim.domain;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>모두 상온이면 바로 진행, 냉장·냉동·온도대 모름이 하나라도 있으면 상담원 승인 대기(결정 3).
  *   <li>고객 사유(변심·주문 실수)는 교환비 = 반품 회수비 9,000원(결정 4), 그 밖은 회사 잘못 — 상세 이유·사진 1~3장 필수(결정 8).
  *   <li>"일부 안 왔어요"(MISSING_ITEM)는 교환 사유가 아니다(결정 7 — 오배송·누락 문의로).
+ *   <li>0.18.0(2026-12-11): 접수 기한(품목 실제 수령시각 기준 7일·신선 24시간·회사 잘못 3개월, Asia/Seoul, 경계 포함), 상담원 부분
+ *       승인, 재발송 결과 단계(작업 지시·피킹 중 품절)와 누적 취소, 종결 = 재발송 결과 + 기존 상품 회수 둘 다 끝.
  * </ul>
  */
 public final class ExchangeRules {
@@ -68,7 +74,11 @@ public final class ExchangeRules {
 
   /** 진행 중인 교환 상태(같은 주문에 하나 — DUPLICATE_CLAIM). */
   public static final Set<String> ACTIVE_STATES =
-      Set.of(ReturnRules.FEE_PENDING, UNDER_REVIEW, ReturnRules.IN_PROGRESS);
+      Set.of(
+          ReturnRules.FEE_PENDING,
+          UNDER_REVIEW,
+          ReturnRules.IN_PROGRESS,
+          ReturnRules.RECOVERY_FAILED); // 0.18.0 — 기존 상품 회수 실패도 진행 중
 
   /** 교환비(원) — 고객 사유면 반품 회수비와 같은 값, 아니면 0. */
   public static long fee(String reason) {
@@ -195,13 +205,89 @@ public final class ExchangeRules {
     }
   }
 
-  /** 자격 조회 한 줄(계약 ExchangeEligibility.lines·unavailable). */
+  // ---------- 접수 기한(0.18.0 — 품목 실제 수령시각 기준, Asia/Seoul, 경계시각까지 가능) ----------
+
+  /** 기한 판정 달력(ADR-0010 — 기한·달력 판정만 Asia/Seoul). */
+  public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+  /** 회사 잘못(상품·배달 문제) 사유 — 기한 3개월. OTHER 는 교환비는 없지만 기한은 고객 사유와 같은 7일(계약 0.18.0). */
+  public static final Set<String> FAULT_WINDOW_REASONS =
+      Set.of("DEFECT", "WRONG_ITEM", "NOT_AS_ADVERTISED", "DAMAGED_IN_DELIVERY");
+
+  public static final String RULE_GENERAL_7D = "GENERAL_7D";
+  public static final String RULE_FRESH_24H = "FRESH_24H";
+  public static final String RULE_DEFECT_3M = "DEFECT_3M";
+
+  /** 신선(냉장·냉동). 온도대를 모르면 신선으로 보지 않는다(계약은 CHILLED·FROZEN 만 24시간 — 모름은 어차피 상담원 승인). */
+  public static boolean fresh(@Nullable String storageType) {
+    return "CHILLED".equals(storageType) || "FROZEN".equals(storageType);
+  }
+
+  /** 고객 사유·기타 기한: 수령 + 7일, 신선이면 + 24시간. */
+  public static Instant changeOfMindDeadline(Instant receivedAt, @Nullable String storageType) {
+    ZonedDateTime r = receivedAt.atZone(SEOUL);
+    return (fresh(storageType) ? r.plusHours(24) : r.plusDays(7)).toInstant();
+  }
+
+  /** 상품·배달 문제 기한: 수령 + 3개월(달력 월 — 없는 날은 그달 말일, 신선도 같음). */
+  public static Instant faultDeadline(Instant receivedAt) {
+    return receivedAt.atZone(SEOUL).plusMonths(3).toInstant();
+  }
+
+  /** 사유·온도대에 맞는 기한 규칙(계약 ClaimLine.windowRule). */
+  public static String windowRule(String reason, @Nullable String storageType) {
+    if (FAULT_WINDOW_REASONS.contains(reason)) {
+      return RULE_DEFECT_3M;
+    }
+    return fresh(storageType) ? RULE_FRESH_24H : RULE_GENERAL_7D;
+  }
+
+  /** 사유에 맞는 접수 기한. 수령시각을 모르면 null(기한을 지어내지 않는다 — 호출자가 기한 없이 받는다). */
+  public static @Nullable Instant deadline(
+      String reason, @Nullable Instant receivedAt, @Nullable String storageType) {
+    if (receivedAt == null) {
+      return null;
+    }
+    return FAULT_WINDOW_REASONS.contains(reason)
+        ? faultDeadline(receivedAt)
+        : changeOfMindDeadline(receivedAt, storageType);
+  }
+
+  /** 기한 안인가 — 경계시각까지 가능. 기한이 없으면(수령시각 모름) 안으로 본다. */
+  public static boolean withinWindow(@Nullable Instant deadline, Instant now) {
+    return deadline == null || !now.isAfter(deadline);
+  }
+
+  /** 기한 검사할 품목(접수 요청 줄). */
+  public record WindowLine(
+      String orderLineId, @Nullable Instant receivedAt, @Nullable String storageType) {}
+
+  /** 기한이 지난 품목. */
+  public record Expired(String orderLineId, Instant receivedAt, Instant deadline, String rule) {}
+
+  /** 접수 기한 검사(0.18.0) — 지난 품목 목록(비면 통과). 수령시각을 모르는 품목은 검사하지 않는다. */
+  public static List<Expired> expiredLines(String reason, List<WindowLine> lines, Instant now) {
+    List<Expired> out = new ArrayList<>();
+    for (WindowLine l : lines) {
+      Instant d = deadline(reason, l.receivedAt(), l.storageType());
+      if (d != null && !withinWindow(d, now)) {
+        out.add(
+            new Expired(l.orderLineId(), l.receivedAt(), d, windowRule(reason, l.storageType())));
+      }
+    }
+    return out;
+  }
+
+  /** 자격 조회 한 줄(계약 ExchangeEligibility.lines·unavailable). 기한 칸은 수령시각을 모르면 null. */
   public record EligibleLine(
       ReturnRules.OrderLine line,
       int requestableQty,
       int bundleSize,
       @Nullable String storageType,
-      @Nullable String unavailableReason) {
+      @Nullable String unavailableReason,
+      @Nullable Instant receivedAt,
+      @Nullable Instant changeOfMindDeadline,
+      @Nullable Instant faultDeadline) {
 
     public boolean available() {
       return unavailableReason == null;
@@ -211,50 +297,132 @@ public final class ExchangeRules {
   /** 자격 조회 결과. notAllowedReason 이 null 이면 신청 가능. */
   public record Eligibility(List<EligibleLine> lines, @Nullable String notAllowedReason) {}
 
-  /**
-   * 교환 신청 자격(결정 8). 품목별 신청 가능 = 전달 완료 − 진행·완료 반품·교환(묶음 줄은 묶음 배수로 내림). 0 이면 unavailable
-   * (NOT_HANDED_OVER·ALREADY_CLAIMED). 신청 불가 이유는 받은 상품 없음 → 진행 중 교환 → 남은 것 없음 순.
-   */
+  /** 수령시각 없이(기한 검사 없음 — 옛 호출·시험용). */
   public static Eligibility eligibility(
       List<ReturnRules.OrderLine> lines,
       Map<String, Integer> occupied,
       Map<String, String> storageTypes,
       boolean exchangeInProgress) {
+    return eligibility(lines, occupied, storageTypes, Map.of(), exchangeInProgress, Instant.EPOCH);
+  }
+
+  /**
+   * 교환 신청 자격(결정 8 + 0.18.0 기한). 품목별 신청 가능 = 전달 완료 − 진행·완료 반품·교환(묶음 줄은 묶음 배수로 내림). 0 이면
+   * unavailable(NOT_HANDED_OVER·ALREADY_CLAIMED), 남았어도 3개월 기한까지 지났으면 WINDOW_EXPIRED. 신청 불가 이유는 받은
+   * 상품 없음 → 진행 중 교환 → (남은 품목이 모두 기한 지남 WINDOW_EXPIRED | 남은 것 없음 NOTHING_LEFT) 순.
+   *
+   * @param receivedAt orderLineId → 실제 수령시각(모르면 없음 — 기한 칸 null, 기한으로 막지 않는다)
+   */
+  public static Eligibility eligibility(
+      List<ReturnRules.OrderLine> lines,
+      Map<String, Integer> occupied,
+      Map<String, String> storageTypes,
+      Map<String, Instant> receivedAt,
+      boolean exchangeInProgress,
+      Instant now) {
     List<EligibleLine> out = new ArrayList<>();
     int delivered = 0;
     boolean any = false;
+    boolean expired = false;
     for (ReturnRules.OrderLine l : lines) {
       delivered += l.deliveredQty();
       int bundle = ReturnRules.bundleSize(l.originalQty(), l.freeQuantity());
       int left = Math.max(0, l.deliveredQty() - occupied.getOrDefault(l.orderLineId(), 0));
       int requestable = bundle > 1 ? (left / bundle) * bundle : left;
+      String storage = storageTypes.get(l.sku());
+      Instant received = l.deliveredQty() == 0 ? null : receivedAt.get(l.orderLineId());
+      Instant mind = received == null ? null : changeOfMindDeadline(received, storage);
+      Instant fault = received == null ? null : faultDeadline(received);
       String why =
-          l.deliveredQty() == 0 ? "NOT_HANDED_OVER" : requestable == 0 ? "ALREADY_CLAIMED" : null;
+          l.deliveredQty() == 0
+              ? "NOT_HANDED_OVER"
+              : requestable == 0
+                  ? "ALREADY_CLAIMED"
+                  : !withinWindow(fault, now) ? "WINDOW_EXPIRED" : null;
       any |= why == null;
-      out.add(new EligibleLine(l, requestable, bundle, storageTypes.get(l.sku()), why));
+      expired |= "WINDOW_EXPIRED".equals(why);
+      out.add(new EligibleLine(l, requestable, bundle, storage, why, received, mind, fault));
     }
     String notAllowed =
         delivered == 0
             ? "NOT_HANDED_OVER"
-            : exchangeInProgress ? "EXCHANGE_IN_PROGRESS" : !any ? "NOTHING_LEFT" : null;
+            : exchangeInProgress
+                ? "EXCHANGE_IN_PROGRESS"
+                : any ? null : expired ? "WINDOW_EXPIRED" : "NOTHING_LEFT";
     return new Eligibility(out, notAllowed);
   }
 
-  /** 상담원 결정 — 모든 줄 같은 값(APPROVED·REJECTED)만(부분 승인은 아직 없음). 섞이거나 비면 {@link ClaimRules.Rejection}. */
-  public static String uniformDecision(List<String> decisions) {
-    if (decisions.isEmpty()) {
+  // ---------- 상담원 결정(0.18.0 부분 승인) ----------
+
+  /** 결정할 클레임 줄(신청 수량·접수 때 묶음 단위). */
+  public record ClaimLineToDecide(String claimLineId, int requestedQty, int bundleSize) {}
+
+  /** 상담원이 보낸 한 줄(approvedQty 는 APPROVED 만 — 없으면 신청 수량). */
+  public record LineDecision(
+      String claimLineId,
+      String decision,
+      @Nullable Integer approvedQty,
+      @Nullable String rejectReason) {}
+
+  /** 정해진 한 줄. 거절 줄은 approvedQty 0. */
+  public record DecidedLine(String claimLineId, int approvedQty, @Nullable String rejectReason) {
+    public boolean approved() {
+      return approvedQty > 0;
+    }
+  }
+
+  /**
+   * 부분 승인 검사(0.18.0). 클레임 줄마다 한 번씩(빠지거나 겹치거나 모르는 줄은 {@link ClaimRules.Rejection}
+   * VALIDATION_FAILED), APPROVED 는 approvedQty(없으면 신청 수량) 1 이상·신청 이하·묶음 배수, REJECTED 는 rejectReason
+   * 필수. 결과는 클레임 줄 순서.
+   */
+  public static List<DecidedLine> decide(
+      List<ClaimLineToDecide> claimLines, List<LineDecision> given) {
+    if (given.isEmpty()) {
       throw new ClaimRules.Rejection("VALIDATION_FAILED", "결정할 줄(lines)이 필요합니다.");
     }
-    Set<String> set = new HashSet<>(decisions);
-    if (set.size() != 1) {
+    Map<String, LineDecision> byId = new LinkedHashMap<>();
+    for (LineDecision d : given) {
+      if (byId.put(d.claimLineId(), d) != null) {
+        throw new ClaimRules.Rejection("VALIDATION_FAILED", "같은 줄을 두 번 결정했습니다: " + d.claimLineId());
+      }
+    }
+    Set<String> mine = new HashSet<>();
+    claimLines.forEach(l -> mine.add(l.claimLineId()));
+    if (!mine.equals(byId.keySet())) {
       throw new ClaimRules.Rejection(
-          "VALIDATION_FAILED", "교환은 모든 줄을 함께 승인하거나 함께 거절합니다(부분 승인은 아직 없음).");
+          "VALIDATION_FAILED", "이 교환의 모든 줄(claimLineId)을 한 번씩 결정해야 합니다.");
     }
-    String d = set.iterator().next();
-    if (!"APPROVED".equals(d) && !"REJECTED".equals(d)) {
-      throw new ClaimRules.Rejection("VALIDATION_FAILED", "알 수 없는 결정입니다: " + d);
+    List<DecidedLine> out = new ArrayList<>();
+    for (ClaimLineToDecide l : claimLines) {
+      LineDecision d = byId.get(l.claimLineId());
+      switch (d.decision()) {
+        case "APPROVED" -> {
+          int q = d.approvedQty() == null ? l.requestedQty() : d.approvedQty();
+          if (q < 1 || q > l.requestedQty()) {
+            throw new ClaimRules.Rejection(
+                "VALIDATION_FAILED",
+                "승인 수량은 1 이상 신청 수량(" + l.requestedQty() + ") 이하입니다: " + l.claimLineId());
+          }
+          if (l.bundleSize() > 1 && q % l.bundleSize() != 0) {
+            throw new ClaimRules.Rejection(
+                "VALIDATION_FAILED",
+                "1+1·2+1 상품은 묶음(" + l.bundleSize() + "개) 단위로만 승인합니다: " + l.claimLineId());
+          }
+          out.add(new DecidedLine(l.claimLineId(), q, null));
+        }
+        case "REJECTED" -> {
+          if (d.rejectReason() == null || d.rejectReason().isBlank()) {
+            throw new ClaimRules.Rejection(
+                "VALIDATION_FAILED", "거절은 사유(rejectReason)가 필요합니다: " + l.claimLineId());
+          }
+          out.add(new DecidedLine(l.claimLineId(), 0, d.rejectReason()));
+        }
+        default ->
+            throw new ClaimRules.Rejection("VALIDATION_FAILED", "알 수 없는 결정입니다: " + d.decision());
+      }
     }
-    return d;
+    return out;
   }
 
   /** 재발송 결과 → 클레임 상태·재발송 상태·ClaimClosed outcome. */
@@ -280,7 +448,7 @@ public final class ExchangeRules {
    * 재발송 결과의 취소 품목 검사·채우기. PARTIALLY_CANCELLED 는 1줄 이상 필요, CANCELLED 는 비면 교환 전 품목 × 요청 수량. 각 줄은 이
    * 교환의 품목이고 수량 ≤ 요청 수량(아니면 {@link ClaimRules.Rejection} VALIDATION_FAILED).
    *
-   * @param requested 이 교환의 orderLineId → 요청 수량
+   * @param requested 이 교환의 orderLineId → 아직 취소되지 않은 승인 수량(0.18.0 — 부분 승인·누적 취소 반영. 이름은 0.17.0 그대로)
    */
   public static Map<String, Integer> cancelledQty(
       String outcome, List<CancelledLine> cancelled, Map<String, Integer> requested) {
@@ -311,5 +479,93 @@ public final class ExchangeRules {
       }
     }
     return out;
+  }
+
+  // ---------- 재발송 결과 단계·종결(0.18.0) ----------
+
+  public static final String STAGE_WORK_REQUESTED = "WORK_REQUESTED";
+  public static final String STAGE_PICKING_SHORTAGE = "PICKING_SHORTAGE";
+
+  /**
+   * 재발송 결과 단계 검사. WORK_REQUESTED 는 처음 한 번. PICKING_SHORTAGE 는 작업 지시 결과(SHIPPED·PARTIALLY_CANCELLED)
+   * 뒤에만, 결과는 PARTIALLY_CANCELLED·CANCELLED 만. 어긋나면 {@link ClaimRules.Rejection} — 본문 잘못
+   * VALIDATION_FAILED(400), 순서 잘못 INVALID_STATE(409).
+   *
+   * @param currentOutcome 지금까지 쌓인 결과(작업 지시 결과가 아직 없으면 null)
+   */
+  public static void checkStage(String stage, String outcome, @Nullable String currentOutcome) {
+    switch (stage) {
+      case STAGE_WORK_REQUESTED -> {
+        resultEffect(outcome); // 알 수 없는 결과 400
+        if (currentOutcome != null) {
+          throw new ClaimRules.Rejection("INVALID_STATE", "작업 지시 결과(WORK_REQUESTED)는 이미 받았습니다.");
+        }
+      }
+      case STAGE_PICKING_SHORTAGE -> {
+        if (!PARTIALLY_CANCELLED.equals(outcome) && !CANCELLED.equals(outcome)) {
+          throw new ClaimRules.Rejection(
+              "VALIDATION_FAILED",
+              "피킹 중 품절(PICKING_SHORTAGE) 결과는 PARTIALLY_CANCELLED·CANCELLED 입니다: " + outcome);
+        }
+        if (currentOutcome == null) {
+          throw new ClaimRules.Rejection("INVALID_STATE", "작업 지시 결과(WORK_REQUESTED)를 먼저 받아야 합니다.");
+        }
+        if (CANCELLED.equals(currentOutcome)) {
+          throw new ClaimRules.Rejection("INVALID_STATE", "이미 교환 전체가 취소되어 피킹할 것이 없습니다.");
+        }
+      }
+      default -> throw new ClaimRules.Rejection("VALIDATION_FAILED", "알 수 없는 단계입니다: " + stage);
+    }
+  }
+
+  /**
+   * 쌓인 취소를 반영한 재발송 결과. 알린 결과가 CANCELLED 이거나 승인 수량을 모두 취소했으면 CANCELLED, 일부 취소가 있으면
+   * PARTIALLY_CANCELLED, 없으면 SHIPPED.
+   *
+   * @param approved 승인 수량(줄 키 → 수량, 0 은 거절 줄)
+   * @param cancelledTotal 지금까지 취소한 수량 누계(같은 키)
+   */
+  public static String effectiveOutcome(
+      String reported, Map<String, Integer> approved, Map<String, Integer> cancelledTotal) {
+    if (CANCELLED.equals(reported)) {
+      return CANCELLED;
+    }
+    boolean all = true;
+    boolean any = false;
+    for (Map.Entry<String, Integer> a : approved.entrySet()) {
+      if (a.getValue() <= 0) {
+        continue;
+      }
+      int c = cancelledTotal.getOrDefault(a.getKey(), 0);
+      any |= c > 0;
+      all &= c >= a.getValue();
+    }
+    return all ? CANCELLED : any ? PARTIALLY_CANCELLED : SHIPPED;
+  }
+
+  /** 회수 진행 한 줄(승인 수량·라이더가 받은 수량). */
+  public record PickupLine(int approvedQty, int pickedUpQty) {}
+
+  /** 기존 상품 회수가 다 됐나 — 승인 수량이 있는 모든 줄을 다 받았다(승인 줄이 없으면 false). */
+  public static boolean pickupComplete(List<PickupLine> lines) {
+    boolean anyApproved = false;
+    for (PickupLine l : lines) {
+      if (l.approvedQty() <= 0) {
+        continue;
+      }
+      anyApproved = true;
+      if (l.pickedUpQty() < l.approvedQty()) {
+        return false;
+      }
+    }
+    return anyApproved;
+  }
+
+  /**
+   * 교환 종결(0.18.0): 재발송 결과가 있고(SHIPPED·PARTIALLY_CANCELLED·CANCELLED) 기존 상품 회수가 끝났을 때만 — 둘 중 늦게 온 쪽이
+   * 닫는다. 아직이면 null.
+   */
+  public static @Nullable ResultEffect closeEffect(@Nullable String outcome, boolean pickupDone) {
+    return outcome != null && pickupDone ? resultEffect(outcome) : null;
   }
 }

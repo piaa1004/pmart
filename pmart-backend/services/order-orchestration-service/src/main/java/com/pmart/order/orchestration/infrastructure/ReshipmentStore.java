@@ -13,7 +13,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * 오배송 재발송 사가(V8, JDBC). 줄 묶음은 JSON 문자열 그대로 둔다(규칙 쪽이 읽고 쓴다). V13(2026-12-11): 교환 재발송(source
- * EXCHANGE) — 교환 클레임·품절 처리·라이더 요청사항·알린 결과.
+ * EXCHANGE) — 교환 클레임·품절 처리·라이더 요청사항·알린 결과. V14(2026-12-11): 교환 재발송 피킹 중 품절 — 받은 품절 사건({@code
+ * reshipment_pick_shortage})·처리 중 묶음·취소 누계·포장 완료·알린 결과.
  */
 @Repository
 public class ReshipmentStore {
@@ -47,7 +48,12 @@ public class ReshipmentStore {
       @Nullable String outOfStockPreference,
       @Nullable String pickupNote,
       @Nullable String redeliveryNote,
-      @Nullable String exchangeOutcome) {
+      @Nullable String exchangeOutcome,
+      String pickBatchJson,
+      int pickBatchNo,
+      String pickCancelledJson,
+      @Nullable Instant pickFinishedAt,
+      @Nullable String pickOutcome) {
 
     public boolean exchange() {
       return "EXCHANGE".equals(source);
@@ -279,9 +285,154 @@ public class ReshipmentStore {
         sagaId);
   }
 
+  // ---------- 교환 재발송 피킹 중 품절(V14) ----------
+
+  /** 받은 품절 사건 한 건. */
+  public record PickShortageRow(
+      String eventId,
+      String sagaId,
+      @Nullable String fulfillmentId,
+      String orderLineId,
+      @Nullable String sku,
+      int shortQty,
+      @Nullable String reason,
+      @Nullable Integer batchNo,
+      Instant receivedAt) {}
+
+  /** 행 잠금(기다림) — 사건 구독이 진행 중인 단계 트랜잭션이 끝나기를 기다린 뒤 상태를 본다(SKIP LOCKED 아님). */
+  public Optional<ReshipmentRow> lockWait(String sagaId) {
+    return jdbc
+        .query(
+            "SELECT * FROM reshipment_saga WHERE saga_id = ? FOR UPDATE",
+            (rs, i) -> row(rs),
+            sagaId)
+        .stream()
+        .findFirst();
+  }
+
+  /** 같은 사건이면 넣지 않는다. true = 새로 넣음. */
+  public boolean insertPickShortage(
+      String eventId,
+      String sagaId,
+      @Nullable String fulfillmentId,
+      String orderLineId,
+      @Nullable String sku,
+      int shortQty,
+      @Nullable String reason,
+      Instant at) {
+    return jdbc.update(
+            "INSERT INTO reshipment_pick_shortage (event_id, saga_id, fulfillment_id,"
+                + " order_line_id, sku, short_qty, reason, received_at) VALUES (?,?,?,?,?,?,?,?)"
+                + " ON CONFLICT (event_id) DO NOTHING",
+            eventId,
+            sagaId,
+            fulfillmentId,
+            orderLineId,
+            sku,
+            shortQty,
+            reason,
+            Timestamp.from(at))
+        == 1;
+  }
+
+  /** 아직 묶음으로 가져가지 않은 품절(받은 순서). */
+  public List<PickShortageRow> pendingPickShortages(String sagaId) {
+    return jdbc.query(
+        "SELECT * FROM reshipment_pick_shortage WHERE saga_id = ? AND batch_no IS NULL"
+            + " ORDER BY received_at, event_id",
+        (rs, i) -> pickShortage(rs),
+        sagaId);
+  }
+
+  public List<PickShortageRow> pickShortages(String sagaId) {
+    return jdbc.query(
+        "SELECT * FROM reshipment_pick_shortage WHERE saga_id = ? ORDER BY received_at, event_id",
+        (rs, i) -> pickShortage(rs),
+        sagaId);
+  }
+
+  /** 품절 묶음을 정한다 — 가져간 사건에 묶음 번호, 사가에 처리할 항목. */
+  public void takePickBatch(
+      String sagaId,
+      List<String> eventIds,
+      int batchNo,
+      String batchJson,
+      String step,
+      Instant at) {
+    for (String id : eventIds) {
+      jdbc.update(
+          "UPDATE reshipment_pick_shortage SET batch_no = ? WHERE event_id = ? AND saga_id = ?",
+          batchNo,
+          id,
+          sagaId);
+    }
+    jdbc.update(
+        "UPDATE reshipment_saga SET pick_batch = ?::jsonb, pick_batch_no = ?, current_step = ?,"
+            + " updated_at = ? WHERE saga_id = ?",
+        batchJson,
+        batchNo,
+        step,
+        Timestamp.from(at),
+        sagaId);
+  }
+
+  /** 묶음 환불까지 끝 — 취소 누계를 바꾸고 묶음을 비운다(환불 클레임 기록). */
+  public void pickBatchDone(
+      String sagaId, String cancelledJson, @Nullable String claimId, String step, Instant at) {
+    jdbc.update(
+        "UPDATE reshipment_saga SET pick_cancelled = ?::jsonb, pick_batch = '[]'::jsonb, claim_id ="
+            + " COALESCE(?, claim_id), current_step = ?, updated_at = ? WHERE saga_id = ?",
+        cancelledJson,
+        claimId,
+        step,
+        Timestamp.from(at),
+        sagaId);
+  }
+
+  /** 재발송 포장이 끝났다(PackingFinished) — 그 뒤로는 피킹 중 품절이 없다. 처음 본 시각만. */
+  public void pickFinished(String sagaId, Instant at) {
+    jdbc.update(
+        "UPDATE reshipment_saga SET pick_finished_at = COALESCE(pick_finished_at, ?) WHERE"
+            + " saga_id = ?",
+        Timestamp.from(at),
+        sagaId);
+  }
+
+  /** claim 에 알린 PICKING_SHORTAGE 결과. */
+  public void pickOutcome(String sagaId, String outcome) {
+    jdbc.update("UPDATE reshipment_saga SET pick_outcome = ? WHERE saga_id = ?", outcome, sagaId);
+  }
+
+  /** 끝난(COMPLETED) 교환 재발송 사가를 피킹 중 품절 처리로 다시 연다. */
+  public void reopen(String sagaId, String step, Instant at) {
+    jdbc.update(
+        "UPDATE reshipment_saga SET state = 'RUNNING', current_step = ?, finished_at = NULL,"
+            + " last_error_step = NULL, last_error_code = NULL, last_error_message = NULL,"
+            + " updated_at = ? WHERE saga_id = ? AND state = 'COMPLETED'",
+        step,
+        Timestamp.from(at),
+        sagaId);
+  }
+
+  private static PickShortageRow pickShortage(ResultSet rs) throws SQLException {
+    int batch = rs.getInt("batch_no");
+    Integer batchNo = rs.wasNull() ? null : batch;
+    return new PickShortageRow(
+        rs.getString("event_id"),
+        rs.getString("saga_id"),
+        rs.getString("fulfillment_id"),
+        rs.getString("order_line_id"),
+        rs.getString("sku"),
+        rs.getInt("short_qty"),
+        rs.getString("reason"),
+        batchNo,
+        rs.getTimestamp("received_at").toInstant());
+  }
+
   private static ReshipmentRow row(ResultSet rs) throws SQLException {
     Timestamp f = rs.getTimestamp("finished_at");
     Timestamp c = rs.getTimestamp("confirmed_at");
+    Timestamp p = rs.getTimestamp("pick_finished_at");
     return new ReshipmentRow(
         rs.getString("saga_id"),
         rs.getString("case_id"),
@@ -311,6 +462,11 @@ public class ReshipmentStore {
         rs.getString("out_of_stock_preference"),
         rs.getString("pickup_note"),
         rs.getString("redelivery_note"),
-        rs.getString("exchange_outcome"));
+        rs.getString("exchange_outcome"),
+        rs.getString("pick_batch"),
+        rs.getInt("pick_batch_no"),
+        rs.getString("pick_cancelled"),
+        p == null ? null : p.toInstant(),
+        rs.getString("pick_outcome"));
   }
 }

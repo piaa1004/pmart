@@ -53,6 +53,16 @@ class WorkRulesTest {
     assertThat(WorkRules.reservationCovers("CONFIRMED", blocked, need)).isFalse();
   }
 
+  /** 작업 지시 단위 중지(0.37.0, F-14) — 재발송 작업 지시의 FULL 만 받는다. */
+  @Test
+  void workOrderStopOnlyForReshipmentFullStop() {
+    assertThat(WorkRules.workStopRejection("RESHIPMENT", "FULL")).isNull();
+    assertThat(WorkRules.workStopRejection("ORIGINAL", "FULL")).isEqualTo("UNSUPPORTED_WORK_KIND");
+    assertThat(WorkRules.workStopRejection("ORIGINAL", "PARTIAL"))
+        .isEqualTo("UNSUPPORTED_WORK_KIND");
+    assertThat(WorkRules.workStopRejection("RESHIPMENT", "PARTIAL")).isEqualTo("UNSUPPORTED_SCOPE");
+  }
+
   @Test
   void pickStartImmediateScheduledAndConfigRequired() {
     // 즉시 배송(슬롯 없음) → 바로 READY

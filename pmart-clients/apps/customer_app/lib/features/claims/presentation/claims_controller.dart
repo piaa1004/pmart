@@ -22,6 +22,8 @@ final claimsRepositoryProvider = Provider<ClaimsRepository>(
           _ => null,
         },
         now: ref.watch(clockProvider),
+        // 목 앱 시연: 진행 중 교환이 조회마다 재발송 출고 → 회수 → 센터 도착 → 종결로 나아간다(claim 0.18.0).
+        advanceExchanges: true,
       );
       // 목 결제 서비스(주문서 목)가 반품 회수비 결제 시도도 승인하게 잇는다.
       if (ref.watch(checkoutRepositoryProvider)

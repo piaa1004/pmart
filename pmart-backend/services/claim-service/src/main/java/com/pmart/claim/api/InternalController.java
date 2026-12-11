@@ -38,7 +38,10 @@ public class InternalController implements InternalApi {
     this.exchanges = exchanges;
   }
 
-  /** 0.17.0 ADR-0087: 교환 재발송 결과(orchestration 재발송 사가). 같은 sagaId 재전송은 같은 결과. */
+  /**
+   * 0.17.0 ADR-0087: 교환 재발송 결과(orchestration 재발송 사가). 0.18.0 단계(WORK_REQUESTED·PICKING_SHORTAGE) —
+   * 같은 사가·단계 재전송은 같은 결과.
+   */
   @Override
   public ResponseEntity<Claim> recordExchangeResult(
       String claimId,
@@ -52,6 +55,7 @@ public class InternalController implements InternalApi {
             new com.pmart.claim.application.ExchangeService.ExchangeResult(
                 claimId,
                 body.getSagaId(),
+                body.getStage() == null ? "WORK_REQUESTED" : body.getStage().getValue(), // 0.18.0
                 body.getOutcome().getValue(),
                 body.getShipmentRef(),
                 body.getCancelledLines() == null

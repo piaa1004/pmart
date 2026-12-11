@@ -28,6 +28,11 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>같은 클레임에 아직 끝나지 않은 회수 배송이 있으면 새로 만들지 않고 경고만 — 한 번 실패하면 배송이 {@code ReturnPickupFailed} 로 끝나고, 다시
  * 보낼지는 반품 쪽이 새 회수 요청으로 정한다(2번 실패하면 상담원 재연락 — claim 결정 2026-11-17).
+ *
+ * <p>교환 기존 상품 회수(2026-12-11, ADR-0087 보탬 — 사용자 "회수한 기존 상품을 MFC 로 돌려보내는 건 새 배송건으로 잡아야지"): 같은 사건에
+ * claimType EXCHANGE·pickupNote 가 실려 오면 같은 회수 배송(purpose CLAIM_RETURN — 반납·검수 길 같음)에
+ * claim_type·pickup_note 를 함께 적는다. 라이더 조회({@code DispatchViews.exchange})가 "교환 — 기존 상품 회수"·요청사항을
+ * 붙인다. 요청사항은 고객이 쓴 글이라 로그에 남기지 않는다.
  */
 @Component
 public class ClaimReturnHandler {
@@ -104,6 +109,7 @@ public class ClaimReturnHandler {
     String pickupRequestId = p.path("pickupRequestId").asString("");
     String requestKey = pickupRequestId.isBlank() ? String.valueOf(e.eventId()) : pickupRequestId;
     String deliveryId = deliveryId(requestKey);
+    String claimType = "EXCHANGE".equals(p.path("claimType").asString("")) ? "EXCHANGE" : "RETURN";
     if (!store.insertClaimReturn(
         deliveryId,
         orderId,
@@ -113,13 +119,21 @@ public class ClaimReturnHandler {
         mapper.writeValueAsString(lines),
         requestKey,
         pickupRequestId.isBlank() ? null : pickupRequestId,
+        claimType,
+        "EXCHANGE".equals(claimType) ? ExchangeReshipmentHandler.note(p.path("pickupNote")) : null,
         now)) {
       log.info("반품 회수 요청 {} — 회수 배송 {} 이미 있음", requestKey, deliveryId);
       return;
     }
     store.insertAttempt("ATT-" + UUID.randomUUID(), deliveryId, "AUTO", now);
     events.created(store.delivery(deliveryId).orElseThrow(), List.of());
-    log.info("클레임 {} → 반품 회수 배송 {} 배차 시작(주문 {}, MFC {})", claimId, deliveryId, orderId, mfcId);
+    log.info(
+        "클레임 {}({}) → 회수 배송 {} 배차 시작(주문 {}, MFC {})",
+        claimId,
+        claimType,
+        deliveryId,
+        orderId,
+        mfcId);
   }
 
   /** 같은 회수 요청(pickupRequestId, 없으면 사건 ID)은 같은 배송 ID — 다시 받아도 하나. */

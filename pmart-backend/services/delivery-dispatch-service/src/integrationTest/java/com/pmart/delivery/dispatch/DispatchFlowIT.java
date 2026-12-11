@@ -2679,6 +2679,8 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     assertThat(view.path("recovery").path("claimId").asString()).isEqualTo(claimId);
     assertThat(view.path("recovery").path("pickup").path("source").asString())
         .isEqualTo("DROP_ADDRESS");
+    JsonNode notExchange = view.path("exchange"); // 반품 회수(claimType 없음 = RETURN)는 교환 표시 없음
+    assertThat(notExchange.isMissingNode() || notExchange.isNull()).isTrue();
 
     // 회수 실패 확정(execution) → 배차 끝. 다시 보낼지는 반품 쪽 — 새 요청이면 새 회수 배송
     executionEvent(
@@ -3045,6 +3047,19 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
       String mfcId,
       String pickupRequestId,
       int attempt) {
+    return claimReturnRequested(
+        claimId, orderId, deliveryId, mfcId, pickupRequestId, attempt, Map.of());
+  }
+
+  /** {@code extra} 는 payload 에 더 싣는 칸(교환 claimType·pickupNote — 2026-12-11). */
+  String claimReturnRequested(
+      String claimId,
+      String orderId,
+      String deliveryId,
+      String mfcId,
+      String pickupRequestId,
+      int attempt,
+      Map<String, Object> extra) {
     Map<String, Object> payload = new java.util.LinkedHashMap<>();
     payload.put("claimId", claimId);
     payload.put("orderId", orderId);
@@ -3058,6 +3073,7 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     payload.put("lines", List.of(Map.of("orderLineId", "L-1", "qty", 2, "claimLineId", "CL-1")));
     payload.put("pickupAddressRef", "order:" + orderId);
     payload.put("requestedAt", Instant.now().toString());
+    payload.putAll(extra);
     return EventEnvelopeFixtures.envelope("ReturnPickupRequested")
         .from("claim-service")
         .aggregate("Claim", claimId, 1 + attempt)
@@ -3151,32 +3167,37 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
   }
 
   /**
-   * 교환 재발송(2026-12-11, ADR-0087 결정 2·6, 계약 0.19.0): 재발송 번호 {@code EX-<claimId>} 재발송 배송의 배차 조회에
-   * {@code exchange}(회수할 기존 상품·고객 회수/재배달 요청사항). claim 사건이 배송보다 늦게 와도(A), 먼저 와도(B) 같다. 오배송 재발송(EX-
-   * 아님)은 exchange 없음.
+   * 교환 재발송(2026-12-11, ADR-0087 결정 2·6, 계약 0.19.0 → 0.20.0): 재발송 번호 {@code EX-<claimId>} 재발송 배송의 배차
+   * 조회에 {@code exchange}(role RESHIPMENT — 건넬 새 상품·재배달 요청사항만). 라이더는 회수하지 않는다(사용자 2026-12-11 "회수배송을
+   * 위한 배차를 잡아야지" — 기존 상품은 따로 회수 배송) — 사건에 회수 요청사항이 실려 와도 recoverItems 빈 목록·pickupNote 없음. claim 사건이
+   * 배송보다 늦게 와도(A), 먼저 와도(B) 같다. 오배송 재발송(EX- 아님)은 exchange 없음.
    */
   @Test
-  void exchangeReshipmentShowsRecoverItemsAndNotesInEitherOrder() {
+  void exchangeReshipmentShowsDeliverItemsAndRedeliveryNoteInEitherOrder() {
     String mfc = "MFC-D21";
     String ro = TestJwt.operator("OP-RO", List.of("RIDER_OPS"), List.of());
-    // A: 배송 먼저 — 사건 전에는 claimId 만, 사건 뒤에는 줄·요청사항
+    // A: 배송 먼저 — 사건 전에는 claimId 만, 사건 뒤에는 건넬 상품·요청사항
     String claimA = "CLM-" + UUID.randomUUID();
     String orderA = "ORD-" + UUID.randomUUID();
     String deliveryA = reshipmentShipment(mfc, orderA, "EX-" + claimA);
     JsonNode before = dispatchView(ro, deliveryA).path("exchange");
     assertThat(before.path("claimId").asString()).isEqualTo(claimA);
+    assertThat(before.path("role").asString()).isEqualTo("RESHIPMENT");
+    assertThat(before.path("deliverItems").size()).isZero();
     assertThat(before.path("recoverItems").size()).isZero();
-    assertThat(before.path("pickupNote").isNull() || before.path("pickupNote").isMissingNode())
-        .isTrue();
     kafka
         .send("order.claim.v1", claimA, exchangeApproved(claimA, orderA, "문 앞에 내놓을게요", null))
         .join();
     awaitSql("SELECT count(*) FROM exchange_reshipment WHERE case_ref = 'EX-" + claimA + "'");
     JsonNode after = dispatchView(ro, deliveryA).path("exchange");
     assertThat(after.path("claimId").asString()).isEqualTo(claimA);
-    assertThat(after.path("pickupNote").asString()).isEqualTo("문 앞에 내놓을게요");
-    assertThat(after.path("recoverItems").get(0).path("sku").asString()).isEqualTo("SKU-EX-1");
-    assertThat(after.path("recoverItems").get(0).path("qty").asInt()).isEqualTo(2);
+    assertThat(after.path("role").asString()).isEqualTo("RESHIPMENT");
+    assertThat(after.path("deliverItems").get(0).path("sku").asString()).isEqualTo("SKU-EX-1");
+    assertThat(after.path("deliverItems").get(0).path("qty").asInt()).isEqualTo(2);
+    // 재발송 라이더는 회수하지 않는다 — 회수할 상품·회수 요청사항 없음
+    assertThat(after.path("recoverItems").size()).isZero();
+    assertThat(after.path("pickupNote").isNull() || after.path("pickupNote").isMissingNode())
+        .isTrue();
 
     // B: 사건 먼저 — 배송이 생기자마자 줄·요청사항(같은 사건을 다시 받아도 한 줄)
     String claimB = "CLM-" + UUID.randomUUID();
@@ -3188,9 +3209,11 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     String deliveryB = reshipmentShipment(mfc, orderB, "EX-" + claimB);
     JsonNode ex = dispatchView(ro, deliveryB).path("exchange");
     assertThat(ex.path("claimId").asString()).isEqualTo(claimB);
-    assertThat(ex.path("pickupNote").asString()).isEqualTo("경비실에 맡겨 둘게요");
+    assertThat(ex.path("role").asString()).isEqualTo("RESHIPMENT");
     assertThat(ex.path("redeliveryNote").asString()).isEqualTo("벨 누르지 말아 주세요");
-    assertThat(ex.path("recoverItems").size()).isEqualTo(1);
+    assertThat(ex.path("deliverItems").size()).isEqualTo(1);
+    assertThat(ex.path("recoverItems").size()).isZero();
+    assertThat(ex.path("pickupNote").isNull() || ex.path("pickupNote").isMissingNode()).isTrue();
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM exchange_reshipment WHERE claim_id = ?",
@@ -3202,6 +3225,62 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     String plain = reshipmentShipment(mfc, "ORD-" + UUID.randomUUID(), "CASE-" + UUID.randomUUID());
     JsonNode none = dispatchView(ro, plain).path("exchange");
     assertThat(none.isMissingNode() || none.isNull()).isTrue();
+  }
+
+  /**
+   * 교환 기존 상품 회수(2026-12-11, 계약 0.20.0 — 사용자 "회수한 기존 상품을 MFC 로 돌려보내는 건 새 배송건으로 잡아야지. 회수배송을 위한 배차를
+   * 잡아야지"): claim ReturnPickupRequested claimType EXCHANGE → 반품과 같은 회수 배송(RETURN·CLAIM_RETURN —
+   * 반납·검수 길 같음)이 따로 생기고, 배차 조회 {@code exchange} 는 role PICKUP — 회수할 기존 상품(회수 요청 lines)·고객 회수 요청사항.
+   */
+  @Test
+  void exchangePickupRequestCreatesSeparatePickupDeliveryWithNote() {
+    String mfc = "MFC-D21";
+    String r1 = "RD-xp-" + UUID.randomUUID();
+    riders(mfc, rider(r1, "AI_RECOMMENDED", true));
+    riderLookup(rider(r1, "AI_RECOMMENDED", true));
+    locations(Map.of(r1, new double[] {37.4985, 127.0280}));
+    String order = "ORD-" + UUID.randomUUID();
+    String origin =
+        readyShipment(mfc, "SHP-" + UUID.randomUUID(), "PKG-xp-" + UUID.randomUUID(), order);
+    engine.tick();
+    completedOrigin(mfc, r1, origin); // 교환도 전달 완료 뒤만
+
+    String claimId = "CLM-" + UUID.randomUUID();
+    Map<String, Object> extra = new LinkedHashMap<>();
+    extra.put("claimType", "EXCHANGE");
+    extra.put("pickupNote", "문 앞에 내놓을게요");
+    kafka
+        .send(
+            "order.claim.v1",
+            claimId,
+            claimReturnRequested(claimId, order, origin, mfc, claimId + "-P1", 1, extra))
+        .join();
+    awaitSql("SELECT count(*) FROM delivery WHERE claim_id = '" + claimId + "'");
+    Map<String, Object> row =
+        jdbc.queryForMap(
+            "SELECT delivery_id, type, purpose, claim_type, pickup_note FROM delivery WHERE"
+                + " claim_id = ?",
+            claimId);
+    assertThat(row.get("type")).isEqualTo("RETURN");
+    assertThat(row.get("purpose")).isEqualTo("CLAIM_RETURN"); // 반품과 같은 반납·검수 길
+    assertThat(row.get("claim_type")).isEqualTo("EXCHANGE");
+    assertThat(row.get("pickup_note")).isEqualTo("문 앞에 내놓을게요");
+    String pickup = (String) row.get("delivery_id");
+    JsonNode created = outbox(pickup, "DeliveryCreated").path("payload");
+    assertThat(created.path("purpose").asString()).isEqualTo("CLAIM_RETURN");
+    assertThat(created.path("claimId").asString()).isEqualTo(claimId);
+
+    String ro = TestJwt.operator("OP-RO", List.of("RIDER_OPS"), List.of());
+    JsonNode ex = dispatchView(ro, pickup).path("exchange");
+    assertThat(ex.path("claimId").asString()).isEqualTo(claimId);
+    assertThat(ex.path("role").asString()).isEqualTo("PICKUP");
+    assertThat(ex.path("recoverItems").size()).isEqualTo(1);
+    assertThat(ex.path("recoverItems").get(0).path("orderLineId").asString()).isEqualTo("L-1");
+    assertThat(ex.path("recoverItems").get(0).path("qty").asInt()).isEqualTo(2);
+    assertThat(ex.path("pickupNote").asString()).isEqualTo("문 앞에 내놓을게요");
+    assertThat(ex.path("deliverItems").size()).isZero();
+    assertThat(ex.path("redeliveryNote").isNull() || ex.path("redeliveryNote").isMissingNode())
+        .isTrue();
   }
 
   /**

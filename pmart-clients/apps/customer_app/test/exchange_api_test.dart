@@ -7,19 +7,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pmart_api_claim/pmart_api_claim.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_core/testing.dart';
+import 'package:pmart_ui/pmart_ui.dart' show initPmartFormatting;
 
 import 'package:customer_app/features/claims/data/claims_repository.dart';
 import 'package:customer_app/features/claims/data/return_request_repository.dart';
 import 'package:customer_app/features/claims/domain/claims.dart';
 import 'package:customer_app/features/claims/domain/return_request.dart';
 import 'package:customer_app/features/claims/presentation/claims_screens.dart'
-    show claimStateText, exchangeNoteText;
+    show claimStateText, exchangeNoteText, pickupStageText;
 import 'package:customer_app/features/claims/presentation/return_request_screens.dart'
-    show rrRejectText;
+    show
+        rrDeadlineText,
+        rrExchangeNotAllowedText,
+        rrRejectText,
+        rrUnavailableReasonText;
 import 'package:customer_app/l10n/gen/app_localizations.dart';
 import 'package:customer_app/shared/providers.dart';
 
-/// 고객 앱 교환 접수 실서버 연결(claim 0.17.0, ADR-0087) — 계약 JSON → 앱 값, 사진 먼저 올리기·같은 키 재전송.
+/// 고객 앱 교환 접수 실서버 연결(claim 0.17.0·0.18.0, ADR-0087) — 계약 JSON → 앱 값, 사진 먼저 올리기·같은 키 재전송,
+/// 0.18.0 품목별 기한·WINDOW_EXPIRED·부분 승인·교환 회수 배송.
 void main() {
   late FakeAdapter adapter;
 
@@ -61,6 +67,10 @@ void main() {
         'bundleSize': 1,
         'storageType': 'AMBIENT',
         'approvalRequired': false,
+        // claim 0.18.0 품목별 기한(서버 값): 상온 변심 7일, 상품·배달 문제 3개월.
+        'receivedAt': '2026-12-10T05:00:00Z',
+        'changeOfMindDeadlineAt': '2026-12-17T05:00:00Z',
+        'faultDeadlineAt': '2027-03-10T05:00:00Z',
       },
       {
         'orderLineId': 'ol-2',
@@ -80,6 +90,13 @@ void main() {
         'productName': '감자',
         'qty': 1,
         'reason': 'ALREADY_CLAIMED',
+      },
+      {
+        'orderLineId': 'ol-4',
+        'sku': 'SKU-4',
+        'productName': '양파',
+        'qty': 2,
+        'reason': 'WINDOW_EXPIRED',
       },
     ],
   };
@@ -160,18 +177,76 @@ void main() {
       expect(water.needsAgentApproval, isFalse);
       expect(water.changeOfMindAllowed, isTrue); // 변심 교환도 받는다(결정 4)
       expect(water.bundleSize, 1);
+      expect(water.receivedAt, DateTime.utc(2026, 12, 10, 5));
+      expect(water.changeOfMindDeadlineAt, DateTime.utc(2026, 12, 17, 5));
+      expect(water.faultDeadlineAt, DateTime.utc(2027, 3, 10, 5));
 
       final milk = e.lines.last;
       expect(milk.title, '우유');
       expect(milk.needsAgentApproval, isTrue);
       expect(milk.bundleSize, 2);
       expect(milk.unitPrice, isNull);
+      // 기한을 주지 않은 줄은 null — 앱이 지어내지 않는다.
+      expect(milk.changeOfMindDeadlineAt, isNull);
+      expect(milk.faultDeadlineAt, isNull);
 
-      expect(e.unavailable.single.orderLineId, 'ol-3');
-      expect(e.unavailable.single.title, '감자');
-      expect(e.unavailable.single.qty, 1);
+      expect(e.notAllowedReason, isNull);
+      expect(e.unavailable, hasLength(2));
+      expect(e.unavailable.first.orderLineId, 'ol-3');
+      expect(e.unavailable.first.title, '감자');
+      expect(e.unavailable.first.qty, 1);
+      expect(e.unavailable.first.reason, UnavailableReason.alreadyClaimed);
+      expect(e.unavailable.last.reason, UnavailableReason.windowExpired);
     },
   );
+
+  test('기한(0.18.0): 서버 기한과 지금을 견주기만 — 변심 사유는 변심 기한, 문제 사유는 3개월 기한', () async {
+    final e = await repo((_, _) => const FakeReply(200, body: eligibilityJson))
+        .eligibility('o-1');
+    final water = e.lines.first;
+    final before = DateTime.utc(2026, 12, 17, 4, 59);
+    final after = DateTime.utc(2026, 12, 17, 5);
+    expect(water.changeOfMindExpiredAt(before), isFalse);
+    expect(water.changeOfMindExpiredAt(after), isTrue); // 기한 시각부터는 지남
+    expect(water.selectableFor(ReturnReason.dislike, after), isFalse);
+    expect(water.selectableFor(ReturnReason.wrongAddress, after), isFalse);
+    expect(water.selectableFor(ReturnReason.spoiled, after), isTrue);
+    expect(water.selectableFor(null, after), isTrue);
+    expect(water.faultExpiredAt(DateTime.utc(2027, 3, 10, 5)), isTrue);
+    // 기한을 모르면 막지 않는다(서버가 판정).
+    expect(e.lines.last.selectableFor(ReturnReason.dislike, after), isTrue);
+
+    expect(
+      returnDraftProblems(
+        picked: [water],
+        reason: ReturnReason.dislike,
+        detail: '',
+        photos: 0,
+        now: after,
+      ),
+      [ReturnDraftProblem.changeOfMindExpired],
+    );
+    expect(
+      returnDraftProblems(
+        picked: [water],
+        reason: ReturnReason.dislike,
+        detail: '',
+        photos: 0,
+        now: before,
+      ),
+      isEmpty,
+    );
+    expect(
+      returnDraftProblems(
+        picked: [water],
+        reason: ReturnReason.spoiled,
+        detail: '상했어요',
+        photos: 1,
+        now: DateTime.utc(2027, 3, 11),
+      ),
+      [ReturnDraftProblem.faultExpired],
+    );
+  });
 
   test('자격: 교환 불가 주문은 exchangeAllowed false 그대로', () async {
     final e = await repo(
@@ -188,8 +263,33 @@ void main() {
       ),
     ).eligibility('o-1');
     expect(e.exchangeAllowed, isFalse);
+    expect(e.notAllowedReason, ExchangeNotAllowedReason.exchangeInProgress);
     expect(e.lines, isEmpty);
     expect(e.changeOfMindFee, isNull);
+  });
+
+  test('자격: notAllowedReason 4값 → 앱 값(WINDOW_EXPIRED 는 0.18.0)', () async {
+    for (final (wire, want) in [
+      ('NOT_HANDED_OVER', ExchangeNotAllowedReason.notHandedOver),
+      ('NOTHING_LEFT', ExchangeNotAllowedReason.nothingLeft),
+      ('EXCHANGE_IN_PROGRESS', ExchangeNotAllowedReason.exchangeInProgress),
+      ('WINDOW_EXPIRED', ExchangeNotAllowedReason.windowExpired),
+    ]) {
+      final e = await repo(
+        (_, _) => FakeReply(
+          200,
+          body: {
+            'orderId': 'o-1',
+            'exchangeAllowed': false,
+            'notAllowedReason': wire,
+            'returnAllowed': false,
+            'lines': <Object?>[],
+            'unavailable': <Object?>[],
+          },
+        ),
+      ).eligibility('o-1');
+      expect(e.notAllowedReason, want, reason: wire);
+    }
   });
 
   test('자격 조회 실패(503)는 빈 자격이 아니라 실패다', () async {
@@ -358,6 +458,7 @@ void main() {
   group('클레임 상세 — 교환 진행 표시', () {
     late AppLocalizations l10n;
     setUpAll(() async {
+      await initPmartFormatting();
       l10n = await AppLocalizations.delegate.load(const Locale('ko'));
     });
 
@@ -385,8 +486,103 @@ void main() {
       expect(r.shipmentId, 'SHP-1');
       expect(r.cancelledQtyOf('ol-2'), 2);
       expect(r.cancelledQtyOf('ol-9'), 0);
-      expect(text(c), '교환 상품을 보냈어요');
+      // 0.18.0: CLOSED 는 재발송 결과 + 기존 상품 회수 도착 뒤 — 그때만 "끝났어요".
+      expect(text(c), '교환이 끝났어요');
       expect(exchangeNoteText(l10n, c), '재고가 없는 상품은 교환이 취소되고 그 금액을 환불해 드려요');
+    });
+
+    test('0.18.0: 보냈어도 회수가 센터에 오기 전(IN_PROGRESS)에는 끝났다고 하지 않는다', () {
+      final shipped = claim({
+        'state': 'IN_PROGRESS',
+        'reshipment': {'state': 'FULFILLMENT_CREATED', 'shipmentId': 'SHP-1'},
+        'pickup': {'state': 'PICKED_UP', 'attempts': 1, 'failedAttempts': 0},
+      });
+      expect(text(shipped), '교환 상품을 보냈어요');
+      expect(
+        exchangeNoteText(l10n, shipped),
+        '새 상품 배달과 기존 상품 회수는 따로 진행돼요. 기존 상품이 센터에 도착하면 교환이 끝나요',
+      );
+      expect(shipped.pickup?.state, PickupState.pickedUp);
+      expect(shipped.pickup?.stage, PickupStage.onTheWay);
+      expect(shipped.pickup?.arrived, isFalse);
+      expect(shipped.pickup?.attempts, 1);
+
+      // 재발송 결과 전에 회수가 먼저 와도 서버가 CLOSED 로 바꾸기 전엔 진행 중.
+      final arrivedFirst = claim({
+        'state': 'IN_PROGRESS',
+        'reshipment': {'state': 'APPROVED'},
+        'pickup': {'state': 'DELIVERED_TO_STORE'},
+      });
+      expect(arrivedFirst.pickup?.arrived, isTrue);
+      expect(text(arrivedFirst), '교환 상품을 준비하고 있어요');
+
+      // 재고 없어 전체 취소(OUT_OF_STOCK)여도 회수는 그대로 — 회수 끝날 때까지 IN_PROGRESS.
+      final oosPending = claim({
+        'state': 'IN_PROGRESS',
+        'reshipment': {'state': 'OUT_OF_STOCK'},
+        'pickup': {'state': 'REQUESTED'},
+      });
+      expect(text(oosPending), '재고가 없어 교환이 취소됐어요');
+      expect(
+        exchangeNoteText(l10n, oosPending),
+        '재고가 없어 교환은 취소됐지만 기존 상품은 회수하고 상품 금액을 환불해 드려요',
+      );
+    });
+
+    test(
+      '회수 단계(반품과 같은 PickupState) — 요청됨 / 회수 중 / 센터 도착 / 실패, 회수 없음은 표시 없음',
+      () {
+        PickupStage? stage(String wire) => claim({
+          'pickup': {'state': wire},
+        }).pickup?.stage;
+        expect(stage('REQUESTED'), PickupStage.requested);
+        expect(stage('DISPATCHED'), PickupStage.onTheWay);
+        expect(stage('PICKED_UP'), PickupStage.onTheWay);
+        expect(stage('DELIVERED_TO_STORE'), PickupStage.arrived);
+        expect(stage('RECEIVED'), PickupStage.arrived);
+        expect(stage('INSPECTED'), PickupStage.arrived);
+        expect(stage('FAILED'), PickupStage.failed);
+        expect(stage('NOT_REQUIRED'), isNull);
+        expect(claim({}).pickup, isNull);
+        expect(
+          [for (final s in PickupStage.values) pickupStageText(l10n, s)],
+          ['회수 요청됨', '회수 중', '센터 도착', '회수 실패'],
+        );
+      },
+    );
+
+    test('부분 승인(0.18.0) — 줄마다 결정·승인 수량·거절 사유가 다르다', () {
+      final c = claim({
+        'state': 'IN_PROGRESS',
+        'lines': [
+          {
+            'claimLineId': 'cl-1',
+            'orderLineId': 'ol-1',
+            'requestedQty': 3,
+            'approvedQty': 2,
+            'decision': 'APPROVED',
+          },
+          {
+            'claimLineId': 'cl-2',
+            'orderLineId': 'ol-2',
+            'requestedQty': 2,
+            'approvedQty': 0,
+            'decision': 'REJECTED',
+            'rejectReason': '사진으로 문제를 확인하지 못했어요',
+          },
+        ],
+        'reshipment': {'state': 'APPROVED', 'approvalRequired': true},
+        'pickup': {'state': 'REQUESTED', 'attempts': 1},
+      });
+      final approved = c.lines.first;
+      expect(approved.decision, LineDecision.approved);
+      expect(approved.requestedQty, 3);
+      expect(approved.approvedQty, 2);
+      final rejected = c.lines.last;
+      expect(rejected.decision, LineDecision.rejected);
+      expect(rejected.rejectReason, '사진으로 문제를 확인하지 못했어요');
+      expect(l10n.clLineExchangeRejected, '교환 안 됨');
+      expect(text(c), '교환 상품을 준비하고 있어요');
     });
 
     test('상담원 확인 중 · 교환비 대기 · 준비 중', () {
@@ -432,7 +628,7 @@ void main() {
         claimStateText(l10n, ClaimState.cancelled, type: ClaimType.returnItems),
         '반품이 취소됐어요',
       );
-      // 재발송 출고 전 CLOSED 는 "보냈어요"라고 하지 않는다.
+      // CLOSED 는 서버가 재발송 결과·회수 도착을 모두 확인한 뒤 — 재발송 칸과 관계없이 "끝났어요".
       expect(
         text(
           claim({
@@ -440,7 +636,7 @@ void main() {
             'reshipment': {'state': 'APPROVED'},
           }),
         ),
-        '처리가 끝났어요',
+        '교환이 끝났어요',
       );
     });
 
@@ -471,7 +667,59 @@ void main() {
         rrRejectText(l10n, ClaimProblemCode.photoInvalid),
         'JPG·PNG·WEBP 사진(10MB 이하)만 붙일 수 있어요.',
       );
+      expect(
+        rrRejectText(l10n, ClaimProblemCode.claimWindowExpired),
+        '교환 신청 기간이 지났어요. 고객센터로 문의해 주세요.',
+      );
       expect(rrRejectText(l10n, 'SOMETHING_NEW'), l10n.rrRejected);
+    });
+
+    test('교환 불가·신청 불가 품목 문구는 서버 까닭대로', () {
+      expect(
+        rrExchangeNotAllowedText(
+          l10n,
+          ExchangeNotAllowedReason.exchangeInProgress,
+        ),
+        '이 주문에 진행 중인 교환이 있어요. 처리 내역에서 확인해 주세요.',
+      );
+      expect(
+        rrExchangeNotAllowedText(l10n, ExchangeNotAllowedReason.nothingLeft),
+        '교환할 수 있는 상품이 남아 있지 않아요.',
+      );
+      expect(
+        rrExchangeNotAllowedText(l10n, ExchangeNotAllowedReason.notHandedOver),
+        '상품을 받은 뒤에 교환을 신청할 수 있어요.',
+      );
+      expect(
+        rrExchangeNotAllowedText(l10n, ExchangeNotAllowedReason.windowExpired),
+        '모든 상품의 교환 신청 기간이 지났어요. 고객센터로 문의해 주세요.',
+      );
+      expect(
+        rrExchangeNotAllowedText(l10n, null),
+        l10n.rrNotAllowed(l10n.rrTypeExchange),
+      );
+      expect(
+        rrUnavailableReasonText(l10n, UnavailableReason.windowExpired),
+        '교환 신청 기간이 지났어요',
+      );
+      expect(rrUnavailableReasonText(l10n, null), isNull);
+    });
+
+    test('기한 표시는 서버 값을 서울 시각으로(올해가 아니면 연도까지)', () {
+      final now = DateTime.utc(2026, 12, 11, 3);
+      // 2026-12-17T05:00Z = 서울 12.17(목) 14:00
+      expect(
+        rrDeadlineText(DateTime.utc(2026, 12, 17, 5), now),
+        '12.17(목) 14:00',
+      );
+      expect(
+        rrDeadlineText(DateTime.utc(2027, 3, 10, 5), now),
+        '2027.3.10(수) 14:00',
+      );
+      expect(
+        l10n.rrDeadlineChangeOfMind('12.17(목) 14:00'),
+        '단순 변심 교환 12.17(목) 14:00까지',
+      );
     });
   });
 }

@@ -4,9 +4,15 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/rider_style.dart';
 import '../domain/delivery.dart';
 
-/// 교환 재발송(ADR-0087 결정 2·6): "교환 — 기존 상품 회수" 꼬리표. 배송 목록 카드·배송 화면 머리에 붙인다.
+/// 교환 꼬리표 글(배차 0.20.0 `exchange.role`): 재발송 "교환 상품 배달", 교환 회수 배송 "교환 — 기존 상품 회수".
+String exchangeTagText(AppLocalizations l10n, ExchangeView e) =>
+    e.pickup ? l10n.exchangePickupTag : l10n.exchangeReshipmentTag;
+
+/// 교환 꼬리표(ADR-0087). 배송 목록 카드·배송 화면 머리에 붙인다.
 class ExchangeTag extends StatelessWidget {
-  const ExchangeTag({super.key});
+  const ExchangeTag({super.key, required this.exchange});
+
+  final ExchangeView exchange;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -16,7 +22,7 @@ class ExchangeTag extends StatelessWidget {
       borderRadius: BorderRadius.circular(4),
     ),
     child: Text(
-      AppLocalizations.of(context).exchangeTag,
+      exchangeTagText(AppLocalizations.of(context), exchange),
       style: const TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w700,
@@ -26,18 +32,29 @@ class ExchangeTag extends StatelessWidget {
   );
 }
 
-/// 교환 배송 안내: 새 상품을 건네며 기존 상품을 회수 — 회수할 상품 · 고객 회수/재배달 요청사항(각 50자).
-/// 요청사항은 고객이 쓴 글이라 화면에만 보인다(복사·로그 없음).
+/// 교환 배송 안내(ADR-0087, 배차 0.20.0). 교환 하나에 배송이 둘이다(사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지"):
+/// - 재발송: "교환 상품 배달" — 건넬 새 상품 · 재배달 요청사항(회수하지 않는다).
+/// - 교환 회수 배송: "교환 — 기존 상품 회수" — 회수할 기존 상품 · 회수 요청사항.
+/// 요청사항은 고객이 쓴 글이라 화면에만 보인다(복사·로그 없음). [showItems] 가 false 면 상품 줄을 빼고(배송 화면 회수 칸이
+/// 이미 받을 품목을 보인다) 요청사항만.
 class ExchangeNotice extends StatelessWidget {
-  const ExchangeNotice({super.key, required this.exchange});
+  const ExchangeNotice({
+    super.key,
+    required this.exchange,
+    this.showItems = true,
+  });
 
   final ExchangeView exchange;
+  final bool showItems;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     const label = TextStyle(fontSize: 14, color: RiderColors.sub);
     const body = TextStyle(fontSize: 15, color: RiderColors.ink);
+    final pickup = exchange.pickup;
+    final items = pickup ? exchange.recoverItems : exchange.deliverItems;
+    final note = pickup ? exchange.pickupNote : exchange.redeliveryNote;
     return Container(
       key: const ValueKey('exchange-notice'),
       width: double.infinity,
@@ -51,50 +68,52 @@ class ExchangeNotice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ExchangeTag(),
+          ExchangeTag(exchange: exchange),
           const SizedBox(height: 8),
           Text(
-            l10n.exchangeTitle,
+            pickup ? l10n.exchangePickupTitle : l10n.exchangeReshipmentTitle,
             style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 12),
-          Text(l10n.exchangeRecoverItems, style: label),
-          const SizedBox(height: 4),
-          if (exchange.recoverItems.isEmpty)
-            Text(l10n.exchangeRecoverItemsUnknown, style: label)
-          else
-            for (final (i, line) in exchange.recoverItems.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 1),
-                child: Text(
-                  l10n.recoveryItemLine(
-                    line.name ?? l10n.recoveryItemUnnamed(i + 1),
-                    line.qty,
-                  ),
-                  key: ValueKey('exchange-item-$i'),
-                  style: body,
-                ),
-              ),
-          if (exchange.pickupNote case final note?) ...[
-            const SizedBox(height: 10),
-            Text(l10n.exchangePickupNoteLabel, style: label),
-            const SizedBox(height: 2),
+          if (showItems) ...[
+            const SizedBox(height: 12),
             Text(
-              note,
-              key: const ValueKey('exchange-pickup-note'),
-              style: body.copyWith(fontWeight: FontWeight.w700),
+              pickup ? l10n.exchangeRecoverItems : l10n.exchangeDeliverItems,
+              style: label,
             ),
+            const SizedBox(height: 4),
+            if (items.isEmpty)
+              Text(l10n.exchangeItemsUnknown, style: label)
+            else
+              for (final (i, line) in items.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: Text(
+                    l10n.recoveryItemLine(
+                      line.name ?? l10n.recoveryItemUnnamed(i + 1),
+                      line.qty,
+                    ),
+                    key: ValueKey('exchange-item-$i'),
+                    style: body,
+                  ),
+                ),
           ],
-          if (exchange.redeliveryNote case final note?) ...[
+          if (note != null) ...[
             const SizedBox(height: 10),
-            Text(l10n.exchangeRedeliveryNoteLabel, style: label),
+            Text(
+              pickup
+                  ? l10n.exchangePickupNoteLabel
+                  : l10n.exchangeRedeliveryNoteLabel,
+              style: label,
+            ),
             const SizedBox(height: 2),
             Text(
               note,
-              key: const ValueKey('exchange-redelivery-note'),
+              key: ValueKey(
+                pickup ? 'exchange-pickup-note' : 'exchange-redelivery-note',
+              ),
               style: body.copyWith(
                 fontWeight: FontWeight.w700,
-                color: RiderColors.drop,
+                color: pickup ? RiderColors.ink : RiderColors.drop,
               ),
             ),
           ],

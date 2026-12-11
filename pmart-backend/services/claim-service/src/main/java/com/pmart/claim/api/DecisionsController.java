@@ -41,9 +41,10 @@ public class DecisionsController implements DecisionsApi {
                 body.getLines().stream()
                     .map(
                         l ->
-                            new ExchangeService.LineDecision(
+                            new com.pmart.claim.domain.ExchangeRules.LineDecision(
                                 l.getClaimLineId(),
                                 l.getDecision().getValue(),
+                                l.getApprovedQty(), // 0.18.0 부분 승인
                                 l.getRejectReason()))
                     .toList(),
                 body.getNote()),

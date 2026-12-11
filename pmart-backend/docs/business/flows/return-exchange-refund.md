@@ -143,10 +143,28 @@ claim-service 쪽만. 재발송(회수 + 새 배송)은 order-orchestration 재�
 | 접수 | 고객 앱(CUSTOMER_APP)·고객센터(CS_AGENT·OPERATOR_ADMIN + 본인 확인) | `POST /claims` type EXCHANGE. 같은 SKU·같은 수량만, MISSING_ITEM 400, 진행 중 교환 있으면 422 DUPLICATE_CLAIM. 단순 변심·주소 오류 = 교환비 9,000원, 그 밖 = 상세 이유 + 사진 1~3장 |
 | 교환비 | 고객 | 반품 회수비와 같은 결제 길(`return_fee` 표·기한 `return-fee-payment-wait`), 주문 참조 `EXF-<claimId>`·주문명 "교환비". 기한 지나면 CANCELLED(ClaimClosed EXCHANGE_FEE_UNPAID) |
 | 판정 | claim | 모두 상온 → IN_PROGRESS + `ExchangeReshipmentApproved`(newShipmentRef `EX-<claimId>`). 냉장·냉동·온도대 모름이 하나라도 → UNDER_REVIEW |
-| 상담원 결정 | CS_AGENT·OPERATOR_ADMIN | `POST /claims/{id}/decisions` — 모든 줄 승인 또는 모든 줄 거절(섞으면 400). 승인 → 재발송 사건(approvalRef), 거절 → REJECTED + 낸 교환비 돌려줌(EXCHANGE_REJECTED) |
-| 결과 | orchestration | SHIPPED → CLOSED(EXCHANGE_SHIPPED), PARTIALLY_CANCELLED → CLOSED(EXCHANGE_PARTIALLY_CANCELLED — 취소 품목 상품값은 사가가 shortage-refunds 로), CANCELLED → CANCELLED(EXCHANGE_OUT_OF_STOCK) + 낸 교환비 돌려줌. 같은 sagaId 재전송은 같은 결과 |
+| 상담원 결정 | CS_AGENT·OPERATOR_ADMIN | `POST /claims/{id}/decisions` — 모든 줄 승인 또는 모든 줄 거절(섞으면 400 — 0.18.0 부터 부분 승인, 7.1). 승인 → 재발송 사건(approvalRef), 거절 → REJECTED + 낸 교환비 돌려줌(EXCHANGE_REJECTED) |
+| 결과 | orchestration | (0.18.0 부터 회수까지 끝나야 닫힘 — 7.1) SHIPPED → CLOSED(EXCHANGE_SHIPPED), PARTIALLY_CANCELLED → CLOSED(EXCHANGE_PARTIALLY_CANCELLED — 취소 품목 상품값은 사가가 shortage-refunds 로), CANCELLED → CANCELLED(EXCHANGE_OUT_OF_STOCK) + 낸 교환비 돌려줌. 같은 sagaId 재전송은 같은 결과 |
 
 - **이 구현의 선택**: 신청 가능 수량은 반품과 같이 **전달 완료 수량(deliveredQty)** 기준(결정 8 "전달 완료"). 계약 응답 칸 이름은 `handedOverQty` 지만 값은 전달 완료 수량이다. 반품·교환은 같은 수량을 나눠 쓴다(반품 가능 수량에서도 교환을 뺀다). 재고 없음으로 취소된 교환은 수량을 계속 차지한다(다시 교환하려면 상담원).
 - 온도대는 접수 때 정해 `claim_exchange.approval_required`·`claim_exchange_line.storage_type` 에 남긴다(뒤에 상품 정보가 바뀌어도 그대로). 정본에 없는 SKU 는 모름 → 상담원 승인.
 - 교환비 돌려주기는 환불 의도 RETURN_FEE(반품 회수비 돌려주기와 같은 실행·sweep). 교환 클레임은 그 환불이 끝나도 상태를 바꾸지 않는다(이미 끝난 클레임).
-- 이 단계의 한계: 접수 기한(일반 7일·신선 24시간 등) 검사 없음(배송 완료 시각을 받게 되면), 부분 승인 없음, `GET /claims/{id}/decisions/{requestId}` 501.
+- 이 단계의 한계(0.17.0): 접수 기한 검사 없음, 부분 승인 없음 — 0.18.0 에서 채움(아래). `GET /claims/{id}/decisions/{requestId}` 는 여전히 501.
+
+### 7.1 보탬 (2026-12-11, claim 계약 0.18.0·V10 — 사용자 "회수는 새 배송건·배차로", "교환 접수 기한은 알아서", "부분 승인도", "피킹 중 품절도 전체 취소")
+
+| 단계 | 누가 | 무엇 |
+|---|---|---|
+| 회수 | claim → delivery-dispatch | IN_PROGRESS 가 되는 순간(바로·교환비 결제 뒤·상담원 승인 뒤) 재발송 사건과 함께 `ReturnPickupRequested`(claimType EXCHANGE, pickupNote, pickupRequestId `<claimId>-P<n>`, mfcId = 원주문 센터, 승인 수량, purpose CLAIM_RETURN). 회수비 없음 |
+| 회수 진행 | delivery | 반품과 같은 사건·규칙: 수거·반납·실패, 1번째 실패 자동 재요청, 2번째 RECOVERY_FAILED + `ReturnRecoveryFailed`, 라이더·우리 잘못은 횟수 밖 |
+| 회수 끝 | claim | `ReturnDelivered` 로 승인 수량을 모두 받음(수거 사건이 빠졌으면 반납 줄로 셈, `ReturnItemReceived` 가 모두 받았어도 같음) 또는 상담원 `recovery-actions` CLOSE_AS_RECEIVED(받은 것이 없어도 — 회수 종료) → `claim_exchange.pickup_done_at` |
+| 종결 | claim | 재발송 결과(SHIPPED·PARTIALLY_CANCELLED·CANCELLED)와 회수 끝이 **둘 다** 있어야 — 늦게 온 쪽이 닫는다. CLOSED(EXCHANGE_SHIPPED·EXCHANGE_PARTIALLY_CANCELLED) / CANCELLED(EXCHANGE_OUT_OF_STOCK). 회수 실패(RECOVERY_FAILED) 중에는 닫지 않는다 |
+| 접수 기한 | claim | 품목 실제 수령시각 = claim 이 받아 둔 `DeliveryCompleted`(배송·주문 줄마다, `claim_line_receipt`) 중 그 줄의 가장 늦은 전달. 단순 변심·주소 오류·기타 7일(냉장·냉동 24시간), 상품·배달 문제 3개월(한국 달력, 없는 날은 말일). 경계시각까지 가능. 지나면 422 CLAIM_WINDOW_EXPIRED(details 에 품목), 자격 조회 줄에 receivedAt·두 기한, 3개월도 지난 줄은 unavailable WINDOW_EXPIRED |
+| 부분 승인 | CS_AGENT·OPERATOR_ADMIN | 줄마다 APPROVED(approvedQty, 묶음 배수) 또는 REJECTED(rejectReason). 승인 줄이 하나라도 있으면 진행 — 재발송·회수 모두 승인 수량만, 거절 수량은 점유하지 않음. 전부 거절이면 REJECTED |
+| 결과 단계 | orchestration | `stage` WORK_REQUESTED(기본)·PICKING_SHORTAGE, (사가·단계)마다 한 번. 취소 품목은 쌓이고, 승인 수량을 모두 취소하면 CANCELLED 로 본다. CANCELLED 면 낸 교환비를 한 번 돌려줌. 회수가 먼저 끝나 이미 CLOSED 인 교환의 피킹 중 품절은 기록·교환비 돌려주기만(CLOSED 그대로, ClaimClosed 다시 안 냄) |
+
+- **수령시각을 모르면**(이 판 전에 전달된 주문·사건 유실): 지어내지 않는다 — 기한 칸 null, 기한으로 막지 않는다(order 원장 deliveredQty 로 전달은 확인됨). 상담원·백오피스는 빈 receivedAt 으로 안다. order 계약의 `/internal/order-lines/{id}/delivery-facts` 는 order 에 아직 구현이 없어 쓰지 않았다.
+- 온도대 모름은 신선으로 보지 않는다(7일 — 계약은 CHILLED·FROZEN 만 24시간, 모름은 어차피 상담원 승인).
+- **반품 기한과의 관계**: 교환은 `returnDeadlineAt` 이 없고 반품 기한 자동 취소(`expireOverdue` — RETURN 만)를 받지 않는다. 재발송이 이미 나갔을 수 있어 교환을 자동으로 취소하지 않는다. 회수가 계속 안 되면 상담원이 다시 회수(RETRY_PICKUP — 전체 3번) 또는 회수 종료(CLOSE_AS_RECEIVED). 교환에 CANCEL 조치는 없다(422).
+- 회수품 반입·검수(`ReturnItemReceived`·`ReturnInspected`)는 교환이면 수량만 기록한다(환불 없음 — 재고 없어 취소된 품목의 상품 금액은 사가가 shortage-refunds 로).
+- 진행 중 교환(같은 주문 하나)에 RECOVERY_FAILED 도 든다(V10 유일 색인 다시 만듦). V10 이전에 이미 끝난 교환은 회수 끝으로 채웠다.

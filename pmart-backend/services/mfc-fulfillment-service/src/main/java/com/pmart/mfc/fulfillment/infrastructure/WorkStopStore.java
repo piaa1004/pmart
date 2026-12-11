@@ -20,6 +20,8 @@ public class WorkStopStore {
    * @param cancelReturn 집품 뒤 중지(V5)의 inventory cancel-returns 요청 본문. null 이면 준비 전(진행 중 실적 대기) 또는 집품
    *     전 중지
    * @param packageVerdicts 포장·출고별 판정 JSON 배열
+   * @param fulfillmentId 작업 지시 단위 중지(V24, 계약 0.37.0 — 지금은 재발송 작업 지시)면 그 작업 지시, 주문 단위 중지(원래 작업 지시)면
+   *     null
    */
   public record StopRow(
       String stopRequestId,
@@ -33,7 +35,8 @@ public class WorkStopStore {
       @Nullable String cancelReturn,
       String packageVerdicts,
       @Nullable String lastError,
-      @Nullable Instant resolvedAt) {}
+      @Nullable Instant resolvedAt,
+      @Nullable String fulfillmentId) {}
 
   private final JdbcTemplate jdbc;
 
@@ -54,8 +57,8 @@ public class WorkStopStore {
   public void insert(StopRow r) {
     jdbc.update(
         "INSERT INTO order_work_stop (stop_request_id, order_id, claim_id, scope, requested_lines,"
-            + " state, not_started_lines, decided_at, cancel_return, package_verdicts, resolved_at)"
-            + " VALUES (?,?,?,?,?::jsonb,?,?::jsonb,?,?::jsonb,?::jsonb,?)",
+            + " state, not_started_lines, decided_at, cancel_return, package_verdicts, resolved_at,"
+            + " fulfillment_id) VALUES (?,?,?,?,?::jsonb,?,?::jsonb,?,?::jsonb,?::jsonb,?,?)",
         r.stopRequestId(),
         r.orderId(),
         r.claimId(),
@@ -66,7 +69,8 @@ public class WorkStopStore {
         Timestamp.from(r.decidedAt()),
         r.cancelReturn(),
         r.packageVerdicts(),
-        r.resolvedAt() == null ? null : Timestamp.from(r.resolvedAt()));
+        r.resolvedAt() == null ? null : Timestamp.from(r.resolvedAt()),
+        r.fulfillmentId());
   }
 
   /** 준비 전 PENDING 에 복귀 본문·판정을 넣는다(조건부). 반환 = 바뀐 행 수. */
@@ -99,16 +103,22 @@ public class WorkStopStore {
   }
 
   /**
-   * 주문에 살아 있는 중지가 있는가 — PENDING, 또는 RESOLVED 중 인계된 포장 때문에 거절한 것(packages 에 HANDED_OVER)이 아닌 것. 있으면
-   * 인계 허가를 막는다.
+   * 포장의 작업 지시에 살아 있는 중지가 있는가 — PENDING, 또는 RESOLVED 중 인계된 포장 때문에 거절한 것(packages 에 HANDED_OVER)이 아닌
+   * 것. 있으면 인계 허가·재포장을 막는다. 원래(ORIGINAL) 작업 지시는 주문 단위 중지(fulfillment_id NULL)를, 재발송 작업 지시는 그 작업 지시
+   * 단위 중지만 본다(V24 — 재발송 중지가 원래 주문을, 주문 중지가 재발송을 막지 않게. 계약 0.5.0 "작업 중지는 원래 작업 지시만").
    */
-  public boolean orderStopped(String orderId) {
+  public boolean orderStopped(String orderId, String fulfillmentId) {
     Integer n =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM order_work_stop WHERE order_id = ? AND (state = 'PENDING'"
-                + " OR NOT package_verdicts @> '[{\"verdict\": \"HANDED_OVER\"}]'::jsonb)",
+            "SELECT COUNT(*) FROM order_work_stop s WHERE s.order_id = ? AND (s.state = 'PENDING'"
+                + " OR NOT s.package_verdicts @> '[{\"verdict\": \"HANDED_OVER\"}]'::jsonb)"
+                + " AND (s.fulfillment_id = ? OR (s.fulfillment_id IS NULL AND NOT EXISTS"
+                + " (SELECT 1 FROM work_order w WHERE w.fulfillment_id = ?"
+                + " AND w.kind = 'RESHIPMENT')))",
             Integer.class,
-            orderId);
+            orderId,
+            fulfillmentId,
+            fulfillmentId);
     return n != null && n > 0;
   }
 
@@ -147,12 +157,16 @@ public class WorkStopStore {
         limit);
   }
 
-  /** 주문의 작업 전 중지 수량 합(orderLineId → 수량). 작업 접수가 이 수량을 빼고 받는다. */
+  /**
+   * 주문의 작업 전 중지 수량 합(orderLineId → 수량). 작업 접수가 이 수량을 빼고 받는다. 주문 단위 중지만(작업 지시 단위 중지는 이미 있는 작업 지시의 것
+   * — V24).
+   */
   public Map<String, Integer> stoppedByLine(String orderId) {
     Map<String, Integer> out = new LinkedHashMap<>();
     jdbc.query(
         "SELECT l->>'orderLineId' AS line, SUM((l->>'qty')::int) AS qty FROM order_work_stop w,"
-            + " jsonb_array_elements(w.not_started_lines) l WHERE w.order_id = ? GROUP BY 1",
+            + " jsonb_array_elements(w.not_started_lines) l WHERE w.order_id = ?"
+            + " AND w.fulfillment_id IS NULL GROUP BY 1",
         rs -> {
           out.put(rs.getString("line"), rs.getInt("qty"));
         },
@@ -174,6 +188,7 @@ public class WorkStopStore {
         rs.getString("cancel_return"),
         rs.getString("package_verdicts"),
         rs.getString("last_error"),
-        resolved == null ? null : resolved.toInstant());
+        resolved == null ? null : resolved.toInstant(),
+        rs.getString("fulfillment_id"));
   }
 }

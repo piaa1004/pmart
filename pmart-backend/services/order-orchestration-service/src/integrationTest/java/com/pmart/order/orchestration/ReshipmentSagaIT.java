@@ -629,4 +629,369 @@ class ReshipmentSagaIT extends PostgresKafkaContainerSupport {
             .withRequestBody(
                 matchingJsonPath("$.cancelledLines[1].orderLineId", WireMock.equalTo(o + "-L2"))));
   }
+
+  // ---------- 교환 재발송 피킹 중 품절(2026-12-11, claim 0.18.0 stage PICKING_SHORTAGE) ----------
+
+  /** 재발송 작업의 품절 처리에 쓰는 정본: 작업 조회(PICK 에 집은 양), 결품 해결, 이행부족 해제. */
+  void pickParticipants(String o, int pickedQty) {
+    Map<String, Object> ok = Map.of("status", "APPLIED", "resultId", "x");
+    parts.stubFor(
+        WireMock.get(urlPathEqualTo("/api/v1/internal/work-orders/FUL-RS-" + o))
+            .willReturn(
+                json(
+                    200,
+                    Map.of(
+                        "fulfillmentId",
+                        "FUL-RS-" + o,
+                        "orderId",
+                        o,
+                        "acceptance",
+                        "ACCEPTED",
+                        "tasks",
+                        List.of(
+                            Map.of(
+                                "taskId",
+                                "T-PICK",
+                                "taskType",
+                                "PICK",
+                                "state",
+                                "BLOCKED",
+                                "completedQty",
+                                pickedQty),
+                            Map.of(
+                                "taskId",
+                                "T-PACK",
+                                "taskType",
+                                "PACK",
+                                "state",
+                                "WAITING",
+                                "completedQty",
+                                0))))));
+    parts.stubFor(
+        WireMock.post(
+                urlPathEqualTo(
+                    "/api/v1/internal/work-orders/FUL-RS-" + o + "/shortage-resolutions"))
+            .willReturn(json(200, ok)));
+    parts.stubFor(
+        WireMock.post(
+                urlPathEqualTo("/api/v1/internal/reservations/RSV-RS-" + o + "/shortfall-releases"))
+            .willReturn(json(200, ok)));
+  }
+
+  void pickShortage(String o, String caseId, String lineId, String sku, int qty) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("orderId", o);
+    p.put("fulfillmentId", "FUL-RS-" + o);
+    p.put("orderLineId", lineId);
+    p.put("sku", sku);
+    p.put("shortQty", qty);
+    p.put("reason", "SHORT");
+    p.put("alreadyHandedOverQty", 0);
+    p.put("mfcId", "MFC-T1");
+    p.put("reservationId", "RSV-RS-" + o);
+    p.put("purpose", "MISDELIVERY_RESHIPMENT");
+    p.put("caseId", caseId);
+    p.put("reportedAt", Instant.now().toString());
+    kafka
+        .send(
+            "mfc.fulfillment.v1",
+            o,
+            EventEnvelopeFixtures.envelope("LineShortageReported")
+                .from("mfc-fulfillment-service")
+                .aggregate("Fulfillment", o, 9)
+                .payload(p)
+                .buildJson())
+        .join();
+  }
+
+  void packed(String o, String caseId, String shipmentId) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("orderId", o);
+    p.put("fulfillmentId", "FUL-RS-" + o);
+    p.put("shipmentId", shipmentId);
+    p.put("mfcId", "MFC-T1");
+    p.put("packages", List.of());
+    p.put("finishedAt", Instant.now().toString());
+    p.put("purpose", "MISDELIVERY_RESHIPMENT");
+    p.put("caseId", caseId);
+    kafka
+        .send(
+            "mfc.fulfillment.v1",
+            shipmentId,
+            EventEnvelopeFixtures.envelope("PackingFinished")
+                .from("mfc-fulfillment-service")
+                .aggregate("Shipment", shipmentId, 3)
+                .payload(p)
+                .buildJson())
+        .join();
+  }
+
+  /** 피킹 중 품절 묶음이 처리되고(취소 누계가 생기고) 사가가 다시 끝날 때까지. */
+  ReshipmentRow awaitPick(String caseId, boolean reported) throws InterruptedException {
+    long until = System.currentTimeMillis() + 20_000;
+    while (System.currentTimeMillis() < until) {
+      var row = sagas.byCase(caseId).orElseThrow();
+      boolean cancelled = !"[]".equals(row.pickCancelledJson().replace(" ", ""));
+      if ("COMPLETED".equals(row.state()) && cancelled && (row.pickOutcome() != null) == reported) {
+        return row;
+      }
+      sagas.advance(row.sagaId());
+      Thread.sleep(200);
+    }
+    throw new AssertionError("피킹 중 품절 처리 안 됨: " + sagas.byCase(caseId));
+  }
+
+  /**
+   * 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해": CANCEL_ALL 교환을 다 보내려고 작업 지시까지 했는데(claim 에
+   * WORK_REQUESTED·SHIPPED) 피킹 중 B 가 품절 — 아직 집은 것이 없으므로 남은 줄 전부 작업에서 빼고·예약 해제·SHORTAGE·환불, claim 에
+   * PICKING_SHORTAGE·CANCELLED(전 줄). 일반 결품 사가는 만들지 않는다.
+   */
+  @Test
+  void exchangeCancelAllPickingShortageCancelsWholeExchange() throws Exception {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String claimId = "CLM-" + UUID.randomUUID();
+    String caseId = "EX-" + claimId;
+    exchangeParticipants(o, claimId, "CANCEL_ALL");
+    // 두 줄 모두 재고 있음
+    parts.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/reservations"))
+            .atPriority(0)
+            .willReturn(json(201, Map.of("status", "APPLIED", "resultId", "RSV-RS-" + o))));
+    pickParticipants(o, 0);
+    exchangeApproved(claimId, o);
+    ReshipmentRow s = await(caseId, "COMPLETED");
+    assertThat(s.exchangeOutcome()).isEqualTo("SHIPPED");
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":REPORT_EXCHANGE_RESULT"))
+            .withRequestBody(matchingJsonPath("$.stage", WireMock.equalTo("WORK_REQUESTED")))
+            .withRequestBody(matchingJsonPath("$.outcome", WireMock.equalTo("SHIPPED"))));
+
+    pickShortage(o, caseId, o + "-L2", "E-0000000B", 1);
+    pickShortage(o, caseId, o + "-L2", "E-0000000B", 1); // 다른 사건 ID — 남은 양을 넘지 않는다
+    s = awaitPick(caseId, true);
+    assertThat(s.pickOutcome()).isEqualTo("CANCELLED");
+    assertThat(shortages.byOrder(o)).isEmpty();
+
+    String resolve = "/api/v1/internal/work-orders/FUL-RS-" + o + "/shortage-resolutions";
+    parts.verify(
+        postRequestedFor(urlPathEqualTo(resolve))
+            .withRequestBody(matchingJsonPath("$.orderLineId", WireMock.equalTo(o + "-L1")))
+            .withRequestBody(matchingJsonPath("$.qty", WireMock.equalTo("2"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo(resolve))
+            .withRequestBody(matchingJsonPath("$.orderLineId", WireMock.equalTo(o + "-L2")))
+            .withRequestBody(matchingJsonPath("$.qty", WireMock.equalTo("1"))));
+    String release = "/api/v1/internal/reservations/RSV-RS-" + o + "/shortfall-releases";
+    parts.verify(
+        postRequestedFor(urlPathEqualTo(release))
+            .withRequestBody(matchingJsonPath("$.orderLineId", WireMock.equalTo(o + "-L1")))
+            .withRequestBody(
+                matchingJsonPath("$.reason", WireMock.equalTo("PARTIAL_CLOSE_CANCELLED"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo(release))
+            .withRequestBody(matchingJsonPath("$.orderLineId", WireMock.equalTo(o + "-L2")))
+            .withRequestBody(
+                matchingJsonPath("$.reason", WireMock.equalTo("OUT_OF_STOCK_CANCELLED"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/orders/" + o + "/line-quantity-changes"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":PICK_APPLY_SHORTAGE:1"))
+            .withRequestBody(matchingJsonPath("$.reason", WireMock.equalTo("SHORTAGE")))
+            .withRequestBody(matchingJsonPath("$.changes[1].qty", WireMock.equalTo("1"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/shortage-refunds"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":PICK_REFUND:1"))
+            .withRequestBody(matchingJsonPath("$.lines[0].qty", WireMock.equalTo("2")))
+            .withRequestBody(matchingJsonPath("$.lines[1].qty", WireMock.equalTo("1"))));
+    parts.verify(
+        1,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withHeader(
+                "Idempotency-Key",
+                WireMock.equalTo(s.sagaId() + ":REPORT_EXCHANGE_RESULT:PICKING_SHORTAGE")));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withHeader(
+                "Idempotency-Key",
+                WireMock.equalTo(s.sagaId() + ":REPORT_EXCHANGE_RESULT:PICKING_SHORTAGE"))
+            .withRequestBody(matchingJsonPath("$.stage", WireMock.equalTo("PICKING_SHORTAGE")))
+            .withRequestBody(matchingJsonPath("$.outcome", WireMock.equalTo("CANCELLED")))
+            .withRequestBody(WireMock.notContaining("shipmentRef"))
+            .withRequestBody(
+                matchingJsonPath("$.cancelledLines[0].orderLineId", WireMock.equalTo(o + "-L1")))
+            .withRequestBody(matchingJsonPath("$.cancelledLines[0].qty", WireMock.equalTo("2")))
+            .withRequestBody(
+                matchingJsonPath("$.cancelledLines[1].orderLineId", WireMock.equalTo(o + "-L2"))));
+  }
+
+  /** 재발송 작업 지시 단위 중지(mfc-fulfillment 0.37.0) 응답 — 출고 판정 하나. */
+  void workOrderStop(String o, String verdict) {
+    parts.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/work-orders/FUL-RS-" + o + "/stop-requests"))
+            .willReturn(
+                json(
+                    200,
+                    Map.of(
+                        "stopRequestId",
+                        "x",
+                        "fulfillmentId",
+                        "FUL-RS-" + o,
+                        "orderId",
+                        o,
+                        "state",
+                        "RESOLVED",
+                        "notStartedLines",
+                        List.of(),
+                        "packages",
+                        List.of(
+                            Map.of(
+                                "packageId",
+                                "PKG-RS-" + o,
+                                "shipmentId",
+                                o + "-RS1",
+                                "verdict",
+                                verdict,
+                                "stoppedLines",
+                                List.of()))))));
+  }
+
+  /**
+   * 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해" — 이미 집은 양이 있어도(요청 F-14): CANCEL_ALL 교환의 피킹 중
+   * 품절이면 재발송 작업 지시 전체 중지(fulfillment 가 집은 상품 복귀·예약 전부 해제) → 작업 행 빼기·예약 해제 없이 전 줄 SHORTAGE·환불, claim
+   * 에 PICKING_SHORTAGE·CANCELLED.
+   */
+  @Test
+  void exchangeCancelAllPickingShortageAfterPickStopsWholeWorkOrder() throws Exception {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String claimId = "CLM-" + UUID.randomUUID();
+    String caseId = "EX-" + claimId;
+    exchangeParticipants(o, claimId, "CANCEL_ALL");
+    parts.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/reservations"))
+            .atPriority(0)
+            .willReturn(json(201, Map.of("status", "APPLIED", "resultId", "RSV-RS-" + o))));
+    pickParticipants(o, 1); // L1 하나를 이미 집음
+    workOrderStop(o, "STOPPED");
+    exchangeApproved(claimId, o);
+    ReshipmentRow s = await(caseId, "COMPLETED");
+    assertThat(s.exchangeOutcome()).isEqualTo("SHIPPED");
+
+    pickShortage(o, caseId, o + "-L2", "E-0000000B", 1);
+    s = awaitPick(caseId, true);
+    assertThat(s.pickOutcome()).isEqualTo("CANCELLED");
+    assertThat(shortages.byOrder(o)).isEmpty();
+
+    String stop = "/api/v1/internal/work-orders/FUL-RS-" + o + "/stop-requests";
+    String stopId = s.sagaId() + ":PICK_STOP_WORK:1";
+    parts.verify(
+        postRequestedFor(urlPathEqualTo(stop))
+            .withHeader("Idempotency-Key", WireMock.equalTo(stopId))
+            .withRequestBody(matchingJsonPath("$.stopRequestId", WireMock.equalTo(stopId)))
+            .withRequestBody(matchingJsonPath("$.orderId", WireMock.equalTo(o)))
+            .withRequestBody(matchingJsonPath("$.scope", WireMock.equalTo("FULL"))));
+    // 집은 상품 복귀·예약 해제는 fulfillment 몫 — 작업 행 빼기·이행부족 해제는 부르지 않는다
+    parts.verify(
+        0,
+        postRequestedFor(
+            urlPathEqualTo("/api/v1/internal/work-orders/FUL-RS-" + o + "/shortage-resolutions")));
+    parts.verify(
+        0,
+        postRequestedFor(
+            urlPathEqualTo("/api/v1/internal/reservations/RSV-RS-" + o + "/shortfall-releases")));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/orders/" + o + "/line-quantity-changes"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":PICK_APPLY_SHORTAGE:1"))
+            .withRequestBody(matchingJsonPath("$.reason", WireMock.equalTo("SHORTAGE")))
+            .withRequestBody(matchingJsonPath("$.changes[0].qty", WireMock.equalTo("2")))
+            .withRequestBody(matchingJsonPath("$.changes[1].qty", WireMock.equalTo("1"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/shortage-refunds"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":PICK_REFUND:1"))
+            .withRequestBody(matchingJsonPath("$.lines[0].qty", WireMock.equalTo("2")))
+            .withRequestBody(matchingJsonPath("$.lines[1].qty", WireMock.equalTo("1"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withHeader(
+                "Idempotency-Key",
+                WireMock.equalTo(s.sagaId() + ":REPORT_EXCHANGE_RESULT:PICKING_SHORTAGE"))
+            .withRequestBody(matchingJsonPath("$.stage", WireMock.equalTo("PICKING_SHORTAGE")))
+            .withRequestBody(matchingJsonPath("$.outcome", WireMock.equalTo("CANCELLED")))
+            .withRequestBody(
+                matchingJsonPath("$.cancelledLines[0].orderLineId", WireMock.equalTo(o + "-L1")))
+            .withRequestBody(matchingJsonPath("$.cancelledLines[0].qty", WireMock.equalTo("2"))));
+  }
+
+  /** 재발송 포장이 이미 라이더에게 인계됐으면 작업 지시 중지가 거절된다(HANDED_OVER) — 상신, 취소·환불하지 않는다. */
+  @Test
+  void exchangeCancelAllPickingShortageEscalatesWhenAlreadyHandedOver() throws Exception {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String claimId = "CLM-" + UUID.randomUUID();
+    String caseId = "EX-" + claimId;
+    exchangeParticipants(o, claimId, "CANCEL_ALL");
+    parts.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/reservations"))
+            .atPriority(0)
+            .willReturn(json(201, Map.of("status", "APPLIED", "resultId", "RSV-RS-" + o))));
+    pickParticipants(o, 2);
+    workOrderStop(o, "HANDED_OVER");
+    exchangeApproved(claimId, o);
+    ReshipmentRow s = await(caseId, "COMPLETED");
+
+    pickShortage(o, caseId, o + "-L2", "E-0000000B", 1);
+    s = await(caseId, "ESCALATED");
+    assertThat(s.lastErrorStep()).isEqualTo("PICK_STOP_WORK");
+    assertThat(s.lastErrorCode()).isEqualTo("HANDED_OVER");
+    assertThat(s.lastErrorMessage()).contains("인계");
+    parts.verify(
+        0,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/orders/" + o + "/line-quantity-changes"))
+            .withRequestBody(matchingJsonPath("$.reason", WireMock.equalTo("SHORTAGE"))));
+    parts.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/shortage-refunds")));
+  }
+
+  /**
+   * CANCEL_OOS_ONLY 교환의 피킹 중 품절: 그 품목만 취소·환불하고, 더 품절이 나올 수 있으니 포장이 끝날 때(PackingFinished) claim 에 한
+   * 번 PICKING_SHORTAGE·PARTIALLY_CANCELLED(그동안 취소한 줄 전부).
+   */
+  @Test
+  void exchangeOosOnlyPickingShortageIsReportedOnceAfterPacking() throws Exception {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String claimId = "CLM-" + UUID.randomUUID();
+    String caseId = "EX-" + claimId;
+    exchangeParticipants(o, claimId, "CANCEL_OOS_ONLY"); // B 재고 없음 → A 2개만 재발송
+    pickParticipants(o, 1);
+    exchangeApproved(claimId, o);
+    ReshipmentRow s = await(caseId, "COMPLETED");
+    assertThat(s.exchangeOutcome()).isEqualTo("PARTIALLY_CANCELLED");
+
+    pickShortage(o, caseId, o + "-L1", "E-0000000A", 1);
+    s = awaitPick(caseId, false);
+    assertThat(shortages.byOrder(o)).isEmpty();
+    parts.verify(
+        0, WireMock.getRequestedFor(urlPathEqualTo("/api/v1/internal/work-orders/FUL-RS-" + o)));
+    parts.verify(
+        postRequestedFor(
+                urlPathEqualTo(
+                    "/api/v1/internal/work-orders/FUL-RS-" + o + "/shortage-resolutions"))
+            .withRequestBody(matchingJsonPath("$.qty", WireMock.equalTo("1"))));
+    parts.verify(
+        0,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withRequestBody(matchingJsonPath("$.stage", WireMock.equalTo("PICKING_SHORTAGE"))));
+
+    packed(o, caseId, s.shipmentId());
+    s = awaitPick(caseId, true);
+    assertThat(s.pickOutcome()).isEqualTo("PARTIALLY_CANCELLED");
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withHeader(
+                "Idempotency-Key",
+                WireMock.equalTo(s.sagaId() + ":REPORT_EXCHANGE_RESULT:PICKING_SHORTAGE"))
+            .withRequestBody(matchingJsonPath("$.stage", WireMock.equalTo("PICKING_SHORTAGE")))
+            .withRequestBody(matchingJsonPath("$.outcome", WireMock.equalTo("PARTIALLY_CANCELLED")))
+            .withRequestBody(matchingJsonPath("$.shipmentRef", WireMock.equalTo(s.shipmentId())))
+            .withRequestBody(
+                matchingJsonPath("$.cancelledLines[0].orderLineId", WireMock.equalTo(o + "-L1")))
+            .withRequestBody(matchingJsonPath("$.cancelledLines[0].qty", WireMock.equalTo("1"))));
+  }
 }

@@ -869,8 +869,9 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     final queue = ref.watch(deliveryQueueProvider(_id)).value ?? const [];
     final help = ref.watch(helpFlowProvider(_id));
     final trip = ref.watch(tripInfoProvider(_id)).value;
-    // 교환 재발송(ADR-0087): 새 상품을 건네며 기존 상품 회수 — 재발송 배송만 배차 조회로 묻는다. 못 읽으면 표시만 빠진다.
-    final exchange = d.reshipment
+    // 교환(ADR-0087, 배차 0.20.0): 재발송 = 새 상품만 건넴, 교환 회수 배송 = 기존 상품 회수 — 재발송·반품 회수 배송만 배차 조회로
+    // 묻는다. 못 읽으면 표시만 빠진다.
+    final exchange = d.mayBeExchange
         ? ref.watch(exchangeProvider(_id)).value
         : null;
     // 회수 배송(반품·오배송 회수 한 벌): 회수지에서 받음(사진) → MFC 반납. 일반 단계는 쓰지 않는다.
@@ -1033,17 +1034,23 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
                         ),
                       if (rec != null) ...[
                         const SizedBox(width: 6),
+                        // 교환 회수 배송이면 "반품 회수" 대신 "교환 — 기존 상품 회수"
                         _StateTag(
-                          key: const ValueKey('recovery-purpose'),
-                          text: recoveryPurposeText(l10n, rec),
+                          key: ValueKey(
+                            exchange != null
+                                ? 'exchange-tag'
+                                : 'recovery-purpose',
+                          ),
+                          text: exchange != null
+                              ? exchangeTagText(l10n, exchange)
+                              : recoveryPurposeText(l10n, rec),
                           color: RiderColors.danger,
                         ),
-                      ],
-                      if (exchange != null) ...[
+                      ] else if (exchange != null) ...[
                         const SizedBox(width: 6),
                         _StateTag(
                           key: const ValueKey('exchange-tag'),
-                          text: l10n.exchangeTag,
+                          text: exchangeTagText(l10n, exchange),
                           color: RiderColors.danger,
                         ),
                       ],
@@ -1282,8 +1289,10 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
               ? null
               : l10n.contactCount(flow.contacts.length),
         ),
-      // 교환: 회수할 기존 상품·고객 회수/재배달 요청사항(단계와 상관없이 — 픽업 전에도 미리 본다).
-      if (exchange != null) ExchangeNotice(exchange: exchange),
+      // 교환(단계와 상관없이 — 픽업 전에도 미리 본다): 재발송은 건넬 새 상품·재배달 요청사항, 교환 회수 배송은 회수 요청사항
+      // (받을 품목은 위 회수 칸이 이미 보인다).
+      if (exchange != null)
+        ExchangeNotice(exchange: exchange, showItems: !exchange.pickup),
       if (!isRec) ...[
         // 위 회색 띠 바로 밑이면(픽업 단계) 띠를 겹쳐 두껍게 하지 않는다.
         if (dropStage || help.last != null)

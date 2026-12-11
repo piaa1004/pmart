@@ -121,7 +121,7 @@ base class MockDeliveryRepository
     );
   }
 
-  /// 목 교환 재발송 표시(배송 ID → 교환). 시험이 채운다 — 없으면 교환 아님.
+  /// 목 교환 표시(배송 ID → 교환 — 재발송·교환 회수 배송). 시험이 채운다 — 없으면 교환 아님.
   final Map<String, ExchangeView> exchanges = {};
 
   @override

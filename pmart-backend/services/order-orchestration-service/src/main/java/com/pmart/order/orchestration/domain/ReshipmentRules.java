@@ -245,6 +245,180 @@ public final class ReshipmentRules {
     return List.of(keep, cut);
   }
 
+  // ---------- 교환 재발송 피킹 중 품절(2026-12-11, ADR-0087 보탬 — claim 0.18.0) ----------
+
+  /** 품절 묶음을 가져온다(받은 품절 사건 → 취소할 줄). 받은 것이 없으면 결과 알리기 판단으로. */
+  public static final String PICK_TAKE = "PICK_SHORTAGE_TAKE";
+
+  /** mfc-fulfillment shortage-resolutions — 줄마다(키 {@code …:PICK_RESOLVE_WORK:<묶음>:<줄>}). */
+  public static final String PICK_RESOLVE_WORK = "PICK_RESOLVE_WORK";
+
+  /** mfc-inventory shortfall-releases — 취소 항목마다(키 {@code …:PICK_RELEASE:<묶음>:<i>}). */
+  public static final String PICK_RELEASE = "PICK_RELEASE";
+
+  /**
+   * mfc-fulfillment 작업 지시 단위 중지(0.37.0, 요청 F-14) — CANCEL_ALL 인데 이미 집은 양이 있을 때 재발송 작업 지시 전체를 멈춘다(중지
+   * 요청 ID·키 {@code …:PICK_STOP_WORK:<묶음>}). 집은 상품 복귀·예약 전부 해제는 fulfillment(inventory
+   * cancel-returns)가 해서 PICK_RESOLVE_WORK·PICK_RELEASE 를 건너뛴다.
+   */
+  public static final String PICK_STOP_WORK = "PICK_STOP_WORK";
+
+  /** order SHORTAGE(키 {@code …:PICK_APPLY_SHORTAGE:<묶음>}). */
+  public static final String PICK_APPLY_SHORTAGE = "PICK_APPLY_SHORTAGE";
+
+  /** claim shortage-refunds(키 {@code …:PICK_REFUND:<묶음>}). */
+  public static final String PICK_REFUND = "PICK_REFUND";
+
+  /** claim exchange-results stage PICKING_SHORTAGE — 사가당 한 번. */
+  public static final String PICK_REPORT = "PICK_REPORT";
+
+  public static final String STAGE_WORK_REQUESTED = "WORK_REQUESTED";
+  public static final String STAGE_PICKING_SHORTAGE = "PICKING_SHORTAGE";
+
+  /** 집지 않은 예약 해제 사유(mfc-inventory 0.41.0 — BLOCKED 먼저, 모자라면 아직 집지 않은 HELD·CONFIRMED). */
+  public static final String RELEASE_UNPICKED = "PARTIAL_CLOSE_CANCELLED";
+
+  /** 피킹 중 품절 묶음을 어떻게 취소하나. */
+  public enum PickCancel {
+    /** 받은 품절 품목만(CANCEL_OOS_ONLY). */
+    ITEMS_ONLY,
+    /** 이번 교환 전부 — 아직 집은 것이 없어 작업 행 빼기·집지 않은 예약 해제로. */
+    WHOLE_UNPICKED,
+    /** 이번 교환 전부 — 집은 것이 있어 작업 지시 단위 중지(집은 상품 선반 복귀)로. */
+    WHOLE_STOP
+  }
+
+  /**
+   * 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해": CANCEL_ALL 이면 집은 양과 상관없이 전체 취소 — 집은 양이 있으면 작업
+   * 지시 단위 중지(F-14), 없으면 작업 행·예약만. 그 밖(CANCEL_OOS_ONLY·없음)은 품절 품목만.
+   */
+  public static PickCancel pickCancel(@Nullable String outOfStockPreference, int pickedQty) {
+    if (!CANCEL_ALL.equals(preference(outOfStockPreference))) {
+      return PickCancel.ITEMS_ONLY;
+    }
+    return pickedQty > 0 ? PickCancel.WHOLE_STOP : PickCancel.WHOLE_UNPICKED;
+  }
+
+  /** 받은 품절 한 건(LineShortageReported). */
+  public record Shortage(
+      String orderLineId, @Nullable String sku, int qty, @Nullable String reason) {}
+
+  /** 취소할 항목 — 작업·주문·환불은 줄로 합치고, 재고 해제는 사유마다 따로 부른다. */
+  public record Cancel(String orderLineId, String sku, int qty, String releaseReason) {}
+
+  /** 교환 재발송 작업({@code reshipmentRef = EX-…})의 사건인가. */
+  public static boolean exchangeCase(@Nullable String caseId) {
+    return caseId != null && caseId.startsWith(EXCHANGE_REF_PREFIX);
+  }
+
+  /** 하위 명령 키 — 피킹 중 품절 단계는 묶음마다 다르다. */
+  public static String pickRequestId(String sagaId, String step, int batchNo) {
+    return sagaId + ":" + step + ":" + batchNo;
+  }
+
+  /** claim exchange-results stage PICKING_SHORTAGE 키(사가당 하나). */
+  public static String pickReportRequestId(String sagaId) {
+    return sagaId + ":" + REPORT_EXCHANGE_RESULT + ":" + STAGE_PICKING_SHORTAGE;
+  }
+
+  /**
+   * 이번 품절 묶음에서 취소할 항목.
+   *
+   * <ul>
+   *   <li>{@code wholeCancel}(품절 처리 CANCEL_ALL 이고 재발송 PICK 에 집은 양이 없음): 남은 줄 전부 — 품절 수량은 결품 사유로,
+   *       나머지는 집지 않은 예약 해제({@link #RELEASE_UNPICKED})로.
+   *   <li>그 밖: 받은 품절 수량만(그 줄의 남은 양까지) — 사유는 {@link ShortageRules#releaseReason}.
+   * </ul>
+   *
+   * 남은 양 = 예약해 보낸 수량 − 이미 피킹 중 취소한 수량. 남은 것이 없는 줄은 뺀다(같은 줄 품절이 겹쳐도 넘지 않게).
+   */
+  public static List<Cancel> pickBatch(
+      boolean wholeCancel, List<Line> reserved, List<Line> cancelled, List<Shortage> pending) {
+    Map<String, Integer> left = left(reserved, cancelled);
+    Map<String, String> skuOf = new LinkedHashMap<>();
+    reserved.forEach(l -> skuOf.put(l.orderLineId(), l.sku()));
+    List<Cancel> out = new ArrayList<>();
+    if (wholeCancel) {
+      Map<String, Integer> shortBy = new LinkedHashMap<>();
+      Map<String, String> reasonBy = new LinkedHashMap<>();
+      for (Shortage p : pending) {
+        shortBy.merge(p.orderLineId(), p.qty(), Integer::sum);
+        reasonBy.putIfAbsent(p.orderLineId(), ShortageRules.releaseReason(p.reason()));
+      }
+      for (Line l : reserved) {
+        int q = left.getOrDefault(l.orderLineId(), 0);
+        if (q <= 0) {
+          continue;
+        }
+        int s = Math.min(q, shortBy.getOrDefault(l.orderLineId(), 0));
+        if (s > 0) {
+          out.add(new Cancel(l.orderLineId(), l.sku(), s, reasonBy.get(l.orderLineId())));
+        }
+        if (q - s > 0) {
+          out.add(new Cancel(l.orderLineId(), l.sku(), q - s, RELEASE_UNPICKED));
+        }
+        left.put(l.orderLineId(), 0);
+      }
+      return out;
+    }
+    for (Shortage p : pending) {
+      int q = Math.min(p.qty(), left.getOrDefault(p.orderLineId(), 0));
+      if (q <= 0) {
+        continue;
+      }
+      String sku = skuOf.getOrDefault(p.orderLineId(), p.sku() == null ? "" : p.sku());
+      out.add(new Cancel(p.orderLineId(), sku, q, ShortageRules.releaseReason(p.reason())));
+      left.merge(p.orderLineId(), -q, Integer::sum);
+    }
+    return out;
+  }
+
+  /** 취소 항목을 줄로 합친다(작업·주문 SHORTAGE·환불·claim 보고용). */
+  public static List<Line> perLine(List<Cancel> batch) {
+    Map<String, Line> out = new LinkedHashMap<>();
+    for (Cancel c : batch) {
+      out.merge(
+          c.orderLineId(),
+          new Line(c.orderLineId(), c.sku(), c.qty(), null),
+          (x, y) -> new Line(x.orderLineId(), x.sku(), x.qty() + y.qty(), null));
+    }
+    return new ArrayList<>(out.values());
+  }
+
+  /** 예약해 보낸 줄이 피킹 중 취소로 전부 없어졌나. */
+  public static boolean allCancelled(List<Line> reserved, List<Line> cancelled) {
+    if (reserved.isEmpty()) {
+      return false;
+    }
+    return left(reserved, cancelled).values().stream().allMatch(q -> q <= 0);
+  }
+
+  /** stage PICKING_SHORTAGE 의 outcome — 남은 것이 없으면 CANCELLED, 아니면 PARTIALLY_CANCELLED. */
+  public static String pickOutcome(List<Line> reserved, List<Line> cancelled) {
+    return allCancelled(reserved, cancelled) ? CANCELLED : PARTIALLY_CANCELLED;
+  }
+
+  /**
+   * 피킹 중 품절 결과를 claim 에 알릴 때인가(사가당 한 번 — claim 이 sagaId·stage 당 하나만 받으므로 cancelledLines 가 빠짐없어야
+   * 한다). 아직 안 알렸고, 취소한 줄이 있고, 처리할 품절이 남지 않았고, (남은 것이 없거나 포장이 끝나 더는 품절이 나올 수 없을 때).
+   */
+  public static boolean pickReportDue(
+      boolean reported,
+      boolean anyCancelled,
+      boolean pendingShortages,
+      boolean allCancelled,
+      boolean pickFinished) {
+    return !reported && anyCancelled && !pendingShortages && (allCancelled || pickFinished);
+  }
+
+  /** 예약 수량 − 취소 수량(줄별). */
+  private static Map<String, Integer> left(List<Line> reserved, List<Line> cancelled) {
+    Map<String, Integer> left = new LinkedHashMap<>();
+    reserved.forEach(l -> left.merge(l.orderLineId(), l.qty(), Integer::sum));
+    cancelled.forEach(l -> left.computeIfPresent(l.orderLineId(), (k, v) -> v - l.qty()));
+    return left;
+  }
+
   /** 못 보내는 줄 합치기(같은 주문행은 더한다). */
   public static List<Line> merge(List<Line> a, List<Line> b) {
     Map<String, Line> out = new LinkedHashMap<>();

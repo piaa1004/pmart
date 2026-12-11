@@ -760,7 +760,11 @@ public class ClaimStore {
   public Map<String, Integer> returnOccupied(String orderId) {
     Map<String, Integer> out = new LinkedHashMap<>();
     jdbc.query(
-        "SELECT l.order_line_id, COALESCE(SUM(l.requested_qty), 0) AS q FROM claim_line l"
+        // 교환은 승인 수량(0.18.0 부분 승인 — 거절한 수량은 점유하지 않는다, 승인 전은 신청 수량). 반품은 요청 수량(받은 만큼만
+        // 끝내기 뒤에도 남은 수량을 점유 — 0.3.0)
+        "SELECT l.order_line_id, COALESCE(SUM(CASE WHEN c.type = 'EXCHANGE'"
+            + " THEN COALESCE(l.approved_qty, l.requested_qty) ELSE l.requested_qty END), 0) AS q"
+            + " FROM claim_line l"
             + " JOIN claim c ON c.claim_id = l.claim_id WHERE c.order_id = ?"
             + " AND c.type IN ('RETURN', 'EXCHANGE')"
             // 재고가 없어 취소된 교환(재발송 결과가 있음)은 그 품목을 환불했으니 계속 점유한다
@@ -774,11 +778,11 @@ public class ClaimStore {
     return out;
   }
 
-  /** 진행 중인 교환(ADR-0087 — 같은 주문에 하나, V9 유일 색인). */
+  /** 진행 중인 교환(ADR-0087 — 같은 주문에 하나, V9·V10 유일 색인 — 0.18.0 회수 실패 포함). */
   public Optional<ClaimRow> activeExchange(String orderId) {
     return one(
         "SELECT * FROM claim WHERE order_id = ? AND type = 'EXCHANGE'"
-            + " AND state IN ('FEE_PENDING', 'UNDER_REVIEW', 'IN_PROGRESS')",
+            + " AND state IN ('FEE_PENDING', 'UNDER_REVIEW', 'IN_PROGRESS', 'RECOVERY_FAILED')",
         orderId);
   }
 

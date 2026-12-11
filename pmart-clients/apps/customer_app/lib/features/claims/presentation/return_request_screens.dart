@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -8,6 +9,8 @@ import '../../../shared/notice.dart';
 import '../../../shared/ui_state_of.dart';
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage;
+import '../../checkout/presentation/checkout_controller.dart'
+    show clockProvider;
 import '../../orders/presentation/orders_providers.dart';
 import '../../reviews/domain/reviews.dart' show ReviewPhotoFile;
 import '../../reviews/presentation/reviews_controller.dart'
@@ -74,6 +77,40 @@ String rrRejectText(AppLocalizations l10n, String? code) => switch (code) {
   ClaimProblemCode.claimWindowExpired => l10n.rrRejectWindow,
   _ => l10n.rrRejected,
 };
+
+/// 교환 불가 주문 안내 — 서버 까닭(claim `notAllowedReason`)별, 모르면 일반 문구.
+String rrExchangeNotAllowedText(
+  AppLocalizations l10n,
+  ExchangeNotAllowedReason? reason,
+) => switch (reason) {
+  ExchangeNotAllowedReason.exchangeInProgress => l10n.rrNotAllowedInProgress,
+  ExchangeNotAllowedReason.nothingLeft => l10n.rrNotAllowedNothingLeft,
+  ExchangeNotAllowedReason.notHandedOver => l10n.rrNotAllowedNotHandedOver,
+  ExchangeNotAllowedReason.windowExpired => l10n.rrNotAllowedWindowExpired,
+  ExchangeNotAllowedReason.unknown ||
+  null => l10n.rrNotAllowed(l10n.rrTypeExchange),
+};
+
+/// 신청 불가 품목 한 줄 까닭(claim `unavailable[].reason`). 모르면 null(펼침 위 일반 안내만).
+String? rrUnavailableReasonText(
+  AppLocalizations l10n,
+  UnavailableReason? reason,
+) => switch (reason) {
+  UnavailableReason.notHandedOver => l10n.rrUnavailableNotHandedOver,
+  UnavailableReason.alreadyClaimed => l10n.rrUnavailableAlreadyClaimed,
+  UnavailableReason.windowExpired => l10n.rrUnavailableWindowExpired,
+  UnavailableReason.unknown || null => null,
+};
+
+/// 서버가 준 기한을 서울 시각으로(올해가 아니면 연도까지). 기한 자체는 계산하지 않는다.
+String rrDeadlineText(DateTime deadline, DateTime now) {
+  final d = toSeoulWallClock(deadline);
+  final sameYear = d.year == toSeoulWallClock(now).year;
+  return DateFormat(
+    sameYear ? 'M.d(E) HH:mm' : 'y.M.d(E) HH:mm',
+    'ko',
+  ).format(d);
+}
 
 /// 환불 문의로(반품은 고객센터만 — ADR-0087 결정 1).
 void _toInquiry(BuildContext context, String orderId) => context.push(
@@ -166,9 +203,13 @@ class ReturnExchangeEntryScreen extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
                       child: Text(
                         // 반품은 고객센터로만(백엔드 회신 2026-11-25 BR-95 — 사용자 결정).
+                        // 교환은 서버 까닭(notAllowedReason)대로(진행 중 교환·남은 수량 없음·기한 지남 등).
                         t == ReturnRequestType.returnItems
                             ? l10n.rrReturnViaCenter
-                            : l10n.rrNotAllowed(type),
+                            : rrExchangeNotAllowedText(
+                                l10n,
+                                e.notAllowedReason,
+                              ),
                         key: ValueKey('rr-not-allowed-${rrTypeSlug(t)}'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -410,8 +451,10 @@ class _ReturnRequestFormScreenState
         context.pop(value.claimId);
       case CommandRejected(:final code):
         // 수량·자격이 바뀌었을 수 있다 — 자격을 다시 읽는다(서버 값으로만 다시 그린다).
+        // 기한 지남(422 CLAIM_WINDOW_EXPIRED, claim 0.18.0)도 서버 기한·불가 품목을 다시 받는다.
         if (code == ClaimProblemCode.quantityExceedsAvailable ||
-            code == ClaimProblemCode.duplicateClaim) {
+            code == ClaimProblemCode.duplicateClaim ||
+            code == ClaimProblemCode.claimWindowExpired) {
           ref.invalidate(returnEligibilityProvider(widget.orderId));
         }
         setState(() {
@@ -467,7 +510,9 @@ class _ReturnRequestFormScreenState
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            l10n.rrNotAllowed(type),
+            widget.type == ReturnRequestType.exchange
+                ? rrExchangeNotAllowedText(l10n, e.notAllowedReason)
+                : l10n.rrNotAllowed(type),
             key: const ValueKey('rr-form-not-allowed'),
             style: theme.textTheme.bodyLarge,
           ),
@@ -483,11 +528,14 @@ class _ReturnRequestFormScreenState
       for (final l in e.lines)
         if (_picked.containsKey(l.orderLineId)) l,
     ];
+    // 서버가 준 품목별 기한과 지금을 견주기만 한다(기한 계산 없음 — 최종 판정은 서버, claim 0.18.0).
+    final now = ref.watch(clockProvider)();
     final problems = returnDraftProblems(
       picked: picked,
       reason: _reason,
       detail: _detail.text,
       photos: _photos.length,
+      now: now,
     );
     final group = _reason?.group ?? _group;
     final changeOfMind = group == ReturnReasonGroup.changeOfMind;
@@ -530,14 +578,23 @@ class _ReturnRequestFormScreenState
       ),
     );
 
+    // 고른 사유로 기한이 지난 품목은 새로 고를 수 없다(이미 고른 것은 풀 수만 있다).
+    final selectable = [
+      for (final l in e.lines)
+        if (l.selectableFor(_reason, now)) l,
+    ];
     final allPicked =
-        e.lines.isNotEmpty &&
-        e.lines.every((l) => _picked.containsKey(l.orderLineId));
+        selectable.isNotEmpty &&
+        selectable.every((l) => _picked.containsKey(l.orderLineId));
 
-    // 변심 불가 품목을 변심 사유로 고르면 왜 막혔는지 알린다(나머지는 버튼이 흐린 것으로 충분).
+    // 변심 불가·기한 지난 품목을 그 사유로 고르면 왜 막혔는지 알린다(나머지는 버튼이 흐린 것으로 충분).
     final problemText =
         problems.contains(ReturnDraftProblem.changeOfMindRestricted)
         ? l10n.rrProblemRestricted(type)
+        : problems.contains(ReturnDraftProblem.changeOfMindExpired)
+        ? l10n.rrChangeOfMindExpired
+        : problems.contains(ReturnDraftProblem.faultExpired)
+        ? l10n.rrFaultExpired
         : null;
 
     return Column(
@@ -558,7 +615,7 @@ class _ReturnRequestFormScreenState
                       if (allPicked) {
                         _picked.clear();
                       } else {
-                        for (final l in e.lines) {
+                        for (final l in selectable) {
                           _picked.putIfAbsent(
                             l.orderLineId,
                             () => l.requestableQty,
@@ -592,9 +649,12 @@ class _ReturnRequestFormScreenState
                     _LineRow(
                       line: l,
                       type: type,
+                      now: now,
+                      blockedByReason: !l.selectableFor(_reason, now),
                       qty: _picked[l.orderLineId],
                       onToggle: () => setState(() {
-                        if (_picked.remove(l.orderLineId) == null) {
+                        if (_picked.remove(l.orderLineId) == null &&
+                            l.selectableFor(_reason, now)) {
                           _picked[l.orderLineId] = l.requestableQty;
                         }
                       }),
@@ -669,6 +729,18 @@ class _ReturnRequestFormScreenState
                                         l10n.rrUnavailableQty(u.qty),
                                         style: theme.textTheme.bodyMedium,
                                       ),
+                                      if (rrUnavailableReasonText(
+                                            l10n,
+                                            u.reason,
+                                          )
+                                          case final why?)
+                                        Text(
+                                          why,
+                                          key: ValueKey(
+                                            'rr-unavailable-reason-${u.orderLineId}',
+                                          ),
+                                          style: theme.textTheme.bodySmall,
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -1075,13 +1147,21 @@ class _LineRow extends StatelessWidget {
   const _LineRow({
     required this.line,
     required this.type,
+    required this.now,
     required this.qty,
     required this.onToggle,
     required this.onQty,
+    this.blockedByReason = false,
   });
 
   final ReturnableLine line;
   final String type;
+
+  /// 기한 표시·견주기용 지금(서버 기한은 그대로).
+  final DateTime now;
+
+  /// 고른 사유의 기한(서버 값)이 지나 이 품목을 새로 고를 수 없다.
+  final bool blockedByReason;
   final int? qty;
   final VoidCallback onToggle;
   final ValueChanged<int> onQty;
@@ -1093,6 +1173,7 @@ class _LineRow extends StatelessWidget {
     final l = line;
     final checked = qty != null;
     final shownQty = qty ?? l.requestableQty;
+    final dimmed = blockedByReason && !checked;
     Widget tag(String text, Color bg, Color fg, String note) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Row(
@@ -1113,90 +1194,134 @@ class _LineRow extends StatelessWidget {
         ],
       ),
     );
+    final changeOfMindExpired = l.changeOfMindExpiredAt(now);
+    // 품목별 교환 기한(claim 0.18.0 서버 값 — 서울 시각). 변심 기한이 지났으면 그 사실을 보인다.
+    final deadlines = [
+      if (l.changeOfMindDeadlineAt case final d?)
+        changeOfMindExpired
+            ? Text(
+                l10n.rrChangeOfMindExpired,
+                key: ValueKey('rr-com-expired-${l.orderLineId}'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              )
+            : Text(
+                l10n.rrDeadlineChangeOfMind(rrDeadlineText(d, now)),
+                key: ValueKey('rr-com-deadline-${l.orderLineId}'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+      if (l.faultDeadlineAt case final d?)
+        Text(
+          l.faultExpiredAt(now)
+              ? l10n.rrFaultExpired
+              : l10n.rrDeadlineFault(rrDeadlineText(d, now)),
+          key: ValueKey('rr-fault-deadline-${l.orderLineId}'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: l.faultExpiredAt(now)
+                ? theme.colorScheme.error
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+    ];
     return InkWell(
       key: ValueKey('rr-line-${l.orderLineId}'),
-      onTap: onToggle,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Check(value: checked),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 10),
-                  Text(
-                    l.title,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '• ${switch (l.unitPrice) {
-                      final p? => l10n.rrLineSub(l.title, l.orderedQty, formatKrw(p)),
-                      null => l10n.rrLineSubNoPrice(l.title, l.orderedQty),
-                    }}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (l.lineAmount case final a?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        formatKrw(a),
-                        style: theme.textTheme.bodyLarge,
+      onTap: dimmed ? null : onToggle,
+      child: Opacity(
+        opacity: dimmed ? 0.5 : 1,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Check(value: checked),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 10),
+                    Text(
+                      l.title,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  if (l.freshGuarantee)
-                    tag(
-                      l10n.rrFreshTag,
-                      const Color(0xFF0B5B34),
-                      Colors.white,
-                      l10n.rrFreshText(type),
+                    const SizedBox(height: 2),
+                    Text(
+                      '• ${switch (l.unitPrice) {
+                        final p? => l10n.rrLineSub(l.title, l.orderedQty, formatKrw(p)),
+                        null => l10n.rrLineSubNoPrice(l.title, l.orderedQty),
+                      }}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  if (l.needsAgentApproval)
-                    tag(
-                      l10n.rrApprovalTag,
-                      theme.colorScheme.secondaryContainer,
-                      theme.colorScheme.onSecondaryContainer,
-                      l10n.rrApprovalText(type),
-                    ),
-                  if (!l.changeOfMindAllowed)
-                    tag(
-                      l10n.rrRestrictTag(type),
-                      theme.colorScheme.errorContainer,
-                      theme.colorScheme.error,
-                      l10n.rrRestrictText(type),
-                    ),
-                  if (l.requestableQty > l.bundleSize)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: _Stepper(
-                          key: ValueKey('rr-qty-${l.orderLineId}'),
-                          value: shownQty,
-                          max: l.requestableQty,
-                          step: l.bundleSize,
-                          enabled: checked,
-                          onChanged: onQty,
+                    if (l.lineAmount case final a?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          formatKrw(a),
+                          style: theme.textTheme.bodyLarge,
                         ),
                       ),
-                    ),
-                ],
+                    if (l.freshGuarantee)
+                      tag(
+                        l10n.rrFreshTag,
+                        const Color(0xFF0B5B34),
+                        Colors.white,
+                        l10n.rrFreshText(type),
+                      ),
+                    if (l.needsAgentApproval)
+                      tag(
+                        l10n.rrApprovalTag,
+                        theme.colorScheme.secondaryContainer,
+                        theme.colorScheme.onSecondaryContainer,
+                        l10n.rrApprovalText(type),
+                      ),
+                    if (!l.changeOfMindAllowed)
+                      tag(
+                        l10n.rrRestrictTag(type),
+                        theme.colorScheme.errorContainer,
+                        theme.colorScheme.error,
+                        l10n.rrRestrictText(type),
+                      ),
+                    if (deadlines.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Column(
+                          key: ValueKey('rr-deadlines-${l.orderLineId}'),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: deadlines,
+                        ),
+                      ),
+                    if (l.requestableQty > l.bundleSize)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: _Stepper(
+                            key: ValueKey('rr-qty-${l.orderLineId}'),
+                            value: shownQty,
+                            max: l.requestableQty,
+                            step: l.bundleSize,
+                            enabled: checked,
+                            onChanged: onQty,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: ProductImage(url: l.imageUrl, size: 48),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: ProductImage(url: l.imageUrl, size: 48),
+              ),
+            ],
+          ),
         ),
       ),
     );

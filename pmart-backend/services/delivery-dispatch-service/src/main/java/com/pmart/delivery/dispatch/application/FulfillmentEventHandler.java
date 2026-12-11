@@ -207,6 +207,12 @@ public class FulfillmentEventHandler {
     }
     String orderId = p.path("orderId").asString();
     store.lockOrderKey(orderId);
+    String fulfillmentId = p.path("fulfillmentId").asString("");
+    if (!fulfillmentId.isBlank()
+        && "MISDELIVERY_RESHIPMENT".equals(p.path("purpose").asString(""))) {
+      onReshipmentStop(orderId, p.path("caseId").asString(""), verdicts, now);
+      return;
+    }
     if (verdicts.isEmpty()) {
       // 피킹 전 중지는 전체·부분 모두 perPackage=[] 로 온다(mfc WorkStopService) — 여기서는 주문 전체인지 모른다.
       // 주문 전체 취소는 order 의 OrderCancelled(scope FULL)로 판단한다(onOrderCancelled, PC 1 재검토 ①, 사용자 (가)).
@@ -229,6 +235,35 @@ public class FulfillmentEventHandler {
         cancel(d, "모든 포장 STOPPED", now);
       } else {
         log.info("배송 {} 작업 중지 판정에 인계·인계 중 포장 있음 — 배차 유지", d.deliveryId());
+      }
+    }
+  }
+
+  /**
+   * 재발송 작업 지시 하나의 중지(mfc 0.37.0 work-order stop — 교환 전체 취소, 2026-12-11 DD-7). 그 재발송 배송(case_id 같은
+   * 것)만 본다: 포장 판정이 없거나(포장 전 중지) 아는 포장이 모두 STOPPED 이고 인계 전이면 취소. 주문 단위 멈춤 기록(stopped_order)은 남기지 않는다
+   * — 원주문·다른 재발송 배차를 막지 않게.
+   */
+  private void onReshipmentStop(
+      String orderId, String caseId, Map<String, String> verdicts, Instant now) {
+    for (DeliveryRow d : store.lockByOrder(orderId)) {
+      if (CLOSED.contains(d.state())
+          || !"RESHIPMENT".equals(d.type())
+          || caseId.isBlank()
+          || !caseId.equals(d.caseId())) {
+        continue;
+      }
+      if (d.handoverStarted()) {
+        log.warn("재발송 배송 {} 작업 지시 중지 — 포장 일부가 이미 인계돼 배차 유지", d.deliveryId());
+        continue;
+      }
+      List<String> known = packageIds(d.packagesJson());
+      if (verdicts.isEmpty()
+          || known.isEmpty()
+          || known.stream().allMatch(id -> "STOPPED".equals(verdicts.get(id)))) {
+        cancel(d, "재발송 작업 지시 중지", now);
+      } else {
+        log.info("재발송 배송 {} 중지 판정에 인계·인계 중 포장 있음 — 배차 유지", d.deliveryId());
       }
     }
   }

@@ -163,7 +163,7 @@ final recoveryContactProvider = FutureProvider.autoDispose
       (ref, id) => ref.watch(deliveryRepositoryProvider).recoveryContact(id),
     );
 
-/// 교환 재발송 표시(배차 `exchange`, ADR-0087). 재발송 배송에서만 부른다 — 교환이 아니면 null.
+/// 교환 표시(배차 `exchange`, ADR-0087·0.20.0). 재발송 배송·반품 회수 배송(CLAIM_RETURN)에서만 부른다 — 교환이 아니면 null.
 /// 고객 요청사항이 들어 있어 autoDispose.
 final exchangeProvider = FutureProvider.autoDispose
     .family<ExchangeView?, String>(

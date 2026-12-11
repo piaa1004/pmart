@@ -388,6 +388,31 @@ public class Participants {
         body);
   }
 
+  /**
+   * 작업 지시 조회(mfc-fulfillment WorkOrder — 작업별 계획·완료·취소·잔량). 교환 재발송 피킹 중 품절에서 PICK 에 집은 양이 있는지 본다
+   * (2026-12-11). 조회 실패면 null.
+   */
+  public @Nullable JsonNode workOrder(String fulfillmentId) {
+    try {
+      return query(fulfillment, FULFILLMENT, "/api/v1/internal/work-orders/{id}", fulfillmentId);
+    } catch (PmartException | HttpClientErrorException e) {
+      return null;
+    }
+  }
+
+  /**
+   * 작업 지시 단위 중지(mfc-fulfillment 0.37.0 — 재발송 작업 지시 전체, 교환 재발송 CANCEL_ALL 피킹 중 품절, 요청 F-14). 응답 본문이
+   * 판정(StopRequestResult). 같은 키·본문 재전송은 지금 판정(대기 중이면 진행까지 다시).
+   */
+  public Result stopWorkOrder(String fulfillmentId, String requestId, Map<String, Object> body) {
+    return post(
+        fulfillment,
+        FULFILLMENT + " work-order stop-requests",
+        "/api/v1/internal/work-orders/" + fulfillmentId + "/stop-requests",
+        requestId,
+        body);
+  }
+
   /** 이행부족(BLOCKED) 해제(inventory). */
   public Result releaseShortfall(String reservationId, String requestId, Map<String, Object> body) {
     return post(

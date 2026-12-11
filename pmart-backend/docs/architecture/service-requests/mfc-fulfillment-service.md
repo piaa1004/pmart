@@ -190,3 +190,14 @@
   - `limit` 1~50(기본 10), `sort` 다른 값·범위 밖은 400. 비율은 싣지 않는다(`shortLines`/`pickedLines`).
   - `productName` = 작업 접수 때 받은 상품명 사본(기간 안 가장 최근, 없으면 null). **`productId` 는 없다** — fulfillment 에 상품 ID 를 두지 않아서. 필요하면 화면·bff 가 sku 로 상품 조회.
   - 게이트웨이: 허용 목록(생성 파일)은 이 PR, 라우트 `/api/v1/metrics/picking-lines/by-sku` → mfc-fulfillment 는 설정 저장소(PC 1).
+
+## F-14. 재발송 작업 지시 단위 중지 — 피킹 뒤 집은 상품 되돌리기 (2026-12-11, 보낸 곳 order-orchestration — 교환 재발송)
+- **왜**: 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해"(교환, 주문 품절 처리 CANCEL_ALL). orchestration 교환 재발송 사가는 피킹 중 품절이 나면 남은 줄을 전부 취소해야 하는데, 이미 집은 상품을 선반으로 되돌리며 재발송 작업을 멈출 길이 없다.
+  - `POST /internal/work-orders/{fulfillmentId}/stop-requests`(stopWork) 는 계약에만 있고 구현이 없다(기본 501 — orchestration 에는 결과 모름으로 보여 끝없이 다시 부르게 된다).
+  - 주문 단위 `POST /internal/stop-requests` 는 `WorkOrderStore.findByOrder`(kind ORIGINAL)만 보고, `pickStarted(orderId)` 는 그 주문의 모든 작업 지시를 센다 — 교환·재발송 작업 지시를 멈추지 못하고 이미 배송된 원래 작업 지시를 건드릴 수 있다.
+  - `shortage-resolutions` 는 아직 안 집은 양만 뺄 수 있다(넘으면 409).
+- **필요한 것**: 재발송(kind RESHIPMENT) 작업 지시를 fulfillmentId 로 전체 중지 — 피킹 뒤면 지금 주문 단위 IV-08 과 같게(남은 작업 행 취소·포장 INVALIDATED·출고 CANCELLED·복귀 작업·inventory cancel-returns). 판정 사건(WorkStopResult)이 원래 주문 취소로 읽히지 않게 구분(예: fulfillmentId·purpose).
+- **지금(임시)**: orchestration 은 PICK 에 집은 양이 0 일 때만 전체 취소(남은 줄 전부 shortage-resolutions + 예약 shortfall-releases `PARTIAL_CLOSE_CANCELLED`), 집은 양이 있으면 품절 품목만 취소하고 경고 로그(`docs/business/flows/misdelivery-recovery-reshipment.md` §2.5.1).
+- **요청한 쪽에서 바꿀 것**: 구현되면 `ReshipmentSagaService.takePickShortages` 의 "집은 양 있음" 갈래를 작업 지시 단위 중지 → 완료 확인 → SHORTAGE·환불로.
+- 사용자 결정 필요: 없음(업무 결정은 위 사용자 말). 상태: ~~요청~~ → **구현**(2026-12-11, 계약 0.37.0, V24 — 시험 작성, 실행은 따로).
+- **구현(2026-12-11)**: `POST /internal/work-orders/{fulfillmentId}/stop-requests`·`GET …/{stopRequestId}`(`WorkStopService.stopWorkOrder`·`getWorkOrderStop`). 재발송(RESHIPMENT) 작업 지시의 FULL 만(원래 작업 지시 422 UNSUPPORTED_WORK_KIND, PARTIAL 422 UNSUPPORTED_SCOPE — `WorkRules.workStopRejection`, 다른 주문 409). 피킹 뒤 = 주문 단위 IV-08 과 같은 `prepare`·`finish`(그 작업 지시의 예약으로 cancel-returns, sweep·운영자 재시도·처리 대기 목록 그대로), 피킹 전 = 남은 작업 행 전부 취소·RESOLVED(notStartedLines = PICK 잔량, 예약 해제는 부른 쪽). `order_work_stop.fulfillment_id`(V24)로 원래 주문의 작업 전 중지 수량(`stoppedByLine`)·인계 허가(`orderStopped` — 원래 작업 지시는 주문 단위 중지만, 재발송은 그 작업 지시 중지만)와 나눔. WorkStopResult 에 `fulfillmentId`·`purpose`·`caseId`·`shipmentIds`. orchestration 은 `ReshipmentSagaService` PICK_STOP_WORK 로 부른다. 배송 쪽 남은 것은 delivery-dispatch DD-7.

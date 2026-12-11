@@ -2,8 +2,10 @@ package com.pmart.order.orchestration.application;
 
 import com.pmart.common.messaging.EventEnvelope;
 import com.pmart.common.web.PmartException;
+import com.pmart.order.orchestration.domain.CancellationRules;
 import com.pmart.order.orchestration.domain.ReshipmentRules;
 import com.pmart.order.orchestration.domain.ReshipmentRules.Line;
+import com.pmart.order.orchestration.domain.ShortageRules;
 import com.pmart.order.orchestration.infrastructure.Participants;
 import com.pmart.order.orchestration.infrastructure.Participants.Ok;
 import com.pmart.order.orchestration.infrastructure.Participants.Rejected;
@@ -354,6 +356,28 @@ public class ReshipmentSagaService {
               });
       case ReshipmentRules.REPORT_EXCHANGE_RESULT ->
           reportExchange(s, key, reserved, shortLines, now);
+      case ReshipmentRules.PICK_TAKE -> takePickShortages(s, reserved, now);
+      case ReshipmentRules.PICK_STOP_WORK -> pickStopWork(s, now);
+      case ReshipmentRules.PICK_RESOLVE_WORK -> pickResolveWork(s, now);
+      case ReshipmentRules.PICK_RELEASE -> pickRelease(s, now);
+      case ReshipmentRules.PICK_APPLY_SHORTAGE ->
+          handle(
+              s,
+              step,
+              participants.applyOrderCancel(
+                  s.orderId(),
+                  ReshipmentRules.pickRequestId(s.sagaId(), step, s.pickBatchNo()),
+                  Map.of(
+                      "reason",
+                      "SHORTAGE",
+                      "sourceRef",
+                      s.caseId() + ":PICK_SHORTAGE:" + s.pickBatchNo(),
+                      "changes",
+                      changes(ReshipmentRules.perLine(batch(s.pickBatchJson()))))),
+              now,
+              ok -> store.step(s.sagaId(), ReshipmentRules.PICK_REFUND, now));
+      case ReshipmentRules.PICK_REFUND -> pickRefund(s, now);
+      case ReshipmentRules.PICK_REPORT -> pickReport(s, reserved, now);
       default -> throw new IllegalStateException("알 수 없는 단계 " + step);
     };
   }
@@ -652,6 +676,7 @@ public class ReshipmentSagaService {
     String outcome = ReshipmentRules.exchangeOutcome(!reserved.isEmpty(), !shortLines.isEmpty());
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("sagaId", s.sagaId());
+    body.put("stage", ReshipmentRules.STAGE_WORK_REQUESTED); // claim 0.18.0 — 기본값이지만 분명히
     body.put("outcome", outcome);
     if (!ReshipmentRules.CANCELLED.equals(outcome) && s.shipmentId() != null) {
       body.put("shipmentRef", s.shipmentId());
@@ -670,8 +695,375 @@ public class ReshipmentSagaService {
         now,
         ok -> {
           store.exchangeOutcome(s.sagaId(), outcome);
-          finish(s, null, now);
+          afterPickWork(s.sagaId(), now); // 그사이 받은 피킹 중 품절이 있으면 이어서
         });
+  }
+
+  // ---------- 교환 재발송 피킹 중 품절(2026-12-11, ADR-0087 보탬 — claim 0.18.0) ----------
+
+  /**
+   * mfc.fulfillment.v1 — 교환 재발송 작업({@code caseId = EX-…}, purpose MISDELIVERY_RESHIPMENT)의
+   * LineShortageReported 를 이 사가가 받는다(inbox 트랜잭션 안). 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해".
+   * PackingFinished 는 포장이 끝났다는 표시(그 뒤로 품절 없음 — 부분 취소를 claim 에 알릴 때).
+   *
+   * @return 이 사가가 맡았으면 true. false 면 일반 결품 사가가 그 품목만 처리한다(교환 사가가 없거나 상신된 경우).
+   */
+  public boolean onFulfillmentEvent(EventEnvelope e) {
+    boolean shortage = "LineShortageReported".equals(e.eventType());
+    boolean packed = "PackingFinished".equals(e.eventType());
+    if (!shortage && !packed) {
+      return false;
+    }
+    JsonNode p = e.payload();
+    String caseId = p.path("caseId").asString(null);
+    if (!"MISDELIVERY_RESHIPMENT".equals(p.path("purpose").asString(""))
+        || !ReshipmentRules.exchangeCase(caseId)) {
+      return false;
+    }
+    ReshipmentRow found = store.byCase(caseId).orElse(null);
+    if (found == null || !found.exchange()) {
+      if (shortage) {
+        log.warn("교환 재발송 품절 사건 {} — 사가({}) 없음, 일반 결품 사가로", e.eventId(), caseId);
+      }
+      return false;
+    }
+    // 진행 중인 단계 트랜잭션이 끝나기를 기다린 뒤 본다 — 그 단계가 "받은 품절 없음"으로 끝낸 직후 넣은 품절을 놓치지 않게
+    ReshipmentRow s = store.lockWait(found.sagaId()).orElse(null);
+    if (s == null) {
+      return false;
+    }
+    Instant now = clock.instant();
+    if (packed) {
+      Instant finished = instant(p, "finishedAt");
+      store.pickFinished(s.sagaId(), finished == null ? now : finished);
+      if ("COMPLETED".equals(s.state())
+          && s.pickOutcome() == null
+          && !lines(s.pickCancelledJson()).isEmpty()) {
+        reopen(s, now); // 부분 취소한 줄이 있다 — 이제 알린다
+      }
+      return true;
+    }
+    if ("ESCALATED".equals(s.state())) {
+      log.warn("교환 재발송 사가 {} 상신 중 — 품절 사건 {} 는 일반 결품 사가로", s.sagaId(), e.eventId());
+      return false;
+    }
+    int qty = p.path("shortQty").asInt(0);
+    String lineId = p.path("orderLineId").asString("");
+    if (qty <= 0 || lineId.isBlank()) {
+      log.warn("교환 재발송 품절 사건 {} 에 줄·수량이 없어 무시", e.eventId());
+      return true;
+    }
+    boolean inserted =
+        store.insertPickShortage(
+            e.eventId().toString(),
+            s.sagaId(),
+            p.path("fulfillmentId").asString(null),
+            lineId,
+            p.path("sku").asString(null),
+            qty,
+            p.path("reason").asString(null),
+            now);
+    if (!inserted) {
+      return true; // 같은 사건 재전달
+    }
+    log.info(
+        "교환 재발송 사가 {} 피킹 중 품절 — 줄 {} {}개 {}, 품절 처리 {}",
+        s.sagaId(),
+        lineId,
+        qty,
+        p.path("reason").asString(""),
+        s.outOfStockPreference());
+    if (s.pickOutcome() != null) {
+      log.warn("교환 재발송 사가 {} — 피킹 중 품절 결과를 이미 알렸다({}). 이번 품절은 취소·환불만", s.sagaId(), s.pickOutcome());
+    }
+    if ("COMPLETED".equals(s.state())) {
+      reopen(s, now);
+    }
+    // RUNNING 이면 지금 단계가 끝난 뒤 afterPickWork 가 받은 품절을 가져간다
+    return true;
+  }
+
+  private void reopen(ReshipmentRow s, Instant now) {
+    store.reopen(s.sagaId(), ReshipmentRules.PICK_TAKE, now);
+    String sagaId = s.sagaId();
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            kick(sagaId);
+          }
+        });
+  }
+
+  /**
+   * 정상 흐름(작업 지시 결과 알림) 또는 품절 묶음 하나가 끝난 뒤: 받은 품절이 있으면 PICK_TAKE, claim 에 알릴 때면 PICK_REPORT, 아니면
+   * 완료(다음 품절·포장 완료 사건이 다시 연다).
+   */
+  private void afterPickWork(String sagaId, Instant now) {
+    ReshipmentRow s = store.find(sagaId).orElseThrow();
+    boolean pending = !store.pendingPickShortages(sagaId).isEmpty();
+    if (pending) {
+      store.step(sagaId, ReshipmentRules.PICK_TAKE, now);
+      return;
+    }
+    List<Line> reserved = lines(s.reservedJson());
+    List<Line> cancelled = lines(s.pickCancelledJson());
+    if (ReshipmentRules.pickReportDue(
+        s.pickOutcome() != null,
+        !cancelled.isEmpty(),
+        false,
+        ReshipmentRules.allCancelled(reserved, cancelled),
+        s.pickFinishedAt() != null)) {
+      store.step(sagaId, ReshipmentRules.PICK_REPORT, now);
+      return;
+    }
+    finish(s, null, now);
+  }
+
+  /**
+   * 받은 품절을 묶음으로 가져간다. 품절 처리 CANCEL_ALL 이면 남은 줄 전부(이번 교환 전체 취소) — 재발송 PICK 에 집은 양이 없으면 작업 행
+   * 빼기(PICK_RESOLVE_WORK)·예약 해제(PICK_RELEASE)로, 집은 양이 있으면 작업 지시 단위 중지(PICK_STOP_WORK — 집은 상품 선반 복귀,
+   * fulfillment 0.37.0)로. 그 밖은 그 품목만.
+   */
+  private boolean takePickShortages(ReshipmentRow s, List<Line> reserved, Instant now) {
+    List<ReshipmentStore.PickShortageRow> rows = store.pendingPickShortages(s.sagaId());
+    if (rows.isEmpty()) {
+      afterPickWork(s.sagaId(), now);
+      return store.find(s.sagaId()).map(x -> "RUNNING".equals(x.state())).orElse(false);
+    }
+    ReshipmentRules.PickCancel mode = ReshipmentRules.PickCancel.ITEMS_ONLY;
+    if (ReshipmentRules.CANCEL_ALL.equals(ReshipmentRules.preference(s.outOfStockPreference()))) {
+      String fid = s.fulfillmentId() != null ? s.fulfillmentId() : rows.get(0).fulfillmentId();
+      JsonNode w = fid == null ? null : participants.workOrder(fid);
+      if (w == null) {
+        store.touch(s.sagaId(), now); // 조회 실패 — sweep 이 다시
+        return false;
+      }
+      int picked = 0;
+      for (JsonNode t : w.path("tasks")) {
+        if ("PICK".equals(t.path("taskType").asString(""))) {
+          picked += t.path("completedQty").asInt(0);
+        }
+      }
+      mode = ReshipmentRules.pickCancel(s.outOfStockPreference(), picked);
+      if (mode == ReshipmentRules.PickCancel.WHOLE_STOP) {
+        log.info(
+            "교환 재발송 사가 {} — CANCEL_ALL, 이미 {}개를 집어 재발송 작업 지시 전체 중지(집은 상품 선반 복귀)",
+            s.sagaId(),
+            picked);
+      }
+    }
+    boolean wholeCancel = mode != ReshipmentRules.PickCancel.ITEMS_ONLY;
+    List<ReshipmentRules.Shortage> pending = new ArrayList<>();
+    for (ReshipmentStore.PickShortageRow r : rows) {
+      pending.add(new ReshipmentRules.Shortage(r.orderLineId(), r.sku(), r.shortQty(), r.reason()));
+    }
+    List<ReshipmentRules.Cancel> batch =
+        ReshipmentRules.pickBatch(wholeCancel, reserved, lines(s.pickCancelledJson()), pending);
+    int batchNo = s.pickBatchNo() + 1;
+    List<String> eventIds = rows.stream().map(ReshipmentStore.PickShortageRow::eventId).toList();
+    if (batch.isEmpty()) {
+      // 남은 양이 없는 줄의 품절(겹친 보고) — 가져간 것으로만 표시
+      store.takePickBatch(s.sagaId(), eventIds, batchNo, "[]", ReshipmentRules.PICK_TAKE, now);
+      return true;
+    }
+    store.takePickBatch(
+        s.sagaId(),
+        eventIds,
+        batchNo,
+        mapper.writeValueAsString(batch),
+        mode == ReshipmentRules.PickCancel.WHOLE_STOP
+            ? ReshipmentRules.PICK_STOP_WORK
+            : ReshipmentRules.PICK_RESOLVE_WORK,
+        now);
+    log.info(
+        "교환 재발송 사가 {} 품절 묶음 {} — {}{}",
+        s.sagaId(),
+        batchNo,
+        ReshipmentRules.perLine(batch),
+        wholeCancel ? " (이번 교환 전체 취소)" : "");
+    return true;
+  }
+
+  /**
+   * CANCEL_ALL 인데 이미 집은 양이 있을 때: 재발송 작업 지시 전체 중지(mfc-fulfillment 0.37.0, 요청 F-14). fulfillment 가 남은
+   * 작업 종료·포장 무효·출고 취소·집은 상품 복귀(RETURN 작업)·예약 전부 해제(inventory cancel-returns)까지 하므로 다음은
+   * PICK_APPLY_SHORTAGE (작업 행 빼기·예약 해제 단계 없음). 판정 대기(진행 중 실적·인계 확인 중·재고 결과 모름)는 같은 중지 요청으로
+   * 다시(sweep) — 재고 거절로 멈춘 중지(lastError)도 fulfillment 운영자 재시도(처리 대기 목록) 뒤 이어지게 기다린다. 이미 인계된 포장이
+   * 있으면(작업 그대로) 상신.
+   */
+  private boolean pickStopWork(ReshipmentRow s, Instant now) {
+    if (s.fulfillmentId() == null || s.fulfillmentId().isBlank()) {
+      return escalate(
+          s, ReshipmentRules.PICK_STOP_WORK, "WORK_UNKNOWN", "재발송 작업 지시 ID 가 없습니다", now);
+    }
+    String stopRequestId =
+        ReshipmentRules.pickRequestId(s.sagaId(), ReshipmentRules.PICK_STOP_WORK, s.pickBatchNo());
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("stopRequestId", stopRequestId);
+    body.put("orderId", s.orderId());
+    body.put("scope", "FULL");
+    Result r = participants.stopWorkOrder(s.fulfillmentId(), stopRequestId, body);
+    if (!(r instanceof Ok ok)) {
+      return handle(s, ReshipmentRules.PICK_STOP_WORK, r, now, x -> {});
+    }
+    return switch (CancellationRules.verdict(ok.body())) {
+      case STOPPED -> {
+        log.info("교환 재발송 사가 {} — 재발송 작업 지시 {} 전체 중지 확정", s.sagaId(), s.fulfillmentId());
+        store.step(s.sagaId(), ReshipmentRules.PICK_APPLY_SHORTAGE, now);
+        yield true;
+      }
+      case WAIT -> {
+        String error = ok.body().path("lastError").asString(null);
+        if (error != null) {
+          log.warn(
+              "교환 재발송 사가 {} — 작업 지시 {} 중지가 실패로 멈춤({}), fulfillment 운영자 재시도까지 대기",
+              s.sagaId(),
+              s.fulfillmentId(),
+              error);
+        }
+        store.touch(s.sagaId(), now); // 같은 중지 요청으로 다시(sweep)
+        yield false;
+      }
+      case HANDED_OVER ->
+          escalate(
+              s,
+              ReshipmentRules.PICK_STOP_WORK,
+              "HANDED_OVER",
+              "재발송 포장이 이미 라이더에게 인계돼 교환 전체 취소(작업 지시 중지)를 할 수 없습니다 — 인계분 회수·환불은 수동 처리"
+                  + "(작업 지시 "
+                  + s.fulfillmentId()
+                  + ")",
+              now);
+    };
+  }
+
+  /** 재발송 작업에서 취소 수량을 뺀다(줄마다 — 결품으로 막힌 PICK 은 다시 진행, 남은 집품이 0 이면 PICK 끝). */
+  private boolean pickResolveWork(ReshipmentRow s, Instant now) {
+    if (s.fulfillmentId() == null || s.fulfillmentId().isBlank()) {
+      return escalate(
+          s, ReshipmentRules.PICK_RESOLVE_WORK, "WORK_UNKNOWN", "재발송 작업 지시 ID 가 없습니다", now);
+    }
+    String base =
+        ReshipmentRules.pickRequestId(
+            s.sagaId(), ReshipmentRules.PICK_RESOLVE_WORK, s.pickBatchNo());
+    List<Line> perLine = ReshipmentRules.perLine(batch(s.pickBatchJson()));
+    for (int i = 0; i < perLine.size(); i++) {
+      Line l = perLine.get(i);
+      Result r =
+          participants.resolveShortage(
+              s.fulfillmentId(),
+              base + ":" + i,
+              Map.of("orderLineId", l.orderLineId(), "qty", l.qty(), "resolution", "CANCEL_ITEM"));
+      if (!(r instanceof Ok)) {
+        return handle(s, ReshipmentRules.PICK_RESOLVE_WORK, r, now, ok -> {});
+      }
+    }
+    store.step(s.sagaId(), ReshipmentRules.PICK_RELEASE, now);
+    return true;
+  }
+
+  /** 재고 예약 해제(항목마다 — 결품은 BLOCKED, 전체 취소의 나머지는 아직 집지 않은 예약). */
+  private boolean pickRelease(ReshipmentRow s, Instant now) {
+    if (s.reservationId() == null || s.reservationId().isBlank()) {
+      return escalate(
+          s, ReshipmentRules.PICK_RELEASE, "RESERVATION_UNKNOWN", "재발송 예약 ID 가 없습니다", now);
+    }
+    String base =
+        ReshipmentRules.pickRequestId(s.sagaId(), ReshipmentRules.PICK_RELEASE, s.pickBatchNo());
+    List<ReshipmentRules.Cancel> batch = batch(s.pickBatchJson());
+    for (int i = 0; i < batch.size(); i++) {
+      ReshipmentRules.Cancel c = batch.get(i);
+      Result r =
+          participants.releaseShortfall(
+              s.reservationId(),
+              base + ":" + i,
+              Map.of("orderLineId", c.orderLineId(), "qty", c.qty(), "reason", c.releaseReason()));
+      if (!(r instanceof Ok)) {
+        return handle(s, ReshipmentRules.PICK_RELEASE, r, now, ok -> {});
+      }
+    }
+    store.step(s.sagaId(), ReshipmentRules.PICK_APPLY_SHORTAGE, now);
+    return true;
+  }
+
+  /** 취소한 줄 부분 환불(claim shortage-refunds) → 취소 누계에 더하고 다음(품절·알림·완료). */
+  private boolean pickRefund(ReshipmentRow s, Instant now) {
+    List<Line> batchLines = ReshipmentRules.perLine(batch(s.pickBatchJson()));
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("orderId", s.orderId());
+    body.put("lines", changes(batchLines));
+    body.put("reasonDetail", "교환 재발송 피킹 중 품절 — 교환 취소(클레임 " + s.exchangeClaimId() + ")");
+    body.put("sourceRef", s.sagaId());
+    return handle(
+        s,
+        ReshipmentRules.PICK_REFUND,
+        participants.shortageRefund(
+            ReshipmentRules.pickRequestId(s.sagaId(), ReshipmentRules.PICK_REFUND, s.pickBatchNo()),
+            body),
+        now,
+        ok -> {
+          List<Line> cancelled = ReshipmentRules.merge(lines(s.pickCancelledJson()), batchLines);
+          store.pickBatchDone(
+              s.sagaId(),
+              json(cancelled),
+              ok.body().path("claimId").asString(null),
+              ReshipmentRules.PICK_TAKE,
+              now);
+          afterPickWork(s.sagaId(), now);
+        });
+  }
+
+  /**
+   * claim exchange-results stage PICKING_SHORTAGE(사가당 한 번, 키 {@code
+   * sagaId:REPORT_EXCHANGE_RESULT:PICKING_SHORTAGE}) — cancelledLines = 피킹 중 취소한 줄 전부(CANCEL_ALL 전체
+   * 취소면 남은 줄 전부). 남은 것이 없으면 CANCELLED.
+   */
+  private boolean pickReport(ReshipmentRow s, List<Line> reserved, Instant now) {
+    String claimId = s.exchangeClaimId();
+    if (claimId == null || claimId.isBlank()) {
+      return escalate(s, ReshipmentRules.PICK_REPORT, "CLAIM_UNKNOWN", "교환 클레임 ID 가 없습니다", now);
+    }
+    List<Line> cancelled = lines(s.pickCancelledJson());
+    String outcome = ReshipmentRules.pickOutcome(reserved, cancelled);
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("sagaId", s.sagaId());
+    body.put("stage", ReshipmentRules.STAGE_PICKING_SHORTAGE);
+    body.put("outcome", outcome);
+    if (ReshipmentRules.PARTIALLY_CANCELLED.equals(outcome) && s.shipmentId() != null) {
+      body.put("shipmentRef", s.shipmentId());
+    }
+    List<Map<String, Object>> cancelledLines = new ArrayList<>();
+    for (Line l : cancelled) {
+      cancelledLines.add(Map.of("orderLineId", l.orderLineId(), "sku", l.sku(), "qty", l.qty()));
+    }
+    body.put("cancelledLines", cancelledLines);
+    return handle(
+        s,
+        ReshipmentRules.PICK_REPORT,
+        participants.exchangeResult(claimId, ReshipmentRules.pickReportRequestId(s.sagaId()), body),
+        now,
+        ok -> {
+          store.pickOutcome(s.sagaId(), outcome);
+          log.info("교환 재발송 사가 {} 피킹 중 품절 결과 {} — {}", s.sagaId(), outcome, cancelled);
+          afterPickWork(s.sagaId(), now);
+        });
+  }
+
+  private List<ReshipmentRules.Cancel> batch(@Nullable String json) {
+    List<ReshipmentRules.Cancel> out = new ArrayList<>();
+    if (json == null || json.isBlank()) {
+      return out;
+    }
+    for (JsonNode n : mapper.readTree(json)) {
+      out.add(
+          new ReshipmentRules.Cancel(
+              n.path("orderLineId").asString(),
+              n.path("sku").asString(""),
+              n.path("qty").asInt(),
+              n.path("releaseReason").asString(ShortageRules.releaseReason(null))));
+    }
+    return out;
   }
 
   // ---------- 공통 ----------

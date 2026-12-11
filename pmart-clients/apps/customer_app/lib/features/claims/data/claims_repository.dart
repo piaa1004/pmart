@@ -305,6 +305,15 @@ ClaimView claimFromContract(api.Claim c) => ClaimView(
       ],
     ),
   },
+  // 회수 배송(반품, claim 0.18.0 부터 교환의 기존 상품 회수도 — 재배달과 따로).
+  pickup: switch (c.pickup) {
+    null => null,
+    final p => PickupView(
+      state: pickupStateFromWire(p.state?.value),
+      attempts: p.attempts,
+      failedAttempts: p.failedAttempts,
+    ),
+  },
   refunds: [
     for (final r in c.refunds ?? const <api.Refund>[])
       RefundView(

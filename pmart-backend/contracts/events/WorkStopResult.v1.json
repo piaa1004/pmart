@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.pmart.local/events/WorkStopResult.v1.json",
   "title": "WorkStopResult",
-  "description": "작업 중지 요청에 대한 포장별 판정 결과. 발행 mfc-fulfillment. 구독 order-orchestration, claim. 토픽 mfc.fulfillment.v1",
+  "description": "작업 중지 요청에 대한 포장별 판정 결과. 발행 mfc-fulfillment. 구독 order-orchestration, claim, delivery-dispatch. 토픽 mfc.fulfillment.v1. 2026-12-11: 작업 지시 단위 중지(재발송)면 fulfillmentId·purpose·caseId·shipmentIds(추가 칸만)",
   "allOf": [
     {
       "$ref": "_envelope.v1.json"
@@ -28,7 +28,22 @@
               "$ref": "_defs.v1.json#/$defs/Ref"
             },
             "fulfillmentId": {
-              "$ref": "_defs.v1.json#/$defs/Ref"
+              "$ref": "_defs.v1.json#/$defs/Ref",
+              "description": "작업 지시 단위 중지(mfc-fulfillment 0.37.0 — POST /internal/work-orders/{fulfillmentId}/stop-requests)면 그 작업 지시. 없으면 주문 단위 중지(원래 작업 지시)"
+            },
+            "purpose": {
+              "type": "string",
+              "enum": ["MISDELIVERY_RESHIPMENT"],
+              "description": "재발송(RESHIPMENT) 작업 지시의 중지면 MISDELIVERY_RESHIPMENT(2026-12-11, 0.37.0) — 원래 주문 취소로 읽지 않는다"
+            },
+            "caseId": {
+              "$ref": "_defs.v1.json#/$defs/Ref",
+              "description": "재발송 근거(reshipmentRef — 오배송 사건·교환 EX-<claimId>), purpose 와 함께"
+            },
+            "shipmentIds": {
+              "type": "array",
+              "description": "작업 지시 단위 중지에서 멈춘 작업 지시의 출고 ID(0.37.0) — 배차가 그 출고의 배송만 판단하게",
+              "items": { "$ref": "_defs.v1.json#/$defs/Ref" }
             },
             "stopRequestId": {
               "$ref": "_defs.v1.json#/$defs/Ref"

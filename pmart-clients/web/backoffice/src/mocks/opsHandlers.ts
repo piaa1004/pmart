@@ -236,7 +236,14 @@ function seed(): OpsState {
       order('ORD-MOCK-1001', 'IN_DELIVERY', ago(1), '01012345678'),
       order('ORD-MOCK-1002', 'IN_DELIVERY', ago(26), '01055556666'),
       order('ORD-MOCK-1003', 'PREPARING', ago(72), '01012345678'),
-      order('ORD-MOCK-1007', 'COMPLETED', ago(3), '01023456789'),
+      // 교환 목(CLM-MOCK-EX)용 — 둘째 줄은 1+1 우유(4개 = 유상 2 + 무료 2 → 묶음 2개 단위, claim 0.18.0 부분 승인 묶음 검사)
+      ((o: StaffOrder): StaffOrder => ({
+        ...o,
+        lines: [
+          ...o.lines,
+          { orderLineId: 'ORD-MOCK-1007-L2', sku: 'E-00000002', productName: '우유 900ml', originalQty: 4, paidQuantity: 2, freeQuantity: 2, offerPromotionId: 'PRM-MOCK-1P1', cancelledBeforeShipQty: 0, handedOverQty: 4, deliveredQty: 4, returnedQty: 0, unitPrice: 2500, lineAmount: 5000 },
+        ],
+      }))(order('ORD-MOCK-1007', 'COMPLETED', ago(3), '01023456789')),
       { ...order('ORD-MOCK-1005', 'CONFIRMED', ago(0.5), '01077778888'), lines: [{ orderLineId: 'ORD-MOCK-1005-L1', sku: 'E-00000001', productName: '사과 1.5kg', originalQty: 2, cancelledBeforeShipQty: 0, unfulfilledQty: 2, handedOverQty: 0, deliveredQty: 0, returnedQty: 0, unitPrice: 6000, lineAmount: 12000 }] },
     ],
     executions: new Map([
@@ -310,7 +317,11 @@ function seed(): OpsState {
         version: 2,
         evidenceRefs: ['CEP-MOCK-1', 'CEP-MOCK-GONE'],
         reshipment: { approvalRequired: true, pickupNote: '문 앞에 내놓을게요', redeliveryNote: '벨은 누르지 말아 주세요' },
-        lines: [{ claimLineId: 'CL-EX-1', orderLineId: 'ORD-MOCK-1007-L1', sku: 'E-00000001', productName: '사과 1.5kg', optionLabel: null, imageUrl: null, requestedQty: 1, decision: 'PENDING' }],
+        lines: [
+          { claimLineId: 'CL-EX-1', orderLineId: 'ORD-MOCK-1007-L1', sku: 'E-00000001', productName: '사과 1.5kg', optionLabel: null, imageUrl: null, requestedQty: 1, decision: 'PENDING' },
+          // claim 0.18.0 부분 승인 목 — 1+1 줄(묶음 2개 단위)
+          { claimLineId: 'CL-EX-2', orderLineId: 'ORD-MOCK-1007-L2', sku: 'E-00000002', productName: '우유 900ml', optionLabel: null, imageUrl: null, requestedQty: 4, decision: 'PENDING' },
+        ],
       },
     ],
     refunds: new Map([
@@ -973,8 +984,9 @@ export const opsHandlers = [
     if (id === 'CEP-MOCK-GONE' || !ops.claims.some((c) => (c.evidenceRefs ?? []).includes(id))) return problem(404, 'NOT_FOUND');
     return new HttpResponse(EVIDENCE_PIXEL, { headers: { 'content-type': 'image/png', 'cache-control': 'private' } });
   }),
-  // claim 0.17.0 결정(ADR-0087 결정 3) — EXCHANGE 의 UNDER_REVIEW 만(그 밖 422 UNSUPPORTED_ACTION·409 INVALID_STATE), 줄 전부 같은 결정(섞으면 400),
-  // 거절은 rejectReason 필수(400). APPROVED → IN_PROGRESS(재발송 승인), REJECTED → REJECTED(종료). 응답 202 CommandResponse APPLIED(동기 반영)
+  // claim 0.18.0 결정(ADR-0087 결정 3 + 부분 승인) — EXCHANGE 의 UNDER_REVIEW 만(그 밖 422 UNSUPPORTED_ACTION·409 INVALID_STATE).
+  // 클레임 줄마다 한 번씩(빠지거나 겹치거나 모르는 줄 400). APPROVED 는 approvedQty(없으면 신청 수량) 1~신청 수량·묶음 배수(아니면 400), REJECTED 는 rejectReason 필수(400).
+  // 하나라도 승인 → IN_PROGRESS(재발송 승인 + 회수 요청 — pickup REQUESTED), 전부 거절 → REJECTED(종료). 응답 202 CommandResponse APPLIED(동기 반영)
   http.post(`${API_BASE}/claims/:claimId/decisions`, async ({ request, params }) => {
     const { denied } = allow(request, ...CS);
     if (denied) return denied;
@@ -987,21 +999,49 @@ export const opsHandlers = [
       if (found.state !== 'UNDER_REVIEW') return problem(409, 'INVALID_STATE');
       const expected = expectedVersion(request);
       if (expected !== undefined && expected !== found.version) return problem(409, 'VERSION_CONFLICT');
-      const decisions = new Set((body.lines ?? []).map((l) => l.decision));
-      const decision = [...decisions][0];
-      if (decisions.size !== 1 || !decision) return problem(400, 'VALIDATION_FAILED');
-      if (decision === 'REJECTED' && (body.lines ?? []).some((l) => !l.rejectReason?.trim())) return problem(400, 'VALIDATION_FAILED');
+      const claimLines = found.lines ?? [];
+      const sent = body.lines ?? [];
+      const ids = sent.map((l) => l.claimLineId);
+      // 줄마다 정확히 한 번
+      if (new Set(ids).size !== ids.length || ids.length !== claimLines.length || claimLines.some((l) => !ids.includes(l.claimLineId ?? ''))) return problem(400, 'VALIDATION_FAILED');
+      const orderLines = ops.orders.find((o) => o.orderId === found.orderId)?.lines ?? [];
+      const bundleOf = (orderLineId: string | undefined) => {
+        const ol = orderLines.find((o) => o.orderLineId === orderLineId);
+        const paid = ol?.paidQuantity ?? 0;
+        const free = ol?.freeQuantity ?? 0;
+        if (paid <= 0 || free <= 0) return 1;
+        const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+        return (ol?.originalQty ?? paid + free) / gcd(paid, free);
+      };
+      for (const d of sent) {
+        const line = claimLines.find((l) => l.claimLineId === d.claimLineId)!;
+        const requested = line.requestedQty ?? 0;
+        if (d.decision === 'APPROVED') {
+          const qty = d.approvedQty ?? requested;
+          if (!Number.isInteger(qty) || qty < 1 || qty > requested || qty % bundleOf(line.orderLineId) !== 0) return problem(400, 'VALIDATION_FAILED');
+        } else if (!d.rejectReason?.trim()) return problem(400, 'VALIDATION_FAILED');
+      }
       const now = new Date().toISOString();
       const version = (found.version ?? 0) + 1;
-      const approved = decision === 'APPROVED';
-      const reasonOf = (id: string | undefined) => body.lines.find((l) => l.claimLineId === id)?.rejectReason;
+      const anyApproved = sent.some((d) => d.decision === 'APPROVED');
       ops.claims[index] = {
         ...found,
-        state: approved ? 'IN_PROGRESS' : 'REJECTED',
+        state: anyApproved ? 'IN_PROGRESS' : 'REJECTED',
         version,
         decidedAt: now,
-        ...(approved ? { reshipment: { ...found.reshipment, state: 'APPROVED' as const } } : { closedAt: now }),
-        lines: (found.lines ?? []).map((l) => (approved ? { ...l, decision: 'APPROVED' as const, approvedQty: l.requestedQty ?? 0 } : { ...l, decision: 'REJECTED' as const, approvedQty: 0, rejectReason: reasonOf(l.claimLineId) ?? '' })),
+        ...(anyApproved
+          ? {
+              reshipment: { ...found.reshipment, state: 'APPROVED' as const },
+              // 0.18.0 기존 상품 회수는 재배달과 따로인 회수 배송(반품과 같은 pickup 칸)
+              pickup: { addressFixedToOrder: true, state: 'REQUESTED' as const, attempts: 1, failedAttempts: 0, countedFailures: 0, retryAllowed: true, deliveryId: `DLV-MOCK-EXP-${String(found.claimId)}` },
+            }
+          : { closedAt: now }),
+        lines: claimLines.map((l) => {
+          const d = sent.find((x) => x.claimLineId === l.claimLineId)!;
+          return d.decision === 'APPROVED'
+            ? { ...l, decision: 'APPROVED' as const, approvedQty: d.approvedQty ?? l.requestedQty ?? 0, pickupRequired: true }
+            : { ...l, decision: 'REJECTED' as const, approvedQty: 0, rejectReason: d.rejectReason?.trim() ?? '' };
+        }),
       };
       return { status: 202, body: { requestId: keyOf(request), status: 'APPLIED', resultId: found.claimId, version, occurredAt: now } };
     });

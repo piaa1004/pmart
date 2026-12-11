@@ -161,7 +161,11 @@ public class ClaimsController implements ClaimsApi {
                     l.storageType() == null
                         ? null
                         : ExchangeEligibilityLinesInner.StorageTypeEnum.fromValue(l.storageType()))
-                .approvalRequired(l.approvalRequired()));
+                .approvalRequired(l.approvalRequired())
+                // 0.18.0 접수 기한(수령시각을 모르면 셋 다 null)
+                .receivedAt(ClaimMapping.odt(l.receivedAt()))
+                .changeOfMindDeadlineAt(ClaimMapping.odt(l.changeOfMindDeadlineAt()))
+                .faultDeadlineAt(ClaimMapping.odt(l.faultDeadlineAt())));
       } else {
         out.addUnavailableItem(
             new ExchangeEligibilityUnavailableInner()

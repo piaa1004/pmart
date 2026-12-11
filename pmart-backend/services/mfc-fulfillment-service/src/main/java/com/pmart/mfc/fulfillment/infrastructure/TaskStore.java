@@ -442,6 +442,19 @@ public class TaskStore {
     return n != null && n > 0;
   }
 
+  /** 그 작업 지시의 피킹이 시작됐는가(작업 지시 단위 중지 — 0.37.0). */
+  public boolean pickStartedOf(String fulfillmentId) {
+    Integer n =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM task t JOIN shipment s ON s.shipment_id = t.shipment_id"
+                + " WHERE s.fulfillment_id = ? AND t.task_type = 'PICK' AND (t.started_at IS NOT NULL"
+                + " OR EXISTS (SELECT 1 FROM task_line l WHERE l.task_id = t.task_id"
+                + " AND l.completed_qty > 0))",
+            Integer.class,
+            fulfillmentId);
+    return n != null && n > 0;
+  }
+
   // ---------- 시작 판정 ----------
 
   public Optional<StartRow> findStart(String taskId, String requestId) {

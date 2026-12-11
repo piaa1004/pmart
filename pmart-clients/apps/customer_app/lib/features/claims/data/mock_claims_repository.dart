@@ -17,6 +17,7 @@ base class MockClaimsRepository
     this.orders,
     this.latency = const Duration(milliseconds: 300),
     this.now,
+    this.advanceExchanges = false,
   });
 
   final MockOrdersRepository? orders;
@@ -242,6 +243,19 @@ base class MockClaimsRepository
     return out;
   }
 
+  /// 이 주문에 끝나지 않은 교환이 있나(서버 자격 EXCHANGE_IN_PROGRESS·접수 DUPLICATE_CLAIM 흉내).
+  bool hasOpenExchange(String orderId) => claims.values.any(
+    (c) =>
+        c['orderId'] == orderId &&
+        c['type'] == 'EXCHANGE' &&
+        !const {
+          'WITHDRAWN',
+          'REJECTED',
+          'CANCELLED',
+          'CLOSED',
+        }.contains(c['state']),
+  );
+
   /// 고객 앱 반품·교환 신청(목 — BR-95). [fee] 가 있으면(단순 변심) 회수비 결제 대기, 없으면(상품·배달 문제) 접수.
   String fileCustomerReturn({
     required String orderId,
@@ -295,6 +309,9 @@ base class MockClaimsRepository
           'pickupNote': ?pickupNote,
           'redeliveryNote': ?redeliveryNote,
         },
+      // claim 0.18.0: 교환이 진행되면 기존 상품 회수 배송을 따로 요청한다(반품 회수와 같은 길).
+      if (exchange && state == 'IN_PROGRESS')
+        'pickup': {'state': 'REQUESTED', 'attempts': 1, 'failedAttempts': 0},
       'lines': [
         for (final l in lines)
           {
@@ -302,7 +319,12 @@ base class MockClaimsRepository
             'orderLineId': l.orderLineId,
             ..._lineCopy(orderLines[l.orderLineId]),
             'requestedQty': l.qty,
-            'decision': 'PENDING',
+            // 상온·회사 잘못 교환은 바로 진행 — 신청 수량 그대로 승인.
+            if (exchange && state == 'IN_PROGRESS') ...{
+              'decision': 'APPROVED',
+              'approvedQty': l.qty,
+            } else
+              'decision': 'PENDING',
             if (!exchange)
               'refundAmount':
                   ((orderLines[l.orderLineId]?['unitPrice'] as int?) ?? 0) *
@@ -314,8 +336,9 @@ base class MockClaimsRepository
     return id;
   }
 
-  /// 시험용: 교환 재발송 결과(claim 0.17.0 내부 `exchange-results` 흉내). [cancelled] 는 재고가 없어 교환을 취소한 줄.
-  /// SHIPPED·PARTIALLY_CANCELLED → CLOSED + FULFILLMENT_CREATED, CANCELLED → CANCELLED + OUT_OF_STOCK.
+  /// 시험용: 교환 재발송 결과(claim 내부 `exchange-results` 흉내). [cancelled] 는 재고가 없어 교환을 취소한 줄.
+  /// SHIPPED·PARTIALLY_CANCELLED → FULFILLMENT_CREATED, CANCELLED → OUT_OF_STOCK.
+  /// claim 0.18.0: 기존 상품 회수가 센터에 들어오기 전이면 클레임은 IN_PROGRESS 로 남고, 들어온 뒤면 CLOSED(전체 취소는 CANCELLED).
   void setExchangeResult(
     String id, {
     required String outcome,
@@ -323,15 +346,111 @@ base class MockClaimsRepository
   }) {
     final c = claims[id]!;
     final all = outcome == 'CANCELLED';
-    c['state'] = all ? 'CANCELLED' : 'CLOSED';
+    final prev = ((c['reshipment'] as Map?) ?? const {})
+        .cast<String, Object?>();
     c['reshipment'] = <String, Object?>{
-      ...((c['reshipment'] as Map?) ?? const {}).cast<String, Object?>(),
+      ...prev,
       'state': all ? 'OUT_OF_STOCK' : 'FULFILLMENT_CREATED',
       if (!all) 'shipmentId': 'SHP-$id',
       'cancelledLines': [
+        // 누적(피킹 중 품절로 한 번 더 올 수 있다 — 0.18.0 stage PICKING_SHORTAGE).
+        ...(prev['cancelledLines'] as List? ?? const []),
         for (final l in cancelled) {'orderLineId': l.orderLineId, 'qty': l.qty},
       ],
     };
+    _closeExchangeIfDone(c);
+    c['version'] = (c['version']! as int) + 1;
+  }
+
+  /// 시험용: 교환·반품 회수 배송 상태(계약 PickupState 문자열)를 바꾼다. 회수가 센터에 들어오고 재발송 결과가 끝났으면
+  /// 교환을 끝낸다(claim 0.18.0).
+  void setPickupState(String id, String pickupState) {
+    final c = claims[id]!;
+    final prev = ((c['pickup'] as Map?) ?? const {}).cast<String, Object?>();
+    c['pickup'] = <String, Object?>{
+      ...prev,
+      'state': pickupState,
+      if (pickupState == 'FAILED')
+        'failedAttempts': ((prev['failedAttempts'] as int?) ?? 0) + 1,
+    };
+    _closeExchangeIfDone(c);
+    c['version'] = (c['version']! as int) + 1;
+  }
+
+  /// 시험용: 상담원 결정(claim 0.18.0 부분 승인 흉내). [approved] 는 줄 → 승인 수량, [rejected] 는 줄 → 거절 사유.
+  /// 승인 수량이 하나라도 있으면 IN_PROGRESS + 재발송 승인 + 회수 요청(승인 수량), 전부 거절이면 REJECTED.
+  void decideExchange(
+    String id, {
+    Map<String, int> approved = const {},
+    Map<String, String> rejected = const {},
+  }) {
+    final c = claims[id]!;
+    for (final l in (c['lines']! as List).cast<Map<String, Object?>>()) {
+      final lineId = l['orderLineId'];
+      if (approved[lineId] case final q?) {
+        l
+          ..['decision'] = 'APPROVED'
+          ..['approvedQty'] = q;
+      } else if (rejected[lineId] case final why?) {
+        l
+          ..['decision'] = 'REJECTED'
+          ..['approvedQty'] = 0
+          ..['rejectReason'] = why;
+      }
+    }
+    final any = approved.values.any((q) => q > 0);
+    c['state'] = any ? 'IN_PROGRESS' : 'REJECTED';
+    if (any) {
+      c['reshipment'] = <String, Object?>{
+        ...((c['reshipment'] as Map?) ?? const {}).cast<String, Object?>(),
+        'state': 'APPROVED',
+      };
+      c['pickup'] = {'state': 'REQUESTED', 'attempts': 1, 'failedAttempts': 0};
+    }
+    c['decidedAt'] = _clock.toIso8601String();
+    c['version'] = (c['version']! as int) + 1;
+  }
+
+  static const _pickupArrived = {'DELIVERED_TO_STORE', 'RECEIVED', 'INSPECTED'};
+  static const _reshipmentDone = {
+    'FULFILLMENT_CREATED',
+    'IN_PROGRESS',
+    'DELIVERED',
+    'OUT_OF_STOCK',
+  };
+
+  /// 교환 종결(claim 0.18.0): 재발송 결과가 끝났고 회수가 센터에 들어왔으면 CLOSED(재고 없음 전체 취소면 CANCELLED).
+  void _closeExchangeIfDone(Map<String, Object?> c) {
+    if (c['type'] != 'EXCHANGE' || c['state'] != 'IN_PROGRESS') return;
+    final reshipment = (c['reshipment'] as Map?)?['state'];
+    final pickup = (c['pickup'] as Map?)?['state'];
+    if (!_reshipmentDone.contains(reshipment) ||
+        !_pickupArrived.contains(pickup)) {
+      return;
+    }
+    c['state'] = reshipment == 'OUT_OF_STOCK' ? 'CANCELLED' : 'CLOSED';
+    c['closedAt'] = _clock.toIso8601String();
+  }
+
+  /// 목 앱 시연: 진행 중 교환을 조회할 때마다 한 걸음씩(재발송 출고 → 회수 출발 → 회수 → 센터 도착 → 종결).
+  /// 시험은 끄고([setExchangeResult]·[setPickupState] 로 직접) 쓴다.
+  final bool advanceExchanges;
+
+  void _advanceExchange(Map<String, Object?> c) {
+    if (c['state'] != 'IN_PROGRESS') return;
+    final reshipment = (c['reshipment'] as Map?)?['state'];
+    final pickup = (c['pickup'] as Map?)?['state'];
+    if (!_reshipmentDone.contains(reshipment)) {
+      setExchangeResult(c['claimId']! as String, outcome: 'SHIPPED');
+      return;
+    }
+    final next = switch (pickup) {
+      'REQUESTED' => 'DISPATCHED',
+      'DISPATCHED' => 'PICKED_UP',
+      'PICKED_UP' => 'DELIVERED_TO_STORE',
+      _ => null,
+    };
+    if (next != null) setPickupState(c['claimId']! as String, next);
   }
 
   /// 시험용: 서버 상태를 바로 바꾼다(기한 지남 등).
@@ -393,15 +512,30 @@ base class MockClaimsRepository
     }
     switch (feeApproval) {
       case true:
+        final reshipment = (c['reshipment'] as Map?)?.cast<String, Object?>();
+        // 교환(ADR-0087 결정 3): 냉장·냉동이 있으면 결제 뒤 상담원 확인, 상온만이면 진행 + 재발송 승인 + 회수 요청(0.18.0).
+        final review =
+            c['type'] == 'EXCHANGE' && reshipment?['approvalRequired'] == true;
         c
           ..['feePayment'] = {
             ...fee,
             'state': 'PAID',
             'paidAt': _clock.toIso8601String(),
           }
-          ..['state'] = 'IN_PROGRESS'
-          ..['pickup'] = {'state': 'REQUESTED', 'attempts': 1}
+          ..['state'] = review ? 'UNDER_REVIEW' : 'IN_PROGRESS'
           ..['version'] = (c['version']! as int) + 1;
+        if (!review) {
+          c['pickup'] = {'state': 'REQUESTED', 'attempts': 1};
+          if (reshipment != null) {
+            c['reshipment'] = {...reshipment, 'state': 'APPROVED'};
+            for (final l
+                in (c['lines']! as List).cast<Map<String, Object?>>()) {
+              l
+                ..['decision'] = 'APPROVED'
+                ..['approvedQty'] = l['requestedQty'];
+            }
+          }
+        }
         return AuthSubmitResult.accepted;
       case false:
         _failedFeeAttempts.add(auth.pgOrderId);
@@ -499,6 +633,7 @@ base class MockClaimsRepository
     }
     final view = _out(c);
     _advance(c);
+    if (advanceExchanges && c['type'] == 'EXCHANGE') _advanceExchange(c);
     return view;
   }
 

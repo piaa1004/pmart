@@ -1,6 +1,7 @@
 package com.pmart.claim.infrastructure;
 
 import com.pmart.claim.application.ClaimService;
+import com.pmart.claim.application.ExchangeService;
 import com.pmart.claim.application.RefundService;
 import com.pmart.claim.application.ReturnFeeService;
 import com.pmart.claim.application.ReturnService;
@@ -44,10 +45,18 @@ class ClaimEventConsumers {
         });
   }
 
-  /** delivery.delivery.v1 — 바인딩 deliveryEvents-in-0(설정 저장소, 2026-11-17). 고객 반품 회수 배송만. */
+  /**
+   * delivery.delivery.v1 — 바인딩 deliveryEvents-in-0(설정 저장소, 2026-11-17). 고객 반품·교환 회수 배송, 그리고
+   * 0.18.0(2026-12-11) DeliveryCompleted 의 주문 줄 실제 수령시각(교환 접수 기한).
+   */
   @Bean
-  PmartEventConsumer deliveryEvents(EventConsumers consumers, ReturnService returns) {
-    return consumers.of(returns::onDeliveryEvent);
+  PmartEventConsumer deliveryEvents(
+      EventConsumers consumers, ReturnService returns, ExchangeService exchanges) {
+    return consumers.of(
+        e -> {
+          returns.onDeliveryEvent(e);
+          exchanges.onDeliveryEvent(e);
+        });
   }
 
   /** mfc.inbound.v1 — 바인딩 inboundEvents-in-0(설정 저장소, 2026-11-17). ReturnItemReceived. */

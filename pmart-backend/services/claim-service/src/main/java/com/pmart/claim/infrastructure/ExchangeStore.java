@@ -32,11 +32,53 @@ public class ExchangeStore {
       @Nullable String shipmentRef,
       @Nullable String sagaId,
       @Nullable String resultOutcome,
-      @Nullable String decidedBy) {}
+      @Nullable String decidedBy,
+      @Nullable Instant pickupDoneAt,
+      @Nullable String pickupDoneBy) {
 
-  /** 품목 부가 정보 — 접수 때 온도대, 재고 없어 취소한 수량. */
+    /** 0.17.0 모양(회수 끝 없음). */
+    public ExchangeRow(
+        String claimId,
+        boolean approvalRequired,
+        @Nullable String pickupNote,
+        @Nullable String redeliveryNote,
+        @Nullable String reshipmentState,
+        @Nullable String shipmentRef,
+        @Nullable String sagaId,
+        @Nullable String resultOutcome,
+        @Nullable String decidedBy) {
+      this(
+          claimId,
+          approvalRequired,
+          pickupNote,
+          redeliveryNote,
+          reshipmentState,
+          shipmentRef,
+          sagaId,
+          resultOutcome,
+          decidedBy,
+          null,
+          null);
+    }
+  }
+
+  /**
+   * 품목 부가 정보 — 접수 때 온도대·묶음 단위·수령시각·기한, 재고 없어 취소한 수량(누계), 상담원 줄 거절 사유(0.18.0).
+   *
+   * @param windowRule GENERAL_7D / FRESH_24H / DEFECT_3M (수령시각을 모르면 null)
+   */
   public record ExchangeLineRow(
-      String claimLineId, @Nullable String storageType, int cancelledQty) {}
+      String claimLineId,
+      @Nullable String storageType,
+      int cancelledQty,
+      int bundleSize,
+      @Nullable String rejectReason,
+      @Nullable Instant receivedAt,
+      @Nullable Instant windowDeadlineAt,
+      @Nullable String windowRule) {}
+
+  /** 재발송 결과 한 단계(0.18.0). */
+  public record ResultRow(String stage, String sagaId, String outcome) {}
 
   private final JdbcTemplate jdbc;
 
@@ -56,10 +98,15 @@ public class ExchangeStore {
         Timestamp.from(now));
     for (ExchangeLineRow l : lines) {
       jdbc.update(
-          "INSERT INTO claim_exchange_line (claim_line_id, claim_id, storage_type) VALUES (?,?,?)",
+          "INSERT INTO claim_exchange_line (claim_line_id, claim_id, storage_type, bundle_size,"
+              + " received_at, window_deadline_at, window_rule) VALUES (?,?,?,?,?,?,?)",
           l.claimLineId(),
           claimId,
-          l.storageType());
+          l.storageType(),
+          l.bundleSize(),
+          ts(l.receivedAt()),
+          ts(l.windowDeadlineAt()),
+          l.windowRule());
     }
   }
 
@@ -81,7 +128,12 @@ public class ExchangeStore {
               new ExchangeLineRow(
                   rs.getString("claim_line_id"),
                   rs.getString("storage_type"),
-                  rs.getInt("cancelled_qty")));
+                  rs.getInt("cancelled_qty"),
+                  rs.getInt("bundle_size"),
+                  rs.getString("reject_reason"),
+                  instant(rs.getTimestamp("received_at")),
+                  instant(rs.getTimestamp("window_deadline_at")),
+                  rs.getString("window_rule")));
         },
         claimId);
     return out;
@@ -125,11 +177,116 @@ public class ExchangeStore {
         claimId);
   }
 
-  public void cancelLine(String claimLineId, int qty) {
+  /** 재고 없어 취소한 수량을 더한다(0.18.0 — 작업 지시·피킹 중 품절 결과가 쌓인다). */
+  public void addCancelled(String claimLineId, int qty) {
     jdbc.update(
-        "UPDATE claim_exchange_line SET cancelled_qty = ? WHERE claim_line_id = ?",
+        "UPDATE claim_exchange_line SET cancelled_qty = cancelled_qty + ? WHERE claim_line_id = ?",
         qty,
         claimLineId);
+  }
+
+  /** 상담원 줄 거절 사유(0.18.0 부분 승인). */
+  public void rejectLine(String claimLineId, String reason) {
+    jdbc.update(
+        "UPDATE claim_exchange_line SET reject_reason = ? WHERE claim_line_id = ?",
+        reason.length() <= 200 ? reason : reason.substring(0, 200),
+        claimLineId);
+  }
+
+  /** 쌓인 결과(피킹 중 품절 뒤 — 사가는 그대로). */
+  public void updateOutcome(String claimId, String outcome, String reshipmentState, Instant now) {
+    jdbc.update(
+        "UPDATE claim_exchange SET result_outcome = ?, reshipment_state = ?, updated_at = ?"
+            + " WHERE claim_id = ?",
+        outcome,
+        reshipmentState,
+        Timestamp.from(now),
+        claimId);
+  }
+
+  /** 기존 상품 회수 끝(MFC 반납 또는 상담원 회수 종료). 이미 끝났으면 false. */
+  public boolean pickupDone(String claimId, String by, Instant now) {
+    return jdbc.update(
+            "UPDATE claim_exchange SET pickup_done_at = ?, pickup_done_by = ?, updated_at = ?"
+                + " WHERE claim_id = ? AND pickup_done_at IS NULL",
+            Timestamp.from(now),
+            by,
+            Timestamp.from(now),
+            claimId)
+        == 1;
+  }
+
+  public Optional<ResultRow> result(String claimId, String stage) {
+    return jdbc
+        .query(
+            "SELECT stage, saga_id, outcome FROM claim_exchange_result WHERE claim_id = ? AND stage = ?",
+            (rs, i) ->
+                new ResultRow(
+                    rs.getString("stage"), rs.getString("saga_id"), rs.getString("outcome")),
+            claimId,
+            stage)
+        .stream()
+        .findFirst();
+  }
+
+  public void insertResult(
+      String claimId,
+      String stage,
+      String sagaId,
+      String outcome,
+      @Nullable String shipmentRef,
+      Instant now) {
+    jdbc.update(
+        "INSERT INTO claim_exchange_result (claim_id, stage, saga_id, outcome, shipment_ref,"
+            + " applied_at) VALUES (?,?,?,?,?,?)",
+        claimId,
+        stage,
+        sagaId,
+        outcome,
+        shipmentRef,
+        Timestamp.from(now));
+  }
+
+  // ---------- 품목 실제 수령시각(0.18.0 — DeliveryCompleted) ----------
+
+  /** 배송·주문 줄마다 한 번(같은 사건 재전달·재발행은 무시). */
+  public void recordReceipt(
+      String deliveryId,
+      String orderLineId,
+      String orderId,
+      int qty,
+      Instant deliveredAt,
+      Instant now) {
+    jdbc.update(
+        "INSERT INTO claim_line_receipt (delivery_id, order_line_id, order_id, qty, delivered_at,"
+            + " recorded_at) VALUES (?,?,?,?,?,?) ON CONFLICT (delivery_id, order_line_id) DO NOTHING",
+        deliveryId,
+        orderLineId,
+        orderId,
+        qty,
+        Timestamp.from(deliveredAt),
+        Timestamp.from(now));
+  }
+
+  /** 주문 줄 → 실제 수령시각(분할배송이면 그 줄의 가장 늦은 전달). 받은 기록이 없는 줄은 없다. */
+  public Map<String, Instant> receivedAt(String orderId) {
+    Map<String, Instant> out = new HashMap<>();
+    jdbc.query(
+        "SELECT order_line_id, MAX(delivered_at) AS at FROM claim_line_receipt WHERE order_id = ?"
+            + " GROUP BY order_line_id",
+        rs -> {
+          out.put(rs.getString("order_line_id"), rs.getTimestamp("at").toInstant());
+        },
+        orderId);
+    return out;
+  }
+
+  private static @Nullable Timestamp ts(@Nullable Instant i) {
+    return i == null ? null : Timestamp.from(i);
+  }
+
+  private static @Nullable Instant instant(@Nullable Timestamp t) {
+    return t == null ? null : t.toInstant();
   }
 
   private static ExchangeRow row(ResultSet rs) throws SQLException {
@@ -142,6 +299,8 @@ public class ExchangeStore {
         rs.getString("shipment_ref"),
         rs.getString("saga_id"),
         rs.getString("result_outcome"),
-        rs.getString("decided_by"));
+        rs.getString("decided_by"),
+        instant(rs.getTimestamp("pickup_done_at")),
+        rs.getString("pickup_done_by"));
   }
 }

@@ -9,7 +9,7 @@ import com.pmart.delivery.dispatch.api.generated.model.DeliveryType;
 import com.pmart.delivery.dispatch.api.generated.model.DispatchAttempt;
 import com.pmart.delivery.dispatch.api.generated.model.DispatchState;
 import com.pmart.delivery.dispatch.api.generated.model.ExchangeInfo;
-import com.pmart.delivery.dispatch.api.generated.model.ExchangeInfoRecoverItemsInner;
+import com.pmart.delivery.dispatch.api.generated.model.ExchangeItem;
 import com.pmart.delivery.dispatch.api.generated.model.Offer;
 import com.pmart.delivery.dispatch.api.generated.model.OfferResponseResult;
 import com.pmart.delivery.dispatch.api.generated.model.OfferSummary;
@@ -116,11 +116,32 @@ class DispatchViews {
   }
 
   /**
-   * 교환 재발송(ADR-0087 결정 2·6, 0.19.0) — 회수할 기존 상품·고객 회수/재배달 요청사항. 교환이 아니면 null. claim 사건(V18 {@code
-   * exchange_reshipment})이 배송보다 늦으면 아직 없어 claimId 만(case_id 에서) 싣고 줄·요청사항은 비운다. 상품명은 주문 요약 사본의 같은
-   * orderLineId.
+   * 교환 배송(ADR-0087, 0.19.0·0.20.0). 교환이 아니면 null. 교환 하나에 배송이 둘이다(사용자 2026-12-11 "회수배송을 위한 배차를
+   * 잡아야지").
+   *
+   * <p>재발송(role RESHIPMENT — case_id {@code EX-<claimId>}): 건넬 새 상품(deliverItems)·재배달 요청사항만, 라이더는
+   * 회수하지 않는다. claim 사건(V18 {@code exchange_reshipment})이 배송보다 늦으면 claimId 만(case_id 에서) 싣고 줄·요청사항은
+   * 비운다.
+   *
+   * <p>교환 회수 배송(role PICKUP — CLAIM_RETURN 이고 claim_type EXCHANGE, V19): 회수할 기존 상품(return_lines)·회수
+   * 요청사항.
+   *
+   * <p>상품명은 주문 요약 사본의 같은 orderLineId(회수 배송은 요약을 받지 않아 같은 주문 다른 배송의 사본).
    */
   @Nullable ExchangeInfo exchange(DeliveryRow d) {
+    if (d.exchangePickup()) {
+      ExchangeInfo out =
+          new ExchangeInfo()
+              .claimId(d.claimId() == null ? "" : d.claimId())
+              .role(ExchangeInfo.RoleEnum.PICKUP)
+              .recoverItems(new ArrayList<>())
+              .deliverItems(new ArrayList<>())
+              .pickupNote(d.pickupNote());
+      if (d.returnLinesJson() != null) {
+        out.recoverItems(items(d.returnLinesJson(), itemsByLine(d)));
+      }
+      return out;
+    }
     String caseRef = d.caseId();
     if (!d.exchange() || caseRef == null) {
       return null;
@@ -135,13 +156,24 @@ class DispatchViews {
                         com.pmart.delivery.dispatch.infrastructure.DispatchStore
                             .EXCHANGE_CASE_PREFIX
                             .length()))
-            .recoverItems(new ArrayList<>());
+            .role(ExchangeInfo.RoleEnum.RESHIPMENT)
+            .recoverItems(new ArrayList<>())
+            .deliverItems(new ArrayList<>());
     if (row == null) {
       return out;
     }
-    out.pickupNote(row.pickupNote()).redeliveryNote(row.redeliveryNote());
+    out.redeliveryNote(row.redeliveryNote());
+    out.deliverItems(items(row.linesJson(), itemsByLine(d)));
+    return out;
+  }
+
+  /** 주문 요약 사본의 품목(orderLineId → 품목). 이 배송에 없으면 같은 주문 다른 배송의 사본. */
+  private java.util.Map<String, JsonNode> itemsByLine(DeliveryRow d) {
     java.util.Map<String, JsonNode> byLine = new java.util.HashMap<>();
     String summary = store.orderSummary(d.deliveryId());
+    if (summary == null) {
+      summary = store.orderSummaryOfOrder(d.orderId());
+    }
     if (summary != null) {
       for (JsonNode i : mapper.readTree(summary).path("items")) {
         if (i.path("orderLineId").isString()) {
@@ -149,11 +181,20 @@ class DispatchViews {
         }
       }
     }
-    for (JsonNode l : mapper.readTree(row.linesJson())) {
+    return byLine;
+  }
+
+  /** 교환 줄(사건 lines·회수 줄 — orderLineId·sku·qty) → 계약 줄(이름은 주문 요약에서). 수량 1 미만은 뺀다. */
+  private List<ExchangeItem> items(String linesJson, java.util.Map<String, JsonNode> byLine) {
+    List<ExchangeItem> out = new ArrayList<>();
+    for (JsonNode l : mapper.readTree(linesJson)) {
+      if (l.path("qty").asInt(0) < 1) {
+        continue;
+      }
       String lineId = l.path("orderLineId").isString() ? l.path("orderLineId").asString() : null;
       JsonNode item = lineId == null ? null : byLine.get(lineId);
-      out.addRecoverItemsItem(
-          new ExchangeInfoRecoverItemsInner()
+      out.add(
+          new ExchangeItem()
               .orderLineId(lineId)
               .sku(l.path("sku").isString() ? l.path("sku").asString() : null)
               .name(
@@ -302,7 +343,7 @@ class DispatchViews {
             .updatedAt(time(d.updatedAt()))
             .purpose(purpose(d))
             .recovery(recovery(d, showAssignment, staff))
-            .exchange(exchange(d)); // 교환 재발송(0.19.0, ADR-0087)
+            .exchange(exchange(d)); // 교환 재발송·교환 회수(0.19.0·0.20.0, ADR-0087)
     if (staff && out.getRecovery() != null) {
       out.getRecovery().originRiderId(originRiderId);
     }

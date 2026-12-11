@@ -10,6 +10,7 @@ import com.pmart.mfc.fulfillment.api.generated.model.StopRequestResult;
 import com.pmart.mfc.fulfillment.api.generated.model.StopRequestResultNotStartedLinesInner;
 import com.pmart.mfc.fulfillment.api.generated.model.StopRequestResultPackagesInner;
 import com.pmart.mfc.fulfillment.api.generated.model.StopRequestResultPackagesInnerStoppedLinesInner;
+import com.pmart.mfc.fulfillment.api.generated.model.StopWorkRequest;
 import com.pmart.mfc.fulfillment.api.generated.model.TaskState;
 import com.pmart.mfc.fulfillment.api.generated.model.WorkOrder;
 import com.pmart.mfc.fulfillment.api.generated.model.WorkOrderDecision;
@@ -30,8 +31,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 계약 WorkOrdersApi — 작업 접수(ConfirmOrder)·작업 지시 조회(슬라이스 6a)와 주문 단위 작업 중지(S3-a). 작업 지시 단위 중지는 인터페이스
- * default 가 501 을 돌려준다. 업무 규칙은 application 에 두고 여기서는 요청·응답 변환만 한다.
+ * 계약 WorkOrdersApi — 작업 접수(ConfirmOrder)·작업 지시 조회(슬라이스 6a)와 주문 단위 작업 중지(S3-a)·작업 지시 단위 중지(0.37.0).
+ * 나머지는 인터페이스 default 가 501 을 돌려준다. 업무 규칙은 application 에 두고 여기서는 요청·응답 변환만 한다.
  */
 @RestController
 public class WorkOrdersController implements WorkOrdersApi {
@@ -168,6 +169,38 @@ public class WorkOrdersController implements WorkOrdersApi {
                     .map(l -> new WorkStopService.Line(l.getOrderLineId(), l.getQty()))
                     .toList()));
     return ResponseEntity.ok(result(v));
+  }
+
+  /** 작업 지시 단위 중지(0.37.0, F-14) — 재발송 작업 지시의 FULL 만. */
+  @Override
+  public ResponseEntity<StopRequestResult> stopWork(
+      String fulfillmentId,
+      String idempotencyKey,
+      String xSourceSystem,
+      StopWorkRequest body,
+      @Nullable Integer xExpectedVersion) {
+    WorkStopService.Verdict v =
+        stops.stopWorkOrder(
+            idempotencyKey,
+            xSourceSystem,
+            new WorkStopService.WorkStopCommand(
+                fulfillmentId,
+                body.getStopRequestId(),
+                body.getOrderId(),
+                body.getScope().getValue(),
+                body.getLines() == null
+                    ? List.of()
+                    : body.getLines().stream()
+                        .map(l -> new WorkStopService.Line(l.getOrderLineId(), l.getQty()))
+                        .toList()));
+    return ResponseEntity.ok(result(v).fulfillmentId(fulfillmentId));
+  }
+
+  @Override
+  public ResponseEntity<StopRequestResult> getStopRequest(
+      String fulfillmentId, String stopRequestId) {
+    return ResponseEntity.ok(
+        result(stops.getWorkOrderStop(fulfillmentId, stopRequestId)).fulfillmentId(fulfillmentId));
   }
 
   @Override

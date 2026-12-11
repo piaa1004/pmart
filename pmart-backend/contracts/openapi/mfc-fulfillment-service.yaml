@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: mfc-fulfillment-service
-  version: 0.36.0
+  version: 0.37.0
   description: |
     0.31.1(2026-11-20, 라이더 앱 실서버 — PC 5 작성·PC 3 검토): 번호 인계 `POST /packages/handover-code-authorizations` 에서 그 출고의 **이미 인계된 포장 숫자**면 409 `ALREADY_HANDED_OVER`(틀린 횟수에 넣지 않음). 인계 뒤 같은 번호를 다시 넣으면 HANDOVER_CODE_MISMATCH 로 세어 5번이면 잠기던 것.
     MFC 작업(PICK/PACK/DISPATCH Task)·Shipment·Package·HandoverFact·**인계 fence**의 정본. (docs/architecture/service-map.md §5, ADR-0006)
@@ -80,6 +80,7 @@ info:
     0.34.0(2026-11-21, 시간대별 결품률 지표 — MFC 백오피스 요청 2026-11-21-backend-hourly-metrics): `GET /metrics/picking-lines` 에 `bucket`(HOUR·DAY·WEEK·MONTH, 기본 DAY = 예전 그대로). 칸 시작 = 주문 피킹을 처음 시작한 시각(Asia/Seoul)을 그 단위로 내린 값 — 줄 `date`(칸 시작 날짜, 주는 월요일·달은 1일), HOUR 면 `hour`(칸 시작 시각 +09:00). 기간 HOUR 7일·DAY 92일·WEEK·MONTH 366일. 추가 칸·값만.
     0.35.0(2026-11-24, 출하 약속 준수율 — MFC 백오피스 요청 2026-11-24-backend-ship-promise-metrics, 사용자 결정 2026-11-24): `GET /metrics/ship-promises?from=&to=&mfcId=&bucket=` — 약속 = 배차 요청 예상 준비 시각, 끝 = 출고 READY, 칸·센터별 due·onTime·late·pending. `GET /shipments/promise-summary` 의 약속도 같은 값으로(전에는 PICK 시작 가능 시각이라 즉시 주문이 늘 초과) — noPromise = 배차 요청 전. 응답 모양은 그대로.
     0.36.0(2026-11-25, MFC 백오피스 LOT 추적 — 재고 이력 orderId 를 화면 번호로 한 번에): `OrderFulfillmentView.orderNumber`(화면용 주문번호 8자리, `order_display_number` 사본 — 번호 전 주문은 null). 추가 칸만.
+    0.37.0(2026-12-11, 작업 지시 단위 중지 구현 — 요청 F-14, 사용자 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해"): `POST /internal/work-orders/{fulfillmentId}/stop-requests`·`GET …/{stopRequestId}` 가 501 이 아니다. **재발송(kind RESHIPMENT) 작업 지시의 FULL 만**(원래 작업 지시는 422 UNSUPPORTED_WORK_KIND — 주문 단위 `/internal/stop-requests`, PARTIAL 은 422 UNSUPPORTED_SCOPE, 다른 주문의 작업 지시면 409 INVALID_STATE). 판정·진행은 주문 단위 집품 뒤 중지(0.3.0)와 같다 — 피킹 뒤면 PENDING → 남은 작업 행 취소·작업 CLOSED_PARTIAL/CANCELLED·밀봉 포장 INVALIDATED·출고 CANCELLED·RETURN 작업 → 그 작업 지시 예약의 inventory cancel-returns(집품·포장분 취소 복귀 대기, 나머지 예약·이행부족 해제) → RESOLVED. 인계된 포장이 있으면 RESOLVED + HANDED_OVER(작업 그대로), 인계 진행 중이면 PENDING(HANDOVER_IN_PROGRESS). 실패(재고 거절·기록 불일치)는 lastError + `POST /internal/stop-requests/{id}/retries`(같은 기록), 처리 대기 목록에도 그 작업 지시로. 피킹 전이면 남은 작업 행 전부 취소·RESOLVED(notStartedLines = PICK 잔량, 재고 예약 해제는 부른 쪽). 이 중지는 그 작업 지시만 멈춘다 — 원래 주문의 작업 전 중지 수량·인계 허가에 섞이지 않고, 주문 단위 중지도 재발송 포장의 인계 허가를 막지 않는다. WorkStopResult 에 `fulfillmentId`·`purpose: MISDELIVERY_RESHIPMENT`·`caseId`·`shipmentIds`, 응답 `fulfillmentId`. 모양 변화는 422 응답 추가만.
     **사유 값(2026-11-19, 요청 F-11 — 화면 이름표용. 목록 밖 값이 올 수 있다: 재고 서비스가 새 거절 코드를 더하면 그대로 온다 → 화면은 코드 그대로)**
     - C1 작업 중지 실패 `lastError`(StopRequest·처리 대기 MFC_STOP_FAILED) = `코드: 상세`. 코드:
       `RECORD_MISMATCH` 집품·포장 기록이 재고 서비스와 맞지 않음(현장 확인 필요) · `RETURN_MISMATCH` 복귀할 위치별 수량 합이 집품·포장량과 다름 ·
@@ -185,6 +186,18 @@ paths:
         포장별로 STOPPED / HANDOVER_IN_PROGRESS / HANDED_OVER 를 판정한다(S3-a).
         HANDOVER_IN_PROGRESS 포장은 fence 결과를 기다려 GET …/stop-requests/{stopRequestId} 로 재조회한다.
         취소 접수시각은 우선순위 근거가 아니다. 같은 stopRequestId 재전송은 기존 판정을 반환한다.
+        (0.37.0, 요청 F-14 — 교환 재발송 피킹 중 품절 CANCEL_ALL) 구현 범위: **재발송(kind RESHIPMENT) 작업 지시의 scope FULL 만**(lines 는 무시하되
+        같은 stopRequestId 재전송 비교에 쓴다). 원래(ORIGINAL) 작업 지시는 422 UNSUPPORTED_WORK_KIND(주문 단위 `/internal/stop-requests` 로),
+        PARTIAL 은 422 UNSUPPORTED_SCOPE, orderId 가 그 작업 지시의 주문이 아니면 409 INVALID_STATE, 같은 stopRequestId 에 다른 작업 지시·주문·줄이면 409 IDEMPOTENCY_CONFLICT.
+        - 피킹 뒤: 주문 단위 집품 뒤 중지(0.3.0 IV-08)와 같다 — PENDING 으로 받고 남은 PICK·PACK 행 취소, 작업 CLOSED_PARTIAL(완료량 있음)/CANCELLED,
+          밀봉 포장 INVALIDATED, 출고 CANCELLED, 집품·포장분 RETURN 작업(WAITING) → 커밋 뒤 그 작업 지시 예약(reservationId)의 mfc-inventory
+          cancel-returns(키 = stopRequestId — 집품·포장분 취소 복귀 대기, 나머지 예약·이행부족(BLOCKED) 해제) → RESOLVED(packages[] STOPPED)·RETURN READY·WorkStopResult.
+          진행 중 실적·열린 포장·살아 있는 인계 허가가 있으면 PENDING(sweep 이 다시), 인계된 포장이 있으면 RESOLVED + HANDED_OVER(작업 그대로 — 부른 쪽이 회수 판단).
+          재고 거절·기록 불일치는 PENDING + lastError(자동 재시도 안 함) — `POST /internal/stop-requests/{stopRequestId}/retries` 로 다시.
+        - 피킹 전: 남은 작업 행 전부 취소(작업·출고 CANCELLED), RESOLVED·notStartedLines = PICK 잔량. 재고 예약 해제는 부른 쪽이 한다(주문 단위와 같음).
+        - 이 중지는 그 작업 지시만 멈춘다: 원래 주문의 작업 전 중지 수량(ConfirmOrder 차감)·인계 허가에 섞이지 않는다. 반대로 주문 단위 중지는 재발송 포장 인계를 막지 않는다.
+        - WorkStopResult(mfc.fulfillment.v1) 에 `fulfillmentId`·`purpose: MISDELIVERY_RESHIPMENT`·`caseId`(reshipmentRef)·`shipmentIds`. 응답 StopRequestResult 에 `fulfillmentId`.
+        X-Expected-Version 은 받지만 보지 않는다(중지는 판정 주체가 이 서비스 — 잠금은 주문 잠금).
       operationId: stopWork
       parameters:
         - { name: fulfillmentId, in: path, required: true, schema: { type: string } }
@@ -219,12 +232,18 @@ paths:
               schema: { $ref: '#/components/schemas/StopRequestResult' }
         '404': { $ref: '_common.yaml#/components/responses/NotFound' }
         '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+        '422':
+          description: UNSUPPORTED_WORK_KIND(원래 작업 지시 — 주문 단위 중지로) / UNSUPPORTED_SCOPE(PARTIAL) (0.37.0)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
         '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
 
   /internal/work-orders/{fulfillmentId}/stop-requests/{stopRequestId}:
     get:
       tags: [work-orders]
       summary: 중지 요청 판정 재조회 (fence 대기 중·응답 불명 해소)
+      description: (0.37.0) 그 작업 지시의 작업 지시 단위 중지만 — 다른 작업 지시·주문 단위 중지면 404 STOP_REQUEST_NOT_FOUND.
       operationId: getStopRequest
       parameters:
         - { name: fulfillmentId, in: path, required: true, schema: { type: string } }

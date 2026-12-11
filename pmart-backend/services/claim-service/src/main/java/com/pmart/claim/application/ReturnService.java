@@ -2,6 +2,7 @@ package com.pmart.claim.application;
 
 import com.pmart.claim.application.ClaimService.ClaimView;
 import com.pmart.claim.domain.ClaimRules;
+import com.pmart.claim.domain.ExchangeRules;
 import com.pmart.claim.domain.ReturnRules;
 import com.pmart.claim.infrastructure.ClaimStore;
 import com.pmart.claim.infrastructure.ClaimStore.ClaimRow;
@@ -56,6 +57,10 @@ import tools.jackson.databind.JsonNode;
  * (RIDER_INCIDENT)은 횟수에서 빼고 바로 다시 요청, 반품 전체 기한 접수 + 7일(지나면 자동 취소 — {@link #expireOverdue()}), 회수
  * 실패로 취소할 때 낸 회수비는 고객 사유면 그대로·우리 잘못이면 돌려줌·파손·기타는 상담원 판단, 상담원 "받은 만큼만 끝내기"(CLOSE_AS_RECEIVED).
  *
+ * <p>0.18.0(2026-12-11): 교환 기존 상품 회수도 같은 회수 요청·사건 처리(수거·반납·실패·자동 재요청·RECOVERY_FAILED·상담원 다시 회수)를
+ * 쓴다. 교환은 회수비·반품 기한(returnDeadlineAt — 교환은 없음, 자동 취소 없음)·환불이 없다: MFC 반납(모든 승인 수량)이나 상담원 회수
+ * 종료(CLOSE_AS_RECEIVED)로 회수 끝 → {@link ExchangeReshipments#pickupFinished}, 반입·검수는 수량만 기록한다.
+ *
  * <p>사건 반영은 inbox 트랜잭션 안. 같은 반입·검수는 업무 키(return_fact)로 한 번만.
  */
 @Service
@@ -97,6 +102,7 @@ public class ReturnService {
   private final ReturnPickups pickups;
   private final ReturnFeeService fees;
   private final RefundService refunds;
+  private final ExchangeReshipments exchanges;
   private final TransactionTemplate tx;
   private final ClaimProperties props;
   private final Clock clock;
@@ -109,6 +115,7 @@ public class ReturnService {
       ReturnPickups pickups,
       ReturnFeeService fees,
       RefundService refunds,
+      ExchangeReshipments exchanges,
       TransactionTemplate tx,
       ClaimProperties props,
       Clock clock) {
@@ -119,6 +126,7 @@ public class ReturnService {
     this.pickups = pickups;
     this.fees = fees;
     this.refunds = refunds;
+    this.exchanges = exchanges;
     this.tx = tx;
     this.props = props;
     this.clock = clock;
@@ -310,11 +318,17 @@ public class ReturnService {
               store
                   .lock(in.claimId())
                   .orElseThrow(() -> PmartException.notFound("CLAIM_NOT_FOUND", "클레임이 없습니다."));
-          if (!"RETURN".equals(c.type())) {
+          boolean exchange = ExchangeRules.EXCHANGE.equals(c.type());
+          // 0.18.0 교환 기존 상품 회수: 다시 회수·회수 종료만(교환 취소는 없다 — 재발송이 이미 나갔다)
+          if (!"RETURN".equals(c.type())
+              && !(exchange
+                  && (RETRY_PICKUP.equals(in.action()) || CLOSE_AS_RECEIVED.equals(in.action())))) {
             throw new PmartException(
                 "UNSUPPORTED_ACTION",
                 HttpStatus.UNPROCESSABLE_CONTENT,
-                "반품(RETURN) 클레임만 회수 조치를 할 수 있습니다.",
+                exchange
+                    ? "교환은 다시 회수(RETRY_PICKUP)·회수 종료(CLOSE_AS_RECEIVED)만 할 수 있습니다."
+                    : "반품(RETURN)·교환(EXCHANGE) 클레임만 회수 조치를 할 수 있습니다.",
                 false,
                 List.of());
           }
@@ -364,7 +378,13 @@ public class ReturnService {
                     r.code(), HttpStatus.UNPROCESSABLE_CONTENT, r.getMessage(), false, List.of());
               }
             }
-            case CLOSE_AS_RECEIVED -> closeAsReceived(c, now);
+            case CLOSE_AS_RECEIVED -> {
+              if (exchange) {
+                closeExchangePickup(c, who.subject(), now);
+              } else {
+                closeAsReceived(c, now);
+              }
+            }
             default ->
                 throw new PmartException(
                     ErrorCode.VALIDATION_FAILED, "알 수 없는 조치입니다: " + in.action());
@@ -439,13 +459,20 @@ public class ReturnService {
       return; // 오배송 회수 등 클레임 없는 회수
     }
     ClaimRow c = store.lock(claimId).orElse(null);
-    if (c == null || !"RETURN".equals(c.type())) {
+    if (c == null || !returnOrExchange(c)) {
       return;
     }
+    boolean exchange = ExchangeRules.EXCHANGE.equals(c.type());
     String deliveryId = p.path("deliveryId").asString(null);
     PickupRow pickup = pickupOf(claimId, deliveryId);
     Instant now = clock.instant();
     boolean pickedUp = "ReturnPickedUp".equals(type);
+    // 교환: 수거 사건 없이 반납이 먼저 오면 반납 줄을 받은 수량으로도 센다(종결 판정이 받은 수량을 본다)
+    boolean countLines =
+        pickedUp
+            || (exchange
+                && pickup != null
+                && ("REQUESTED".equals(pickup.state()) || "FAILED".equals(pickup.state())));
     if (pickup != null) {
       if (pickedUp && !"REQUESTED".equals(pickup.state()) && !"FAILED".equals(pickup.state())) {
         return; // 이미 반영한 수거
@@ -456,10 +483,10 @@ public class ReturnService {
       store.updatePickup(
           pickup.pickupRequestId(), pickedUp ? "PICKED_UP" : "DELIVERED", deliveryId, null, now);
     }
-    if (pickedUp) {
+    if (countLines) {
       Map<String, Integer> room = new LinkedHashMap<>();
       List<LineRow> lines = store.lines(claimId);
-      lines.forEach(l -> room.put(l.claimLineId(), l.requestedQty() - l.pickedUpQty()));
+      lines.forEach(l -> room.put(l.claimLineId(), target(c, l) - l.pickedUpQty()));
       for (JsonNode l : p.path("lines")) {
         Map<String, Integer> got =
             ReturnRules.allocate(
@@ -483,7 +510,19 @@ public class ReturnService {
       // 실패로 본 뒤 실제로는 받았다(늦은 사건) — 진행으로 되돌린다
       store.updateState(claimId, ReturnRules.IN_PROGRESS, null, null, null, now);
     }
-    log.info("반품 {} 회수 {}", claimId, next);
+    log.info("{} {} 회수 {}", c.type(), claimId, next);
+    if (exchange && !pickedUp) {
+      // 0.18.0 — MFC 반납: 승인 수량을 모두 받았으면 회수 끝(재발송 결과도 있으면 닫힘). 덜 받았으면 상담원 회수 종료를 기다린다
+      List<LineRow> lines = store.lines(claimId);
+      if (ExchangeRules.pickupComplete(
+          lines.stream()
+              .map(l -> new ExchangeRules.PickupLine(RefundService.settleQty(l), l.pickedUpQty()))
+              .toList())) {
+        exchanges.pickupFinished(claimId, ExchangeReshipments.PICKUP_DONE_BY_DELIVERY, now);
+      } else {
+        log.warn("교환 {} 반납됐지만 승인 수량보다 적게 받음 — 상담원 회수 종료·다시 회수 대기", claimId);
+      }
+    }
   }
 
   private void pickupFailed(JsonNode p) {
@@ -682,6 +721,35 @@ public class ReturnService {
     }
   }
 
+  /**
+   * 교환 기존 상품 회수 종료(0.18.0, 상담원 CLOSE_AS_RECEIVED, 호출자 트랜잭션 안·클레임 잠금 뒤): 덜 받았거나(받은 것이 없어도) 회수를 더 하지
+   * 않기로 했을 때. 진행 중인 회수(요청됨·수거됨 — 아직 MFC 에 안 들어옴)가 있으면 409 PICKUP_IN_PROGRESS. 회수 끝으로 기록하고 재발송 결과도
+   * 있으면 닫는다. 교환비·상품 금액은 그대로(돌려주거나 더 받지 않는다).
+   */
+  private void closeExchangePickup(ClaimRow c, String staffId, Instant now) {
+    if (!ReturnRules.IN_PROGRESS.equals(c.state())
+        && !ReturnRules.RECOVERY_FAILED.equals(c.state())) {
+      throw PmartException.invalidState("회수 진행·회수 실패 상태에서만 회수를 끝냅니다(지금 " + c.state() + ").");
+    }
+    if (store.pickups(c.claimId()).stream()
+        .anyMatch(x -> "REQUESTED".equals(x.state()) || "PICKED_UP".equals(x.state()))) {
+      throw conflict("PICKUP_IN_PROGRESS", "진행 중인 회수가 있습니다 — 결과(반납·실패)를 받은 뒤 끝내세요.");
+    }
+    if (ReturnRules.RECOVERY_FAILED.equals(c.state())) {
+      store.updateState(c.claimId(), ReturnRules.IN_PROGRESS, null, null, null, now);
+    }
+    exchanges.pickupFinished(c.claimId(), staffId, now);
+  }
+
+  private static boolean returnOrExchange(ClaimRow c) {
+    return "RETURN".equals(c.type()) || ExchangeRules.EXCHANGE.equals(c.type());
+  }
+
+  /** 회수·반입·검수 칸 — 반품은 요청 수량(0.2.0 그대로), 교환은 승인 수량(0.18.0 부분 승인). */
+  private static int target(ClaimRow c, LineRow l) {
+    return ExchangeRules.EXCHANGE.equals(c.type()) ? RefundService.settleQty(l) : l.requestedQty();
+  }
+
   private List<String> failureKinds(String claimId) {
     return store.pickups(claimId).stream()
         .filter(PickupRow::failed)
@@ -714,9 +782,10 @@ public class ReturnService {
       return;
     }
     ClaimRow c = store.lock(claimId).orElse(null);
-    if (c == null || !"RETURN".equals(c.type())) {
+    if (c == null || !returnOrExchange(c)) {
       return;
     }
+    boolean exchange = ExchangeRules.EXCHANGE.equals(c.type());
     Instant now = clock.instant();
     String receiptId = p.path("returnReceiptId").asString(e.eventId().toString());
     if (!store.markFact("RECEIPT", receiptId, claimId, now)) {
@@ -724,7 +793,7 @@ public class ReturnService {
     }
     List<LineRow> lines = store.lines(claimId);
     Map<String, Integer> room = new LinkedHashMap<>();
-    lines.forEach(l -> room.put(l.claimLineId(), l.requestedQty() - l.receivedQty()));
+    lines.forEach(l -> room.put(l.claimLineId(), target(c, l) - l.receivedQty()));
     for (JsonNode l : p.path("lines")) {
       int qty = l.path("qty").asInt();
       Map<String, Integer> got =
@@ -748,10 +817,21 @@ public class ReturnService {
     }
     if (ReturnRules.RECOVERY_FAILED.equals(c.state())) {
       store.updateState(claimId, ReturnRules.IN_PROGRESS, null, null, null, now);
+    } else if (exchange && !ReturnRules.IN_PROGRESS.equals(c.state())) {
+      // 교환은 MFC 반납(ReturnDelivered)에서 닫히므로 반입은 보통 닫힌 뒤에 온다 — 수량만 기록
+      log.info("교환 {} ({}) 회수품 MFC 반입 {} — 수량만 기록", claimId, c.state(), receiptId);
     } else if (!ReturnRules.IN_PROGRESS.equals(c.state())) {
       log.warn("반품 {} 가 {} 인데 회수품이 MFC 에 들어옴({}) — 수량만 기록", claimId, c.state(), receiptId);
     }
-    log.info("반품 {} MFC 반입 {}", claimId, receiptId);
+    log.info("{} {} MFC 반입 {}", c.type(), claimId, receiptId);
+    if (exchange) {
+      // 반납 사건을 놓쳤어도 MFC 가 승인 수량을 모두 받았으면 회수 끝(0.18.0)
+      List<LineRow> after = store.lines(claimId);
+      if (after.stream().allMatch(l -> l.receivedQty() >= RefundService.settleQty(l))
+          && after.stream().anyMatch(l -> RefundService.settleQty(l) > 0)) {
+        exchanges.pickupFinished(claimId, ExchangeReshipments.PICKUP_DONE_BY_DELIVERY, now);
+      }
+    }
   }
 
   /** mfc.quality.v1 — ReturnInspected: 검수 수량 원단가 환불(RESALE·DISPOSE 모두, 1차 감액 없음). */
@@ -765,10 +845,14 @@ public class ReturnService {
       return;
     }
     ClaimRow c = store.lock(claimId).orElse(null);
-    if (c == null || !"RETURN".equals(c.type())) {
+    if (c == null || !returnOrExchange(c)) {
       return;
     }
     String inspectionId = p.path("inspectionId").asString(e.eventId().toString());
+    if (ExchangeRules.EXCHANGE.equals(c.type())) {
+      exchangeInspected(c, inspectionId, p);
+      return;
+    }
     if (!ReturnRules.IN_PROGRESS.equals(c.state())
         && !ReturnRules.RECOVERY_FAILED.equals(c.state())) {
       log.error(
@@ -846,6 +930,38 @@ public class ReturnService {
       log.info("반품 {} 검수 {} — 환불 {} {}원", claimId, inspectionId, refundId, refund);
     }
     refunds.closeReturnIfDone(claimId, now);
+  }
+
+  /**
+   * 교환 회수품 검수(0.18.0) — 재판매·폐기 수량만 기록한다. 환불은 없다(교환은 같은 상품을 다시 보냈고, 재고 없어 취소된 품목의 상품 금액은 재발송 사가가
+   * shortage-refunds 로 따로). 클레임 상태는 바꾸지 않는다(보통 이미 닫힘).
+   */
+  private void exchangeInspected(ClaimRow c, String inspectionId, JsonNode p) {
+    Instant now = clock.instant();
+    if (!store.markFact("INSPECTION", inspectionId, c.claimId(), now)) {
+      return;
+    }
+    List<LineRow> lines = store.lines(c.claimId());
+    Map<String, Integer> room = new LinkedHashMap<>();
+    lines.forEach(l -> room.put(l.claimLineId(), RefundService.settleQty(l) - l.inspectedQty()));
+    for (JsonNode l : p.path("lines")) {
+      boolean resale = "RESALE".equals(l.path("disposition").asString());
+      Map<String, Integer> got =
+          ReturnRules.allocate(
+              slots(lines, room),
+              l.path("orderLineId").asString(null),
+              l.path("sku").asString(""),
+              l.path("qty").asInt());
+      got.forEach(
+          (claimLineId, q) -> {
+            store.addLineProgress(claimLineId, 0, 0, resale ? q : 0, resale ? 0 : q);
+            room.merge(claimLineId, -q, Integer::sum);
+          });
+    }
+    if (room.values().stream().allMatch(v -> v <= 0)) {
+      store.updatePickupState(c.claimId(), "INSPECTED", now);
+    }
+    log.info("교환 {} 회수품 검수 {} — 수량만 기록(환불 없음)", c.claimId(), inspectionId);
   }
 
   // ---------- 공통 ----------

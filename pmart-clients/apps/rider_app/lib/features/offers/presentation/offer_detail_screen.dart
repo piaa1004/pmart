@@ -172,7 +172,14 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                           child: Text(
-                            recoveryPurposeText(l10n, rec),
+                            // 교환 회수 배송이면 "교환 — 기존 상품 회수"(배차 0.20.0)
+                            switch (offer.exchange) {
+                              final ex? when ex.pickup => exchangeTagText(
+                                l10n,
+                                ex,
+                              ),
+                              _ => recoveryPurposeText(l10n, rec),
+                            },
                             key: const ValueKey('offer-detail-recovery'),
                             style: const TextStyle(
                               fontSize: 17,
@@ -181,6 +188,9 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                             ),
                           ),
                         ),
+                        // 교환 회수 배송: 수락 전부터 회수할 기존 상품·회수 요청사항
+                        if (offer.exchange case final ex? when ex.pickup)
+                          ExchangeNotice(exchange: ex),
                         PlaceSection(
                           key: const ValueKey('recovery-place'),
                           label: l10n.recoveryPlaceLabel,
@@ -199,8 +209,8 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                         ),
                       ] else ...[
                         _EtaStrip(offer: offer, trip: trip),
-                        // 교환 재발송(ADR-0087): 수락 전부터 회수할 기존 상품·고객 요청사항
-                        if (offer.exchange case final ex?)
+                        // 교환 재발송(ADR-0087): 수락 전부터 건넬 새 상품·재배달 요청사항
+                        if (offer.exchange case final ex? when !ex.pickup)
                           ExchangeNotice(exchange: ex),
                         const SectionGap(),
                         // 레퍼런스 image 12: 픽업지 주소 밑에 가게전화연결, 전달지 주소 밑에 고객전화연결.

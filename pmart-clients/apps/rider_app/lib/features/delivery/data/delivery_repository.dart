@@ -50,8 +50,8 @@ abstract interface class DeliveryRepository {
   /// 회수지 연락처·주소(`GET /deliveries/{id}/recovery-contact`) + 좌표(배차 `recovery.pickup`).
   Future<RecoveryContactView> recoveryContact(String deliveryId);
 
-  /// 교환 재발송이면 회수할 기존 상품·고객 요청사항(배차 `GET /deliveries/{id}/dispatch` 의 `exchange`, 0.19.0).
-  /// 교환이 아니면 null. 실패는 [PmartFailure].
+  /// 교환 배송이면 역할·상품·고객 요청사항(배차 `GET /deliveries/{id}/dispatch` 의 `exchange`, 0.20.0) — 재발송은 건넬 새 상품,
+  /// 교환 회수 배송은 회수할 기존 상품. 교환이 아니면 null. 실패는 [PmartFailure].
   Future<ExchangeView?> exchange(String deliveryId);
 }
 
@@ -815,18 +815,23 @@ DeliveryView deliveryFromContract(ex.DeliveryExecution d) => DeliveryView(
       ex.DeliveryExecutionFailureReturnByEnum.OTHER_RIDER,
 );
 
-/// 배차 `exchange`(0.19.0) → 화면 모델. 빈 요청사항은 없는 것으로 본다.
+/// 배차 `exchange`(0.20.0) → 화면 모델. 빈 요청사항은 없는 것으로 본다. 역할에 맞지 않는 칸은 버린다
+/// (재발송은 회수하지 않는다 — 사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지").
 ExchangeView? exchangeFromContract(dp.ExchangeInfo? e) {
   if (e == null) return null;
   String? text(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
+  List<ReturnItem> items(Iterable<dp.ExchangeItem>? lines) => [
+    for (final i in lines ?? const <dp.ExchangeItem>[])
+      (name: text([?i.name, ?i.optionLabel].join(' ')), qty: i.qty),
+  ];
+  final pickup = e.role == dp.ExchangeInfoRoleEnum.PICKUP;
   return ExchangeView(
     claimId: e.claimId,
-    recoverItems: [
-      for (final i in e.recoverItems)
-        (name: text([?i.name, ?i.optionLabel].join(' ')), qty: i.qty),
-    ],
-    pickupNote: text(e.pickupNote),
-    redeliveryNote: text(e.redeliveryNote),
+    role: pickup ? ExchangeRole.pickup : ExchangeRole.reshipment,
+    recoverItems: pickup ? items(e.recoverItems) : const [],
+    deliverItems: pickup ? const [] : items(e.deliverItems),
+    pickupNote: pickup ? text(e.pickupNote) : null,
+    redeliveryNote: pickup ? null : text(e.redeliveryNote),
   );
 }
 

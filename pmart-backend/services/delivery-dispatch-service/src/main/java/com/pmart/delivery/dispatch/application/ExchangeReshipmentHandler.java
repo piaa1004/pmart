@@ -18,8 +18,13 @@ import tools.jackson.databind.node.ArrayNode;
  *
  * <p>재발송 배송 자체는 지금처럼 MFC 재발송 출고(DispatchRequested·ShipmentReady purpose MISDELIVERY_RESHIPMENT,
  * caseId = 재발송 번호)로 만들어진다. 이 사건과 출고 사건은 순서가 정해져 있지 않아 배송 행에 옮겨 적지 않는다 — 조회({@code
- * DispatchViews.exchange})가 배송 case_id 로 이 줄을 찾으므로 어느 쪽이 먼저 와도 같다. 사건이 아직 없으면 "교환 — 기존 상품 회수" 표시만
- * 하고 줄·요청사항은 비운다.
+ * DispatchViews.exchange})가 배송 case_id 로 이 줄을 찾으므로 어느 쪽이 먼저 와도 같다. 사건이 아직 없으면 "교환 상품 배달" 표시만 하고
+ * 줄·요청사항은 비운다.
+ *
+ * <p>2026-12-11 사용자 "회수한 기존 상품을 MFC 로 돌려보내는 건 새 배송건으로 잡아야지": 재발송 라이더는 새 상품만 건넨다 — 기존 상품은 claim
+ * {@code ReturnPickupRequested}(claimType EXCHANGE)로 따로 만든 회수 배송({@link ClaimReturnHandler})이 받는다.
+ * 그래서 재발송 조회는 lines(= 건넬 새 상품, 같은 SKU·같은 수량)·redeliveryNote 만 쓴다. pickup_note 는 사건에 실려 오면 적어 두기만
+ * 한다(회수 배송 표시는 회수 요청의 pickupNote).
  */
 @Component
 public class ExchangeReshipmentHandler {

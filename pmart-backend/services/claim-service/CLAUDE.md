@@ -68,3 +68,10 @@
 - `POST /claims/{id}/decisions`(UNDER_REVIEW 교환만, 그 밖 409·422), `POST /internal/claims/{id}/exchange-results`(sagaId 로 한 번). 거절·재고 없음 취소는 PAID 교환비를 `RefundService.createFeeRefund` 로 돌려줌 — RefundResult 로 교환 클레임을 닫지 않는다.
 - 사진: `pmart.storage.s3.*`(case 와 같은 키, LAN 버킷 `pmart-claim`, 자격 증명은 Vault). 버킷 없으면 사진 API 만 503, 자격 증명 없으면 경고 + 503(기동은 계속). 1시간마다 24시간 지난 안 붙은 사진 지움.
 - 시험 `ExchangeRulesTest`, `ExchangeClaimFlowIT`(product WireMock, 사진은 DB 행으로).
+- **보탬(2026-12-11, 계약 0.18.0·V10)** — 흐름 정본 `return-exchange-refund.md` §7.1.
+  - 기존 상품 회수: `ExchangeReshipments.start` 가 재발송 사건과 함께 `ReturnPickups.request`(ReturnPickupRequested claimType EXCHANGE·pickupNote, `<claimId>-P<n>`, 원주문 센터, 승인 수량 = `RefundService.settleQty`). 회수 사건·실패·자동 재요청·RECOVERY_FAILED 는 `ReturnService` 그대로(유형 RETURN·EXCHANGE). 교환 반입·검수는 수량만(환불 없음). 상담원 `recovery-actions` 는 교환에 RETRY_PICKUP·CLOSE_AS_RECEIVED(회수 종료 — 받은 것 없어도, 진행 중 회수 REQUESTED·PICKED_UP 있으면 409)만, CANCEL 422.
+  - 종결: `ExchangeReshipments.closeIfDone` — `claim_exchange.result_outcome`(재발송 결과) + `pickup_done_at`(ReturnDelivered 로 승인 수량 다 받음·반입 다 받음·상담원 회수 종료) 둘 다, IN_PROGRESS 일 때만. 교환은 반품 기한(`returnDeadlineAt`·`expireOverdue`)이 없다 — 자동 취소 없음.
+  - 접수 기한: `ExchangeService.onDeliveryEvent`(DeliveryCompleted → `claim_line_receipt`, 줄의 가장 늦은 전달), 규칙 `ExchangeRules.deadline`·`expiredLines`·`eligibility`(Asia/Seoul, 경계 포함, 3개월은 달력 월 말일 맞춤). 수령시각 모르면 기한 없이(null). 지난 품목 422 CLAIM_WINDOW_EXPIRED. 접수 때 줄별 received_at·window_deadline_at·window_rule 저장 → `ClaimLine.deliveredAt·windowDeadline·windowRule`.
+  - 부분 승인: `ExchangeRules.decide`(줄마다 한 번, 승인 수량 묶음 배수 — 묶음은 접수 때 `claim_exchange_line.bundle_size`), 거절 사유 `claim_exchange_line.reject_reason`. 교환 점유(`returnOccupied`)는 승인 수량.
+  - 결과 단계: `claim_exchange_result`(claim·stage 유일), 취소 누적 `addCancelled`, `ExchangeRules.checkStage`·`effectiveOutcome`. CANCELLED 면 교환비 한 번 돌려줌(`refund_intent_id` 있으면 건너뜀). 회수가 먼저 끝나 CLOSED 인 교환의 PICKING_SHORTAGE 는 기록만.
+  - 진행 중 교환 = FEE_PENDING·UNDER_REVIEW·IN_PROGRESS·RECOVERY_FAILED(V10 색인). 시험 `ExchangeRulesTest`(기한·말일·부분 승인·단계), `ExchangeClaimFlowIT`(회수 뒤 종결·기한·피킹 중 품절·회수 실패).

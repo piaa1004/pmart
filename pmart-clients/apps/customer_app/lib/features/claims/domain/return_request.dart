@@ -53,6 +53,9 @@ class ReturnableLine {
     this.freshGuarantee = false,
     this.needsAgentApproval = false,
     this.bundleSize = 1,
+    this.receivedAt,
+    this.changeOfMindDeadlineAt,
+    this.faultDeadlineAt,
   });
 
   final String orderLineId;
@@ -80,6 +83,65 @@ class ReturnableLine {
 
   /// 1+1·2+1 줄은 이 수의 배수로만 신청한다(서버 값 `bundleSize`, ADR-0090). 아니면 1.
   final int bundleSize;
+
+  /// 그 품목을 실제로 받은 시각(claim 0.18.0 `receivedAt` — 서버 값). 모르면 null.
+  final DateTime? receivedAt;
+
+  /// 단순 변심·실수(고객 사유) 교환 기한(claim 0.18.0 — 7일, 냉장·냉동 24시간). 서버 값만 쓰고 앱이 계산하지 않는다.
+  /// null 이면 서버가 주지 않았다(막지 않는다 — 최종 판정은 서버).
+  final DateTime? changeOfMindDeadlineAt;
+
+  /// 상품·배달 문제(회사 잘못) 교환 기한(claim 0.18.0 — 3개월). 서버 값만.
+  final DateTime? faultDeadlineAt;
+
+  /// [now] 가 서버가 준 변심 기한을 지났나(기한을 모르면 false — 서버가 판정한다).
+  bool changeOfMindExpiredAt(DateTime now) => switch (changeOfMindDeadlineAt) {
+    final d? => !now.isBefore(d),
+    null => false,
+  };
+
+  /// [now] 가 서버가 준 상품·배달 문제 기한을 지났나(모르면 false). 지난 품목은 보통 서버가 신청 불가 칸으로 준다.
+  bool faultExpiredAt(DateTime now) => switch (faultDeadlineAt) {
+    final d? => !now.isBefore(d),
+    null => false,
+  };
+
+  /// [reason] 으로 [now] 에 고를 수 있나 — 그 사유의 기한(서버 값)이 지났으면 false. 사유를 안 골랐으면 true.
+  bool selectableFor(ReturnReason? reason, DateTime now) => switch (reason) {
+    null => true,
+    final r when r.group == ReturnReasonGroup.changeOfMind =>
+      !changeOfMindExpiredAt(now),
+    _ => !faultExpiredAt(now),
+  };
+}
+
+/// 신청할 수 없는 까닭(claim `unavailable[].reason`).
+enum UnavailableReason {
+  /// 아직 받지 않았다(전달 완료 전).
+  notHandedOver,
+
+  /// 이미 반품·교환을 신청했다.
+  alreadyClaimed,
+
+  /// 교환 기한(상품·배달 문제 3개월까지)이 모두 지났다(claim 0.18.0).
+  windowExpired,
+  unknown,
+}
+
+/// 주문 전체가 교환 불가인 까닭(claim `notAllowedReason`).
+enum ExchangeNotAllowedReason {
+  /// 받은 상품이 없다.
+  notHandedOver,
+
+  /// 교환할 수 있는 수량이 남지 않았다.
+  nothingLeft,
+
+  /// 이 주문에 진행 중인 교환이 있다.
+  exchangeInProgress,
+
+  /// 모든 품목의 교환 기한이 지났다(claim 0.18.0).
+  windowExpired,
+  unknown,
 }
 
 /// 신청할 수 없는 품목(품절 취소·이미 신청·판매 중지 등) — "교환 불가 상품" 펼치기에 흐리게.
@@ -92,6 +154,7 @@ class UnavailableLine {
     this.imageUrl,
     this.unitPrice,
     this.lineAmount,
+    this.reason,
   });
 
   final String orderLineId;
@@ -100,6 +163,9 @@ class UnavailableLine {
   final int? unitPrice;
   final int? lineAmount;
   final int qty;
+
+  /// 서버가 준 까닭. null 이면 모름(목의 판매 중지 등 — 일반 안내만).
+  final UnavailableReason? reason;
 }
 
 /// 한 주문의 반품·교환 신청 자격(서버 판정 — claim 0.17.0 교환 자격. 반품은 늘 false).
@@ -113,9 +179,13 @@ class ReturnEligibility {
     required this.unavailable,
     this.changeOfMindFee,
     this.pickupAddress,
+    this.notAllowedReason,
   });
 
   final String orderId;
+
+  /// 교환 불가일 때 서버가 준 까닭(claim `notAllowedReason`). 없으면 null — 일반 안내.
+  final ExchangeNotAllowedReason? notAllowedReason;
 
   /// 앱에서 반품·교환을 신청할 수 있는 주문인지. false 면 그 칸을 흐리게 하고 고객센터 안내.
   final bool returnAllowed;
@@ -167,10 +237,18 @@ const returnPhotosMax = 3;
 
 /// 신청 화면 입력이 서버로 보낼 만한지 — 앱 쪽 미리 막기만(최종 판정은 서버).
 /// 문제(상품·배달) 사유는 상세 이유·사진이 필수, 변심 사유는 변심 불가 품목을 고를 수 없다.
+/// 기한은 서버가 준 품목별 기한(claim 0.18.0)과 [now] 를 견주기만 한다 — 기한 자체를 계산하지 않고, 최종 판정은 서버
+/// (지나면 422 CLAIM_WINDOW_EXPIRED).
 enum ReturnDraftProblem {
   noLines,
   noReason,
   changeOfMindRestricted,
+
+  /// 변심 사유인데 변심 교환 기한이 지난 품목을 골랐다.
+  changeOfMindExpired,
+
+  /// 상품·배달 문제 사유인데 그 기한(3개월)이 지난 품목을 골랐다.
+  faultExpired,
   needDetail,
   needPhoto,
 }
@@ -180,12 +258,22 @@ List<ReturnDraftProblem> returnDraftProblems({
   required ReturnReason? reason,
   required String detail,
   required int photos,
+  DateTime? now,
 }) => [
   if (picked.isEmpty) ReturnDraftProblem.noLines,
   if (reason == null) ReturnDraftProblem.noReason,
   if (reason?.group == ReturnReasonGroup.changeOfMind &&
       picked.any((l) => !l.changeOfMindAllowed))
     ReturnDraftProblem.changeOfMindRestricted,
+  if (now != null &&
+      reason?.group == ReturnReasonGroup.changeOfMind &&
+      picked.any((l) => l.changeOfMindExpiredAt(now)))
+    ReturnDraftProblem.changeOfMindExpired,
+  if (now != null &&
+      reason != null &&
+      reason.group != ReturnReasonGroup.changeOfMind &&
+      picked.any((l) => l.faultExpiredAt(now)))
+    ReturnDraftProblem.faultExpired,
   if (reason != null &&
       reason.group != ReturnReasonGroup.changeOfMind &&
       detail.trim().isEmpty)

@@ -113,4 +113,18 @@ public final class WorkRules {
     }
     return out;
   }
+
+  /**
+   * 작업 지시 단위 중지(0.37.0, F-14)를 받을 수 없는 이유 — 받으면 null. 지금은 재발송(RESHIPMENT) 작업 지시의 전체(FULL) 중지만: 원래
+   * 작업 지시는 주문 단위 중지로(UNSUPPORTED_WORK_KIND), 피킹 뒤 부분 중지는 없어 PARTIAL 은 UNSUPPORTED_SCOPE.
+   */
+  public static @Nullable String workStopRejection(String kind, String scope) {
+    if (!"RESHIPMENT".equals(kind)) {
+      return "UNSUPPORTED_WORK_KIND";
+    }
+    if (!"FULL".equals(scope)) {
+      return "UNSUPPORTED_SCOPE";
+    }
+    return null;
+  }
 }

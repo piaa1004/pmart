@@ -1582,6 +1582,211 @@ class TaskFlowIT extends PostgresKafkaContainerSupport {
         .isEqualTo("COMPLETED");
   }
 
+  /**
+   * 작업 지시 단위 중지(0.37.0, 요청 F-14 — 교환 재발송 CANCEL_ALL 피킹 중 품절): 재발송 작업 지시만 멈추고 집은 상품은 그 작업 지시 예약의 취소
+   * 복귀로, 원래 작업 지시는 그대로. 원래 작업 지시·PARTIAL 은 422, 같은 중지 요청 ID 는 같은 판정(재고는 한 번).
+   */
+  @Test
+  void workOrderStopReturnsPickedReshipmentAndLeavesOriginalAlone() {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String s = accept(o); // 원래(ORIGINAL) 작업 지시
+    String original =
+        call("GET", SVC, "/internal/work-orders?orderId=" + o, null, null)
+            .body()
+            .path("fulfillmentId")
+            .asString();
+    String caseId = "EX-CLM-" + o;
+    String rsv = "RSV-RS-" + o;
+    inv.stubFor(
+        WireMock.get(urlPathEqualTo("/api/v1/internal/reservations/" + rsv))
+            .willReturn(
+                json(
+                    200,
+                    Map.of(
+                        "reservationId",
+                        rsv,
+                        "state",
+                        "CONFIRMED",
+                        "parts",
+                        List.of(
+                            Map.of(
+                                "partId",
+                                "P1",
+                                "sku",
+                                "E-00000001",
+                                "qty",
+                                2,
+                                "state",
+                                "CONFIRMED"),
+                            Map.of(
+                                "partId",
+                                "P2",
+                                "sku",
+                                "E-00000002",
+                                "qty",
+                                1,
+                                "state",
+                                "CONFIRMED"))))));
+    Map<String, Object> b = new LinkedHashMap<>();
+    b.put("orderId", o);
+    b.put("workVersion", 1);
+    b.put("mfcId", MFC);
+    b.put("reservationId", rsv);
+    b.put("deliveryMode", "SINGLE");
+    b.put("outOfStockPreference", "CANCEL_ALL");
+    b.put("kind", "RESHIPMENT");
+    b.put("reshipmentRef", caseId);
+    b.put(
+        "shipments",
+        List.of(
+            Map.of(
+                "shipmentId",
+                o + "-RS1",
+                "lines",
+                List.of(
+                    Map.of("orderLineId", "L1", "sku", "E-00000001", "qty", 2),
+                    Map.of("orderLineId", "L2", "sku", "E-00000002", "qty", 1)))));
+    Res accepted = call("POST", SVC, "/internal/work-orders", "rs-" + o, b);
+    assertThat(accepted.status()).as(accepted.body().toString()).isEqualTo(201);
+    String fid = accepted.body().path("fulfillmentId").asString();
+    assertThat(fid).isNotEqualTo(original);
+    String rs = o + "-RS1";
+    String pick = rs + "-PICK";
+
+    // 재발송 피킹: L1 하나를 집음(패킹 구역으로)
+    assigned(pick, "w1", 1);
+    assertThat(start(W1, pick, "w1", 1).status()).isEqualTo(201);
+    inventoryCommits(
+        "PICK", 201, Map.of("status", "APPLIED", "resultId", "CMT-RS1", "appliedQty", 1));
+    Res picked =
+        call(
+            "POST",
+            W1,
+            "/tasks/" + pick + "/executions",
+            UUID.randomUUID().toString(),
+            pickBody("A-S1-01-1-01", "PAK-A-01", "L1", "E-00000001", "LOT-A"));
+    assertThat(picked.body().path("status").asString())
+        .as(picked.body().toString())
+        .isEqualTo("APPLIED");
+
+    // 원래 작업 지시·PARTIAL 은 받지 않는다(422)
+    Map<String, Object> full =
+        Map.of("stopRequestId", "STOP-" + caseId, "orderId", o, "scope", "FULL");
+    Res wrongKind =
+        call(
+            "POST",
+            SVC,
+            "/internal/work-orders/" + original + "/stop-requests",
+            UUID.randomUUID().toString(),
+            full);
+    assertThat(wrongKind.status()).isEqualTo(422);
+    assertThat(wrongKind.body().path("code").asString()).isEqualTo("UNSUPPORTED_WORK_KIND");
+    Res partial =
+        call(
+            "POST",
+            SVC,
+            "/internal/work-orders/" + fid + "/stop-requests",
+            UUID.randomUUID().toString(),
+            Map.of(
+                "stopRequestId",
+                "STOP-P-" + caseId,
+                "orderId",
+                o,
+                "scope",
+                "PARTIAL",
+                "lines",
+                List.of(Map.of("orderLineId", "L1", "qty", 1))));
+    assertThat(partial.status()).isEqualTo(422);
+    assertThat(partial.body().path("code").asString()).isEqualTo("UNSUPPORTED_SCOPE");
+
+    // 재발송 전체 중지 → 그 작업 지시 예약의 취소 복귀 → RESOLVED
+    String cancelPath = "/api/v1/internal/reservations/" + rsv + "/cancel-returns";
+    inv.stubFor(
+        WireMock.post(urlPathEqualTo(cancelPath))
+            .willReturn(json(200, Map.of("status", "APPLIED", "resultId", rsv, "appliedQty", 3))));
+    String path = "/internal/work-orders/" + fid + "/stop-requests";
+    Res done = call("POST", SVC, path, UUID.randomUUID().toString(), full);
+    assertThat(done.status()).as(done.body().toString()).isEqualTo(200);
+    assertThat(done.body().path("state").asString()).isEqualTo("RESOLVED");
+    assertThat(done.body().path("fulfillmentId").asString()).isEqualTo(fid);
+    JsonNode pkg = done.body().path("packages").path(0);
+    assertThat(pkg.path("verdict").asString()).isEqualTo("STOPPED");
+    assertThat(pkg.path("shipmentId").asString()).isEqualTo(rs);
+    assertThat(pkg.path("stoppedLines").toString())
+        .contains("NOT_PICKED")
+        .contains("\"workStateAtStop\":\"PICKED\"");
+    inv.verify(
+        postRequestedFor(urlPathEqualTo(cancelPath))
+            .withHeader("Idempotency-Key", equalTo("STOP-" + caseId))
+            .withRequestBody(matchingJsonPath("$.reason", equalTo("CANCEL_AFTER_PICK")))
+            .withRequestBody(matchingJsonPath("$.returns[0].locationCode", equalTo("PAK-A-01")))
+            .withRequestBody(matchingJsonPath("$.returns[0].workState", equalTo("PICKED"))));
+    assertThat(call("GET", VIEWER, "/tasks/" + pick, null, null).body().path("state").asString())
+        .isEqualTo("CLOSED_PARTIAL");
+    assertThat(
+            call("GET", VIEWER, "/tasks/" + rs + "-PACK", null, null)
+                .body()
+                .path("state")
+                .asString())
+        .isEqualTo("CANCELLED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM shipment WHERE shipment_id = ?", String.class, rs))
+        .isEqualTo("CANCELLED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM task WHERE task_id = ?", String.class, rs + "-RETURN"))
+        .isEqualTo("READY");
+    // 원래 작업 지시는 그대로, 중지 기록은 그 작업 지시로
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM task WHERE task_id = ?", String.class, s + "-PICK"))
+        .isEqualTo("READY");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM shipment WHERE shipment_id = ?", String.class, s))
+        .isEqualTo("PREPARING");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT fulfillment_id FROM order_work_stop WHERE stop_request_id = ?",
+                String.class,
+                "STOP-" + caseId))
+        .isEqualTo(fid);
+    // 판정 사건: 작업 지시·재발송 표시·출고
+    assertThat(outbox("WorkStopResult", o)).isEqualTo(1);
+    JsonNode event =
+        mapper
+            .readTree(
+                jdbc.queryForObject(
+                    "SELECT payload::text FROM outbox_event WHERE type = 'WorkStopResult' AND"
+                        + " aggregateid = ?",
+                    String.class,
+                    o))
+            .path("payload");
+    assertThat(event.path("fulfillmentId").asString()).isEqualTo(fid);
+    assertThat(event.path("purpose").asString()).isEqualTo("MISDELIVERY_RESHIPMENT");
+    assertThat(event.path("caseId").asString()).isEqualTo(caseId);
+    assertThat(event.path("shipmentIds").path(0).asString()).isEqualTo(rs);
+
+    // 같은 중지 요청 ID(다른 키) → 같은 판정, 재고는 다시 부르지 않음. 재조회는 그 작업 지시로만
+    Res again = call("POST", SVC, path, UUID.randomUUID().toString(), full);
+    assertThat(again.body().path("state").asString()).isEqualTo("RESOLVED");
+    inv.verify(1, postRequestedFor(urlPathEqualTo(cancelPath)));
+    assertThat(outbox("WorkStopResult", o)).isEqualTo(1);
+    assertThat(
+            call("GET", SVC, path + "/STOP-" + caseId, null, null).body().path("state").asString())
+        .isEqualTo("RESOLVED");
+    assertThat(
+            call(
+                    "GET",
+                    SVC,
+                    "/internal/work-orders/" + original + "/stop-requests/STOP-" + caseId,
+                    null,
+                    null)
+                .status())
+        .isEqualTo(404);
+  }
+
   static Map<String, Object> pickBody(
       String from, @Nullable String to, String line, String sku, String lot) {
     Map<String, Object> b = new LinkedHashMap<>();

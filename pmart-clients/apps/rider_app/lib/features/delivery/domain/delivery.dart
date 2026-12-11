@@ -63,7 +63,7 @@ class DeliveryView {
     this.reshipment = false,
   });
 
-  /// 재발송 배송(type RESHIPMENT — 오배송 재발송·교환). 교환이면 배차 조회 `exchange` 로 "기존 상품 회수"를 붙인다.
+  /// 재발송 배송(type RESHIPMENT — 오배송 재발송·교환). 교환이면 배차 조회 `exchange` 로 "교환 상품 배달"을 붙인다.
   final bool reshipment;
 
   /// 알뜰 묶음(execution 0.40.0 — 배정 값 그대로). 묶음 아니면 null.
@@ -98,6 +98,11 @@ class DeliveryView {
   final String? mfcPhone;
 
   bool get isRecovery => recovery != null;
+
+  /// 교환 배송일 수 있는가 — 재발송(새 상품 배달) 또는 반품 회수 배송(교환이면 기존 상품 회수, 배차 0.20.0).
+  /// 이때만 배차 조회 `exchange` 를 묻는다.
+  bool get mayBeExchange =>
+      reshipment || recovery == RecoveryPurpose.claimReturn;
 
   /// 받음 없이 바로 MFC 반납(상품이 이미 라이더 손에 있다).
   bool get directReturn => recovery == RecoveryPurpose.failedDeliveryReturn;
@@ -141,26 +146,44 @@ RecoveryPurpose? recoveryPurposeFrom({String? type, String? purpose}) {
   };
 }
 
-/// 교환 재발송(ADR-0087 결정 2·6, 배차 0.19.0 `exchange`): 새 상품을 건네며 기존 상품을 회수한다.
-/// 요청사항은 고객이 쓴 글(각 50자) — 화면에만 보이고 로그에 남기지 않는다.
+/// 교환 배송의 역할(배차 0.20.0 `exchange.role`). 교환 하나에 배송이 둘이다(사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지").
+enum ExchangeRole {
+  /// 재발송 배송 — 새 상품만 건넨다(회수하지 않는다).
+  reshipment,
+
+  /// 교환 회수 배송(반품 회수와 같은 RETURN·CLAIM_RETURN) — 고객에게서 기존 상품을 받아 MFC 에 반납.
+  pickup,
+}
+
+/// 교환 배송(ADR-0087, 배차 0.19.0·0.20.0 `exchange`). 재발송이면 건넬 새 상품·재배달 요청사항, 교환 회수 배송이면
+/// 회수할 기존 상품·회수 요청사항. 요청사항은 고객이 쓴 글(각 50자) — 화면에만 보이고 로그에 남기지 않는다.
 @immutable
 class ExchangeView {
   const ExchangeView({
     required this.claimId,
+    required this.role,
     this.recoverItems = const [],
+    this.deliverItems = const [],
     this.pickupNote,
     this.redeliveryNote,
   });
 
   final String claimId;
+  final ExchangeRole role;
 
-  /// 회수할 기존 상품(이름은 서버가 주문 요약에서 붙인다 — 없으면 null). 교환 사건이 아직 안 왔으면 빈 목록.
+  /// 교환 회수 배송인가(기존 상품을 받는다).
+  bool get pickup => role == ExchangeRole.pickup;
+
+  /// 회수할 기존 상품 — 교환 회수 배송에만(이름은 서버가 주문 요약에서 붙인다 — 없으면 null).
   final List<ReturnItem> recoverItems;
 
-  /// 회수 요청사항(기존 상품 받을 때).
+  /// 건넬 새 상품 — 재발송에만. 교환 사건이 아직 안 왔으면 빈 목록.
+  final List<ReturnItem> deliverItems;
+
+  /// 회수 요청사항(기존 상품 받을 때) — 교환 회수 배송에만.
   final String? pickupNote;
 
-  /// 재배달 요청사항(새 상품 건넬 때).
+  /// 재배달 요청사항(새 상품 건넬 때) — 재발송에만.
   final String? redeliveryNote;
 }
 

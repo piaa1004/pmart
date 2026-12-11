@@ -1,5 +1,5 @@
 // 클레임 조회(고객센터) — claim-service 0.1.0 `GET /claims`, `GET /claims/{id}`, `GET /claims/{id}/refunds`.
-// 클레임 결정(`POST …/decisions`)은 claim 0.17.0 부터 EXCHANGE 의 UNDER_REVIEW(냉장·냉동 교환 승인 대기)만 — ExchangeClaim.tsx(ADR-0087 결정 3).
+// 클레임 결정(`POST …/decisions`)은 claim 0.17.0 부터 EXCHANGE 의 UNDER_REVIEW(냉장·냉동 교환 승인 대기)만 — ExchangeClaim.tsx(ADR-0087 결정 3, 0.18.0 줄별 부분 승인).
 // PG 환불 성공 전에는 "완료"로 보이지 않는다(서버 상태 그대로).
 import type { components as BffC } from '../../api/generated/backoffice-bff';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -541,6 +541,12 @@ export function ClaimDetailPage() {
                           <td className="text-right tabular-nums">{text(l.approvedQty)}</td>
                           <td>
                             <StatusBadge tone={l.decision === 'APPROVED' ? 'success' : l.decision === 'REJECTED' ? 'error' : 'ghost'}>{l.decision ? <CodeLabel code={l.decision} names={m.claims.decisionName} /> : m.none}</StatusBadge>
+                            {/* 줄별 거절 사유(claim 0.18.0 교환 부분 승인 — 서버가 준 값 그대로) */}
+                            {l.decision === 'REJECTED' && l.rejectReason && (
+                              <p className="mt-1 max-w-56 whitespace-pre-wrap text-xs text-base-content/60" data-testid="claim-line-reject-reason">
+                                {l.rejectReason}
+                              </p>
+                            )}
                           </td>
                           <td className="text-right font-semibold tabular-nums">{won(l.refundAmount)}</td>
                           <td className="whitespace-nowrap text-xs">{when(l.windowDeadline)}</td>

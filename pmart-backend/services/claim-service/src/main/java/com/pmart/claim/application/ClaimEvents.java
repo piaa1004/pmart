@@ -67,9 +67,19 @@ public class ClaimEvents {
     publish("ClaimOpened", c.claimId(), c.version(), p);
   }
 
-  /** 회수 요청(CL-1) — delivery-dispatch 가 고객 반품 회수 배송(purpose CLAIM_RETURN)을 만든다. */
+  /**
+   * 회수 요청(CL-1) — delivery-dispatch 가 고객 반품 회수 배송(purpose CLAIM_RETURN)을 만든다. 0.18.0(2026-12-11):
+   * 교환 기존 상품 회수도 이 사건(claimType EXCHANGE, pickupNote — 회수 대상은 승인 수량, 거절 줄은 빠진다).
+   *
+   * @param pickupNote 교환 — 고객 회수 요청사항(라이더 표시), 반품은 null
+   */
   public void returnPickupRequested(
-      ClaimRow c, List<LineRow> lines, String pickupRequestId, int attempt, Instant at) {
+      ClaimRow c,
+      List<LineRow> lines,
+      String pickupRequestId,
+      int attempt,
+      @Nullable String pickupNote,
+      Instant at) {
     Map<String, Object> p = new LinkedHashMap<>();
     p.put("claimId", c.claimId());
     p.put("orderId", c.orderId());
@@ -78,13 +88,19 @@ public class ClaimEvents {
     }
     p.put("pickupRequestId", pickupRequestId);
     p.put("attempt", attempt);
-    p.put("purpose", "CLAIM_RETURN");
+    p.put("purpose", "CLAIM_RETURN"); // 교환도 같은 배차·반납·검수 길(0.18.0)
     p.put("feeWaived", ReturnRules.feeWaived(c.faultCode()));
-    // 회수할 수량 = 요청 − 이미 받은(앞 시도에서 일부 받았으면 남은 것만). 다 받았는데 다시 요청하면 요청 수량 그대로
-    boolean anyLeft = lines.stream().anyMatch(l -> l.requestedQty() > l.pickedUpQty());
+    p.put("claimType", c.type());
+    if (pickupNote != null) {
+      p.put("pickupNote", pickupNote);
+    }
+    // 회수할 수량 = 대상(정산·승인 수량 — 반품은 접수 = 요청 수량) − 이미 받은(앞 시도에서 일부 받았으면 남은 것만). 다 받았는데 다시
+    // 요청하면 대상 그대로
+    boolean anyLeft = lines.stream().anyMatch(l -> RefundService.settleQty(l) > l.pickedUpQty());
     List<Map<String, Object>> ls = new ArrayList<>();
     for (LineRow l : lines) {
-      int qty = anyLeft ? l.requestedQty() - l.pickedUpQty() : l.requestedQty();
+      int target = RefundService.settleQty(l);
+      int qty = anyLeft ? target - l.pickedUpQty() : target;
       if (qty <= 0) {
         continue;
       }
@@ -137,10 +153,15 @@ public class ClaimEvents {
     p.put("accountId", c.accountId());
     List<Map<String, Object>> ls = new ArrayList<>();
     for (LineRow l : lines) {
+      // 0.18.0 부분 승인 — 승인 수량만(거절 줄은 빠진다)
+      int qty = RefundService.settleQty(l);
+      if (qty <= 0) {
+        continue;
+      }
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("orderLineId", l.orderLineId());
       m.put("sku", l.sku());
-      m.put("qty", l.requestedQty());
+      m.put("qty", qty);
       ls.add(m);
     }
     p.put("lines", ls);

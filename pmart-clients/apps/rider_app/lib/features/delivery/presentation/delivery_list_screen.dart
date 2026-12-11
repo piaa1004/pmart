@@ -239,8 +239,9 @@ class _Stop extends ConsumerWidget {
     final recContact = recCollect
         ? ref.watch(recoveryContactProvider(deliveryId)).value
         : null;
-    // 교환 재발송(ADR-0087) — "교환 — 기존 상품 회수"를 앞에 붙인다(재발송 배송만 배차 조회로 묻는다).
-    final exchange = d != null && d.reshipment
+    // 교환(ADR-0087, 배차 0.20.0) — 재발송 "교환 상품 배달", 교환 회수 배송 "교환 — 기존 상품 회수"를 붙인다(재발송·반품 회수
+    // 배송만 배차 조회로 묻는다).
+    final exchange = d != null && d.mayBeExchange
         ? ref.watch(exchangeProvider(deliveryId)).value
         : null;
     // 알뜰 여러 건이 모두 같은 점포로 보여 구분이 안 됐다(2026-11-20 S23) — 주문번호를 함께.
@@ -305,6 +306,7 @@ class _Stop extends ConsumerWidget {
                         padding: const EdgeInsets.only(top: 6),
                         child: ExchangeTag(
                           key: ValueKey('exchange-tag-$deliveryId'),
+                          exchange: exchange,
                         ),
                       ),
                     const SizedBox(height: 10),

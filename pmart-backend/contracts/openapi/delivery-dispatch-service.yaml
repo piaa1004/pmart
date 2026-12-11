@@ -1,8 +1,13 @@
 openapi: 3.1.0
 info:
   title: delivery-dispatch-service
-  version: 0.19.0
+  version: 0.20.0
   description: |
+    0.20.0(2026-12-11, ADR-0087 보탬 — 사용자 "회수한 기존 상품을 MFC 로 돌려보내는 건 새 배송건으로 잡아야지. 회수배송을 위한 배차를 잡아야지"): 교환의 기존 상품은
+      **재발송 라이더가 받지 않고 따로 배차한 회수 배송이 받는다** — claim `ReturnPickupRequested`(claimType EXCHANGE·pickupNote)로 반품과 같은 회수 배송(type RETURN·purpose CLAIM_RETURN, 반납·검수 길 같음)을 만든다.
+      `ExchangeInfo` 에 `role`(RESHIPMENT 재발송 — 새 상품만 건넴 / PICKUP 교환 회수 배송 — 기존 상품을 받아 MFC 로)·`deliverItems`(RESHIPMENT — 건넬 새 상품) 보탬.
+      `recoverItems`·`pickupNote` 는 PICKUP 에만(재발송은 빈 목록·null), `redeliveryNote` 는 RESHIPMENT 에만. 교환 회수 배송의 `Delivery.exchange`·제안 `summary.exchange` 도 이제 채운다(반품 회수는 그대로 null).
+      0.19.0 은 배포 전이라 의미를 바꿨다 — 0.19.0 의 "재발송에 recoverItems·pickupNote"는 더 없다.
     0.19.0(2026-12-11, ADR-0087 결정 2·6 — 교환 재발송): 교환 승인(claim `ExchangeReshipmentApproved`, order.claim.v1)으로 생긴 재발송 배송(type RESHIPMENT·purpose MISDELIVERY_RESHIPMENT·recovery 없음, 재발송 번호 `EX-<claimId>`)에
       `exchange`(claimId·recoverItems — 라이더가 새 상품을 건네며 회수할 기존 상품·pickupNote 회수 요청사항·redeliveryNote 재배달 요청사항, 각 50자)를 보탠다 — 배차 조회 `Delivery.exchange`, 제안 요약 `summary.exchange`(수락 전부터 — 주문 요약처럼).
       교환이 아니면 null. 사건이 아직 안 왔으면 claimId 만 있고 recoverItems 는 빈 목록·요청사항 null. 추가 칸만.
@@ -1003,7 +1008,7 @@ components:
             estimatedFee: { $ref: '_common.yaml#/components/schemas/Money', description: '예상 배달료 — 원문 §7.1 수단·거리 표(제안 당시 금액 기록)' }
             exchange:
               allOf: [{ $ref: '#/components/schemas/ExchangeInfo' }]
-              description: '(0.19.0) 교환 재발송이면 회수할 기존 상품·고객 요청사항(ADR-0087 결정 2·6). 교환이 아니면 없음'
+              description: '(0.19.0, 0.20.0) 교환 배송이면 — 재발송(role RESHIPMENT): 건넬 새 상품·재배달 요청사항, 교환 회수 배송(role PICKUP): 회수할 기존 상품·회수 요청사항(ADR-0087). 교환이 아니면 없음'
               x-added-in: '2026-12-11'
     DeliveryListItem:
       type: object
@@ -1095,31 +1100,47 @@ components:
         recovery: { $ref: '#/components/schemas/RecoveryInfo' }
         exchange:
           allOf: [{ $ref: '#/components/schemas/ExchangeInfo' }]
-          description: '(0.19.0) 교환 재발송이면 회수할 기존 상품·고객 요청사항(ADR-0087 결정 2·6). 교환이 아니면 없음'
+          description: '(0.19.0, 0.20.0) 교환 배송이면 — 재발송(role RESHIPMENT): 건넬 새 상품·재배달 요청사항, 교환 회수 배송(role PICKUP): 회수할 기존 상품·회수 요청사항(ADR-0087). 교환이 아니면 없음'
           x-added-in: '2026-12-11'
     ExchangeInfo:
       type: object
       x-added-in: '2026-12-11'
       description: |
-        교환 재발송(ADR-0087 결정 2·6) — type RESHIPMENT·purpose MISDELIVERY_RESHIPMENT 이고 재발송 번호가 `EX-<claimId>` 인 배송.
-        라이더는 새 상품을 건네며 **기존 상품을 회수**한다(배송 한 번). 줄·요청사항은 claim `ExchangeReshipmentApproved` 사본 — 아직 못 받았으면 recoverItems 빈 목록·요청사항 null.
-      required: [claimId, recoverItems]
+        교환 배송(ADR-0087). 교환 하나에 배송이 둘이다(0.20.0 — 사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지"):
+        - role RESHIPMENT: 재발송 배송(type RESHIPMENT·purpose MISDELIVERY_RESHIPMENT·재발송 번호 `EX-<claimId>`). 라이더는 **새 상품만 건넨다**(회수하지 않는다) — deliverItems·redeliveryNote.
+          줄·요청사항은 claim `ExchangeReshipmentApproved` 사본 — 아직 못 받았으면 deliverItems 빈 목록·redeliveryNote null.
+        - role PICKUP: 교환 회수 배송(type RETURN·purpose CLAIM_RETURN — claim `ReturnPickupRequested` claimType EXCHANGE). 라이더는 고객 집에서 **기존 상품을 받아 MFC 로 반납**한다 — recoverItems·pickupNote.
+        상품명은 같은 주문 배송이 받아 둔 주문 요약 사본의 같은 orderLineId(모르면 null).
+      required: [claimId, role, recoverItems]
       properties:
         claimId: { type: string, description: 교환 클레임 }
+        role:
+          type: string
+          enum: [RESHIPMENT, PICKUP]
+          description: '(0.20.0) RESHIPMENT 새 상품 배달(재발송) / PICKUP 기존 상품 회수(회수 배송)'
+          x-added-in: '2026-12-11'
         recoverItems:
           type: array
-          description: 회수할 기존 상품(교환 품목 — 같은 SKU·같은 수량으로 새로 보낸다)
-          items:
-            type: object
-            required: [qty]
-            properties:
-              orderLineId: { type: [string, 'null'] }
-              sku: { type: [string, 'null'] }
-              name: { type: [string, 'null'], description: '상품명(주문 요약 사본에서 같은 orderLineId — 모르면 null)' }
-              optionLabel: { type: [string, 'null'] }
-              qty: { type: integer, minimum: 1 }
-        pickupNote: { type: [string, 'null'], maxLength: 50, description: 고객이 쓴 회수 요청사항(기존 상품 받을 때) }
-        redeliveryNote: { type: [string, 'null'], maxLength: 50, description: 고객이 쓴 재배달 요청사항(새 상품 건넬 때) }
+          description: '회수할 기존 상품 — role PICKUP 에만(회수 요청 lines). RESHIPMENT 는 빈 목록(0.20.0)'
+          items: { $ref: '#/components/schemas/ExchangeItem' }
+        deliverItems:
+          type: array
+          description: '(0.20.0) 건넬 새 상품(교환 품목 — 같은 SKU·같은 수량) — role RESHIPMENT 에만. PICKUP 은 빈 목록'
+          x-added-in: '2026-12-11'
+          items: { $ref: '#/components/schemas/ExchangeItem' }
+        pickupNote: { type: [string, 'null'], maxLength: 50, description: '고객이 쓴 회수 요청사항(기존 상품 받을 때) — role PICKUP 에만(0.20.0)' }
+        redeliveryNote: { type: [string, 'null'], maxLength: 50, description: '고객이 쓴 재배달 요청사항(새 상품 건넬 때) — role RESHIPMENT 에만' }
+    ExchangeItem:
+      type: object
+      x-added-in: '2026-12-11'
+      description: 교환 상품 한 줄(0.20.0 — 0.19.0 recoverItems 의 줄 모양을 이름 붙여 뺐다, 칸 같음)
+      required: [qty]
+      properties:
+        orderLineId: { type: [string, 'null'] }
+        sku: { type: [string, 'null'] }
+        name: { type: [string, 'null'], description: '상품명(주문 요약 사본에서 같은 orderLineId — 모르면 null)' }
+        optionLabel: { type: [string, 'null'] }
+        qty: { type: integer, minimum: 1 }
     DeliveryPurpose:
       type: string
       x-added-in: '2026-11-16'

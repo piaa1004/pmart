@@ -284,6 +284,61 @@ class ReshipmentView {
       state == ReshipmentState.delivered;
 }
 
+/// 회수 배송 상태(계약 `PickupState` — 반품과 교환이 같은 길, claim 0.18.0 교환도 따로 회수 배송).
+enum PickupState {
+  notRequired,
+  requested,
+  dispatched,
+  pickedUp,
+  deliveredToStore,
+  received,
+  inspected,
+  failed,
+  unknown,
+}
+
+/// 계약 PickupState 문자열 → 앱 값. 모르는 값은 unknown.
+PickupState pickupStateFromWire(String? wire) => switch (wire) {
+  'NOT_REQUIRED' => PickupState.notRequired,
+  'REQUESTED' => PickupState.requested,
+  'DISPATCHED' => PickupState.dispatched,
+  'PICKED_UP' => PickupState.pickedUp,
+  'DELIVERED_TO_STORE' => PickupState.deliveredToStore,
+  'RECEIVED' => PickupState.received,
+  'INSPECTED' => PickupState.inspected,
+  'FAILED' => PickupState.failed,
+  _ => PickupState.unknown,
+};
+
+/// 고객에게 보이는 회수 단계 — 회수 요청됨 / 회수 중 / 센터 도착 / 회수 실패.
+enum PickupStage { requested, onTheWay, arrived, failed }
+
+/// 기존 상품 회수(계약 `Claim.pickup`). 반품 회수, 그리고 claim 0.18.0 부터 교환의 기존 상품 회수(재배달과 따로인 배송).
+@immutable
+class PickupView {
+  const PickupView({required this.state, this.attempts, this.failedAttempts});
+
+  final PickupState state;
+
+  /// 회수 요청 횟수·실패 수(서버 값).
+  final int? attempts;
+  final int? failedAttempts;
+
+  /// 고객 단계. 회수 없음·모르는 상태는 null(표시하지 않는다).
+  PickupStage? get stage => switch (state) {
+    PickupState.requested => PickupStage.requested,
+    PickupState.dispatched || PickupState.pickedUp => PickupStage.onTheWay,
+    PickupState.deliveredToStore ||
+    PickupState.received ||
+    PickupState.inspected => PickupStage.arrived,
+    PickupState.failed => PickupStage.failed,
+    PickupState.notRequired || PickupState.unknown => null,
+  };
+
+  /// 기존 상품이 센터(MFC)에 들어왔다 — 교환 종결 조건 중 하나(claim 0.18.0). 종결 판정은 서버 상태(CLOSED)로만.
+  bool get arrived => stage == PickupStage.arrived;
+}
+
 @immutable
 class ClaimView {
   const ClaimView({
@@ -298,10 +353,14 @@ class ClaimView {
     this.feePayment,
     this.openedAt,
     this.reshipment,
+    this.pickup,
   });
 
   /// 교환 재발송(EXCHANGE 만 — 그 밖은 null).
   final ReshipmentView? reshipment;
+
+  /// 기존 상품 회수(반품·교환 — 서버가 주지 않으면 null).
+  final PickupView? pickup;
 
   /// 접수 시각(계약 `Claim.openedAt`). 모르면 null — 상세 상태 카드의 "접수" 날짜에 쓴다(초안 08-B).
   final DateTime? openedAt;

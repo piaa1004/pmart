@@ -49,6 +49,7 @@ String claimStateText(
 };
 
 /// 교환 상태 문구. 서버 상태 그대로만 — 접수 ≠ 승인, 보냄은 재발송 출고 작업이 생긴 뒤(FULFILLMENT_CREATED)만.
+/// claim 0.18.0: 교환은 재발송 결과와 기존 상품 회수(센터 도착)가 모두 끝나야 CLOSED — 끝났다는 말은 CLOSED 에서만.
 String exchangeStateText(
   AppLocalizations l10n,
   ClaimState s,
@@ -58,9 +59,13 @@ String exchangeStateText(
   // 냉장·냉동(또는 온도대 모름) 품목 — 상담원이 사진·사유를 본 뒤 진행(결정 3).
   ClaimState.underReview || ClaimState.decided => l10n.clExchangeUnderReview,
   ClaimState.feePending => l10n.clExchangeFeePending,
+  // 재고가 없어 교환이 취소돼도 기존 상품 회수는 그대로 한다(0.18.0) — 회수가 끝날 때까지 진행 중.
+  ClaimState.inProgress when reshipment?.state == ReshipmentState.outOfStock =>
+    l10n.clExchangeOutOfStock,
+  ClaimState.inProgress when reshipment?.shipped ?? false =>
+    l10n.clExchangeShipped,
   ClaimState.inProgress => l10n.clExchangeInProgress,
-  ClaimState.closed when reshipment?.shipped ?? false => l10n.clExchangeShipped,
-  ClaimState.closed => l10n.clClosed,
+  ClaimState.closed => l10n.clExchangeClosed,
   ClaimState.cancelled when reshipment?.state == ReshipmentState.outOfStock =>
     l10n.clExchangeOutOfStock,
   ClaimState.cancelled => l10n.clExchangeCancelled,
@@ -76,6 +81,8 @@ String? exchangeNoteText(AppLocalizations l10n, ClaimView c) {
   final r = c.reshipment;
   return switch (c.state) {
     ClaimState.underReview || ClaimState.decided => l10n.clExchangeReviewNote,
+    ClaimState.inProgress when r?.state == ReshipmentState.outOfStock =>
+      l10n.clExchangeOutOfStockPickupNote,
     ClaimState.inProgress => l10n.clExchangeInProgressNote,
     ClaimState.closed when r != null && r.cancelledLines.isNotEmpty =>
       l10n.clExchangePartlyCancelledNote,
@@ -84,6 +91,14 @@ String? exchangeNoteText(AppLocalizations l10n, ClaimView c) {
     _ => null,
   };
 }
+
+/// 기존 상품 회수 단계 문구(claim 0.18.0 교환 회수 배송 — 반품과 같은 PickupState).
+String pickupStageText(AppLocalizations l10n, PickupStage s) => switch (s) {
+  PickupStage.requested => l10n.clPickupRequested,
+  PickupStage.onTheWay => l10n.clPickupOnTheWay,
+  PickupStage.arrived => l10n.clPickupArrived,
+  PickupStage.failed => l10n.clPickupFailed,
+};
 
 /// 주문 상세의 처리 내역 줄 제목. 모르는 종류는 일반 제목으로.
 String claimTypeText(AppLocalizations l10n, ClaimType t) => switch (t) {
@@ -436,10 +451,17 @@ class ClaimTypeChip extends StatelessWidget {
 }
 
 class _StepBar extends StatelessWidget {
-  const _StepBar({required this.steps, required this.current});
+  const _StepBar({
+    required this.steps,
+    required this.current,
+    this.keyPrefix = 'claim-step',
+  });
 
   final List<String> steps;
   final int current;
+
+  /// 막대·점 키 앞부분(한 화면에 막대가 둘일 때 겹치지 않게).
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -448,7 +470,7 @@ class _StepBar extends StatelessWidget {
     final on = scheme.primary;
     final off = scheme.outlineVariant;
     return Column(
-      key: const ValueKey('claim-steps'),
+      key: ValueKey('${keyPrefix}s'),
       children: [
         SizedBox(
           height: 18,
@@ -467,7 +489,7 @@ class _StepBar extends StatelessWidget {
                         ),
                       ),
                       Container(
-                        key: ValueKey('claim-step-$i'),
+                        key: ValueKey('$keyPrefix-$i'),
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
@@ -789,6 +811,10 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                 ),
                 // 반품 회수비(고객 사유 반품). 대기면 분홍 카드, 아니면 결과 한 줄.
                 ReturnFeeSection(claim: c),
+                // 교환의 기존 상품 회수(claim 0.18.0 — 재배달과 따로인 회수 배송).
+                if (c.type == ClaimType.exchange)
+                  if (c.pickup?.stage case final stage?)
+                    _ClaimBox(child: _PickupProgress(stage: stage)),
                 // ② 상품 카드
                 if (c.lines.isNotEmpty)
                   _ClaimBox(
@@ -824,6 +850,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                             Divider(height: 1, color: scheme.outlineVariant),
                           _ClaimLineRow(
                             line: l,
+                            exchange: c.type == ClaimType.exchange,
                             exchangeCancelledQty:
                                 c.reshipment?.cancelledQtyOf(l.orderLineId) ??
                                 0,
@@ -906,6 +933,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
 class _ClaimLineRow extends StatelessWidget {
   const _ClaimLineRow({
     required this.line,
+    this.exchange = false,
     this.exchangeCancelledQty = 0,
     this.orderLine,
     this.orderLoading = false,
@@ -914,6 +942,9 @@ class _ClaimLineRow extends StatelessWidget {
 
   final ClaimLineView line;
   final OrderLineView? orderLine;
+
+  /// 교환 클레임 줄 — 거절은 "교환 안 됨"(claim 0.18.0 부분 승인: 줄마다 결정·승인 수량이 다를 수 있다).
+  final bool exchange;
 
   /// 재고가 없어 교환을 취소한 수량(claim 0.17.0 `reshipment.cancelledLines`). 0 이면 표시 없음.
   final int exchangeCancelledQty;
@@ -1024,7 +1055,12 @@ class _ClaimLineRow extends StatelessWidget {
                           switch (l.decision) {
                             LineDecision.approved => _chip(
                               context,
-                              l10n.claimLineApproved(l.approvedQty ?? 0),
+                              key: ValueKey(
+                                'claim-line-approved-${l.orderLineId}',
+                              ),
+                              l10n.claimLineApproved(
+                                l.approvedQty ?? l.requestedQty ?? 0,
+                              ),
                               bg: scheme.primaryContainer,
                               fg: scheme.primary,
                             ),
@@ -1036,7 +1072,12 @@ class _ClaimLineRow extends StatelessWidget {
                             ),
                             LineDecision.rejected => _chip(
                               context,
-                              l10n.decisionRejected,
+                              key: ValueKey(
+                                'claim-line-rejected-${l.orderLineId}',
+                              ),
+                              exchange
+                                  ? l10n.clLineExchangeRejected
+                                  : l10n.decisionRejected,
                               bg: scheme.surfaceContainerHigh,
                               fg: scheme.onSurfaceVariant,
                             ),
@@ -1095,6 +1136,76 @@ class _ClaimLineRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 기존 상품 회수 진행(claim 0.18.0 교환 — 서버 PickupState 로만): 회수 요청됨 → 회수 중 → 센터 도착 막대,
+/// 실패면 막대 대신 분홍 띠. 교환은 이 회수가 센터에 도착하고 재발송 결과가 끝나야 서버가 끝낸다(CLOSED).
+class _PickupProgress extends StatelessWidget {
+  const _PickupProgress({required this.stage});
+
+  final PickupStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      key: const ValueKey('claim-pickup'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              l10n.clPickupTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              pickupStageText(l10n, stage),
+              key: const ValueKey('claim-pickup-state'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: stage == PickupStage.failed
+                    ? scheme.error
+                    : scheme.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (stage == PickupStage.failed)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              l10n.clPickupFailedNote,
+              style: TextStyle(color: scheme.onTertiaryContainer),
+            ),
+          )
+        else
+          _StepBar(
+            keyPrefix: 'claim-pickup-step',
+            steps: [
+              l10n.clPickupRequested,
+              l10n.clPickupOnTheWay,
+              l10n.clPickupArrived,
+            ],
+            current: switch (stage) {
+              PickupStage.requested => 0,
+              PickupStage.onTheWay => 1,
+              PickupStage.arrived || PickupStage.failed => 2,
+            },
+          ),
+      ],
     );
   }
 }

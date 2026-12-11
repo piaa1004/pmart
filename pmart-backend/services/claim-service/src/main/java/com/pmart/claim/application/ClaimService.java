@@ -89,7 +89,7 @@ public class ClaimService {
           store.lines(c.claimId()),
           store.refunds(c.claimId()),
           ret || exchange ? store.fee(c.claimId()).orElse(null) : null, // 교환비도 같은 표(0.17.0)
-          ret ? store.pickups(c.claimId()) : List.of(),
+          ret || exchange ? store.pickups(c.claimId()) : List.of(), // 0.18.0 교환 기존 상품 회수
           store.claimSeqs(List.of(c.claimId())).getOrDefault(c.claimId(), 0),
           store.refundSeqs(c.claimId()),
           exchange ? store.exchange(c.claimId()).orElse(null) : null,

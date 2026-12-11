@@ -41,8 +41,10 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * 교환(ADR-0087, 계약 0.17.0 — 2026-12-11): 자격 조회 → 고객 앱 접수(상온이면 바로 재발송 사건, 냉장이면 상담원 승인 대기) → 상담원 승인 →
- * ExchangeReshipmentApproved. 고객 사유는 교환비 9,000원(EXF-) 결제 뒤 진행, 재고 없음 취소면 낸 교환비를 돌려준다.
- * order·payment· product·auth 는 한 WireMock. 사진 저장소(S3)는 시험에서 꺼져 있어 증빙 사진 행은 DB 에 바로 넣는다.
+ * ExchangeReshipmentApproved. 고객 사유는 교환비 9,000원(EXF-) 결제 뒤 진행, 재고 없음 취소면 낸 교환비를 돌려준다. 0.18.0: 기존 상품
+ * 회수(ReturnPickupRequested claimType EXCHANGE)가 따로 나가고 재발송 결과·회수 둘 다 끝나야 닫힘, 접수
+ * 기한(DeliveryCompleted 수령시각), 부분 승인, 피킹 중 품절 단계. order·payment· product·auth 는 한 WireMock. 사진
+ * 저장소(S3)는 시험에서 꺼져 있어 증빙 사진 행은 DB 에 바로 넣는다.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -259,6 +261,52 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     return out;
   }
 
+  /** 기존 상품 회수: 수거 → MFC 반납(0.18.0). */
+  void pickupArrives(String claimId, String orderId, int qty) {
+    String deliveryId = "DLV-XR-" + UUID.randomUUID();
+    Map<String, Object> picked = new LinkedHashMap<>();
+    picked.put("returnPickupId", deliveryId);
+    picked.put("claimId", claimId);
+    picked.put("deliveryId", deliveryId);
+    picked.put("purpose", "CLAIM_RETURN");
+    picked.put("lines", List.of(Map.of("orderLineId", orderId + "-L1", "qty", qty)));
+    picked.put("pickedUpAt", "2026-12-11T03:00:00Z");
+    send("delivery.delivery.v1", "ReturnPickedUp", "Delivery", deliveryId, picked);
+    Map<String, Object> delivered = new LinkedHashMap<>(picked);
+    delivered.remove("pickedUpAt");
+    delivered.put("deliveredAt", "2026-12-11T03:30:00Z");
+    send("delivery.delivery.v1", "ReturnDelivered", "Delivery", deliveryId, delivered);
+  }
+
+  void pickupFailed(String claimId) {
+    String deliveryId = "DLV-XF-" + UUID.randomUUID();
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("deliveryId", deliveryId);
+    p.put("claimId", claimId);
+    p.put("reason", "CUSTOMER_ABSENT");
+    p.put("customerReason", true);
+    p.put("contactAttempts", 2);
+    p.put("failedAt", "2026-12-11T05:00:00Z");
+    send("delivery.delivery.v1", "ReturnPickupFailed", "Delivery", deliveryId, p);
+  }
+
+  /** 고객 배송 전달 완료(품목 실제 수령시각 — 교환 접수 기한 근거). */
+  void deliveryCompleted(String orderId, Instant deliveredAt) {
+    String deliveryId = "DLV-C-" + UUID.randomUUID();
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("deliveryId", deliveryId);
+    p.put("orderId", orderId);
+    p.put("lines", List.of(Map.of("orderLineId", orderId + "-L1", "qty", 3)));
+    p.put("method", "FACE");
+    p.put("evidenceRef", Map.of("kind", "PHOTO", "ref", "ev-1"));
+    p.put("deliveredAt", deliveredAt.toString());
+    send("delivery.delivery.v1", "DeliveryCompleted", "Delivery", deliveryId, p);
+  }
+
+  int pickupRequests(String claimId) {
+    return outbox("ReturnPickupRequested", claimId);
+  }
+
   @Test
   void eligibilityShowsRequestableQtyAndStorage() {
     String orderId = "ORD-EXE-" + UUID.randomUUID();
@@ -335,18 +383,37 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
                 .asString())
         .isEqualTo("EXCHANGE_IN_PROGRESS");
 
-    // 재발송 결과 SHIPPED → CLOSED, 같은 사가 재전송은 같은 결과
+    // 0.18.0 — 기존 상품 회수 배송을 따로 요청(원주문 센터·승인 수량·고객 회수 요청사항)
+    JsonNode pickup = outboxPayloads("ReturnPickupRequested", claimId).get(0);
+    assertThat(pickup.path("claimType").asString()).isEqualTo("EXCHANGE");
+    assertThat(pickup.path("purpose").asString()).isEqualTo("CLAIM_RETURN");
+    assertThat(pickup.path("pickupRequestId").asString()).isEqualTo(claimId + "-P1");
+    assertThat(pickup.path("mfcId").asString()).isEqualTo("MFC-1");
+    assertThat(pickup.path("pickupNote").asString()).isEqualTo("문 앞에 둘게요");
+    assertThat(pickup.path("lines").path(0).path("qty").asInt()).isEqualTo(2);
+    assertThat(created.body().path("pickup").path("state").asString()).isEqualTo("REQUESTED");
+
+    // 재발송 결과 SHIPPED → 회수 전이라 IN_PROGRESS, 같은 사가 재전송은 같은 결과
     Map<String, Object> result =
         Map.of("sagaId", "SAGA-" + claimId, "outcome", "SHIPPED", "shipmentRef", "FUL-1");
     Res shipped = post(orchestration, "/internal/claims/" + claimId + "/exchange-results", result);
     assertThat(shipped.status()).isEqualTo(200);
-    assertThat(shipped.body().path("state").asString()).isEqualTo("CLOSED");
+    assertThat(shipped.body().path("state").asString()).isEqualTo("IN_PROGRESS");
     assertThat(shipped.body().path("reshipment").path("state").asString())
         .isEqualTo("FULFILLMENT_CREATED");
     assertThat(
             post(orchestration, "/internal/claims/" + claimId + "/exchange-results", result)
                 .status())
         .isEqualTo(200);
+    assertThat(outboxPayloads("ClaimClosed", claimId)).isEmpty();
+    // 회수가 MFC 에 들어오면(늦게 온 쪽) CLOSED
+    pickupArrives(claimId, orderId, 2);
+    Res closed =
+        await(customer, "/claims/" + claimId, b -> "CLOSED".equals(b.path("state").asString()));
+    assertThat(closed.body().path("state").asString()).isEqualTo("CLOSED");
+    assertThat(closed.body().path("lines").path(0).path("pickedUpQty").asInt()).isEqualTo(2);
+    assertThat(closed.body().path("pickup").path("state").asString())
+        .isEqualTo("DELIVERED_TO_STORE");
     assertThat(outboxPayloads("ClaimClosed", claimId)).hasSize(1);
     assertThat(outboxPayloads("ClaimClosed", claimId).get(0).path("outcome").asString())
         .isEqualTo("EXCHANGE_SHIPPED");
@@ -363,7 +430,7 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     String account = "CU-EXC-" + UUID.randomUUID();
     String customer = TestJwt.customer(account);
     order(orderId, account, CHILLED_SKU);
-    Map<String, Object> body = exchangeBody(orderId, 1, "WRONG_ITEM");
+    Map<String, Object> body = exchangeBody(orderId, 2, "WRONG_ITEM");
     body.put("reasonDetail", "다른 우유가 왔어요");
     body.put("evidenceRefs", List.of(photo(account)));
     Res created = post(customer, "/claims", body);
@@ -376,16 +443,50 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     String lineId = created.body().path("lines").path(0).path("claimLineId").asString();
     // 고객은 결정할 수 없다
     Map<String, Object> approve =
-        Map.of("lines", List.of(Map.of("claimLineId", lineId, "decision", "APPROVED")));
+        Map.of(
+            "lines",
+            List.of(Map.of("claimLineId", lineId, "decision", "APPROVED", "approvedQty", 1)));
     assertThat(post(customer, "/claims/" + claimId + "/decisions", approve).status())
         .isEqualTo(403);
+    // 0.18.0 부분 승인 — 신청 수량보다 많이·줄 빠짐은 400
+    assertThat(
+            post(
+                    cs,
+                    "/claims/" + claimId + "/decisions",
+                    Map.of(
+                        "lines",
+                        List.of(
+                            Map.of(
+                                "claimLineId", lineId, "decision", "APPROVED", "approvedQty", 3))))
+                .status())
+        .isEqualTo(400);
     Res decided = post(cs, "/claims/" + claimId + "/decisions", approve);
     assertThat(decided.status()).isEqualTo(202);
     assertThat(decided.body().path("status").asString()).isEqualTo("APPLIED");
     Res after = get(customer, "/claims/" + claimId);
     assertThat(after.body().path("state").asString()).isEqualTo("IN_PROGRESS");
+    assertThat(after.body().path("lines").path(0).path("approvedQty").asInt()).isEqualTo(1);
+    assertThat(after.body().path("lines").path(0).path("decision").asString())
+        .isEqualTo("APPROVED");
     JsonNode ev = outboxPayloads("ExchangeReshipmentApproved", claimId).get(0);
     assertThat(ev.path("approvalRef").path("approverId").asString()).isEqualTo("STAFF-CS-1");
+    assertThat(ev.path("lines").path(0).path("qty").asInt()).isEqualTo(1);
+    // 회수도 승인 수량만
+    assertThat(
+            outboxPayloads("ReturnPickupRequested", claimId)
+                .get(0)
+                .path("lines")
+                .path(0)
+                .path("qty")
+                .asInt())
+        .isEqualTo(1);
+    // 거절된 1개는 점유하지 않는다 — 진행 중이라 새 교환은 막히지만 반품 가능 수량 계산은 승인 수량(1) 기준
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT approved_qty FROM claim_line WHERE claim_line_id = ?",
+                Integer.class,
+                lineId))
+        .isEqualTo(1);
     // 이미 결정됨 — 409
     assertThat(post(cs, "/claims/" + claimId + "/decisions", approve).status()).isEqualTo(409);
   }
@@ -465,7 +566,8 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
             "/internal/claims/" + claimId + "/exchange-results",
             Map.of("sagaId", "SAGA-" + claimId, "outcome", "CANCELLED"));
     assertThat(cancelled.status()).isEqualTo(200);
-    assertThat(cancelled.body().path("state").asString()).isEqualTo("CANCELLED");
+    // 0.18.0 — 회수(상품 금액을 환불하므로 그대로 한다)가 끝나야 CANCELLED
+    assertThat(cancelled.body().path("state").asString()).isEqualTo("IN_PROGRESS");
     assertThat(cancelled.body().path("reshipment").path("state").asString())
         .isEqualTo("OUT_OF_STOCK");
     assertThat(
@@ -473,6 +575,11 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
         .isEqualTo(1);
     assertThat(cancelled.body().path("feePayment").path("refundDecision").asString())
         .isEqualTo("REFUND");
+    assertThat(outboxPayloads("ClaimClosed", claimId)).isEmpty();
+    pickupArrives(claimId, orderId, 1);
+    Res done =
+        await(customer, "/claims/" + claimId, b -> "CANCELLED".equals(b.path("state").asString()));
+    assertThat(done.body().path("state").asString()).isEqualTo("CANCELLED");
     assertThat(outboxPayloads("ClaimClosed", claimId).get(0).path("outcome").asString())
         .isEqualTo("EXCHANGE_OUT_OF_STOCK");
     until(
@@ -487,5 +594,153 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
         postRequestedFor(
                 urlPathEqualTo("/api/v1/internal/payments/" + feeAttempt + "/cancellations"))
             .withRequestBody(matchingJsonPath("$.amount", WireMock.equalTo("9000"))));
+  }
+
+  /** 0.18.0 접수 기한(DeliveryCompleted 수령시각) → 회수가 먼저 끝나고 작업 지시 결과로 CLOSED → 그 뒤 피킹 중 품절은 기록만. */
+  @Test
+  void windowFromDeliveryThenShortageAfterClose() throws InterruptedException {
+    String orderId = "ORD-EXW-" + UUID.randomUUID();
+    String account = "CU-EXW-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    order(orderId, account, AMBIENT_SKU);
+    Instant got = Instant.now().minus(java.time.Duration.ofDays(10));
+    deliveryCompleted(orderId, got);
+    until(
+        () ->
+            jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM claim_line_receipt WHERE order_id = ?",
+                    Integer.class,
+                    orderId)
+                == 1);
+    JsonNode line =
+        get(customer, "/claims/exchange-eligibility?orderId=" + orderId)
+            .body()
+            .path("lines")
+            .path(0);
+    assertThat(Instant.parse(line.path("receivedAt").asString())).isEqualTo(got);
+    assertThat(Instant.parse(line.path("changeOfMindDeadlineAt").asString()))
+        .isEqualTo(got.plus(java.time.Duration.ofDays(7)));
+    assertThat(line.path("faultDeadlineAt").asString()).isNotBlank();
+
+    // 단순 변심 7일 지남 → 422, 회사 잘못은 3개월이라 받는다
+    Res late = post(customer, "/claims", exchangeBody(orderId, 2, "CHANGE_OF_MIND"));
+    assertThat(late.status()).isEqualTo(422);
+    assertThat(late.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
+    Map<String, Object> body = exchangeBody(orderId, 2, "DAMAGED_IN_DELIVERY");
+    body.put("reasonDetail", "찌그러져 왔어요");
+    body.put("evidenceRefs", List.of(photo(account)));
+    Res created = post(customer, "/claims", body);
+    assertThat(created.status()).isEqualTo(201);
+    String claimId = created.body().path("claimId").asString();
+    assertThat(created.body().path("lines").path(0).path("windowRule").asString())
+        .isEqualTo("DEFECT_3M");
+    assertThat(Instant.parse(created.body().path("lines").path(0).path("deliveredAt").asString()))
+        .isEqualTo(got);
+
+    // 회수가 먼저 끝남 → 결과 없으니 IN_PROGRESS
+    pickupArrives(claimId, orderId, 2);
+    await(
+        customer,
+        "/claims/" + claimId,
+        b -> "DELIVERED_TO_STORE".equals(b.path("pickup").path("state").asString()));
+    assertThat(get(customer, "/claims/" + claimId).body().path("state").asString())
+        .isEqualTo("IN_PROGRESS");
+    // 작업 지시 결과(늦게 온 쪽)가 닫는다
+    Res shipped =
+        post(
+            orchestration,
+            "/internal/claims/" + claimId + "/exchange-results",
+            Map.of("sagaId", "SAGA-" + claimId, "stage", "WORK_REQUESTED", "outcome", "SHIPPED"));
+    assertThat(shipped.body().path("state").asString()).isEqualTo("CLOSED");
+    // 피킹 중 품절 — 순서 잘못(다른 사가) 409, 결과는 기록만(클레임 CLOSED 그대로)
+    Map<String, Object> shortage =
+        Map.of(
+            "sagaId",
+            "SAGA-" + claimId,
+            "stage",
+            "PICKING_SHORTAGE",
+            "outcome",
+            "PARTIALLY_CANCELLED",
+            "cancelledLines",
+            List.of(Map.of("orderLineId", orderId + "-L1", "qty", 1)));
+    Map<String, Object> otherSaga = new LinkedHashMap<>(shortage);
+    otherSaga.put("sagaId", "SAGA-OTHER");
+    assertThat(
+            post(orchestration, "/internal/claims/" + claimId + "/exchange-results", otherSaga)
+                .status())
+        .isEqualTo(409);
+    Res short1 = post(orchestration, "/internal/claims/" + claimId + "/exchange-results", shortage);
+    assertThat(short1.status()).isEqualTo(200);
+    assertThat(short1.body().path("state").asString()).isEqualTo("CLOSED");
+    assertThat(short1.body().path("reshipment").path("cancelledLines").path(0).path("qty").asInt())
+        .isEqualTo(1);
+    // 같은 사가·단계 재전송은 같은 결과(누적되지 않음)
+    Res again = post(orchestration, "/internal/claims/" + claimId + "/exchange-results", shortage);
+    assertThat(again.status()).isEqualTo(200);
+    assertThat(again.body().path("reshipment").path("cancelledLines").path(0).path("qty").asInt())
+        .isEqualTo(1);
+    assertThat(outboxPayloads("ClaimClosed", claimId)).hasSize(1);
+    assertThat(outboxPayloads("ClaimClosed", claimId).get(0).path("outcome").asString())
+        .isEqualTo("EXCHANGE_SHIPPED");
+  }
+
+  /** 0.18.0 교환 회수 실패: 1번째 자동 재요청 → 2번째 RECOVERY_FAILED → 상담원 회수 종료로 닫힘(교환 취소는 없음). */
+  @Test
+  void exchangePickupFailuresThenAgentClosesPickup() throws InterruptedException {
+    String orderId = "ORD-EXR-" + UUID.randomUUID();
+    String account = "CU-EXR-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    order(orderId, account, AMBIENT_SKU);
+    Map<String, Object> body = exchangeBody(orderId, 1, "DEFECT");
+    body.put("reasonDetail", "곰팡이");
+    body.put("evidenceRefs", List.of(photo(account)));
+    String claimId = post(customer, "/claims", body).body().path("claimId").asString();
+    assertThat(pickupRequests(claimId)).isEqualTo(1);
+
+    pickupFailed(claimId);
+    until(() -> pickupRequests(claimId) == 2);
+    assertThat(outboxPayloads("ReturnPickupRequested", claimId).get(1).path("attempt").asInt())
+        .isEqualTo(2);
+    pickupFailed(claimId);
+    Res failed =
+        await(
+            customer,
+            "/claims/" + claimId,
+            b -> "RECOVERY_FAILED".equals(b.path("state").asString()));
+    assertThat(failed.body().path("state").asString()).isEqualTo("RECOVERY_FAILED");
+    assertThat(failed.body().path("pickup").path("countedFailures").asInt()).isEqualTo(2);
+    assertThat(outbox("ReturnRecoveryFailed", claimId)).isEqualTo(1);
+    // 회수 실패도 진행 중인 교환
+    assertThat(
+            get(customer, "/claims/exchange-eligibility?orderId=" + orderId)
+                .body()
+                .path("notAllowedReason")
+                .asString())
+        .isEqualTo("EXCHANGE_IN_PROGRESS");
+    // 재발송 결과는 회수 실패 중에도 받는다
+    Res shipped =
+        post(
+            orchestration,
+            "/internal/claims/" + claimId + "/exchange-results",
+            Map.of("sagaId", "SAGA-" + claimId, "outcome", "SHIPPED"));
+    assertThat(shipped.body().path("state").asString()).isEqualTo("RECOVERY_FAILED");
+    // 교환 취소는 없다
+    Res cancel =
+        post(
+            cs,
+            "/claims/" + claimId + "/recovery-actions",
+            Map.of("action", "CANCEL", "note", "고객이 취소 원함"));
+    assertThat(cancel.status()).isEqualTo(422);
+    assertThat(cancel.body().path("code").asString()).isEqualTo("UNSUPPORTED_ACTION");
+    // 상담원 회수 종료 → 재발송 결과가 있으니 CLOSED
+    Res closed =
+        post(
+            cs,
+            "/claims/" + claimId + "/recovery-actions",
+            Map.of("action", "CLOSE_AS_RECEIVED", "note", "고객이 이미 버림 — 회수 안 함"));
+    assertThat(closed.status()).isEqualTo(200);
+    assertThat(closed.body().path("state").asString()).isEqualTo("CLOSED");
+    assertThat(outboxPayloads("ClaimClosed", claimId).get(0).path("outcome").asString())
+        .isEqualTo("EXCHANGE_SHIPPED");
   }
 }

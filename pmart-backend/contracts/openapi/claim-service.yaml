@@ -1,8 +1,12 @@
 openapi: 3.1.0
 info:
   title: claim-service
-  version: 0.17.0
+  version: 0.18.0
   description: |
+    0.18.0(2026-12-11, ADR-0087 보탬 — 사용자 "회수는 새 배송건·배차로", "교환 접수 기한은 알아서", "부분 승인도", "피킹 중 품절도 전체 취소"):
+      교환 기존 상품 회수는 재배달과 **따로인 회수 배송**(사건 ReturnPickupRequested claimType EXCHANGE — 반품 회수와 같은 배차·MFC 반납·검수 길). 교환 클레임은 재발송 결과와 회수 수령이 모두 끝나야 CLOSED.
+      교환 접수 기한(자격 줄 `receivedAt`·`changeOfMindDeadlineAt`·`faultDeadlineAt`, unavailable reason `WINDOW_EXPIRED`, 접수 422 CLAIM_WINDOW_EXPIRED).
+      `decisions` 부분 승인(줄별 APPROVED·REJECTED·approvedQty). `exchange-results` 에 `stage`(WORK_REQUESTED·PICKING_SHORTAGE) — 피킹 중 품절 결과.
     0.17.0(2026-12-11, ADR-0087 고객 앱 교환 접수 — 사용자 "F-2 교환 접수 해"): 고객 토큰 `POST /claims` type EXCHANGE(반품 RETURN 은 그대로 고객센터만),
       직원 EXCHANGE(상담원이 고객 대신), 자격 조회 `GET /claims/exchange-eligibility`, 증빙 사진 `POST /claims/evidence-photos`·`GET …/{photoId}`,
       상담원 승인 `POST /claims/{id}/decisions`(EXCHANGE 승인 대기만), 진행 결과 내부 `POST /internal/claims/{id}/exchange-results`(orchestration 재발송 사가),
@@ -74,13 +78,15 @@ paths:
         - 직원 토큰(OPERATOR) + 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). 직원은 RETURN·CANCEL(0.4.0)·EXCHANGE(0.17.0). 고객 토큰의 RETURN 은 422 UNSUPPORTED_ACTION(고객센터로 문의).
         [0.17.0 — ADR-0087 교환] type EXCHANGE 는 고객 토큰(channel CUSTOMER_APP)·직원 토큰(CS_AGENT·OPERATOR_ADMIN, identityCheck 필수 — RETURN 과 같음) 모두 받는다.
         - 품목: 품목별 qty ≤ 교환 가능 수량(= order `deliveredQty`(전달 완료) − 이 주문의 진행·완료 반품·교환 수량, 결정 8 — 넘으면 422 QUANTITY_EXCEEDS_AVAILABLE, 인계 없음 422 NOT_HANDED_OVER).
-          1+1·2+1 줄은 반품과 같은 묶음 단위(422 RETURN_BUNDLE_REQUIRED). exchangeSku 는 받지 않는다(같은 SKU·같은 수량만 — 다른 값 400). 기한은 반품과 같은 claim 접수 기한 정책값(결정 8).
+          1+1·2+1 줄은 반품과 같은 묶음 단위(422 RETURN_BUNDLE_REQUIRED). exchangeSku 는 받지 않는다(같은 SKU·같은 수량만 — 다른 값 400).
+          [0.18.0] 기한(위 접수 기한 그대로, 품목 실제 수령시각 기준): 고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR)·OTHER = 7일, 그 품목이 CHILLED·FROZEN 이면 24시간. 회사 잘못 사유(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY) = 3개월(달력 월, 없는 날은 말일 — 신선도 같음, 신선은 어차피 상담원 승인). 지난 품목이 있으면 422 CLAIM_WINDOW_EXPIRED(details 에 품목).
         - 사유: MISSING_ITEM 은 교환 사유가 아니다(교환할 실물이 없음 — 결정 7) 400. 고객 사유 CHANGE_OF_MIND·ADDRESS_ERROR 는 교환비(반품 회수비와 같은 9,000원 — 결정 4) FEE_PENDING → 결제 뒤 다음 단계.
           그 밖(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY·OTHER)은 회사 잘못으로 교환비 없음이고, reasonDetail(1자 이상)·evidenceRefs(1~3장, `POST /claims/evidence-photos` 로 먼저 올린 내 사진)가 필수(없으면 422 EVIDENCE_REQUIRED, 남의·없는 사진 422 PHOTO_NOT_FOUND).
         - 승인(결정 3): 품목 SKU 온도대(product `GET /internal/skus` logistics.storageType)가 모두 AMBIENT 면 바로 진행(사건 ExchangeReshipmentApproved, 상태 IN_PROGRESS),
           하나라도 CHILLED·FROZEN(또는 온도대를 모름)이면 UNDER_REVIEW(상담원 승인 대기 — `POST /claims/{id}/decisions`). 교환비가 있으면 결제가 먼저(FEE_PENDING → 결제 → 위 판정).
         - pickupNote·redeliveryNote(각 50자) — 회수·재배달 라이더 요청사항(결정 6). 재발송 배송 메모로 간다.
         - 같은 주문에 진행 중인 교환이 있으면 422 DUPLICATE_CLAIM.
+        - [0.18.0] 진행(IN_PROGRESS)이 되면 재발송(ExchangeReshipmentApproved)과 함께 **기존 상품 회수 배송**을 따로 요청한다(ReturnPickupRequested claimType EXCHANGE, pickupNote — 반품 회수와 같은 실패·재요청 규칙, 회수비 없음). 회수 대상 = 승인 수량 전부(재고 없어 교환이 취소된 품목도 — 그 금액은 환불되므로). CLOSED = 재발송 결과가 끝났고(SHIPPED·PARTIALLY_CANCELLED·CANCELLED) 회수가 MFC 에 들어온 뒤(ReturnDelivered).
         - identityCheck 필수(본인 확인 방법만 기록 — case CS 접수와 같은 값, OTHER 면 note 필수). channel 은 CS(기본)·OPERATOR.
         - order `GET /internal/orders/{id}` 로 심사: 없는 주문 404, 행마다 요청 ≤ **전달 완료 수량(deliveredQty — 2026-11-17 사용자 "배달 중이나 전달 완료 전에는 반품 불가")** − 이 주문의 진행·완료 반품 수량(취소된 반품 제외). 전달 완료된 수량이 없으면 422 NOT_DELIVERED_YET, 넘으면 QUANTITY_EXCEEDS_AVAILABLE. 수량 행사(1+1·2+1) 줄은 묶음 단위로만 — 원수량 ÷ gcd(유상, 무료)의 배수가 아니면 422 RETURN_BUNDLE_REQUIRED(ADR-0090 A4, 2026-11-26). 접수 기한(7일·24시간)은 아직 보지 않는다(상담원 판단).
         - faultCode(회사 잘못 — 오배송·상품 불량·배송 중 파손·약속 시간 크게 지연·잘못된 대체)가 있으면 **회수비 면제** → 바로 IN_PROGRESS + 회수 요청(ReturnPickupRequested).
@@ -195,8 +201,9 @@ paths:
         비용 결정(회수비·교환비)은 근거·승인자와 함께 기록. 환불 의도는 여기서 산정되며 PG 실행은 payment가 한다.
         CANCEL 유형은 S3 결과(orchestration 확정 수량)로 자동 결정되므로 운영자 결정 대상이 아니다(UNSUPPORTED_ACTION).
         [0.17.0 구현 — ADR-0087 결정 3] 지금 받는 것은 **EXCHANGE 의 UNDER_REVIEW(냉장·냉동 상담원 승인 대기)** 하나(그 밖 422 UNSUPPORTED_ACTION, 상태가 다르면 409 INVALID_STATE).
-        CS_AGENT·OPERATOR_ADMIN(그 밖 403). 줄 전부 APPROVED 또는 전부 REJECTED(섞으면 400 — 부분 승인은 아직 없음). approvedQty·pickupRequired·skipPickup·fees·refundTrigger 는 무시.
-        APPROVED → IN_PROGRESS + ExchangeReshipmentApproved. REJECTED → REJECTED(rejectReason 필수 400) + ClaimClosed, 낸 교환비가 있으면 돌려준다(환불 의도 RETURN_FEE).
+        CS_AGENT·OPERATOR_ADMIN(그 밖 403). [0.18.0 부분 승인] 클레임 줄마다 한 번씩(빠지거나 겹치면 400). APPROVED 줄은 approvedQty(없으면 신청 수량, 1 이상·신청 수량 이하·묶음 단위 배수 — 아니면 400), REJECTED 줄은 rejectReason 필수(400).
+        pickupRequired·skipPickup·fees·refundTrigger 는 무시. 승인 수량이 하나라도 있으면 → IN_PROGRESS + ExchangeReshipmentApproved(승인 줄·승인 수량만) + 회수 요청(같은 수량). 거절된 줄·수량은 교환하지 않는다(줄 상태 REJECTED). 교환비는 그대로(부분 승인이어도 한 번).
+        전부 REJECTED → REJECTED + ClaimClosed(EXCHANGE_REJECTED), 낸 교환비가 있으면 돌려준다(환불 의도 RETURN_FEE).
         응답 202 는 결정 반영(동기) — CommandResponse status APPLIED.
       operationId: createClaimDecision
       x-pmart-user-types: [OPERATOR]
@@ -468,6 +475,7 @@ paths:
       summary: "[상담원] 반품 회수 후속 조치 — 다시 회수 요청 / 반품 취소 / 받은 만큼만 끝내기"
       description: |
         2026-11-17(0.2.0, CL-1 ③). 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). type RETURN 만(그 밖 422 UNSUPPORTED_ACTION).
+        [0.18.0 교환 회수] EXCHANGE 도 RETRY_PICKUP(다시 회수)·CLOSE_AS_RECEIVED(회수 끝내기 — 받은 것이 없어도 됨, 진행 중 회수가 있으면 409 PICKUP_IN_PROGRESS)를 받는다. CANCEL 은 교환에 없다(422 UNSUPPORTED_ACTION). 교환은 반품 기한·자동 취소가 없다.
         - RETRY_PICKUP: RECOVERY_FAILED(두 번 실패 뒤 상담원이 고객과 다시 연락)에서만 → IN_PROGRESS + 새 회수 요청(ReturnPickupRequested). 회수비는 다시 받지 않는다.
           (0.3.0) 회수 시도는 전체 3번(자동 2 + 상담원 1 — 라이더·우리 잘못 RIDER_INCIDENT 실패는 세지 않음): 다 썼으면 409 PICKUP_ATTEMPTS_EXHAUSTED, 반품 기한(returnDeadlineAt)이 지났으면 409 RETURN_DEADLINE_PASSED — 둘 다 반품 취소만 할 수 있다.
         - CANCEL: FEE_PENDING·RECOVERY_FAILED 이고 수거·반입된 회수품이 없을 때만 → CANCELLED + ClaimClosed(RETURN_CANCELLED). 결제 대기 중 회수비는 더 받지 않는다(그 뒤 승인되면 자동 보상 취소).
@@ -611,12 +619,14 @@ paths:
       summary: '[orchestration→claim] 교환 재발송 결과 (0.17.0, ADR-0087 결정 2·5)'
       x-added-in: '2026-12-11'
       description: |
-        재발송 사가(ExchangeReshipmentApproved 로 시작)가 작업 지시까지 끝내면 부른다. outcome:
-        - SHIPPED: 모든 품목 재발송 작업을 만들었다 → reshipment.state FULFILLMENT_CREATED, 클레임 CLOSED(ClaimClosed EXCHANGE_SHIPPED).
-        - PARTIALLY_CANCELLED: 재고 없는 품목만 교환 취소(주문 품절 처리 CANCEL_OOS_ONLY) — cancelledLines 기록, 나머지 FULFILLMENT_CREATED, CLOSED.
-        - CANCELLED: 교환 전체 취소(재고 없음 + CANCEL_ALL, 또는 하나도 못 보냄) → reshipment.state OUT_OF_STOCK, 클레임 CANCELLED(ClaimClosed EXCHANGE_OUT_OF_STOCK),
-          낸 교환비는 돌려준다(환불 의도 RETURN_FEE — 결정 5).
-        취소 품목의 상품 금액 환불은 사가가 shortage-refunds 로 따로 부른다(여기서 만들지 않는다). 같은 sagaId 재전송은 같은 결과(멱등). 클레임이 EXCHANGE·IN_PROGRESS 가 아니면 409 INVALID_STATE.
+        재발송 사가(ExchangeReshipmentApproved 로 시작)가 작업 지시까지 끝내면 부른다(stage WORK_REQUESTED, 기본).
+        [0.18.0] 작업 지시 뒤 피킹 중 품절이 나면 한 번 더 부른다(stage PICKING_SHORTAGE — 주문 품절 처리 CANCEL_ALL 이면 남은 줄 전부 CANCELLED, CANCEL_OOS_ONLY 면 모자란 줄만 PARTIALLY_CANCELLED/모두 모자라면 CANCELLED).
+        같은 sagaId·stage 재전송은 같은 결과(멱등). 회수 수령 전이면 클레임은 IN_PROGRESS 로 남고, 수령 뒤면 그대로 CLOSED(취소 품목·환불만 기록). outcome:
+        - SHIPPED: 모든 품목 재발송 작업을 만들었다 → reshipment.state FULFILLMENT_CREATED. 회수까지 끝나면 CLOSED(ClaimClosed EXCHANGE_SHIPPED).
+        - PARTIALLY_CANCELLED: 재고 없는 품목만 교환 취소(주문 품절 처리 CANCEL_OOS_ONLY) — cancelledLines 기록(누적), 나머지 FULFILLMENT_CREATED. 회수까지 끝나면 CLOSED.
+        - CANCELLED: 교환 전체 취소(재고 없음 + CANCEL_ALL, 또는 하나도 못 보냄) → reshipment.state OUT_OF_STOCK, 낸 교환비는 돌려준다(환불 의도 RETURN_FEE — 결정 5).
+          회수는 그대로 한다(상품 금액을 환불하므로). 회수까지 끝나면 CANCELLED(ClaimClosed EXCHANGE_OUT_OF_STOCK).
+        취소 품목의 상품 금액 환불은 사가가 shortage-refunds 로 따로 부른다(여기서 만들지 않는다). 같은 sagaId·stage 재전송은 같은 결과(멱등), 다른 sagaId 는 409. 클레임이 EXCHANGE 이고 IN_PROGRESS·RECOVERY_FAILED(또는 PICKING_SHORTAGE 는 회수가 먼저 끝나 CLOSED 인 것도 — 취소·환불만 기록, 상태 그대로)가 아니면 409 INVALID_STATE. PICKING_SHORTAGE 는 앞선 WORK_REQUESTED(CANCELLED 아님)가 있어야 한다(없으면 409).
       operationId: recordExchangeResult
       parameters:
         - { name: claimId, in: path, required: true, schema: { type: string } }
@@ -812,7 +822,7 @@ components:
       properties:
         orderId: { type: string }
         exchangeAllowed: { type: boolean }
-        notAllowedReason: { type: [string, 'null'], enum: [NOT_HANDED_OVER, NOTHING_LEFT, EXCHANGE_IN_PROGRESS, null] }
+        notAllowedReason: { type: [string, 'null'], enum: [NOT_HANDED_OVER, NOTHING_LEFT, EXCHANGE_IN_PROGRESS, WINDOW_EXPIRED, null], description: 'WINDOW_EXPIRED(0.18.0) = 모든 품목 기한 지남' }
         returnAllowed: { type: boolean, description: '늘 false — 반품은 고객센터만(결정 1)' }
         changeOfMindFee: { $ref: '_common.yaml#/components/schemas/Money', description: '고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR) 교환비' }
         lines:
@@ -834,6 +844,9 @@ components:
               bundleSize: { type: integer, minimum: 1, description: '1+1·2+1 줄은 이 수의 배수로만(아니면 1)' }
               storageType: { type: [string, 'null'], enum: [AMBIENT, CHILLED, FROZEN, null] }
               approvalRequired: { type: boolean, description: '냉장·냉동·온도대 모름 — 상담원 승인 뒤 진행' }
+              receivedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0) 그 품목 실제 수령시각' }
+              changeOfMindDeadlineAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0) 고객 사유·기타 교환 기한(7일, 신선 24시간). 지났으면 그 사유로는 접수 불가' }
+              faultDeadlineAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0) 상품·배달 문제 교환 기한(3개월)' }
         unavailable:
           type: array
           items:
@@ -848,7 +861,7 @@ components:
               unitPrice: { type: [integer, 'null'], format: int64 }
               lineAmount: { type: [integer, 'null'], format: int64 }
               qty: { type: integer, minimum: 0, description: '주문 수량' }
-              reason: { type: string, enum: [NOT_HANDED_OVER, ALREADY_CLAIMED] }
+              reason: { type: string, enum: [NOT_HANDED_OVER, ALREADY_CLAIMED, WINDOW_EXPIRED], description: 'WINDOW_EXPIRED(0.18.0) = 3개월 기한도 지남' }
     ClaimEvidencePhoto:
       type: object
       x-added-in: '2026-12-11'
@@ -864,6 +877,7 @@ components:
       required: [sagaId, outcome]
       properties:
         sagaId: { type: string, maxLength: 64 }
+        stage: { type: string, enum: [WORK_REQUESTED, PICKING_SHORTAGE], default: WORK_REQUESTED, x-added-in: '2026-12-11', description: '(0.18.0) WORK_REQUESTED = 작업 지시 직후, PICKING_SHORTAGE = 그 뒤 피킹 중 품절' }
         outcome: { type: string, enum: [SHIPPED, PARTIALLY_CANCELLED, CANCELLED] }
         shipmentRef: { type: string, maxLength: 64, description: 재발송 출고 번호(SHIPPED·PARTIALLY_CANCELLED) }
         cancelledLines:

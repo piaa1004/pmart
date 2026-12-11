@@ -129,7 +129,7 @@ public class RepackService {
                         live,
                         "HANDOVER_IN_PROGRESS".equals(p.fenceState()),
                         requested,
-                        stops.orderStopped(p.orderId()));
+                        stops.orderStopped(p.orderId(), p.fulfillmentId()));
                 if (reject != null) {
                   throw new PmartException(
                       reject,
@@ -236,7 +236,7 @@ public class RepackService {
                       live,
                       "HANDOVER_IN_PROGRESS".equals(p.fenceState()),
                       handoverRequested,
-                      stops.orderStopped(p.orderId()));
+                      stops.orderStopped(p.orderId(), p.fulfillmentId()));
               if (reject != null) {
                 throw new PmartException(
                     reject,

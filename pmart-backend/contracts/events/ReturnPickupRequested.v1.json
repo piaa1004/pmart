@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.pmart.local/events/ReturnPickupRequested.v1.json",
   "title": "ReturnPickupRequested",
-  "description": "회수 요청(반품 클레임 RETURN — 회수비 결제됨·면제, 또는 회수 실패 뒤 다시 요청). pickupAddressRef는 원주문 주소 참조(원문 없음 — 'order:<orderId>', 회수지 = 원주문 배송지 고정). 발행 claim-service. 구독 delivery-dispatch(고객 반품 회수 배송 type RETURN·purpose CLAIM_RETURN — DD-3, 구독 전). 토픽 order.claim.v1. 단계 ② 2026-11-17(CL-1): 구독자 구현 전이라(delivery-dispatch 아직 — 확인 2026-11-17) deliveryId 를 필수에서 뺐다 — claim 은 원래 배송 ID 를 모른다(dispatch 가 orderId 로 찾는다). pickupRequestId·attempt·purpose·lines[].claimLineId·sku 추가. 같은 클레임의 회수 요청은 attempt 마다 하나(pickupRequestId 유일).",
+  "description": "회수 요청(반품 클레임 RETURN — 회수비 결제됨·면제, 또는 회수 실패 뒤 다시 요청). pickupAddressRef는 원주문 주소 참조(원문 없음 — 'order:<orderId>', 회수지 = 원주문 배송지 고정). 발행 claim-service. 구독 delivery-dispatch(고객 반품 회수 배송 type RETURN·purpose CLAIM_RETURN — DD-3, 구독 전). 토픽 order.claim.v1. 단계 ② 2026-11-17(CL-1): 구독자 구현 전이라(delivery-dispatch 아직 — 확인 2026-11-17) deliveryId 를 필수에서 뺐다 — claim 은 원래 배송 ID 를 모른다(dispatch 가 orderId 로 찾는다). pickupRequestId·attempt·purpose·lines[].claimLineId·sku 추가. 같은 클레임의 회수 요청은 attempt 마다 하나(pickupRequestId 유일). 2026-12-11(claim 0.18.0, ADR-0087 보탬): 교환 기존 상품 회수도 이 사건 — claimType EXCHANGE, pickupNote(고객 회수 요청사항 50자), feeWaived 의미 없음(교환비는 따로). 배송 purpose 는 그대로 CLAIM_RETURN(같은 배차·반납·검수 길).",
   "allOf": [
     {
       "$ref": "_envelope.v1.json"
@@ -90,6 +90,19 @@
             },
             "requestedAt": {
               "$ref": "_defs.v1.json#/$defs/DateTime"
+            },
+            "claimType": {
+              "type": "string",
+              "enum": [
+                "RETURN",
+                "EXCHANGE"
+              ],
+              "description": "2026-12-11 — 없으면 RETURN"
+            },
+            "pickupNote": {
+              "type": "string",
+              "maxLength": 50,
+              "description": "2026-12-11 교환 — 고객 회수 요청사항(라이더 표시)"
             }
           },
           "additionalProperties": true

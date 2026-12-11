@@ -55,15 +55,17 @@ public class PendingListStore {
   }
 
   /**
-   * PENDING + 실패 사유 — 오래된 순(실패 시각, 없으면 요청 시각). 작업 지시는 그 주문의 원래(ORIGINAL) 것. after = 앞 쪽 마지막
-   * stopRequestId(없는 ID 면 처음부터가 아니라 빈 결과 — 목록에서 빠진 뒤의 커서).
+   * PENDING + 실패 사유 — 오래된 순(실패 시각, 없으면 요청 시각). 작업 지시는 그 주문의 원래(ORIGINAL) 것, 작업 지시 단위 중지(V24)면 그 작업
+   * 지시. after = 앞 쪽 마지막 stopRequestId(없는 ID 면 처음부터가 아니라 빈 결과 — 목록에서 빠진 뒤의 커서).
    */
   public List<FailedStop> failedStops(@Nullable String mfcId, @Nullable String after, int limit) {
     StringBuilder sql =
         new StringBuilder(
             "SELECT s.stop_request_id, s.order_id, s.claim_id, s.scope, s.last_error, s.failed_at,"
                 + " s.decided_at, w.fulfillment_id, w.mfc_id FROM order_work_stop s"
-                + " LEFT JOIN work_order w ON w.order_id = s.order_id AND w.kind = 'ORIGINAL'"
+                + " LEFT JOIN work_order w ON (s.fulfillment_id IS NOT NULL"
+                + " AND w.fulfillment_id = s.fulfillment_id) OR (s.fulfillment_id IS NULL"
+                + " AND w.order_id = s.order_id AND w.kind = 'ORIGINAL')"
                 + " WHERE s.state = 'PENDING' AND s.last_error IS NOT NULL");
     List<Object> args = new ArrayList<>();
     if (mfcId != null) {

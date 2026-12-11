@@ -24,6 +24,7 @@ import '../../../shared/mfc_directory.dart' show mfcById;
 import '../../delivery/domain/delivery.dart'
     show ExecutionState, RecoveryContactView;
 import '../../delivery/presentation/delivery_texts.dart';
+import '../../delivery/presentation/exchange_notice.dart' show exchangeTagText;
 import '../../my/data/profile.dart';
 import '../../my/presentation/phone_verify_prompt.dart';
 import '../../notifications/presentation/notification_screen.dart';
@@ -831,8 +832,12 @@ class _StopCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final rec = offer.recovery;
     final store = storeText(l10n, offer.mfcId ?? mfcId);
+    final exchange = offer.exchange;
+    // 교환 회수 배송 제안은 "반품 회수" 대신 "교환 — 기존 상품 회수"(배차 0.20.0)
     final tag = rec != null
-        ? recoveryPurposeText(l10n, rec)
+        ? (exchange != null && exchange.pickup
+              ? exchangeTagText(l10n, exchange)
+              : recoveryPurposeText(l10n, rec))
         : offer.bundleSize != null && offer.bundleSize! > 1
         ? l10n.stopLabel(offer.stopSequence ?? 0)
         : modeText(l10n, offer.mode);
@@ -894,12 +899,12 @@ class _StopCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                    // 교환 재발송(ADR-0087): 새 상품을 건네며 기존 상품 회수
-                    if (offer.exchange != null) ...[
+                    // 교환 재발송(ADR-0087): 새 상품만 건넨다(기존 상품은 따로 회수 배송)
+                    if (exchange != null && !exchange.pickup) ...[
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          l10n.exchangeTag,
+                          exchangeTagText(l10n, exchange),
                           key: const ValueKey('offer-exchange'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

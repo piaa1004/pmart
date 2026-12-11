@@ -174,6 +174,7 @@ api.CreateClaimRequest exchangeClaimRequest(
 );
 
 /// 계약 교환 자격 → 앱 값. 반품은 늘 false(고객센터만), 변심 교환은 모든 품목에서 받는다(결정 4 — 교환비).
+/// claim 0.18.0: 품목별 수령시각·변심 기한·상품·배달 문제 기한, 불가 까닭(WINDOW_EXPIRED 포함)을 그대로 싣는다.
 /// 이름이 빠진 품목은 주문 상세 품목 제목(없으면 SKU — 주문 화면과 같은 규칙)으로.
 ReturnEligibility exchangeEligibilityFromContract(
   api.ExchangeEligibility e, {
@@ -191,6 +192,17 @@ ReturnEligibility exchangeEligibilityFromContract(
     orderId: e.orderId,
     returnAllowed: false,
     exchangeAllowed: e.exchangeAllowed,
+    notAllowedReason: switch (e.notAllowedReason) {
+      null => null,
+      api.ExchangeEligibilityNotAllowedReasonEnum.NOT_HANDED_OVER =>
+        ExchangeNotAllowedReason.notHandedOver,
+      api.ExchangeEligibilityNotAllowedReasonEnum.NOTHING_LEFT =>
+        ExchangeNotAllowedReason.nothingLeft,
+      api.ExchangeEligibilityNotAllowedReasonEnum.EXCHANGE_IN_PROGRESS =>
+        ExchangeNotAllowedReason.exchangeInProgress,
+      api.ExchangeEligibilityNotAllowedReasonEnum.WINDOW_EXPIRED =>
+        ExchangeNotAllowedReason.windowExpired,
+    },
     changeOfMindFee: e.changeOfMindFee,
     pickupAddress: order?.shippingAddress,
     lines: [
@@ -210,6 +222,10 @@ ReturnEligibility exchangeEligibilityFromContract(
             final b? when b > 1 => b,
             _ => 1,
           },
+          // claim 0.18.0 품목별 기한 — 서버 값 그대로(앱이 계산하지 않는다).
+          receivedAt: l.receivedAt,
+          changeOfMindDeadlineAt: l.changeOfMindDeadlineAt,
+          faultDeadlineAt: l.faultDeadlineAt,
         ),
     ],
     unavailable: [
@@ -222,6 +238,14 @@ ReturnEligibility exchangeEligibilityFromContract(
           unitPrice: u.unitPrice,
           lineAmount: u.lineAmount,
           qty: u.qty,
+          reason: switch (u.reason) {
+            api.ExchangeEligibilityUnavailableInnerReasonEnum.NOT_HANDED_OVER =>
+              UnavailableReason.notHandedOver,
+            api.ExchangeEligibilityUnavailableInnerReasonEnum.ALREADY_CLAIMED =>
+              UnavailableReason.alreadyClaimed,
+            api.ExchangeEligibilityUnavailableInnerReasonEnum.WINDOW_EXPIRED =>
+              UnavailableReason.windowExpired,
+          },
         ),
     ],
   );
@@ -260,19 +284,61 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
 
   final _byKey = <String, String>{};
 
+  /// 목 품목 수령 시각 = 지금 − 이만큼(서버 `receivedAt` 흉내). 기본 1시간 전 — 신선 24시간 기한 안.
+  Duration receivedAgo = const Duration(hours: 1);
+
+  /// 줄마다 수령 시각을 바꾼다(기한 지남 시험·시연용). orderLineId → 지금 − 이만큼.
+  final receivedAgoByLine = <String, Duration>{};
+
+  DateTime get _now => orders.now().toUtc();
+
+  /// 서버 기한 흉내(claim 0.18.0): 고객 사유 7일(냉장·냉동 24시간), 회사 잘못 3개월(달력 월, 없는 날은 말일).
+  /// 목은 서버 대신이라 여기서만 기한을 만든다 — 화면·실서버 연결은 서버 값만 쓴다.
+  ({DateTime receivedAt, DateTime changeOfMind, DateTime fault}) _window(
+    String orderLineId, {
+    required bool fresh,
+  }) {
+    final received = _now.subtract(
+      receivedAgoByLine[orderLineId] ?? receivedAgo,
+    );
+    final monthIndex = received.month - 1 + 3;
+    final year = received.year + monthIndex ~/ 12;
+    final month = monthIndex % 12 + 1;
+    final lastDay = DateTime.utc(year, month + 1, 0).day;
+    final fault = DateTime.utc(
+      year,
+      month,
+      received.day > lastDay ? lastDay : received.day,
+      received.hour,
+      received.minute,
+      received.second,
+    );
+    return (
+      receivedAt: received,
+      changeOfMind: received.add(
+        fresh ? const Duration(hours: 24) : const Duration(days: 7),
+      ),
+      fault: fault,
+    );
+  }
+
   @override
   Future<ReturnEligibility> eligibility(String orderId) async {
     await Future<void>.delayed(latency);
     final order = await orders.get(orderId);
     final completed = order.status == OrderStatus.completed;
     final taken = claims.takenQtyByLine(orderId);
+    final now = _now;
     final lines = <ReturnableLine>[];
     final unavailable = <UnavailableLine>[];
     for (final l in order.lines) {
       final id = l.orderLineId;
       final delivered = l.deliveredQty ?? 0;
       final left = delivered - (taken[id] ?? 0);
-      if (left <= 0 || discontinued.contains(l.productId)) {
+      final fresh = freshProducts.contains(l.productId);
+      final w = _window(id, fresh: fresh);
+      final expired = !now.isBefore(w.fault);
+      if (left <= 0 || discontinued.contains(l.productId) || expired) {
         unavailable.add(
           UnavailableLine(
             orderLineId: id,
@@ -281,11 +347,16 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
             unitPrice: l.unitPrice,
             lineAmount: l.lineAmount,
             qty: l.originalQty ?? delivered,
+            reason: switch ((delivered, left, expired)) {
+              (<= 0, _, _) => UnavailableReason.notHandedOver,
+              (_, <= 0, _) => UnavailableReason.alreadyClaimed,
+              (_, _, true) => UnavailableReason.windowExpired,
+              _ => null, // 판매 중지(목) — 계약에 없는 까닭
+            },
           ),
         );
         continue;
       }
-      final fresh = freshProducts.contains(l.productId);
       lines.add(
         ReturnableLine(
           orderLineId: id,
@@ -298,15 +369,34 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
           requestableQty: left,
           freshGuarantee: fresh,
           needsAgentApproval: fresh,
+          receivedAt: w.receivedAt,
+          changeOfMindDeadlineAt: w.changeOfMind,
+          faultDeadlineAt: w.fault,
         ),
       );
     }
     final any = completed && lines.isNotEmpty;
+    final inProgress = claims.hasOpenExchange(orderId);
     return ReturnEligibility(
       orderId: orderId,
       // 반품은 고객센터로만(BR-95 회신 2026-11-25). 목도 앱 반품 접수를 열지 않는다.
       returnAllowed: false,
-      exchangeAllowed: any,
+      exchangeAllowed: any && !inProgress,
+      notAllowedReason: switch ((any, inProgress)) {
+        (true, false) => null,
+        (_, true) => ExchangeNotAllowedReason.exchangeInProgress,
+        _
+            when !completed ||
+                order.lines.every((l) => (l.deliveredQty ?? 0) <= 0) =>
+          ExchangeNotAllowedReason.notHandedOver,
+        _
+            when unavailable.isNotEmpty &&
+                unavailable.every(
+                  (u) => u.reason == UnavailableReason.windowExpired,
+                ) =>
+          ExchangeNotAllowedReason.windowExpired,
+        _ => ExchangeNotAllowedReason.nothingLeft,
+      },
       lines: lines,
       unavailable: unavailable,
       changeOfMindFee: changeOfMindFee,
@@ -320,6 +410,20 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
     required IdempotencyKey key,
   }) async {
     await Future<void>.delayed(latency);
+    if (!_byKey.containsKey(key.value)) {
+      // 서버처럼 사유별 기한이 지난 품목이 있으면 422 CLAIM_WINDOW_EXPIRED(claim 0.18.0).
+      final fresh = freshLineIds(draft.orderId);
+      final now = _now;
+      final changeOfMind = draft.reason.group == ReturnReasonGroup.changeOfMind;
+      for (final l in draft.lines) {
+        final w = _window(l.orderLineId, fresh: fresh.contains(l.orderLineId));
+        if (!now.isBefore(changeOfMind ? w.changeOfMind : w.fault)) {
+          throw const ProblemFailure(
+            Problem(status: 422, code: ClaimProblemCode.claimWindowExpired),
+          );
+        }
+      }
+    }
     final id =
         _byKey[key.value] ??
         claims.fileCustomerReturn(

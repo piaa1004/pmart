@@ -13,6 +13,7 @@ import com.pmart.claim.infrastructure.ExchangeStore;
 import com.pmart.claim.infrastructure.ExchangeStore.ExchangeLineRow;
 import com.pmart.claim.infrastructure.ExchangeStore.ExchangeRow;
 import com.pmart.claim.infrastructure.Upstreams;
+import com.pmart.common.messaging.EventEnvelope;
 import com.pmart.common.messaging.RequestIdempotency;
 import com.pmart.common.messaging.RequestIdempotency.RequestKey;
 import com.pmart.common.security.PmartPrincipal;
@@ -45,9 +46,12 @@ import tools.jackson.databind.JsonNode;
  *   <li>접수: 고객 앱(본인 주문)·고객센터(CS_AGENT·OPERATOR_ADMIN, 본인 확인). 같은 SKU·같은 수량. 고객 사유면 교환비 9,000원
  *       결제({@link ReturnFeeService}) 뒤, 회사 잘못이면 상세 이유·사진 필수. 모두 상온이면 바로
  *       재발송(ExchangeReshipmentApproved), 냉장·냉동·온도대 모름이면 UNDER_REVIEW(상담원 승인).
- *   <li>상담원 결정: 승인 → 재발송, 거절 → REJECTED + 낸 교환비 돌려줌.
- *   <li>재발송 결과(orchestration): 보냄·일부 취소 → CLOSED, 전체 취소(재고 없음) → CANCELLED + 낸 교환비 돌려줌. 취소 품목 상품 금액
- *       환불은 사가가 shortage-refunds 로 따로.
+ *   <li>상담원 결정: 승인(0.18.0 줄별 부분 승인) → 재발송, 모두 거절 → REJECTED + 낸 교환비 돌려줌.
+ *   <li>진행(IN_PROGRESS)이 되면 재발송과 함께 기존 상품 회수 배송을 따로 요청한다(0.18.0 — {@link ExchangeReshipments}).
+ *   <li>재발송 결과(orchestration, 단계 WORK_REQUESTED·PICKING_SHORTAGE — 취소 품목은 쌓인다): 전체 취소(재고 없음)면 낸 교환비
+ *       돌려줌(한 번). 재발송 결과와 회수(MFC 반납) 둘 다 끝나면 CLOSED(보냄·일부 취소)·CANCELLED(전체 취소). 취소 품목 상품 금액 환불은 사가가
+ *       shortage-refunds 로 따로.
+ *   <li>접수 기한(0.18.0): 품목 실제 수령시각(DeliveryCompleted 를 받아 둔 것) 기준 — {@link ExchangeRules#deadline}.
  * </ol>
  */
 @Service
@@ -86,7 +90,10 @@ public class ExchangeService {
       int bundleSize,
       @Nullable String storageType,
       boolean approvalRequired,
-      @Nullable String unavailableReason) {}
+      @Nullable String unavailableReason,
+      @Nullable Instant receivedAt,
+      @Nullable Instant changeOfMindDeadlineAt,
+      @Nullable Instant faultDeadlineAt) {}
 
   public record Eligibility(
       String orderId,
@@ -95,11 +102,9 @@ public class ExchangeService {
       long changeOfMindFee,
       List<EligibilityLine> lines) {}
 
-  /** 상담원 결정 한 줄(계약 ClaimDecisionRequest.lines — approvedQty 등은 무시). */
-  public record LineDecision(String claimLineId, String decision, @Nullable String rejectReason) {}
-
-  /** 멱등 비교용(경로의 claimId 포함). */
-  public record Decision(String claimId, List<LineDecision> lines, @Nullable String note) {}
+  /** 멱등 비교용(경로의 claimId 포함). 줄은 계약 ClaimDecisionRequest.lines(0.18.0 부분 승인 — approvedQty). */
+  public record Decision(
+      String claimId, List<ExchangeRules.LineDecision> lines, @Nullable String note) {}
 
   /** 결정 반영 결과(계약 CommandResponse APPLIED). */
   public record DecisionResult(String claimId, int version, Instant at) {}
@@ -108,6 +113,7 @@ public class ExchangeService {
   public record ExchangeResult(
       String claimId,
       String sagaId,
+      String stage,
       String outcome,
       @Nullable String shipmentRef,
       List<ExchangeRules.CancelledLine> cancelledLines) {}
@@ -173,7 +179,9 @@ public class ExchangeService {
             lines,
             store.returnOccupied(orderId),
             storage,
-            store.activeExchange(orderId).isPresent());
+            exchanges.receivedAt(orderId),
+            store.activeExchange(orderId).isPresent(),
+            clock.instant());
     Map<String, JsonNode> nodes = lineNodes(order);
     List<EligibilityLine> out = new ArrayList<>();
     for (ExchangeRules.EligibleLine l : e.lines()) {
@@ -194,7 +202,10 @@ public class ExchangeService {
               l.bundleSize(),
               l.storageType(),
               ExchangeRules.approvalRequired(l.storageType()),
-              l.unavailableReason()));
+              l.unavailableReason(),
+              l.receivedAt(),
+              l.changeOfMindDeadline(),
+              l.faultDeadline()));
     }
     return new Eligibility(
         orderId,
@@ -304,6 +315,38 @@ public class ExchangeService {
     orderLines.forEach(l -> byLine.put(l.orderLineId(), l));
     Map<String, JsonNode> nodes = lineNodes(order);
     Instant now = clock.instant();
+    // 0.18.0 접수 기한 — 품목 실제 수령시각(모르면 기한 없이 받는다 — 지어내지 않음, 상담원·백오피스가 receivedAt 빈 칸으로 본다)
+    Map<String, Instant> received = exchanges.receivedAt(in.orderId());
+    List<ExchangeRules.Expired> expired =
+        ExchangeRules.expiredLines(
+            in.reason(),
+            in.lines().stream()
+                .map(
+                    r ->
+                        new ExchangeRules.WindowLine(
+                            r.orderLineId(),
+                            received.get(r.orderLineId()),
+                            storage.get(byLine.get(r.orderLineId()).sku())))
+                .toList(),
+            now);
+    if (!expired.isEmpty()) {
+      throw new PmartException(
+          "CLAIM_WINDOW_EXPIRED",
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          "교환 신청 기한이 지난 상품이 있습니다("
+              + (ExchangeRules.FAULT_WINDOW_REASONS.contains(in.reason())
+                  ? "상품·배달 문제는 받으신 뒤 3개월"
+                  : "받으신 뒤 7일, 냉장·냉동은 24시간")
+              + ").",
+          false,
+          expired.stream()
+              .map(
+                  x ->
+                      new PmartException.Detail(
+                          "lines[" + x.orderLineId() + "]",
+                          x.rule() + " — 받은 시각 " + x.receivedAt() + ", 기한 " + x.deadline()))
+              .toList());
+    }
     String claimId = "CLM-" + UUID.randomUUID();
     List<String> types = new ArrayList<>();
     List<LineRow> rows = new ArrayList<>();
@@ -334,7 +377,17 @@ public class ExchangeService {
               .withProduct(nodes.get(r.orderLineId())));
       String t = storage.get(l.sku());
       types.add(t);
-      extra.add(new ExchangeLineRow(lineId, t, 0));
+      Instant got = received.get(r.orderLineId());
+      extra.add(
+          new ExchangeLineRow(
+              lineId,
+              t,
+              0,
+              ReturnRules.bundleSize(l.originalQty(), l.freeQuantity()),
+              null,
+              got,
+              ExchangeRules.deadline(in.reason(), got, t),
+              got == null ? null : ExchangeRules.windowRule(in.reason(), t)));
     }
     boolean approval = ExchangeRules.approvalRequired(types);
     String state =
@@ -392,8 +445,8 @@ public class ExchangeService {
     } else if (approval) {
       log.info("교환 {} 주문 {} 접수 — 냉장·냉동(또는 온도대 모름) 품목이라 상담원 승인 대기", claimId, in.orderId());
     } else {
-      reshipments.start(c, x, ExchangeReshipments.SYSTEM, null, null, c.version(), now);
-      log.info("교환 {} 주문 {} 접수 — 모두 상온, 바로 재발송", claimId, in.orderId());
+      reshipments.start(c, x, ExchangeReshipments.SYSTEM, null, null, null, c.version(), now);
+      log.info("교환 {} 주문 {} 접수 — 모두 상온, 바로 재발송·회수", claimId, in.orderId());
     }
     return claimId;
   }
@@ -410,21 +463,8 @@ public class ExchangeService {
         || ReturnRules.STAFF_ROLES.stream().noneMatch(who::hasRole)) {
       throw new PmartException(ErrorCode.FORBIDDEN, "교환 승인·거절은 고객센터 상담원·운영 관리자만 할 수 있습니다.");
     }
-    String decision;
-    try {
-      decision =
-          ExchangeRules.uniformDecision(in.lines().stream().map(LineDecision::decision).toList());
-    } catch (ClaimRules.Rejection r) {
-      throw new PmartException(ErrorCode.VALIDATION_FAILED, r.getMessage());
-    }
-    String rejectReason =
-        in.lines().stream()
-            .map(LineDecision::rejectReason)
-            .filter(s -> s != null && !s.isBlank())
-            .findFirst()
-            .orElse(null);
-    if ("REJECTED".equals(decision) && rejectReason == null) {
-      throw new PmartException(ErrorCode.VALIDATION_FAILED, "거절은 사유(lines[].rejectReason)가 필요합니다.");
+    if (in.lines().isEmpty()) {
+      throw new PmartException(ErrorCode.VALIDATION_FAILED, "결정할 줄(lines)이 필요합니다.");
     }
     String done =
         idempotency
@@ -451,35 +491,73 @@ public class ExchangeService {
                         "상담원 승인 대기(UNDER_REVIEW) 교환만 결정합니다(지금 " + c.state() + ").");
                   }
                   List<LineRow> lines = store.lines(c.claimId());
-                  java.util.Set<String> mine = new java.util.HashSet<>();
-                  lines.forEach(l -> mine.add(l.claimLineId()));
-                  java.util.Set<String> given = new java.util.HashSet<>();
-                  in.lines().forEach(l -> given.add(l.claimLineId()));
-                  if (!mine.equals(given) || given.size() != in.lines().size()) {
-                    throw new PmartException(
-                        ErrorCode.VALIDATION_FAILED, "이 교환의 모든 줄(claimLineId)을 한 번씩 결정해야 합니다.");
+                  Map<String, ExchangeLineRow> extra = exchanges.lines(c.claimId());
+                  List<ExchangeRules.DecidedLine> decided;
+                  try {
+                    decided =
+                        ExchangeRules.decide(
+                            lines.stream()
+                                .map(
+                                    l ->
+                                        new ExchangeRules.ClaimLineToDecide(
+                                            l.claimLineId(),
+                                            l.requestedQty(),
+                                            extra.get(l.claimLineId()) == null
+                                                ? 1
+                                                : extra.get(l.claimLineId()).bundleSize()))
+                                .toList(),
+                            in.lines());
+                  } catch (ClaimRules.Rejection r) {
+                    throw new PmartException(ErrorCode.VALIDATION_FAILED, r.getMessage());
+                  }
+                  Map<String, String> orderLineOf = new HashMap<>();
+                  Map<String, Integer> requestedOf = new HashMap<>();
+                  lines.forEach(
+                      l -> {
+                        orderLineOf.put(l.claimLineId(), l.orderLineId());
+                        requestedOf.put(l.claimLineId(), l.requestedQty());
+                      });
+                  boolean partial =
+                      decided.stream()
+                          .anyMatch(d -> d.approvedQty() < requestedOf.get(d.claimLineId()));
+                  Map<String, Integer> approved = new LinkedHashMap<>();
+                  String firstReject = null;
+                  for (ExchangeRules.DecidedLine d : decided) {
+                    if (d.approved()) {
+                      approved.put(d.claimLineId(), d.approvedQty());
+                    } else {
+                      store.decideLine(
+                          c.claimId(), orderLineOf.get(d.claimLineId()), 0, "REJECTED");
+                      exchanges.rejectLine(d.claimLineId(), d.rejectReason());
+                      firstReject = firstReject == null ? d.rejectReason() : firstReject;
+                    }
                   }
                   Instant now = clock.instant();
-                  if ("APPROVED".equals(decision)) {
-                    reshipments.approve(c, who.subject(), idempotencyKey, now);
+                  if (!approved.isEmpty()) {
+                    reshipments.approve(c, approved, who.subject(), idempotencyKey, now);
                     store.insertAction(
                         "CLA-" + UUID.randomUUID(),
                         c.claimId(),
                         "EXCHANGE_APPROVE",
                         who.subject(),
-                        note(in.note(), "교환 승인"),
+                        note(in.note(), partial ? "교환 부분 승인" : "교환 승인"),
                         now);
                   } else {
-                    reject(c, lines, who.subject(), rejectReason, now);
+                    reject(c, firstReject, who.subject(), now);
                     store.insertAction(
                         "CLA-" + UUID.randomUUID(),
                         c.claimId(),
                         "EXCHANGE_REJECT",
                         who.subject(),
-                        note(rejectReason, "교환 거절"),
+                        note(firstReject, "교환 거절"),
                         now);
                   }
-                  log.info("교환 {} 상담원 {} by {}", c.claimId(), decision, who.subject());
+                  log.info(
+                      "교환 {} 상담원 결정 — 승인 {}줄·거절 {}줄 by {}",
+                      c.claimId(),
+                      approved.size(),
+                      decided.size() - approved.size(),
+                      who.subject());
                   return c.claimId();
                 })
             .value();
@@ -487,11 +565,8 @@ public class ExchangeService {
     return new DecisionResult(done, after.version(), clock.instant());
   }
 
-  private void reject(
-      ClaimRow c, List<LineRow> lines, String staffId, @Nullable String reason, Instant now) {
-    for (LineRow l : lines) {
-      store.decideLine(c.claimId(), l.orderLineId(), 0, "REJECTED");
-    }
+  /** 모든 줄 거절(줄 상태는 호출자가 이미 REJECTED 로) → REJECTED + 낸 교환비 돌려줌. */
+  private void reject(ClaimRow c, @Nullable String reason, String staffId, Instant now) {
     store.updateState(c.claimId(), ExchangeRules.REJECTED, trim64(reason), now, now, now);
     exchanges.reject(c.claimId(), staffId, now);
     refundPaidFee(c, now);
@@ -512,6 +587,11 @@ public class ExchangeService {
     return ClaimView.of(store, claimId);
   }
 
+  /**
+   * 재발송 결과 한 단계(0.18.0). 같은 사가·단계 재전송은 그대로(멱등), 다른 사가는 409. 작업 지시(WORK_REQUESTED)는 진행 중
+   * (IN_PROGRESS·RECOVERY_FAILED)일 때만, 피킹 중 품절(PICKING_SHORTAGE)은 작업 지시 결과 뒤 — 회수가 먼저 끝나 이미 CLOSED
+   * 여도 받는다(취소 품목·교환비 돌려주기만 기록, 클레임은 CLOSED 그대로). 취소 품목은 쌓이고, 전체 취소면 낸 교환비를 한 번 돌려준다. 회수까지 끝났으면 닫는다.
+   */
   private String applyResult(ExchangeResult in) {
     ClaimRow c =
         store
@@ -521,44 +601,122 @@ public class ExchangeService {
       throw PmartException.invalidState("교환(EXCHANGE) 클레임이 아닙니다.");
     }
     ExchangeRow x = exchanges.find(c.claimId()).orElseThrow();
-    if (x.sagaId() != null) {
-      if (x.sagaId().equals(in.sagaId())) {
-        return c.claimId(); // 같은 사가의 재전송 — 이미 반영한 결과
+    ExchangeStore.ResultRow same = exchanges.result(c.claimId(), in.stage()).orElse(null);
+    if (same != null) {
+      if (same.sagaId().equals(in.sagaId())) {
+        return c.claimId(); // 같은 사가·단계의 재전송 — 이미 반영한 결과
       }
+      throw PmartException.invalidState(
+          "이미 다른 재발송 사가(" + same.sagaId() + ")의 " + in.stage() + " 결과가 있습니다.");
+    }
+    if (x.sagaId() != null && !x.sagaId().equals(in.sagaId())) {
       throw PmartException.invalidState("이미 다른 재발송 사가(" + x.sagaId() + ")의 결과가 있습니다.");
     }
-    if (!ReturnRules.IN_PROGRESS.equals(c.state())) {
-      throw PmartException.invalidState("재발송 중(IN_PROGRESS)인 교환이 아닙니다(지금 " + c.state() + ").");
+    boolean shortage = ExchangeRules.STAGE_PICKING_SHORTAGE.equals(in.stage());
+    boolean active =
+        ReturnRules.IN_PROGRESS.equals(c.state()) || ReturnRules.RECOVERY_FAILED.equals(c.state());
+    boolean closedAfterPickup = shortage && ReturnRules.CLOSED.equals(c.state());
+    if (!active && !closedAfterPickup) {
+      throw PmartException.invalidState(
+          "재발송 중(IN_PROGRESS·RECOVERY_FAILED)인 교환이 아닙니다(지금 " + c.state() + ").");
+    }
+    try {
+      ExchangeRules.checkStage(in.stage(), in.outcome(), x.resultOutcome());
+    } catch (ClaimRules.Rejection r) {
+      if ("INVALID_STATE".equals(r.code())) {
+        throw PmartException.invalidState(r.getMessage());
+      }
+      throw new PmartException(ErrorCode.VALIDATION_FAILED, r.getMessage());
     }
     List<LineRow> lines = store.lines(c.claimId());
-    Map<String, Integer> requested = new LinkedHashMap<>();
-    lines.forEach(l -> requested.put(l.orderLineId(), l.requestedQty()));
-    ExchangeRules.ResultEffect effect;
+    Map<String, ExchangeLineRow> extra = exchanges.lines(c.claimId());
+    Map<String, Integer> approved = new LinkedHashMap<>();
+    Map<String, Integer> remaining = new LinkedHashMap<>();
+    Map<String, Integer> cancelledBefore = new LinkedHashMap<>();
+    for (LineRow l : lines) {
+      int a = RefundService.settleQty(l);
+      int done = extra.get(l.claimLineId()) == null ? 0 : extra.get(l.claimLineId()).cancelledQty();
+      approved.put(l.orderLineId(), a);
+      cancelledBefore.put(l.orderLineId(), done);
+      if (a > 0) {
+        remaining.put(l.orderLineId(), Math.max(0, a - done));
+      }
+    }
     Map<String, Integer> cancelled;
     try {
-      effect = ExchangeRules.resultEffect(in.outcome());
-      cancelled = ExchangeRules.cancelledQty(in.outcome(), in.cancelledLines(), requested);
+      cancelled = ExchangeRules.cancelledQty(in.outcome(), in.cancelledLines(), remaining);
     } catch (ClaimRules.Rejection r) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, r.getMessage());
     }
     Instant now = clock.instant();
+    Map<String, Integer> cancelledTotal = new LinkedHashMap<>(cancelledBefore);
     for (LineRow l : lines) {
       Integer q = cancelled.get(l.orderLineId());
       if (q != null && q > 0) {
-        exchanges.cancelLine(l.claimLineId(), q);
+        exchanges.addCancelled(l.claimLineId(), q);
+        cancelledTotal.merge(l.orderLineId(), q, Integer::sum);
       }
     }
-    exchanges.result(
-        c.claimId(), in.sagaId(), in.outcome(), effect.reshipmentState(), in.shipmentRef(), now);
-    boolean cancelledAll = ExchangeRules.CANCELLED.equals(in.outcome());
-    store.updateState(
-        c.claimId(), effect.claimState(), cancelledAll ? "OUT_OF_STOCK" : null, null, now, now);
-    if (cancelledAll) {
-      refundPaidFee(c, now); // 결정 5 — 취소된 교환의 교환비는 돌려준다
+    String outcome = ExchangeRules.effectiveOutcome(in.outcome(), approved, cancelledTotal);
+    ExchangeRules.ResultEffect effect = ExchangeRules.resultEffect(outcome);
+    exchanges.insertResult(
+        c.claimId(), in.stage(), in.sagaId(), in.outcome(), in.shipmentRef(), now);
+    if (shortage) {
+      exchanges.updateOutcome(c.claimId(), outcome, effect.reshipmentState(), now);
+    } else {
+      exchanges.result(
+          c.claimId(), in.sagaId(), outcome, effect.reshipmentState(), in.shipmentRef(), now);
     }
-    events.claimClosed(c, effect.outcome(), now);
-    log.info("교환 {} 재발송 결과 {}(사가 {})", c.claimId(), in.outcome(), in.sagaId());
+    if (ExchangeRules.CANCELLED.equals(outcome)) {
+      refundPaidFee(c, now); // 결정 5 — 취소된 교환의 교환비는 돌려준다(한 번)
+    }
+    log.info(
+        "교환 {} 재발송 결과 {} {}(사가 {}) → {}",
+        c.claimId(),
+        in.stage(),
+        in.outcome(),
+        in.sagaId(),
+        outcome);
+    if (active) {
+      reshipments.closeIfDone(c.claimId(), now); // 회수까지 끝났으면 닫는다(아니면 회수를 기다린다)
+    } else {
+      log.info("교환 {} 은 회수가 먼저 끝나 이미 CLOSED — 피킹 중 품절 결과만 기록", c.claimId());
+    }
     return c.claimId();
+  }
+
+  // ---------- 품목 실제 수령시각(0.18.0, inbox 트랜잭션 안) ----------
+
+  /**
+   * delivery.delivery.v1 DeliveryCompleted — 주문 줄마다 실제 전달 시각을 받아 둔다(교환 접수 기한의 근거). 배송·줄마다 한 번. 회수
+   * 배송 등 주문 줄이 없는 사건은 지나간다.
+   */
+  public void onDeliveryEvent(EventEnvelope e) {
+    if (!"DeliveryCompleted".equals(e.eventType())) {
+      return;
+    }
+    JsonNode p = e.payload();
+    String deliveryId = p.path("deliveryId").asString(null);
+    String orderId = p.path("orderId").asString(null);
+    String at = p.path("deliveredAt").asString(null);
+    if (deliveryId == null || orderId == null || at == null) {
+      return;
+    }
+    Instant deliveredAt;
+    try {
+      deliveredAt = Instant.parse(at);
+    } catch (java.time.format.DateTimeParseException ex) {
+      log.warn("배송 {} 전달 시각을 읽지 못함({}) — 수령시각 기록 안 함", deliveryId, at);
+      return;
+    }
+    Instant now = clock.instant();
+    for (JsonNode l : p.path("lines")) {
+      String orderLineId = l.path("orderLineId").asString(null);
+      if (orderLineId != null && l.path("qty").asInt(0) > 0) {
+        exchanges.recordReceipt(
+            deliveryId, orderLineId, orderId, l.path("qty").asInt(), deliveredAt, now);
+      }
+    }
   }
 
   // ---------- 공통 ----------
@@ -567,8 +725,8 @@ public class ExchangeService {
   private void refundPaidFee(ClaimRow c, Instant now) {
     fees.stopWaiting(c.claimId(), now);
     FeeRow f = store.lockFee(c.claimId()).orElse(null);
-    if (f == null || !ReturnRules.FEE_PAID.equals(f.state())) {
-      return;
+    if (f == null || !ReturnRules.FEE_PAID.equals(f.state()) || f.refundIntentId() != null) {
+      return; // 낸 교환비 없음, 또는 이미 돌려줌(0.18.0 — 작업 지시·피킹 중 품절 두 번 와도 한 번)
     }
     RefundRow r = refunds.createFeeRefund(c, f, now);
     store.decideFeeRefund(c.claimId(), ReturnRules.FEE_REFUND, r.refundIntentId(), now);

@@ -69,10 +69,22 @@ final class ClaimMapping {
               .requestedQty(l.requestedQty())
               .approvedQty(l.approvedQty())
               .decision(ClaimLine.DecisionEnum.fromValue(l.decision()))
-              .rejectReason("REJECTED".equals(c.state()) ? c.rejectReason() : null)
+              .rejectReason(rejectReason(v, l))
               .pickupRequired(isReturn || isExchange) // 교환도 라이더가 기존 상품을 회수한다(ADR-0087 결정 2)
               .refundAmount(Math.toIntExact(l.lineAmount()));
-      if (isReturn) {
+      if (isExchange) {
+        // 0.18.0 접수 기한 근거(수령시각을 모르면 null)
+        ExchangeStore.ExchangeLineRow e = v.exchangeLines().get(l.claimLineId());
+        if (e != null) {
+          line.deliveredAt(odt(e.receivedAt()))
+              .windowDeadline(odt(e.windowDeadlineAt()))
+              .windowRule(
+                  e.windowRule() == null
+                      ? null
+                      : ClaimLine.WindowRuleEnum.fromValue(e.windowRule()));
+        }
+      }
+      if (isReturn || isExchange) {
         line.pickedUpQty(l.pickedUpQty()).receivedQty(l.receivedQty());
         if (l.inspectedQty() > 0) {
           line.inspection(
@@ -104,46 +116,61 @@ final class ClaimMapping {
     if (isExchange) {
       exchange(out, v);
     }
+    if (isExchange && !v.pickups().isEmpty()) {
+      out.pickup(pickup(v, c)); // 0.18.0 기존 상품 회수(회수비 없음 — feeRefundOnCancel 없음)
+    }
     if (isReturn) {
       if (c.faultCode() != null) {
         out.faultCode(ReturnFaultCode.fromValue(c.faultCode()));
       }
       out.fees(new ClaimFees().returnPickupFee(Math.toIntExact(ReturnRules.fee(c.faultCode()))));
-      PickupRow last = v.pickups().isEmpty() ? null : v.pickups().get(v.pickups().size() - 1);
-      int counted =
-          ReturnRules.countedFailures(
-              v.pickups().stream()
-                  .filter(PickupRow::failed)
-                  .map(p -> p.failureKind() == null ? ReturnRules.FAIL_OTHER : p.failureKind())
-                  .toList());
-      out.pickup(
-          new ClaimPickup()
-              .state(c.pickupState() == null ? null : PickupState.fromValue(c.pickupState()))
-              .deliveryId(last == null ? null : last.deliveryId())
-              .addressFixedToOrder(true)
-              .attempts(v.pickups().size())
-              .failedAttempts((int) v.pickups().stream().filter(PickupRow::failed).count())
-              .countedFailures(counted)
-              .retryAllowed(ReturnRules.csRetryAllowed(counted))
-              // CL-2(0.12.0) — 지금 취소하면 낸 회수비를 어떻게 하나(취소 때 쓰는 같은 규칙). 낸 회수비가 없으면 null
-              .feeRefundOnCancel(
-                  v.fee() == null || !ReturnRules.FEE_PAID.equals(v.fee().state())
-                      ? null
-                      : switch (ReturnRules.feeRefundRule(
-                          v.pickups().stream()
-                              .filter(PickupRow::failed)
-                              .map(
-                                  p ->
-                                      p.failureKind() == null
-                                          ? ReturnRules.FAIL_OTHER
-                                          : p.failureKind())
-                              .toList())) {
-                        case REFUND -> ClaimPickup.FeeRefundOnCancelEnum.REFUND;
-                        case KEEP -> ClaimPickup.FeeRefundOnCancelEnum.NO_REFUND;
-                        case CS_DECIDES -> ClaimPickup.FeeRefundOnCancelEnum.AGENT_CHOOSES;
-                      }));
+      out.pickup(pickup(v, c));
     }
     return out;
+  }
+
+  /** 줄 거절 사유 — 교환 부분 승인(0.18.0)은 줄마다, 그 밖은 거절된 클레임의 사유. */
+  private static @Nullable String rejectReason(ClaimView v, LineRow l) {
+    ExchangeStore.ExchangeLineRow e = v.exchangeLines().get(l.claimLineId());
+    if (e != null && e.rejectReason() != null) {
+      return e.rejectReason();
+    }
+    return "REJECTED".equals(v.claim().state()) ? v.claim().rejectReason() : null;
+  }
+
+  /** 회수(반품 0.2.0·교환 0.18.0). 낸 회수비가 없으면(교환 포함) feeRefundOnCancel 은 null. */
+  private static ClaimPickup pickup(ClaimView v, ClaimRow c) {
+    PickupRow last = v.pickups().isEmpty() ? null : v.pickups().get(v.pickups().size() - 1);
+    int counted =
+        ReturnRules.countedFailures(
+            v.pickups().stream()
+                .filter(PickupRow::failed)
+                .map(p -> p.failureKind() == null ? ReturnRules.FAIL_OTHER : p.failureKind())
+                .toList());
+    return new ClaimPickup()
+        .state(c.pickupState() == null ? null : PickupState.fromValue(c.pickupState()))
+        .deliveryId(last == null ? null : last.deliveryId())
+        .addressFixedToOrder(true)
+        .attempts(v.pickups().size())
+        .failedAttempts((int) v.pickups().stream().filter(PickupRow::failed).count())
+        .countedFailures(counted)
+        .retryAllowed(ReturnRules.csRetryAllowed(counted))
+        // CL-2(0.12.0) — 지금 취소하면 낸 회수비를 어떻게 하나(취소 때 쓰는 같은 규칙). 낸 회수비가 없으면 null
+        .feeRefundOnCancel(
+            !"RETURN".equals(c.type())
+                    || v.fee() == null
+                    || !ReturnRules.FEE_PAID.equals(v.fee().state())
+                ? null
+                : switch (ReturnRules.feeRefundRule(
+                    v.pickups().stream()
+                        .filter(PickupRow::failed)
+                        .map(
+                            p -> p.failureKind() == null ? ReturnRules.FAIL_OTHER : p.failureKind())
+                        .toList())) {
+                  case REFUND -> ClaimPickup.FeeRefundOnCancelEnum.REFUND;
+                  case KEEP -> ClaimPickup.FeeRefundOnCancelEnum.NO_REFUND;
+                  case CS_DECIDES -> ClaimPickup.FeeRefundOnCancelEnum.AGENT_CHOOSES;
+                });
   }
 
   /** 교환(0.17.0 ADR-0087): 교환비·재발송·증빙 사진. */

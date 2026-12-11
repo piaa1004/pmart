@@ -36,6 +36,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -57,6 +58,10 @@ import tools.jackson.databind.ObjectMapper;
  *   <li>피킹 뒤 부분 중지는 아직 없다 — PENDING 으로 둔다(고객 부분 취소는 접수하지 않는다).
  *   <li>같은 stopRequestId 는 기존 판정(다른 주문·수량이면 409 IDEMPOTENCY_CONFLICT). 판정과 WorkStopResult(Outbox,
  *       토픽 mfc.fulfillment.v1)는 한 트랜잭션.
+ *   <li>작업 지시 단위 중지(계약 0.37.0, 2026-12-11 — 요청 F-14, 교환 재발송 CANCEL_ALL 피킹 중 품절): {@link
+ *       #stopWorkOrder} — 재발송(RESHIPMENT) 작업 지시의 FULL 만. 피킹 뒤면 위와 같은 준비·재고 취소 복귀(그 작업 지시의 예약)·
+ *       sweep·운영자 재시도, 피킹 전이면 남은 작업 행 전부 취소(재고 예약 해제는 부른 쪽). 기록은 {@code fulfillment_id} 를 채워 원래 주문의
+ *       중지·인계 허가와 섞이지 않는다. WorkStopResult 에 fulfillmentId·purpose·caseId·shipmentIds.
  * </ul>
  */
 @Service
@@ -84,6 +89,10 @@ public class WorkStopService {
       @Nullable String claimId,
       String scope,
       List<Line> lines) {}
+
+  /** 작업 지시 단위 중지(0.37.0). lines 는 PARTIAL 용(지금은 FULL 만 — 비어도 된다). */
+  public record WorkStopCommand(
+      String fulfillmentId, String stopRequestId, String orderId, String scope, List<Line> lines) {}
 
   /** 포장(또는 출고의 포장 전 단위 — packageId null)별 판정 한 줄. */
   public record StoppedLine(String orderLineId, int qty, String workStateAtStop) {}
@@ -168,6 +177,7 @@ public class WorkStopService {
     StopRow existing = store.find(in.stopRequestId()).orElse(null);
     if (existing != null) {
       if (!existing.orderId().equals(in.orderId())
+          || existing.fulfillmentId() != null
           || !lines(existing.requestedLines()).equals(in.lines())) {
         throw PmartException.idempotencyConflict(
             "같은 중지 요청 ID 로 다른 주문·수량이 왔습니다: " + in.stopRequestId());
@@ -189,6 +199,7 @@ public class WorkStopService {
               now,
               null,
               "[]",
+              null,
               null,
               null);
       store.insert(pending);
@@ -223,7 +234,8 @@ public class WorkStopService {
             null,
             "[]",
             null,
-            now);
+            now,
+            null);
     store.insert(row);
     boolean cancelled = cancelAcceptedWork(in, now);
     publish(row, in.lines(), List.of());
@@ -233,6 +245,156 @@ public class WorkStopService {
         in.stopRequestId(),
         cancelled ? " (접수된 작업 취소)" : " (작업 지시 없음)");
     return verdict(row);
+  }
+
+  // ---------- 작업 지시 단위 중지(0.37.0, F-14) ----------
+
+  /**
+   * 작업 지시 단위 중지 — 재발송(RESHIPMENT) 작업 지시의 FULL 만. 같은 stopRequestId 는 기존 판정. 피킹 뒤면 PENDING 으로 받고 커밋 뒤
+   * 재고 취소 복귀까지 진행한다(주문 단위와 같은 {@link #finish}).
+   */
+  public Verdict stopWorkOrder(String idempotencyKey, String sourceSystem, WorkStopCommand in) {
+    Verdict v =
+        idempotency
+            .execute(
+                new RequestKey(sourceSystem, idempotencyKey, "stopWork", actor()),
+                in,
+                Verdict.class,
+                () -> decideWorkOrder(in))
+            .value();
+    if (!"PENDING".equals(v.state())) {
+      return v;
+    }
+    finish(v.stopRequestId());
+    return get(v.stopRequestId());
+  }
+
+  /** 작업 지시 단위 중지 판정 재조회 — 그 작업 지시의 중지가 아니면 404. */
+  public Verdict getWorkOrderStop(String fulfillmentId, String stopRequestId) {
+    StopRow r = store.find(stopRequestId).orElse(null);
+    if (r == null || !fulfillmentId.equals(r.fulfillmentId())) {
+      throw PmartException.notFound("STOP_REQUEST_NOT_FOUND", "중지 요청이 없습니다.");
+    }
+    return verdict(r);
+  }
+
+  private Verdict decideWorkOrder(WorkStopCommand in) {
+    WorkOrderStore.WorkOrderRow w =
+        works
+            .find(in.fulfillmentId())
+            .orElseThrow(
+                () ->
+                    PmartException.notFound(
+                        "WORK_ORDER_NOT_FOUND", "작업 지시가 없습니다: " + in.fulfillmentId()));
+    if (!w.orderId().equals(in.orderId())) {
+      throw PmartException.invalidState(
+          "작업 지시 " + in.fulfillmentId() + " 는 주문 " + in.orderId() + " 의 것이 아닙니다.");
+    }
+    String rejection = WorkRules.workStopRejection(w.kind(), in.scope());
+    if (rejection != null) {
+      throw new PmartException(
+          rejection,
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          "UNSUPPORTED_WORK_KIND".equals(rejection)
+              ? "원래(ORIGINAL) 작업 지시는 주문 단위 중지(POST /internal/stop-requests)로 멈춥니다."
+              : "작업 지시 단위 중지는 전체(FULL)만 받습니다.",
+          false,
+          List.of());
+    }
+    works.lockOrder(in.orderId()); // 같은 주문의 작업 접수·인계 허가와 한 줄로
+    StopRow existing = store.find(in.stopRequestId()).orElse(null);
+    if (existing != null) {
+      if (!existing.orderId().equals(in.orderId())
+          || !in.fulfillmentId().equals(existing.fulfillmentId())
+          || !lines(existing.requestedLines()).equals(in.lines())) {
+        throw PmartException.idempotencyConflict(
+            "같은 중지 요청 ID 로 다른 작업 지시·수량이 왔습니다: " + in.stopRequestId());
+      }
+      return verdict(existing);
+    }
+    Instant now = clock.instant();
+    String json = mapper.writeValueAsString(in.lines());
+    String fid = w.fulfillmentId();
+    if (tasks.pickStartedOf(fid)) {
+      StopRow pending =
+          new StopRow(
+              in.stopRequestId(),
+              in.orderId(),
+              null,
+              in.scope(),
+              json,
+              "PENDING",
+              "[]",
+              now,
+              null,
+              "[]",
+              null,
+              null,
+              fid);
+      store.insert(pending);
+      boolean ready;
+      try {
+        ready = prepare(pending, now);
+      } catch (IllegalStateException mismatch) {
+        markFailed(pending, RECORD_MISMATCH + ": " + mismatch.getMessage());
+        return verdict(store.find(in.stopRequestId()).orElseThrow());
+      }
+      log.info(
+          "재발송 작업 지시 {} 중지 {} — 피킹 시작 뒤, {}",
+          fid,
+          in.stopRequestId(),
+          ready ? "작업 종료·복귀 작업 생성, 재고 반영 대기" : "진행 중 실적·인계가 있어 준비 대기");
+      return verdict(store.find(in.stopRequestId()).orElseThrow());
+    }
+    // 피킹 전 — 남은 작업 행 전부 취소(작업 전 중지 수량 = PICK 잔량). 재고 예약 해제는 부른 쪽(orchestration)
+    List<TaskLineRow> taskLines = works.taskLines(fid);
+    Set<String> pickTasks = new java.util.HashSet<>();
+    for (TaskRow t : works.tasks(fid)) {
+      if ("PICK".equals(t.taskType())) {
+        pickTasks.add(t.taskId());
+      }
+    }
+    Map<String, Integer> notPicked = new LinkedHashMap<>();
+    for (TaskLineRow l : taskLines) {
+      if (pickTasks.contains(l.taskId()) && l.remaining() > 0) {
+        notPicked.merge(l.orderLineId(), l.remaining(), Integer::sum);
+      }
+    }
+    for (TaskLineRow l : taskLines) {
+      if (l.remaining() > 0) {
+        works.cancelQty(l.taskId(), l.orderLineId(), l.remaining());
+      }
+    }
+    works.closeEmptyTasks(fid, now);
+    works.touch(fid, now);
+    List<Line> stopped = new ArrayList<>();
+    notPicked.forEach((line, q) -> stopped.add(new Line(line, q)));
+    StopRow row =
+        new StopRow(
+            in.stopRequestId(),
+            in.orderId(),
+            null,
+            in.scope(),
+            json,
+            "RESOLVED",
+            mapper.writeValueAsString(stopped),
+            now,
+            null,
+            "[]",
+            null,
+            now,
+            fid);
+    store.insert(row);
+    publish(row, stopped, List.of());
+    log.info("재발송 작업 지시 {} 중지 {} — 피킹 전, 남은 작업 취소 {}", fid, in.stopRequestId(), stopped);
+    return verdict(row);
+  }
+
+  /** 중지 기록의 작업 지시 — 작업 지시 단위면 그것, 주문 단위면 그 주문의 원래(ORIGINAL) 작업 지시. */
+  private WorkOrderStore.WorkOrderRow workOrderOf(StopRow stop) {
+    return stop.fulfillmentId() != null
+        ? works.find(stop.fulfillmentId()).orElseThrow()
+        : works.findByOrder(stop.orderId()).orElseThrow();
   }
 
   /**
@@ -273,7 +435,7 @@ public class WorkStopService {
    * 확정된다.
    */
   private boolean prepare(StopRow stop, Instant now) {
-    WorkOrderStore.WorkOrderRow w = works.findByOrder(stop.orderId()).orElseThrow();
+    WorkOrderStore.WorkOrderRow w = workOrderOf(stop);
     String fid = w.fulfillmentId();
     tasks.lockTasksOf(fid); // 실적 접수·포장 밀봉과 한 줄로
     if (tasks.inFlight(fid) > 0) {
@@ -310,9 +472,10 @@ public class WorkStopService {
       StopRow done = store.find(stop.stopRequestId()).orElseThrow();
       publish(done, List.of(), handedOver);
       log.warn(
-          "주문 {} 작업 중지 {} — 인계된 포장 {}개가 있어 전체 중지 거절(작업 유지)",
+          "주문 {} 작업 중지 {}{} — 인계된 포장 {}개가 있어 전체 중지 거절(작업 유지)",
           stop.orderId(),
           stop.stopRequestId(),
+          stop.fulfillmentId() == null ? "" : "(작업 지시 " + stop.fulfillmentId() + ")",
           handedOver.size());
       return true;
     }
@@ -495,7 +658,7 @@ public class WorkStopService {
     if (!"PENDING".equals(p.state()) || p.cancelReturn() == null) {
       return;
     }
-    WorkOrderStore.WorkOrderRow w = works.findByOrder(p.orderId()).orElseThrow();
+    WorkOrderStore.WorkOrderRow w = workOrderOf(p);
     InventoryClient.Commit c =
         inventory.cancelReturn(w.reservationId(), stopRequestId, p.cancelReturn());
     switch (c.outcome()) {
@@ -634,6 +797,21 @@ public class WorkStopService {
     p.put("perPackage", perPackage);
     p.put("notStartedLines", notStarted);
     p.put("decidedAt", (r.resolvedAt() == null ? r.decidedAt() : r.resolvedAt()).toString());
+    if (r.fulfillmentId() != null) {
+      // 작업 지시 단위 중지(0.37.0) — 원래 주문 취소로 읽히지 않게 작업 지시·재발송 표시·출고를 싣는다
+      p.put("fulfillmentId", r.fulfillmentId());
+      works
+          .find(r.fulfillmentId())
+          .filter(WorkOrderStore.WorkOrderRow::reshipment)
+          .ifPresent(
+              w -> {
+                p.put("purpose", "MISDELIVERY_RESHIPMENT");
+                p.put("caseId", w.sourceRef());
+              });
+      p.put(
+          "shipmentIds",
+          works.shipments(r.fulfillmentId()).stream().map(ShipmentRow::shipmentId).toList());
+    }
     EventEnvelope e =
         codec.create(
             events.sourceSystem(),
