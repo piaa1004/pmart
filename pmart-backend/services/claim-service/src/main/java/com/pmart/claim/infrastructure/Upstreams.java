@@ -3,12 +3,14 @@ package com.pmart.claim.infrastructure;
 import com.pmart.claim.application.ClaimProperties;
 import com.pmart.common.web.Downstream;
 import com.pmart.common.web.PmartException;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -29,14 +31,17 @@ public class Upstreams {
 
   public static final String ORDER = "order-service";
   public static final String PAYMENT = "payment-service";
+  public static final String PRODUCT = "product-service";
 
   private final RestClient order;
   private final RestClient payment;
+  private final RestClient product;
   private final ObjectMapper mapper;
 
   public Upstreams(RestClient.Builder builder, ClaimProperties props, ObjectMapper mapper) {
     this.order = builder.clone().baseUrl(props.orderBaseUrl()).build();
     this.payment = builder.clone().baseUrl(props.paymentBaseUrl()).build();
+    this.product = builder.clone().baseUrl(props.productBaseUrl()).build();
     this.mapper = mapper;
   }
 
@@ -61,6 +66,42 @@ public class Upstreams {
     } catch (HttpClientErrorException.NotFound e) {
       return null;
     }
+  }
+
+  /**
+   * SKU 온도대(ADR-0087 결정 3 — product {@code GET /internal/skus?skus=a,b}, 100건씩). 정본에 없는 SKU 는 결과에
+   * 없다(호출자는 모름으로 본다). 조회가 안 되면(미전달·불명·4xx) 503 DEPENDENCY_UNAVAILABLE — 온도대를 지어내지 않는다.
+   *
+   * @return sku → AMBIENT·CHILLED·FROZEN(값이 없는 SKU 는 빠짐)
+   */
+  public Map<String, String> storageTypes(java.util.Collection<String> skus) {
+    Map<String, String> out = new java.util.HashMap<>();
+    List<String> all = skus.stream().distinct().toList();
+    for (int i = 0; i < all.size(); i += 100) {
+      List<String> part = all.subList(i, Math.min(all.size(), i + 100));
+      String raw;
+      try {
+        raw =
+            Downstream.call(
+                PRODUCT,
+                () ->
+                    product
+                        .get()
+                        .uri("/api/v1/internal/skus?skus={s}", String.join(",", part))
+                        .retrieve()
+                        .body(String.class));
+      } catch (PmartException | RestClientException e) {
+        throw PmartException.dependencyUnavailable("상품 온도대를 확인하지 못했습니다. 잠시 뒤 다시 시도하세요.", e);
+      }
+      JsonNode body = raw == null ? mapper.createObjectNode() : mapper.readTree(raw);
+      for (JsonNode s : body.path("items")) {
+        String t = s.path("logistics").path("storageType").asString(null);
+        if (t != null && !t.isBlank()) {
+          out.put(s.path("sku").asString(), t);
+        }
+      }
+    }
+    return out;
   }
 
   /** 환불 실행(전체/부분 취소). 같은 Idempotency-Key 재전송은 기존 거래 결과. */

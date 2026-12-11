@@ -408,6 +408,16 @@ public class Participants {
         body);
   }
 
+  /** 교환 재발송 결과(claim, 2026-12-11 ADR-0087 결정 2·5). 같은 sagaId·같은 키 재전송은 같은 결과. */
+  public Result exchangeResult(String claimId, String requestId, Map<String, Object> body) {
+    return post(
+        claim,
+        CLAIM + " exchange-results",
+        "/api/v1/internal/claims/" + claimId + "/exchange-results",
+        requestId,
+        body);
+  }
+
   // ---------- 오배송 재발송(2026-11-16, ADR-0052 결정 4) ----------
 
   /** 배송 → 주문(dispatch 내부 배정 조회 — orderId·mfcId). 없는 배송이면 404 그대로, 장애는 PmartException. */

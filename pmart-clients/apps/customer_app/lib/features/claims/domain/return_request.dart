@@ -3,8 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../checkout/domain/checkout.dart' show ShippingAddress;
 
 // 고객 앱 반품·교환 신청(레퍼런스 12, 사용자 2026-11-24 "1번 — 목으로 화면 구현 + BR 요청").
-// 지금 계약은 인계 뒤 반품을 고객센터만 접수한다(claim 0.2.0, ADR-0060 결정 2) — 고객 접수·신청 자격 조회가
-// 계약에 생기기 전까지 목에서만 쓴다. BR-95.
+// 고객 앱은 교환만 접수한다(claim 0.17.0, ADR-0087 — BR-95 해소). 반품은 지금처럼 고객센터만(ADR-0060 결정 2).
 
 /// 반품(돌려받고 환불) / 교환(돌려받고 같은 상품 다시 배달).
 enum ReturnRequestType { returnItems, exchange }
@@ -38,7 +37,7 @@ enum ReturnReason {
       this != ReturnReason.partlyMissing && this != ReturnReason.notArrived;
 }
 
-/// 고를 수 있는 주문 품목 한 줄. 수량·기한·변심 가능 여부는 서버 판정(BR-95) — 앱은 표시·막기에만 쓴다.
+/// 고를 수 있는 주문 품목 한 줄. 수량·변심 가능 여부는 서버 판정(claim `GET /claims/exchange-eligibility`) — 앱은 표시·막기에만 쓴다.
 @immutable
 class ReturnableLine {
   const ReturnableLine({
@@ -53,6 +52,7 @@ class ReturnableLine {
     this.changeOfMindAllowed = true,
     this.freshGuarantee = false,
     this.needsAgentApproval = false,
+    this.bundleSize = 1,
   });
 
   final String orderLineId;
@@ -77,6 +77,9 @@ class ReturnableLine {
   /// 냉장·냉동 상품 — 상담원이 사진·사유를 본 뒤 진행(ADR-0087 결정 3, 온도대는 서버 판정).
   /// 상온만이면 접수 즉시 진행.
   final bool needsAgentApproval;
+
+  /// 1+1·2+1 줄은 이 수의 배수로만 신청한다(서버 값 `bundleSize`, ADR-0090). 아니면 1.
+  final int bundleSize;
 }
 
 /// 신청할 수 없는 품목(품절 취소·이미 신청·판매 중지 등) — "교환 불가 상품" 펼치기에 흐리게.
@@ -99,7 +102,7 @@ class UnavailableLine {
   final int qty;
 }
 
-/// 한 주문의 반품·교환 신청 자격(서버 판정 — BR-95).
+/// 한 주문의 반품·교환 신청 자격(서버 판정 — claim 0.17.0 교환 자격. 반품은 늘 false).
 @immutable
 class ReturnEligibility {
   const ReturnEligibility({
@@ -148,7 +151,7 @@ class ReturnRequestDraft {
   final ReturnReason reason;
   final String? detail;
 
-  /// 첨부 사진(목은 개수만 쓴다 — 올리기 API 는 BR-95).
+  /// 첨부 사진. 실서버는 접수 전에 한 장씩 `POST /claims/evidence-photos` 로 올려 photoId 를 싣는다(목은 개수만).
   final List<Uint8List> photos;
 
   /// 라이더 요청사항(회수할 때·재배달할 때).

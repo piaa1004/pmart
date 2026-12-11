@@ -424,6 +424,9 @@ public class RefundService {
               if ("RETURN".equals(c.type())) {
                 // 반품은 검수마다 환불이 하나씩 — 모든 행이 검수·환불됐을 때만 종결(CL-1)
                 closeReturnIfDone(c.claimId(), now);
+              } else if ("EXCHANGE".equals(c.type())) {
+                // 교환의 환불은 낸 교환비 돌려주기뿐(거절·재고 없음 취소 — 클레임은 이미 끝났다, ADR-0087 결정 5)
+                log.info("교환 {} 교환비 돌려주기 {} 완료", c.claimId(), r.refundIntentId());
               } else if (!"CLOSED".equals(c.state())) {
                 store.updateState(c.claimId(), "CLOSED", null, null, now, now);
                 events.claimClosed(c, "CANCELLED_REFUNDED", now);

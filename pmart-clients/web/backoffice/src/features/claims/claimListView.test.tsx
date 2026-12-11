@@ -15,9 +15,9 @@ describe('클레임 조회', () => {
     renderAt('/claims', as.cs);
     await screen.findByTestId('claim-stage-all');
     expect(screen.queryByTestId('claim-guide')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('claim-stage-all')).toHaveTextContent('3'));
+    await waitFor(() => expect(screen.getByTestId('claim-stage-all')).toHaveTextContent('4'));
     expect(screen.getByTestId('claim-stage-contact')).toHaveTextContent('1');
-    expect(screen.getByTestId('claim-stage-progress')).toHaveTextContent('1');
+    expect(screen.getByTestId('claim-stage-progress')).toHaveTextContent('2'); // 출고 중지 대기 + 교환 승인 대기
     expect(screen.getByTestId('claim-stage-done')).toHaveTextContent('1');
   });
 
@@ -58,7 +58,7 @@ describe('클레임 조회', () => {
   it('단계 카드를 누르면 그 단계만(주소 stage=)', async () => {
     const user = userEvent.setup();
     renderAt('/claims', as.cs);
-    await waitFor(() => expect(screen.getAllByTestId('claim-row')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId('claim-row')).toHaveLength(4));
     await user.click(screen.getByTestId('claim-stage-contact'));
     await waitFor(() => expect(screen.getAllByTestId('claim-row')).toHaveLength(1));
     expect(screen.getByTestId('claim-row')).toHaveTextContent('회수 실패');
@@ -67,7 +67,7 @@ describe('클레임 조회', () => {
 
   it('줄에 사유·접수 경로·환불(서버 요약 그대로 — 진행 중은 완료가 아니다)', async () => {
     renderAt('/claims', as.cs);
-    await waitFor(() => expect(screen.getAllByTestId('claim-row')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId('claim-row')).toHaveLength(4));
     const closed = rowOf('종료');
     expect(closed).toHaveTextContent('단순 변심');
     expect(within(closed).getByTestId('claim-refund')).toHaveTextContent('15,100원');

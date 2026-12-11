@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: delivery-dispatch-service
-  version: 0.18.1
+  version: 0.19.0
   description: |
+    0.19.0(2026-12-11, ADR-0087 결정 2·6 — 교환 재발송): 교환 승인(claim `ExchangeReshipmentApproved`, order.claim.v1)으로 생긴 재발송 배송(type RESHIPMENT·purpose MISDELIVERY_RESHIPMENT·recovery 없음, 재발송 번호 `EX-<claimId>`)에
+      `exchange`(claimId·recoverItems — 라이더가 새 상품을 건네며 회수할 기존 상품·pickupNote 회수 요청사항·redeliveryNote 재배달 요청사항, 각 50자)를 보탠다 — 배차 조회 `Delivery.exchange`, 제안 요약 `summary.exchange`(수락 전부터 — 주문 요약처럼).
+      교환이 아니면 null. 사건이 아직 안 왔으면 claimId 만 있고 recoverItems 는 빈 목록·요청사항 null. 추가 칸만.
     0.18.1(2026-11-26, 사용자 "주문 넣고 배차 20분간 안 잡히면 자동 취소환불" → "배차 시작 + 20분"): 배차 불가 자동 취소 기준을 약속 + 30분에서
       **배차 요청(배송 생성) + 20분**으로(`pmart.dispatch.auto-cancel-after` 기본 PT20M). 예약 배송도 같은 규칙 — 배차 요청은 포장 중에 오므로 약속 시각과 무관. 응답 모양은 그대로.
     0.18.0(2026-11-25, 요청 DD-6 — MFC 백오피스 시간대별 추이, 사용자 2026-11-21 "시간대별 기록 1일·7일·한 달·년 단위"): `GET /metrics/on-time-deliveries` 에 `bucket`(HOUR·DAY·WEEK·MONTH, 기본 DAY = 예전 그대로). 칸 = 약속 끝(promisedAt, Asia/Seoul)을 그 단위로 내린 값 — 줄 `date`(칸 시작 날짜, 주는 월요일·달은 1일), HOUR 면 `hour`(칸 시작 시각 +09:00). 기간 HOUR 7일·DAY 31일·WEEK·MONTH 366일. 추가 칸·값만(mfc-fulfillment 0.34.0 `/metrics/picking-lines` 와 같은 모양).
@@ -998,6 +1001,10 @@ components:
             containsAlcohol: { type: boolean }
             deliveryMode: { type: string, enum: [SINGLE, BUNDLED, SCHEDULED], x-added-in: '2026-11-13' }
             estimatedFee: { $ref: '_common.yaml#/components/schemas/Money', description: '예상 배달료 — 원문 §7.1 수단·거리 표(제안 당시 금액 기록)' }
+            exchange:
+              allOf: [{ $ref: '#/components/schemas/ExchangeInfo' }]
+              description: '(0.19.0) 교환 재발송이면 회수할 기존 상품·고객 요청사항(ADR-0087 결정 2·6). 교환이 아니면 없음'
+              x-added-in: '2026-12-11'
     DeliveryListItem:
       type: object
       x-added-in: '2026-11-13'
@@ -1086,6 +1093,33 @@ components:
         updatedAt: { type: string, format: date-time }
         purpose: { $ref: '#/components/schemas/DeliveryPurpose' }
         recovery: { $ref: '#/components/schemas/RecoveryInfo' }
+        exchange:
+          allOf: [{ $ref: '#/components/schemas/ExchangeInfo' }]
+          description: '(0.19.0) 교환 재발송이면 회수할 기존 상품·고객 요청사항(ADR-0087 결정 2·6). 교환이 아니면 없음'
+          x-added-in: '2026-12-11'
+    ExchangeInfo:
+      type: object
+      x-added-in: '2026-12-11'
+      description: |
+        교환 재발송(ADR-0087 결정 2·6) — type RESHIPMENT·purpose MISDELIVERY_RESHIPMENT 이고 재발송 번호가 `EX-<claimId>` 인 배송.
+        라이더는 새 상품을 건네며 **기존 상품을 회수**한다(배송 한 번). 줄·요청사항은 claim `ExchangeReshipmentApproved` 사본 — 아직 못 받았으면 recoverItems 빈 목록·요청사항 null.
+      required: [claimId, recoverItems]
+      properties:
+        claimId: { type: string, description: 교환 클레임 }
+        recoverItems:
+          type: array
+          description: 회수할 기존 상품(교환 품목 — 같은 SKU·같은 수량으로 새로 보낸다)
+          items:
+            type: object
+            required: [qty]
+            properties:
+              orderLineId: { type: [string, 'null'] }
+              sku: { type: [string, 'null'] }
+              name: { type: [string, 'null'], description: '상품명(주문 요약 사본에서 같은 orderLineId — 모르면 null)' }
+              optionLabel: { type: [string, 'null'] }
+              qty: { type: integer, minimum: 1 }
+        pickupNote: { type: [string, 'null'], maxLength: 50, description: 고객이 쓴 회수 요청사항(기존 상품 받을 때) }
+        redeliveryNote: { type: [string, 'null'], maxLength: 50, description: 고객이 쓴 재배달 요청사항(새 상품 건넬 때) }
     DeliveryPurpose:
       type: string
       x-added-in: '2026-11-16'

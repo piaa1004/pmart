@@ -22,6 +22,9 @@ public final class ReshipmentRules {
   public static final String APPLY_SHORTAGE = "APPLY_SHORTAGE";
   public static final String REQUEST_REFUND = "REQUEST_REFUND";
 
+  /** 교환 재발송만 — 마지막에 claim 에 결과를 알린다(2026-12-11, ADR-0087 결정 2·5). */
+  public static final String REPORT_EXCHANGE_RESULT = "REPORT_EXCHANGE_RESULT";
+
   /** 고객 잘못 오배송 회수 후 환불의 공제(원) — 업무 원문 Delivery §9.2 "회수재배송 9000원", ADR-0065(사용자 "상품값 − 9,000원"). */
   public static final long CUSTOMER_FAULT_FEE = 9_000;
 
@@ -47,6 +50,21 @@ public final class ReshipmentRules {
       case APPLY_SHORTAGE -> REQUEST_REFUND;
       default -> null;
     };
+  }
+
+  /**
+   * 다음 단계(교환 포함). 교환이면 {@link #next(String, boolean, boolean)} 가 끝(null)이라고 할 때
+   * REPORT_EXCHANGE_RESULT 를 한 번 더 거친다.
+   *
+   * @param exchange 교환 재발송 사가인가
+   */
+  public static @Nullable String next(
+      String step, boolean reserved, boolean short_, boolean exchange) {
+    if (REPORT_EXCHANGE_RESULT.equals(step)) {
+      return null;
+    }
+    String n = next(step, reserved, short_);
+    return n == null && exchange ? REPORT_EXCHANGE_RESULT : n;
   }
 
   /** 하위 명령 키 — 같은 단계 재전송은 같은 키. 예약은 줄인 수량마다 다른 키(다른 본문). */
@@ -93,6 +111,71 @@ public final class ReshipmentRules {
     }
     return "FORWARD".equals(deliveryType)
         || ("RESHIPMENT".equals(deliveryType) && "MISDELIVERY_RESHIPMENT".equals(purpose));
+  }
+
+  // ---------- 교환 재발송(2026-12-11, ADR-0087) ----------
+
+  /**
+   * 교환 재발송 사가의 근거 — claim ExchangeReshipmentApproved.newShipmentRef 와 같은 {@code EX-<claimId>}(교환마다
+   * 하나).
+   */
+  public static final String EXCHANGE_REF_PREFIX = "EX-";
+
+  /** 사가를 연 근거(V13 source). */
+  public static final String SOURCE_MISDELIVERY = "MISDELIVERY";
+
+  public static final String SOURCE_DELIVERY_FAILURE = "DELIVERY_FAILURE";
+  public static final String SOURCE_EXCHANGE = "EXCHANGE";
+
+  /** 주문 때 고른 품절 처리 — 이번 교환 전체 취소(결정 5). 그 밖(CANCEL_OOS_ONLY·없음)은 재고 없는 품목만 취소. */
+  public static final String CANCEL_ALL = "CANCEL_ALL";
+
+  public static final String CANCEL_OOS_ONLY = "CANCEL_OOS_ONLY";
+
+  /** claim exchange-results 결과. */
+  public static final String SHIPPED = "SHIPPED";
+
+  public static final String PARTIALLY_CANCELLED = "PARTIALLY_CANCELLED";
+  public static final String CANCELLED = "CANCELLED";
+
+  public static String exchangeRef(String claimId) {
+    return EXCHANGE_REF_PREFIX + claimId;
+  }
+
+  /** 오배송·전달 실패 사가의 근거(case_id 로 판정 — 교환은 따로 source EXCHANGE 로 연다). */
+  public static String sourceOf(String caseId) {
+    return fromFailure(caseId) ? SOURCE_DELIVERY_FAILURE : SOURCE_MISDELIVERY;
+  }
+
+  /** 알 수 없는 값·없음은 CANCEL_OOS_ONLY(부분 취소 — 사용자 결정 5 "주문 시 선택에 따라", 선택이 없으면 덜 취소하는 쪽). */
+  public static String preference(@Nullable String outOfStockPreference) {
+    return CANCEL_ALL.equals(outOfStockPreference) ? CANCEL_ALL : CANCEL_OOS_ONLY;
+  }
+
+  /**
+   * 재고 부족 거절(INSUFFICIENT_STOCK)일 때 줄이기 — 교환의 CANCEL_ALL 이면 하나라도 모자라면 이번 교환 전부를 못 보내는 줄로(아무것도 보내지
+   * 않음 — 거절된 예약은 잡힌 것이 없어 풀 것도 없다). 그 밖(오배송·전달 실패, 교환의 CANCEL_OOS_ONLY)은 {@link #shrink}.
+   *
+   * @param outOfStockPreference 교환만 — 오배송·전달 실패는 null(늘 부분)
+   * @return [0] 줄인 뒤 예약할 줄, [1] 줄인 만큼. 줄일 수 없으면 null
+   */
+  public static @Nullable List<List<Line>> cutForShortage(
+      @Nullable String outOfStockPreference, List<Line> lines, List<Map<String, String>> details) {
+    if (CANCEL_ALL.equals(outOfStockPreference)) {
+      return lines.isEmpty() ? null : List.of(List.<Line>of(), List.copyOf(lines));
+    }
+    return shrink(lines, details);
+  }
+
+  /**
+   * 교환 결과(claim exchange-results outcome). 예약해 보낸 줄이 없으면 CANCELLED, 못 보내는 줄이 없으면 SHIPPED, 섞이면
+   * PARTIALLY_CANCELLED.
+   */
+  public static String exchangeOutcome(boolean anyShipped, boolean anyCancelled) {
+    if (!anyShipped) {
+      return CANCELLED;
+    }
+    return anyCancelled ? PARTIALLY_CANCELLED : SHIPPED;
   }
 
   /**

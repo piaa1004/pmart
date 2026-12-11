@@ -23,6 +23,7 @@ public class ClaimProperties {
 
   private final String orderBaseUrl;
   private final String paymentBaseUrl;
+  private final String productBaseUrl;
   private final @Nullable Duration refundRetryAfter;
   private final @Nullable Duration returnFeePaymentWait;
   private final @Nullable Duration returnDeadline;
@@ -32,12 +33,15 @@ public class ClaimProperties {
       String paymentBaseUrl,
       @Nullable Duration refundRetryAfter,
       @Nullable Duration returnFeePaymentWait,
-      @Nullable Duration returnDeadline) {
+      @Nullable Duration returnDeadline,
+      @Nullable String productBaseUrl) {
     orderBaseUrl = or(orderBaseUrl, "http://order-service:8201");
     paymentBaseUrl = or(paymentBaseUrl, "http://payment-service:8205");
+    productBaseUrl = or(productBaseUrl, "http://product-service:8101");
     refundRetryAfter = refundRetryAfter == null ? Duration.ofSeconds(30) : refundRetryAfter;
     this.orderBaseUrl = orderBaseUrl;
     this.paymentBaseUrl = paymentBaseUrl;
+    this.productBaseUrl = productBaseUrl;
     this.refundRetryAfter = refundRetryAfter;
     this.returnFeePaymentWait = returnFeePaymentWait;
     this.returnDeadline = returnDeadline;
@@ -49,6 +53,11 @@ public class ClaimProperties {
 
   public String paymentBaseUrl() {
     return paymentBaseUrl;
+  }
+
+  /** 교환 온도대 판정(ADR-0087 결정 3, 2026-12-11) — product {@code GET /internal/skus}. */
+  public String productBaseUrl() {
+    return productBaseUrl;
   }
 
   public @Nullable Duration refundRetryAfter() {

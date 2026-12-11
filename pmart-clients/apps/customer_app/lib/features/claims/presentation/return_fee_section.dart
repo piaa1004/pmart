@@ -13,7 +13,8 @@ import '../../payment/presentation/toss_payment_page.dart' show TossPgLauncher;
 import '../domain/claims.dart';
 import 'return_fee_controller.dart';
 
-/// 반품 회수비 결제 구역(클레임 상세). 회수비를 결제해야 하는 반품에만 결제 버튼이 있다.
+/// 반품 회수비·교환비 결제 구역(클레임 상세). 결제해야 하는 고객 사유 반품·교환에만 결제 버튼이 있다.
+/// 교환비(claim 0.17.0, ADR-0087 결정 4)는 반품 회수비와 같은 `feePayment`·결제 흐름이고 문구만 교환용.
 /// 결제했거나 기한이 지났으면 서버 상태(클레임 상태 문구)로만 보인다.
 class ReturnFeeSection extends ConsumerWidget {
   const ReturnFeeSection({super.key, required this.claim});
@@ -26,6 +27,7 @@ class ReturnFeeSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final fee = claim.feePayment;
     if (fee == null) return const SizedBox.shrink();
+    final ex = claim.type == ClaimType.exchange;
     final s = ref.watch(returnFeeFlowProvider(claim.claimId));
     final ctl = ref.read(returnFeeFlowProvider(claim.claimId).notifier);
     final amount = fee.amount;
@@ -36,11 +38,11 @@ class ReturnFeeSection extends ConsumerWidget {
     // 결제 대기가 아니면 결과 한 줄만(결제함·기한 지남·돌려줌).
     if (!claim.awaitingFee) {
       final text = switch (fee.state) {
-        ReturnFeeState.paid when fee.refunded => l10n.retFeeRefunded(
-          amountText,
-        ),
-        ReturnFeeState.paid => l10n.retFeePaid(amountText),
-        ReturnFeeState.unpaid => l10n.retFeeUnpaid,
+        ReturnFeeState.paid when fee.refunded =>
+          ex ? l10n.exFeeRefunded(amountText) : l10n.retFeeRefunded(amountText),
+        ReturnFeeState.paid =>
+          ex ? l10n.exFeePaid(amountText) : l10n.retFeePaid(amountText),
+        ReturnFeeState.unpaid => ex ? l10n.exFeeUnpaid : l10n.retFeeUnpaid,
         _ => null,
       };
       if (text == null) return const SizedBox.shrink();
@@ -64,7 +66,7 @@ class ReturnFeeSection extends ConsumerWidget {
       ReturnFeePhase.preparing => l10n.rdpPreparing,
       ReturnFeePhase.authenticating => l10n.payAuthenticating,
       ReturnFeePhase.confirming => l10n.payConfirming,
-      _ => _failureText(l10n, s.failureCode),
+      _ => _failureText(l10n, s.failureCode, exchange: ex),
     };
 
     // 초안 08 상세 C: 상태 카드 바로 아래 연분홍 카드(제목·설명·흰 금액 줄·기한). 결제 버튼은 아래 고정([ReturnFeePayBar]).
@@ -81,7 +83,7 @@ class ReturnFeeSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l10n.retFeeTitle,
+            ex ? l10n.exFeeTitle : l10n.retFeeTitle,
             style: theme.textTheme.titleMedium?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.w800,
@@ -90,7 +92,7 @@ class ReturnFeeSection extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            l10n.retFeeBody,
+            ex ? l10n.exFeeBody : l10n.retFeeBody,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontSize: 13.5,
               color: scheme.onTertiaryContainer,
@@ -105,7 +107,10 @@ class ReturnFeeSection extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Text(l10n.retFeeLabel, style: theme.textTheme.bodyMedium),
+                Text(
+                  ex ? l10n.exFeeLabel : l10n.retFeeLabel,
+                  style: theme.textTheme.bodyMedium,
+                ),
                 const Spacer(),
                 Text(
                   amountText,
@@ -120,7 +125,7 @@ class ReturnFeeSection extends ConsumerWidget {
           ),
           if (fee.deadlineAt case final d?) ...[
             const SizedBox(height: 10),
-            _Deadline(deadlineAt: d),
+            _Deadline(deadlineAt: d, exchange: ex),
           ],
           if (working) ...[
             const SizedBox(height: 16),
@@ -182,7 +187,9 @@ class ReturnFeePayBar extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.retFeeAfter,
+              claim.type == ClaimType.exchange
+                  ? l10n.exFeeAfter
+                  : l10n.retFeeAfter,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 12.5,
@@ -220,9 +227,10 @@ class ReturnFeePayBar extends ConsumerWidget {
 }
 
 class _Deadline extends ConsumerWidget {
-  const _Deadline({required this.deadlineAt});
+  const _Deadline({required this.deadlineAt, this.exchange = false});
 
   final DateTime deadlineAt;
+  final bool exchange;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -232,7 +240,7 @@ class _Deadline extends ConsumerWidget {
     final over = left <= Duration.zero;
     return Text(
       over
-          ? l10n.retFeeDeadlineOver
+          ? (exchange ? l10n.exFeeDeadlineOver : l10n.retFeeDeadlineOver)
           : l10n.retFeeDeadline(
               // 초안 08-C: "11.23(일) 18:05까지 결제".
               DateFormat(
@@ -252,14 +260,20 @@ class _Deadline extends ConsumerWidget {
   }
 }
 
-String? _failureText(AppLocalizations l10n, String? code) => switch (code) {
+String? _failureText(
+  AppLocalizations l10n,
+  String? code, {
+  bool exchange = false,
+}) => switch (code) {
   null => null,
   'USER_CANCELLED' => l10n.rdpCancelled,
-  returnFeeDeadlinePassed => l10n.retFeeDeadlineOver,
+  returnFeeDeadlinePassed =>
+    exchange ? l10n.exFeeDeadlineOver : l10n.retFeeDeadlineOver,
   TossPgLauncher.configMissing => l10n.payConfigRequired,
   TossPgLauncher.resultMismatch => l10n.payResultMismatch,
   pgAmountMismatchCode => l10n.payAmountMismatch,
   // 409 — 기한이 지났거나 결제 대기가 아니다. 클레임을 다시 읽어 서버 상태를 보인다.
-  ProblemCode.invalidState => l10n.retFeeNotWaiting,
+  ProblemCode.invalidState =>
+    exchange ? l10n.exFeeNotWaiting : l10n.retFeeNotWaiting,
   _ => l10n.rdpFailed,
 };

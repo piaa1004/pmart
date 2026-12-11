@@ -894,6 +894,23 @@ class _StopCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                    // 교환 재발송(ADR-0087): 새 상품을 건네며 기존 상품 회수
+                    if (offer.exchange != null) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          l10n.exchangeTag,
+                          key: const ValueKey('offer-exchange'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: RiderColors.danger,
+                          ),
+                        ),
+                      ),
+                    ],
                     const Spacer(),
                     const SizedBox(
                       width: 26,

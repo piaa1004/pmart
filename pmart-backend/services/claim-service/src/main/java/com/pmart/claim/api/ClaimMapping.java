@@ -6,9 +6,11 @@ import com.pmart.claim.api.generated.model.ClaimLine;
 import com.pmart.claim.api.generated.model.ClaimLineInspection;
 import com.pmart.claim.api.generated.model.ClaimPickup;
 import com.pmart.claim.api.generated.model.ClaimReason;
+import com.pmart.claim.api.generated.model.ClaimReshipment;
 import com.pmart.claim.api.generated.model.ClaimState;
 import com.pmart.claim.api.generated.model.ClaimSummary;
 import com.pmart.claim.api.generated.model.ClaimType;
+import com.pmart.claim.api.generated.model.ExchangeResultRequestCancelledLinesInner;
 import com.pmart.claim.api.generated.model.PickupState;
 import com.pmart.claim.api.generated.model.Refund;
 import com.pmart.claim.api.generated.model.RefundBreakdown;
@@ -16,12 +18,15 @@ import com.pmart.claim.api.generated.model.RefundState;
 import com.pmart.claim.api.generated.model.ReturnFaultCode;
 import com.pmart.claim.api.generated.model.ReturnFeePayment;
 import com.pmart.claim.application.ClaimService.ClaimView;
+import com.pmart.claim.application.ReturnFeeService;
+import com.pmart.claim.domain.ExchangeRules;
 import com.pmart.claim.domain.ReturnRules;
 import com.pmart.claim.infrastructure.ClaimStore.ClaimRow;
 import com.pmart.claim.infrastructure.ClaimStore.FeeRow;
 import com.pmart.claim.infrastructure.ClaimStore.LineRow;
 import com.pmart.claim.infrastructure.ClaimStore.PickupRow;
 import com.pmart.claim.infrastructure.ClaimStore.RefundRow;
+import com.pmart.claim.infrastructure.ExchangeStore;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -35,6 +40,7 @@ final class ClaimMapping {
   static Claim claim(ClaimView v) {
     ClaimRow c = v.claim();
     boolean isReturn = "RETURN".equals(c.type());
+    boolean isExchange = ExchangeRules.EXCHANGE.equals(c.type());
     Claim out =
         new Claim()
             .claimId(c.claimId())
@@ -64,7 +70,7 @@ final class ClaimMapping {
               .approvedQty(l.approvedQty())
               .decision(ClaimLine.DecisionEnum.fromValue(l.decision()))
               .rejectReason("REJECTED".equals(c.state()) ? c.rejectReason() : null)
-              .pickupRequired(isReturn)
+              .pickupRequired(isReturn || isExchange) // 교환도 라이더가 기존 상품을 회수한다(ADR-0087 결정 2)
               .refundAmount(Math.toIntExact(l.lineAmount()));
       if (isReturn) {
         line.pickedUpQty(l.pickedUpQty()).receivedQty(l.receivedQty());
@@ -78,27 +84,31 @@ final class ClaimMapping {
     for (RefundRow r : v.refunds()) {
       out.addRefundsItem(refund(r, v.refundSeqs().get(r.refundIntentId())));
     }
+    FeeRow f = v.fee();
+    if (f != null) {
+      // 반품 회수비·교환비(0.17.0) — 같은 결제 모양, 주문명만 다르다
+      out.feePayment(
+          new ReturnFeePayment()
+              .amount(Math.toIntExact(f.amount()))
+              .state(ReturnFeePayment.StateEnum.fromValue(f.state()))
+              .paymentAttemptId(f.paymentAttemptId())
+              .orderName(ReturnFeeService.orderName(c.type()))
+              .deadlineAt(odt(f.deadlineAt()))
+              .paidAt(odt(f.paidAt()))
+              .refundDecision(
+                  f.refundDecision() == null
+                      ? null
+                      : ReturnFeePayment.RefundDecisionEnum.fromValue(f.refundDecision()))
+              .refundIntentId(f.refundIntentId()));
+    }
+    if (isExchange) {
+      exchange(out, v);
+    }
     if (isReturn) {
       if (c.faultCode() != null) {
         out.faultCode(ReturnFaultCode.fromValue(c.faultCode()));
       }
       out.fees(new ClaimFees().returnPickupFee(Math.toIntExact(ReturnRules.fee(c.faultCode()))));
-      FeeRow f = v.fee();
-      if (f != null) {
-        out.feePayment(
-            new ReturnFeePayment()
-                .amount(Math.toIntExact(f.amount()))
-                .state(ReturnFeePayment.StateEnum.fromValue(f.state()))
-                .paymentAttemptId(f.paymentAttemptId())
-                .orderName(ReturnRules.FEE_ORDER_NAME)
-                .deadlineAt(odt(f.deadlineAt()))
-                .paidAt(odt(f.paidAt()))
-                .refundDecision(
-                    f.refundDecision() == null
-                        ? null
-                        : ReturnFeePayment.RefundDecisionEnum.fromValue(f.refundDecision()))
-                .refundIntentId(f.refundIntentId()));
-      }
       PickupRow last = v.pickups().isEmpty() ? null : v.pickups().get(v.pickups().size() - 1);
       int counted =
           ReturnRules.countedFailures(
@@ -134,6 +144,38 @@ final class ClaimMapping {
                       }));
     }
     return out;
+  }
+
+  /** 교환(0.17.0 ADR-0087): 교환비·재발송·증빙 사진. */
+  private static void exchange(Claim out, ClaimView v) {
+    ClaimRow c = v.claim();
+    out.fees(new ClaimFees().exchangeRoundTripFee(Math.toIntExact(ExchangeRules.fee(c.reason()))));
+    out.evidenceRefs(new java.util.ArrayList<>(v.evidenceRefs()));
+    ExchangeStore.ExchangeRow x = v.exchange();
+    if (x == null) {
+      return;
+    }
+    ClaimReshipment r =
+        new ClaimReshipment()
+            .state(
+                x.reshipmentState() == null
+                    ? null
+                    : ClaimReshipment.StateEnum.fromValue(x.reshipmentState()))
+            .shipmentId(x.shipmentRef())
+            .approvalRequired(x.approvalRequired())
+            .pickupNote(x.pickupNote())
+            .redeliveryNote(x.redeliveryNote());
+    for (LineRow l : v.lines()) {
+      ExchangeStore.ExchangeLineRow e = v.exchangeLines().get(l.claimLineId());
+      if (e != null && e.cancelledQty() > 0) {
+        r.addCancelledLinesItem(
+            new ExchangeResultRequestCancelledLinesInner()
+                .orderLineId(l.orderLineId())
+                .sku(l.sku())
+                .qty(e.cancelledQty()));
+      }
+    }
+    out.reshipment(r);
   }
 
   static ClaimSummary summary(

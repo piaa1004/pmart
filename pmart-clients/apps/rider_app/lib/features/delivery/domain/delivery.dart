@@ -60,7 +60,11 @@ class DeliveryView {
     this.returnByOtherRider = false,
     this.bundleId,
     this.stopSequence,
+    this.reshipment = false,
   });
+
+  /// 재발송 배송(type RESHIPMENT — 오배송 재발송·교환). 교환이면 배차 조회 `exchange` 로 "기존 상품 회수"를 붙인다.
+  final bool reshipment;
 
   /// 알뜰 묶음(execution 0.40.0 — 배정 값 그대로). 묶음 아니면 null.
   final String? bundleId;
@@ -135,6 +139,29 @@ RecoveryPurpose? recoveryPurposeFrom({String? type, String? purpose}) {
     'FAILED_DELIVERY_RETURN' => RecoveryPurpose.failedDeliveryReturn,
     _ => RecoveryPurpose.other,
   };
+}
+
+/// 교환 재발송(ADR-0087 결정 2·6, 배차 0.19.0 `exchange`): 새 상품을 건네며 기존 상품을 회수한다.
+/// 요청사항은 고객이 쓴 글(각 50자) — 화면에만 보이고 로그에 남기지 않는다.
+@immutable
+class ExchangeView {
+  const ExchangeView({
+    required this.claimId,
+    this.recoverItems = const [],
+    this.pickupNote,
+    this.redeliveryNote,
+  });
+
+  final String claimId;
+
+  /// 회수할 기존 상품(이름은 서버가 주문 요약에서 붙인다 — 없으면 null). 교환 사건이 아직 안 왔으면 빈 목록.
+  final List<ReturnItem> recoverItems;
+
+  /// 회수 요청사항(기존 상품 받을 때).
+  final String? pickupNote;
+
+  /// 재배달 요청사항(새 상품 건넬 때).
+  final String? redeliveryNote;
 }
 
 /// 회수할 품목 한 줄(이름은 주문 요약과 맞을 때만).

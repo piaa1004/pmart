@@ -8,6 +8,8 @@ import com.pmart.delivery.dispatch.api.generated.model.DeliveryPurpose;
 import com.pmart.delivery.dispatch.api.generated.model.DeliveryType;
 import com.pmart.delivery.dispatch.api.generated.model.DispatchAttempt;
 import com.pmart.delivery.dispatch.api.generated.model.DispatchState;
+import com.pmart.delivery.dispatch.api.generated.model.ExchangeInfo;
+import com.pmart.delivery.dispatch.api.generated.model.ExchangeInfoRecoverItemsInner;
 import com.pmart.delivery.dispatch.api.generated.model.Offer;
 import com.pmart.delivery.dispatch.api.generated.model.OfferResponseResult;
 import com.pmart.delivery.dispatch.api.generated.model.OfferSummary;
@@ -109,7 +111,62 @@ class DispatchViews {
                     d.deliveryMode() == null
                         ? null
                         : OfferSummary.DeliveryModeEnum.fromValue(d.deliveryMode()))
-                .estimatedFee(o.fee()));
+                .estimatedFee(o.fee())
+                .exchange(exchange(d)));
+  }
+
+  /**
+   * 교환 재발송(ADR-0087 결정 2·6, 0.19.0) — 회수할 기존 상품·고객 회수/재배달 요청사항. 교환이 아니면 null. claim 사건(V18 {@code
+   * exchange_reshipment})이 배송보다 늦으면 아직 없어 claimId 만(case_id 에서) 싣고 줄·요청사항은 비운다. 상품명은 주문 요약 사본의 같은
+   * orderLineId.
+   */
+  @Nullable ExchangeInfo exchange(DeliveryRow d) {
+    String caseRef = d.caseId();
+    if (!d.exchange() || caseRef == null) {
+      return null;
+    }
+    var row = store.exchangeReshipment(caseRef).orElse(null);
+    ExchangeInfo out =
+        new ExchangeInfo()
+            .claimId(
+                row != null
+                    ? row.claimId()
+                    : caseRef.substring(
+                        com.pmart.delivery.dispatch.infrastructure.DispatchStore
+                            .EXCHANGE_CASE_PREFIX
+                            .length()))
+            .recoverItems(new ArrayList<>());
+    if (row == null) {
+      return out;
+    }
+    out.pickupNote(row.pickupNote()).redeliveryNote(row.redeliveryNote());
+    java.util.Map<String, JsonNode> byLine = new java.util.HashMap<>();
+    String summary = store.orderSummary(d.deliveryId());
+    if (summary != null) {
+      for (JsonNode i : mapper.readTree(summary).path("items")) {
+        if (i.path("orderLineId").isString()) {
+          byLine.put(i.path("orderLineId").asString(), i);
+        }
+      }
+    }
+    for (JsonNode l : mapper.readTree(row.linesJson())) {
+      String lineId = l.path("orderLineId").isString() ? l.path("orderLineId").asString() : null;
+      JsonNode item = lineId == null ? null : byLine.get(lineId);
+      out.addRecoverItemsItem(
+          new ExchangeInfoRecoverItemsInner()
+              .orderLineId(lineId)
+              .sku(l.path("sku").isString() ? l.path("sku").asString() : null)
+              .name(
+                  item != null && item.path("name").isString()
+                      ? item.path("name").asString()
+                      : null)
+              .optionLabel(
+                  item != null && item.path("optionLabel").isString()
+                      ? item.path("optionLabel").asString()
+                      : null)
+              .qty(l.path("qty").asInt(0)));
+    }
+    return out;
   }
 
   /** 픽업지 — MFC 는 정확히, 회수·다시 배송(고객이 있는 곳)은 대략(라이더 앱 요청 §3). */
@@ -244,7 +301,8 @@ class DispatchViews {
             .createdAt(time(d.createdAt()))
             .updatedAt(time(d.updatedAt()))
             .purpose(purpose(d))
-            .recovery(recovery(d, showAssignment, staff));
+            .recovery(recovery(d, showAssignment, staff))
+            .exchange(exchange(d)); // 교환 재발송(0.19.0, ADR-0087)
     if (staff && out.getRecovery() != null) {
       out.getRecovery().originRiderId(originRiderId);
     }

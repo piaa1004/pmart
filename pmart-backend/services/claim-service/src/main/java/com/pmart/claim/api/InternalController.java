@@ -15,8 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 계약 InternalApi — 시스템 자동 전체 취소(슬라이스 6a, D6-4), 고객 탈퇴 가능 여부(0.9.0, ADR-0077). 회수 수령 확인은 인터페이스
- * default 가 501 을 돌려준다. 업무 규칙은 application/domain 에 두고 여기서는 요청·응답 변환만 한다.
+ * 계약 InternalApi — 시스템 자동 전체 취소(슬라이스 6a, D6-4), 고객 탈퇴 가능 여부(0.9.0, ADR-0077), 교환 재발송 결과(0.17.0,
+ * ADR-0087). 회수 수령 확인은 인터페이스 default 가 501 을 돌려준다. 업무 규칙은 application/domain 에 두고 여기서는 요청·응답 변환만
+ * 한다.
  */
 @RestController
 public class InternalController implements InternalApi {
@@ -24,14 +25,44 @@ public class InternalController implements InternalApi {
   private final ClaimService claims;
   private final WithdrawalEligibilityService withdrawals;
   private final com.pmart.claim.application.ClaimSearchExportService exports;
+  private final com.pmart.claim.application.ExchangeService exchanges;
 
   public InternalController(
       ClaimService claims,
       WithdrawalEligibilityService withdrawals,
-      com.pmart.claim.application.ClaimSearchExportService exports) {
+      com.pmart.claim.application.ClaimSearchExportService exports,
+      com.pmart.claim.application.ExchangeService exchanges) {
     this.claims = claims;
     this.withdrawals = withdrawals;
     this.exports = exports;
+    this.exchanges = exchanges;
+  }
+
+  /** 0.17.0 ADR-0087: 교환 재발송 결과(orchestration 재발송 사가). 같은 sagaId 재전송은 같은 결과. */
+  @Override
+  public ResponseEntity<Claim> recordExchangeResult(
+      String claimId,
+      String idempotencyKey,
+      String xSourceSystem,
+      com.pmart.claim.api.generated.model.ExchangeResultRequest body) {
+    var view =
+        exchanges.recordResult(
+            idempotencyKey,
+            xSourceSystem,
+            new com.pmart.claim.application.ExchangeService.ExchangeResult(
+                claimId,
+                body.getSagaId(),
+                body.getOutcome().getValue(),
+                body.getShipmentRef(),
+                body.getCancelledLines() == null
+                    ? java.util.List.of()
+                    : body.getCancelledLines().stream()
+                        .map(
+                            l ->
+                                new com.pmart.claim.domain.ExchangeRules.CancelledLine(
+                                    l.getOrderLineId(), l.getQty()))
+                        .toList()));
+    return ResponseEntity.ok(ClaimMapping.claim(view));
   }
 
   /** 0.16.0 검색 적재용 내보내기(지시서 1011 클레임 연결) — 고객에게 보일 칸만. */

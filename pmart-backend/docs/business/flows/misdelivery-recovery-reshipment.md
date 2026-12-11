@@ -69,6 +69,19 @@
 - 고객 `POST /inquiries` NOT_RECEIVED + 전달 완료 배송 → case 가 오배송 사건 자동 → 문의 채팅에서 고객이 RESHIP/REFUND 선택(5시간 안 고르면 자동 REFUND) → `MisdeliveryConfirmed`(fault RIDER, source CUSTOMER_INQUIRY) → 이 문서 §2(재발송 사가)·DD-2(회수) 그대로.
 - 회수 배송 24시간 미배정이면 포기(dispatch `RECOVERY_ABANDONED`). 회수가 상품을 돌려놓지 못하고 끝나면(자동 포기·직원 취소 등 누가 접었든) execution 라이더 차감 예정(결제액 − 배달팁, 오배송 배송당 한 번) → 이의 5일 → 확정·다음 정산 이월. 요청 case R-16·execution DE-9.
 
+## 2.5 교환 재발송 (2026-12-11, ADR-0087 결정 2·5·6 — orchestration 몫)
+교환 접수·승인·교환비·결과 반영은 claim(정본 `return-exchange-refund.md`). 여기는 orchestration 재발송 사가 부분만.
+- 시작: claim `ExchangeReshipmentApproved`(order.claim.v1 — 바인딩 `claimEvents-in-0`, S3 와 같은 구독 함수) → `ReshipmentSagaService.onClaimEvent`. 같은 `reshipment_saga`(V13) — mode RESHIP, **source EXCHANGE**, `case_id` = `EX-<claimId>`(교환마다 하나, 사건 newShipmentRef 와 같은 값), `exchange_claim_id`, `delivery_id` 없음. 시작 기준 시각은 보지 않는다(이 사건은 이번에 처음 생김 — 소비 그룹은 이미 S3 로 돌고 있다).
+- RESOLVE_ORDER: 배송 조회 없이 **사건의 줄 그대로**(같은 SKU·같은 수량). 주문 원장에서 센터·상품명(SKU 가 비면 SKU)을 채운다. 원장에 없는 줄은 상신(ORDER_LINE_NOT_FOUND), 취소된 주문도 상신.
+- 품절 처리(결정 5) = order 내부 원장 `InternalOrder.outOfStockPreference`(order 0.29.0, 2026-12-11 — 주문 표 NOT NULL 값 그대로). 없거나 모르는 값이면 CANCEL_OOS_ONLY. 사가 행 `out_of_stock_preference` 에 남긴다.
+- 뒤는 §2 와 같다: RECORD_RESHIPMENT(order RESHIPMENT, sourceRef `EX-…` — order 는 오배송 재발송처럼 재발송 +q) → RESERVE_INVENTORY → CONFIRM_RESERVATION → REQUEST_WORK(kind RESHIPMENT, `reshipmentRef` = `EX-…`, 출고 `<orderId>-RS-<8자>`) → APPLY_SHORTAGE → REQUEST_REFUND(claim shortage-refunds, 배달팁·봉투값 없음).
+  - **CANCEL_OOS_ONLY**: 예약 422 INSUFFICIENT_STOCK 이면 오배송과 같이 가용까지 줄여 다시 — 재고 없는 품목만 SHORTAGE·환불, 나머지는 재발송.
+  - **CANCEL_ALL**: 예약이 재고 부족으로 거절되면(하나라도 모자람) 줄이지 않고 **이번 교환 줄 전부**를 못 보내는 줄로 — 예약 확정·작업 지시 없이 전 품목 SHORTAGE·환불. 거절된 예약은 잡힌 것이 없어 풀 것이 없다(`ReshipmentRules.cutForShortage`).
+- **REPORT_EXCHANGE_RESULT**(교환만, 마지막): claim `POST /internal/claims/{claimId}/exchange-results`, 키 `<sagaId>:REPORT_EXCHANGE_RESULT`, 본문 sagaId·outcome·shipmentRef(보낸 것이 있을 때 — 출고 ID)·cancelledLines(못 보낸 줄 orderLineId·sku·qty). outcome = 보낸 줄 없음 CANCELLED / 못 보낸 줄 없음 SHIPPED / 섞임 PARTIALLY_CANCELLED(`ReshipmentRules.exchangeOutcome`). 알린 값은 `exchange_outcome`. 업무 거절(409 등) 상신, 결과 모름은 같은 키로 sweep.
+- 라이더 요청사항(결정 6) `pickupNote`·`redeliveryNote`(각 50자)는 사가 행에만 둔다 — mfc-fulfillment 작업 지시(ConfirmOrderRequest)·배송 계약에 메모 칸이 없다. 재발송 배송 메모로 라이더 앱에 가는 길은 delivery-dispatch 쪽(ADR-0087 서비스별 몫 PC 5)이 정해야 한다(아직 없음).
+- 처리 대기(stuck-sagas): sagaType RESHIPMENT 그대로, 사유 앞에 `교환 클레임 <claimId>`.
+- 재발송 작업 중 결품(`LineShortageReported` purpose MISDELIVERY_RESHIPMENT)은 결품 사가가 그 품목만 부분 취소·환불한다 — CANCEL_ALL 교환이라도 피킹 중 결품은 전체 취소하지 않는다(남은 것).
+
 ## 3. 남은 것
 - **고침(2026-11-18)**: 모자란 품목이 없으면 REQUEST_WORK 뒤 완료해야 하는데, 다음 단계를 고르는 보조 함수가 "없음"을 같은 단계로 바꿔 **작업 지시를 같은 트랜잭션에서 끝없이 다시 불렀다**(시험은 늘 모자란 품목이 있어 못 봤다). 사고 재발송 시험에서 찾음.
 - 고객 안내: 사고·파손 재발송 알림 없음(notification N-4 요청) — 지금은 상담원.

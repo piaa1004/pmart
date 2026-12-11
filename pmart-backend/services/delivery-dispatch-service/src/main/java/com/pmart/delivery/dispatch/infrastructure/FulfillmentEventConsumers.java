@@ -2,6 +2,7 @@ package com.pmart.delivery.dispatch.infrastructure;
 
 import com.pmart.common.messaging.EventConsumers;
 import com.pmart.common.messaging.PmartEventConsumer;
+import com.pmart.delivery.dispatch.application.ExchangeReshipmentHandler;
 import com.pmart.delivery.dispatch.application.ExecutionEventHandler;
 import com.pmart.delivery.dispatch.application.FulfillmentEventHandler;
 import com.pmart.delivery.dispatch.application.RecoveryHandler;
@@ -61,16 +62,24 @@ class FulfillmentEventConsumers {
 
   /**
    * claim 반품 회수 요청(토픽 order.claim.v1, 바인딩 {@code claimEvents-in-0}, CL-1 2026-11-17) → 고객 반품 회수
-   * 배송·배차. 다른 클레임 사건은 버린다. 처음 켜기 전 소비 그룹 시작 위치 = latest.
+   * 배송·배차. 교환 승인 {@code ExchangeReshipmentApproved}(2026-12-11, ADR-0087 결정 2·6)는 같은 바인딩으로 받아 교환
+   * 재발송 표시(회수할 줄·고객 요청사항)를 남긴다. 다른 클레임 사건은 버린다. 처음 켜기 전 소비 그룹 시작 위치 = latest.
    */
   @Bean
   PmartEventConsumer claimEvents(
       EventConsumers consumers,
-      com.pmart.delivery.dispatch.application.ClaimReturnHandler handler) {
+      com.pmart.delivery.dispatch.application.ClaimReturnHandler handler,
+      ExchangeReshipmentHandler exchanges) {
     return consumers.of(
         e ->
-            com.pmart.delivery.dispatch.application.ClaimReturnHandler.TYPES.contains(
-                e.eventType()),
-        handler::on);
+            com.pmart.delivery.dispatch.application.ClaimReturnHandler.TYPES.contains(e.eventType())
+                || ExchangeReshipmentHandler.TYPES.contains(e.eventType()),
+        e -> {
+          if (ExchangeReshipmentHandler.TYPES.contains(e.eventType())) {
+            exchanges.on(e);
+          } else {
+            handler.on(e);
+          }
+        });
   }
 }

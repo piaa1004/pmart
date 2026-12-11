@@ -280,6 +280,11 @@ public class InternalController implements InternalApi {
             .firstPurchase(o.firstPurchaseApplied())
             .deliveryMode(InternalOrder.DeliveryModeEnum.fromValue(o.deliveryMode()))
             .confirmedAt(OffsetDateTime.ofInstant(o.confirmedAt(), ZoneOffset.UTC));
+    // 0.29.0 ADR-0087 결정 5 — 교환 재발송이 재고 없을 때 따르는 품절 처리(없는 옛 주문은 null)
+    if (o.outOfStockPreference() != null && !o.outOfStockPreference().isBlank()) {
+      out.outOfStockPreference(
+          InternalOrder.OutOfStockPreferenceEnum.fromValue(o.outOfStockPreference()));
+    }
     if (o.arrivalDate() != null && o.arrivalStart() != null && o.arrivalEnd() != null) {
       out.arrivalWindow(
           new ArrivalWindow().date(o.arrivalDate()).start(o.arrivalStart()).end(o.arrivalEnd()));

@@ -291,6 +291,20 @@ ClaimView claimFromContract(api.Claim c) => ClaimView(
           refundAmount: l.refundAmount,
         ),
   ],
+  reshipment: switch (c.reshipment) {
+    null => null,
+    final r => ReshipmentView(
+      state: reshipmentStateFromWire(r.state?.value),
+      shipmentId: _blankToNull(r.shipmentId),
+      approvalRequired: r.approvalRequired ?? false,
+      pickupNote: _blankToNull(r.pickupNote),
+      redeliveryNote: _blankToNull(r.redeliveryNote),
+      cancelledLines: [
+        for (final l in r.cancelledLines ?? const [])
+          (orderLineId: l.orderLineId, qty: l.qty),
+      ],
+    ),
+  },
   refunds: [
     for (final r in c.refunds ?? const <api.Refund>[])
       RefundView(

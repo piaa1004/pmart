@@ -14,11 +14,13 @@ import '../../reviews/presentation/reviews_controller.dart'
     show ReviewPhotoSource, reviewPhotoPickerProvider;
 import '../../support/domain/inquiry.dart' show InquiryCategory;
 import '../../support/presentation/inquiry_screens.dart' show InquiryFormArgs;
+import '../domain/claims.dart' show ClaimProblemCode;
 import '../domain/return_request.dart';
 import 'claims_controller.dart';
 import 'return_request_controller.dart';
 
-// 반품·교환 신청(레퍼런스 12, 사용자 2026-11-24 A안 — 목 화면 + BR-95). 화면은 지금 앱의 카드·간격·버튼에 맞춘다.
+// 반품·교환 신청(레퍼런스 12, 사용자 2026-11-24 A안). 실서버는 claim 0.17.0 교환 접수(ADR-0087), 반품은 고객센터만.
+// 화면은 지금 앱의 카드·간격·버튼에 맞춘다.
 // 실서버는 계약이 없어 신청 불가로 보이고 고객센터 문의로 잇는다. 접수는 승인이 아니다 — 처리 내역이 진행을 보인다.
 
 String rrTypeText(AppLocalizations l10n, ReturnRequestType t) => switch (t) {
@@ -60,7 +62,20 @@ String rrGroupText(AppLocalizations l10n, ReturnReasonGroup g) => switch (g) {
   ReturnReasonGroup.delivery => l10n.rrGroupDelivery,
 };
 
-/// 환불 문의로(계약상 지금 유일한 접수 길).
+/// 교환 접수 거절 문구 — Problem code 로만 가른다(claim 0.17.0 `POST /claims`·`POST /claims/evidence-photos`).
+String rrRejectText(AppLocalizations l10n, String? code) => switch (code) {
+  ClaimProblemCode.duplicateClaim => l10n.rrRejectDuplicate,
+  ClaimProblemCode.quantityExceedsAvailable ||
+  ClaimProblemCode.returnBundleRequired ||
+  ClaimProblemCode.notHandedOver => l10n.rrRejectQuantity,
+  ClaimProblemCode.evidenceRequired ||
+  ClaimProblemCode.photoNotFound => l10n.rrRejectEvidence,
+  ClaimProblemCode.photoInvalid => l10n.rrRejectPhotoInvalid,
+  ClaimProblemCode.claimWindowExpired => l10n.rrRejectWindow,
+  _ => l10n.rrRejected,
+};
+
+/// 환불 문의로(반품은 고객센터만 — ADR-0087 결정 1).
 void _toInquiry(BuildContext context, String orderId) => context.push(
   '/support/inquiries/new',
   extra: InquiryFormArgs(orderId: orderId, category: InquiryCategory.refund),
@@ -393,10 +408,15 @@ class _ReturnRequestFormScreenState
           ..invalidate(returnEligibilityProvider(widget.orderId));
         ScaffoldMessenger.of(context).notice(l10n.rrSubmitted(_typeText));
         context.pop(value.claimId);
-      case CommandRejected():
+      case CommandRejected(:final code):
+        // 수량·자격이 바뀌었을 수 있다 — 자격을 다시 읽는다(서버 값으로만 다시 그린다).
+        if (code == ClaimProblemCode.quantityExceedsAvailable ||
+            code == ClaimProblemCode.duplicateClaim) {
+          ref.invalidate(returnEligibilityProvider(widget.orderId));
+        }
         setState(() {
           _unknown = false;
-          _message = l10n.rrRejected;
+          _message = rrRejectText(l10n, code);
         });
       case CommandUnknown():
         setState(() {
@@ -1153,7 +1173,7 @@ class _LineRow extends StatelessWidget {
                       theme.colorScheme.error,
                       l10n.rrRestrictText(type),
                     ),
-                  if (l.requestableQty > 1)
+                  if (l.requestableQty > l.bundleSize)
                     Align(
                       alignment: Alignment.centerRight,
                       child: Padding(
@@ -1162,6 +1182,7 @@ class _LineRow extends StatelessWidget {
                           key: ValueKey('rr-qty-${l.orderLineId}'),
                           value: shownQty,
                           max: l.requestableQty,
+                          step: l.bundleSize,
                           enabled: checked,
                           onChanged: onQty,
                         ),
@@ -1189,10 +1210,14 @@ class _Stepper extends StatelessWidget {
     required this.max,
     required this.enabled,
     required this.onChanged,
+    this.step = 1,
   });
 
   final int value;
   final int max;
+
+  /// 한 번에 늘리고 줄이는 수(1+1·2+1 줄은 묶음 수 — 서버 `bundleSize`).
+  final int step;
   final bool enabled;
   final ValueChanged<int> onChanged;
 
@@ -1213,11 +1238,13 @@ class _Stepper extends StatelessWidget {
           IconButton(
             tooltip: l10n.rrQtyMinus,
             visualDensity: VisualDensity.compact,
-            onPressed: enabled && value > 1 ? () => onChanged(value - 1) : null,
+            onPressed: enabled && value - step >= step
+                ? () => onChanged(value - step)
+                : null,
             icon: PmartLineIcon(
               PmartLineIcons.minus,
               size: 18,
-              color: enabled && value > 1 ? null : faint,
+              color: enabled && value - step >= step ? null : faint,
             ),
           ),
           SizedBox(
@@ -1233,13 +1260,13 @@ class _Stepper extends StatelessWidget {
           IconButton(
             tooltip: l10n.rrQtyPlus,
             visualDensity: VisualDensity.compact,
-            onPressed: enabled && value < max
-                ? () => onChanged(value + 1)
+            onPressed: enabled && value + step <= max
+                ? () => onChanged(value + step)
                 : null,
             icon: PmartLineIcon(
               PmartLineIcons.plus,
               size: 18,
-              color: enabled && value < max ? null : faint,
+              color: enabled && value + step <= max ? null : faint,
             ),
           ),
         ],

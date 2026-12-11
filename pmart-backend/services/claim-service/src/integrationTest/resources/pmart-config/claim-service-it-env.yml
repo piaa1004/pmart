@@ -15,6 +15,7 @@ pmart:
   claim:
     order-base-url: ${PMART_ORDER_BASE_URL:http://order-service:8201}
     payment-base-url: ${PMART_PAYMENT_BASE_URL:http://payment-service:8205}
+    product-base-url: ${PMART_PRODUCT_BASE_URL:http://product-service:8101}
 management:
   tracing:
     export:

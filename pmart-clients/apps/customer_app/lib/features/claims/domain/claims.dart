@@ -221,6 +221,69 @@ class ReturnFeeView {
   final bool refunded;
 }
 
+/// 교환 재발송 상태(계약 `Claim.reshipment.state`, claim 0.17.0 ADR-0087).
+enum ReshipmentState {
+  notApplicable,
+
+  /// 승인됨 — 재발송 사가가 작업을 만드는 중.
+  approved,
+
+  /// 교환 상품 출고 작업을 만들었다(교환을 보냄).
+  fulfillmentCreated,
+  inProgress,
+  delivered,
+
+  /// 재고가 없어 교환 전체를 취소했다(주문 때 고른 품절 처리 — 결정 5).
+  outOfStock,
+  unknown,
+}
+
+/// 계약 reshipment.state 문자열 → 앱 값. 모르는 값은 unknown.
+ReshipmentState reshipmentStateFromWire(String? wire) => switch (wire) {
+  'NOT_APPLICABLE' => ReshipmentState.notApplicable,
+  'APPROVED' => ReshipmentState.approved,
+  'FULFILLMENT_CREATED' => ReshipmentState.fulfillmentCreated,
+  'IN_PROGRESS' => ReshipmentState.inProgress,
+  'DELIVERED' => ReshipmentState.delivered,
+  'OUT_OF_STOCK' => ReshipmentState.outOfStock,
+  _ => ReshipmentState.unknown,
+};
+
+/// 교환의 재발송(같은 상품을 다시 보냄 — 새 주문·새 결제 없음, claim 0.17.0 `Claim.reshipment`).
+@immutable
+class ReshipmentView {
+  const ReshipmentView({
+    required this.state,
+    this.shipmentId,
+    this.approvalRequired = false,
+    this.pickupNote,
+    this.redeliveryNote,
+    this.cancelledLines = const [],
+  });
+
+  final ReshipmentState state;
+  final String? shipmentId;
+
+  /// 냉장·냉동(또는 온도대 모름) 품목이 있어 상담원 승인 뒤 진행하는 교환(결정 3).
+  final bool approvalRequired;
+  final String? pickupNote;
+  final String? redeliveryNote;
+
+  /// 재고가 없어 교환을 취소한 품목(결정 5 — 그 금액은 refunds 로 환불).
+  final List<({String orderLineId, int qty})> cancelledLines;
+
+  /// 이 줄에서 교환을 취소한 수량(없으면 0).
+  int cancelledQtyOf(String orderLineId) => cancelledLines
+      .where((l) => l.orderLineId == orderLineId)
+      .fold(0, (sum, l) => sum + l.qty);
+
+  /// 교환 상품을 보냈다(출고 작업 생성 이후).
+  bool get shipped =>
+      state == ReshipmentState.fulfillmentCreated ||
+      state == ReshipmentState.inProgress ||
+      state == ReshipmentState.delivered;
+}
+
 @immutable
 class ClaimView {
   const ClaimView({
@@ -234,7 +297,11 @@ class ClaimView {
     this.autoCancelled = false,
     this.feePayment,
     this.openedAt,
+    this.reshipment,
   });
+
+  /// 교환 재발송(EXCHANGE 만 — 그 밖은 null).
+  final ReshipmentView? reshipment;
 
   /// 접수 시각(계약 `Claim.openedAt`). 모르면 null — 상세 상태 카드의 "접수" 날짜에 쓴다(초안 08-B).
   final DateTime? openedAt;
@@ -251,7 +318,7 @@ class ClaimView {
   /// 고객이 접수한 클레임이 아니므로 "요청하신" 같은 문구를 쓰지 않는다.
   final bool autoCancelled;
 
-  /// 반품 회수비 결제. 회사 잘못 반품·취소·교환은 null.
+  /// 반품 회수비·교환비 결제(고객 사유 반품·교환 — ADR-0087 결정 4 교환비도 같은 흐름). 회사 잘못·취소는 null.
   final ReturnFeeView? feePayment;
 
   /// 회수비를 결제해야 반품이 진행된다.
@@ -304,6 +371,14 @@ abstract final class ClaimProblemCode {
   static const invalidState = 'INVALID_STATE';
   static const partialCancelNotAllowed = 'PARTIAL_CANCEL_NOT_ALLOWED';
   static const unsupportedAction = 'UNSUPPORTED_ACTION';
+
+  // 교환 접수(claim 0.17.0, ADR-0087).
+  static const evidenceRequired = 'EVIDENCE_REQUIRED';
+  static const photoNotFound = 'PHOTO_NOT_FOUND';
+  static const photoInvalid = 'PHOTO_INVALID';
+  static const claimWindowExpired = 'CLAIM_WINDOW_EXPIRED';
+  static const returnBundleRequired = 'RETURN_BUNDLE_REQUIRED';
+  static const notHandedOver = 'NOT_HANDED_OVER';
 
   /// 앱 내부 표시: 서버가 501(미구현)로 답했다. 서버 code 가 아니다.
   static const notImplemented = 'CLIENT_NOT_IMPLEMENTED';

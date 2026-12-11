@@ -18,6 +18,7 @@ import '../data/trip_repository.dart';
 import '../domain/delivery.dart' show ExecutionState;
 import 'delivery_controller.dart';
 import 'delivery_texts.dart';
+import 'exchange_notice.dart';
 import 'trip_widgets.dart' show packageCountText;
 
 /// 배달리스트: 진행 중인 배송, (일반 배차모드면) 배차 대기 배송, 신규배차 켜기/끄기.
@@ -238,6 +239,10 @@ class _Stop extends ConsumerWidget {
     final recContact = recCollect
         ? ref.watch(recoveryContactProvider(deliveryId)).value
         : null;
+    // 교환 재발송(ADR-0087) — "교환 — 기존 상품 회수"를 앞에 붙인다(재발송 배송만 배차 조회로 묻는다).
+    final exchange = d != null && d.reshipment
+        ? ref.watch(exchangeProvider(deliveryId)).value
+        : null;
     // 알뜰 여러 건이 모두 같은 점포로 보여 구분이 안 됐다(2026-11-20 S23) — 주문번호를 함께.
     final orderNo = rec
         ? null
@@ -295,6 +300,13 @@ class _Stop extends ConsumerWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (exchange != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: ExchangeTag(
+                          key: ValueKey('exchange-tag-$deliveryId'),
+                        ),
+                      ),
                     const SizedBox(height: 10),
                     if (d != null)
                       Text(

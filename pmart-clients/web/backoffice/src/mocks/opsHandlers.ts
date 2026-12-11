@@ -296,6 +296,22 @@ function seed(): OpsState {
         pickup: { addressFixedToOrder: true, state: 'FAILED', attempts: 2, failedAttempts: 2, countedFailures: 2, retryAllowed: true, deliveryId: 'DLV-MOCK-RET-2', feeRefundOnCancel: 'AGENT_CHOOSES' },
         lines: [{ claimLineId: 'CL-RF-1', orderLineId: 'ORD-MOCK-1002-L1', sku: 'E-00000001', requestedQty: 1, decision: 'APPROVED', pickedUpQty: 0 }],
       },
+      // claim 0.17.0 교환(ADR-0087) — 고객 앱 접수, 냉장·냉동 품목이라 상담원 승인 대기. 증빙 사진 2장(CEP-MOCK-GONE 은 못 보는 사진 — "불러오지 못함")
+      {
+        claimId: 'CLM-MOCK-EX',
+        claimSeq: 1,
+        orderId: 'ORD-MOCK-1007',
+        type: 'EXCHANGE',
+        state: 'UNDER_REVIEW',
+        channel: 'CUSTOMER_APP',
+        reason: 'DAMAGED_IN_DELIVERY',
+        reasonDetail: '상자가 젖어 있고 사과가 물러졌어요',
+        openedAt: ago(1),
+        version: 2,
+        evidenceRefs: ['CEP-MOCK-1', 'CEP-MOCK-GONE'],
+        reshipment: { approvalRequired: true, pickupNote: '문 앞에 내놓을게요', redeliveryNote: '벨은 누르지 말아 주세요' },
+        lines: [{ claimLineId: 'CL-EX-1', orderLineId: 'ORD-MOCK-1007-L1', sku: 'E-00000001', productName: '사과 1.5kg', optionLabel: null, imageUrl: null, requestedQty: 1, decision: 'PENDING' }],
+      },
     ],
     refunds: new Map([
       ['CLM-MOCK-1', [{ refundIntentId: 'RF-MOCK-1', claimId: 'CLM-MOCK-1', amount: 15100, state: 'COMPLETED', pgResult: 'SUCCESS', requestedAt: ago(25), completedAt: ago(24) }]],
@@ -412,6 +428,8 @@ const complaintSummary = (c: Complaint) => ({
 });
 
 const CS = ['CS_AGENT', 'OPERATOR_ADMIN'];
+/** 1x1 PNG(목 교환 증빙 사진 본문) */
+const EVIDENCE_PIXEL = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
 
 /** claim 0.4.0 고객센터 주문 취소(상품준비 전, 주문 전체) */
 function createCancel(body: ClaimC['schemas']['CreateClaimRequest']) {
@@ -945,6 +963,47 @@ export const opsHandlers = [
       }
       ops.claims[index] = next;
       return { status: 200, body: next };
+    });
+  }),
+  // claim 0.17.0 교환 증빙 사진 본문 — 붙은 사진은 그 클레임을 볼 수 있는 직원(CS_AGENT·OPERATOR_ADMIN), 그 밖 404
+  http.get(`${API_BASE}/claims/evidence-photos/:photoId`, ({ request, params }) => {
+    const { denied } = allow(request, ...CS);
+    if (denied) return denied;
+    const id = String(params['photoId']);
+    if (id === 'CEP-MOCK-GONE' || !ops.claims.some((c) => (c.evidenceRefs ?? []).includes(id))) return problem(404, 'NOT_FOUND');
+    return new HttpResponse(EVIDENCE_PIXEL, { headers: { 'content-type': 'image/png', 'cache-control': 'private' } });
+  }),
+  // claim 0.17.0 결정(ADR-0087 결정 3) — EXCHANGE 의 UNDER_REVIEW 만(그 밖 422 UNSUPPORTED_ACTION·409 INVALID_STATE), 줄 전부 같은 결정(섞으면 400),
+  // 거절은 rejectReason 필수(400). APPROVED → IN_PROGRESS(재발송 승인), REJECTED → REJECTED(종료). 응답 202 CommandResponse APPLIED(동기 반영)
+  http.post(`${API_BASE}/claims/:claimId/decisions`, async ({ request, params }) => {
+    const { denied } = allow(request, ...CS);
+    if (denied) return denied;
+    const body = (await request.clone().json()) as ClaimC['schemas']['ClaimDecisionRequest'];
+    return idempotent(request, () => {
+      const index = ops.claims.findIndex((c) => c.claimId === params['claimId']);
+      const found = ops.claims[index];
+      if (!found) return problem(404, 'NOT_FOUND');
+      if (found.type !== 'EXCHANGE') return problem(422, 'UNSUPPORTED_ACTION');
+      if (found.state !== 'UNDER_REVIEW') return problem(409, 'INVALID_STATE');
+      const expected = expectedVersion(request);
+      if (expected !== undefined && expected !== found.version) return problem(409, 'VERSION_CONFLICT');
+      const decisions = new Set((body.lines ?? []).map((l) => l.decision));
+      const decision = [...decisions][0];
+      if (decisions.size !== 1 || !decision) return problem(400, 'VALIDATION_FAILED');
+      if (decision === 'REJECTED' && (body.lines ?? []).some((l) => !l.rejectReason?.trim())) return problem(400, 'VALIDATION_FAILED');
+      const now = new Date().toISOString();
+      const version = (found.version ?? 0) + 1;
+      const approved = decision === 'APPROVED';
+      const reasonOf = (id: string | undefined) => body.lines.find((l) => l.claimLineId === id)?.rejectReason;
+      ops.claims[index] = {
+        ...found,
+        state: approved ? 'IN_PROGRESS' : 'REJECTED',
+        version,
+        decidedAt: now,
+        ...(approved ? { reshipment: { ...found.reshipment, state: 'APPROVED' as const } } : { closedAt: now }),
+        lines: (found.lines ?? []).map((l) => (approved ? { ...l, decision: 'APPROVED' as const, approvedQty: l.requestedQty ?? 0 } : { ...l, decision: 'REJECTED' as const, approvedQty: 0, rejectReason: reasonOf(l.claimLineId) ?? '' })),
+      };
+      return { status: 202, body: { requestId: keyOf(request), status: 'APPLIED', resultId: found.claimId, version, occurredAt: now } };
     });
   }),
   http.get(`${API_BASE}/claims/:claimId/refunds`, ({ request, params }) => {

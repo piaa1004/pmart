@@ -442,9 +442,28 @@ public class ClaimStore {
   }
 
   private final JdbcTemplate jdbc;
+  private final ExchangeStore exchangeReads;
+  private final EvidencePhotoStore photoReads;
 
   public ClaimStore(JdbcTemplate jdbc) {
     this.jdbc = jdbc;
+    this.exchangeReads = new ExchangeStore(jdbc);
+    this.photoReads = new EvidencePhotoStore(jdbc);
+  }
+
+  // ---------- 교환(V9, ADR-0087) — 클레임 보기용 읽기 ----------
+
+  public Optional<ExchangeStore.ExchangeRow> exchange(String claimId) {
+    return exchangeReads.find(claimId);
+  }
+
+  public Map<String, ExchangeStore.ExchangeLineRow> exchangeLines(String claimId) {
+    return exchangeReads.lines(claimId);
+  }
+
+  /** 클레임에 붙은 증빙 사진 ID(붙인 순서). */
+  public List<String> evidenceRefs(String claimId) {
+    return photoReads.ofClaim(claimId);
   }
 
   // ---------- 클레임 ----------
@@ -734,18 +753,33 @@ public class ClaimStore {
 
   // ---------- 반품(RETURN, V4) ----------
 
-  /** 이 주문의 진행·완료 반품 수량(행별) — 취소·거절·철회된 반품은 빼고. 반품 가능 수량 = 인계 − 이 값. */
+  /**
+   * 이 주문의 진행·완료 반품·교환 수량(행별) — 취소·거절·철회된 것은 빼고. 반품·교환 가능 수량 = 전달 완료 − 이 값(교환은 2026-12-11 ADR-0087
+   * 결정 8 — 반품도 교환된 수량을 같이 뺀다).
+   */
   public Map<String, Integer> returnOccupied(String orderId) {
     Map<String, Integer> out = new LinkedHashMap<>();
     jdbc.query(
         "SELECT l.order_line_id, COALESCE(SUM(l.requested_qty), 0) AS q FROM claim_line l"
-            + " JOIN claim c ON c.claim_id = l.claim_id WHERE c.order_id = ? AND c.type = 'RETURN'"
-            + " AND c.state NOT IN ('CANCELLED', 'REJECTED', 'WITHDRAWN') GROUP BY l.order_line_id",
+            + " JOIN claim c ON c.claim_id = l.claim_id WHERE c.order_id = ?"
+            + " AND c.type IN ('RETURN', 'EXCHANGE')"
+            // 재고가 없어 취소된 교환(재발송 결과가 있음)은 그 품목을 환불했으니 계속 점유한다
+            + " AND (c.state NOT IN ('CANCELLED', 'REJECTED', 'WITHDRAWN') OR EXISTS (SELECT 1 FROM"
+            + " claim_exchange x WHERE x.claim_id = c.claim_id AND x.result_outcome IS NOT NULL))"
+            + " GROUP BY l.order_line_id",
         rs -> {
           out.put(rs.getString("order_line_id"), rs.getInt("q"));
         },
         orderId);
     return out;
+  }
+
+  /** 진행 중인 교환(ADR-0087 — 같은 주문에 하나, V9 유일 색인). */
+  public Optional<ClaimRow> activeExchange(String orderId) {
+    return one(
+        "SELECT * FROM claim WHERE order_id = ? AND type = 'EXCHANGE'"
+            + " AND state IN ('FEE_PENDING', 'UNDER_REVIEW', 'IN_PROGRESS')",
+        orderId);
   }
 
   /** 같은 주문의 반품 접수를 줄 세운다(반품 가능 수량 경합 — 트랜잭션 끝까지). */

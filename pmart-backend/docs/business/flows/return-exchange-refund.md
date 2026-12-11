@@ -131,3 +131,22 @@ A 20,000 + B 10,000, 쿠폰 3,000(비례 안분, 원 미만 버림, 잔여 원�
 - 취소·종결·회수비 대기 반품에 검수가 들어오면 자동 환불하지 않는다(오류 로그 — 운영자).
 - 회수비 결제와 상품 환불은 다른 결제 거래다(회수비 = 새 결제 시도 RTF-<claimId>, 환불 = 원주문 결제의 부분 취소). 상계하지 않는다.
 - 이 단계의 한계: 접수 기한(7일·24시간)·증빙 검사 없음(상담원 판단 — 추가 결정 7, 배송 완료 시각을 받게 되면 자동 검사), 고객 알림은 사건만 낸다(notification 연결 전 — 회수비 돌려주기는 환불 알림 흐름을 탄다), 반품 취소·기한 만료를 delivery 에 알리지 않는다(진행 중 회수가 없을 때만 취소하므로 1차는 필요 없음). 2026-11-17 추가 결정 구현으로 주문 원장 반품 수량(O-7)·받은 만큼만 끝내기·취소 때 회수비 돌려주기는 됐다.
+
+## 7. 구현 (2026-12-11, ADR-0087 — 고객 앱 교환, claim 계약 0.17.0·V9)
+
+claim-service 쪽만. 재발송(회수 + 새 배송)은 order-orchestration 재발송 사가(`ExchangeReshipmentApproved` 구독)가 하고, 결과를 `POST /internal/claims/{id}/exchange-results` 로 알린다.
+
+| 단계 | 누가 | 무엇 |
+|---|---|---|
+| 자격 조회 | 고객 앱 | `GET /claims/exchange-eligibility?orderId=` — 품목별 신청 가능 = 전달 완료 − 진행·완료 반품·교환(1+1 은 묶음 배수로 내림), 온도대(product `GET /internal/skus`)·상담원 승인 필요 여부. product 가 안 되면 503 |
+| 사진 | 고객 앱·상담원 | `POST /claims/evidence-photos`(JPEG·PNG·WEBP, 10MB, 파일 앞부분으로 형식 판정) → 접수 때 `evidenceRefs` 로 붙임. 24시간 안 붙으면 지움. 저장소 S3 호환 `pmart.storage.s3.*`(LAN 버킷 `pmart-claim`) |
+| 접수 | 고객 앱(CUSTOMER_APP)·고객센터(CS_AGENT·OPERATOR_ADMIN + 본인 확인) | `POST /claims` type EXCHANGE. 같은 SKU·같은 수량만, MISSING_ITEM 400, 진행 중 교환 있으면 422 DUPLICATE_CLAIM. 단순 변심·주소 오류 = 교환비 9,000원, 그 밖 = 상세 이유 + 사진 1~3장 |
+| 교환비 | 고객 | 반품 회수비와 같은 결제 길(`return_fee` 표·기한 `return-fee-payment-wait`), 주문 참조 `EXF-<claimId>`·주문명 "교환비". 기한 지나면 CANCELLED(ClaimClosed EXCHANGE_FEE_UNPAID) |
+| 판정 | claim | 모두 상온 → IN_PROGRESS + `ExchangeReshipmentApproved`(newShipmentRef `EX-<claimId>`). 냉장·냉동·온도대 모름이 하나라도 → UNDER_REVIEW |
+| 상담원 결정 | CS_AGENT·OPERATOR_ADMIN | `POST /claims/{id}/decisions` — 모든 줄 승인 또는 모든 줄 거절(섞으면 400). 승인 → 재발송 사건(approvalRef), 거절 → REJECTED + 낸 교환비 돌려줌(EXCHANGE_REJECTED) |
+| 결과 | orchestration | SHIPPED → CLOSED(EXCHANGE_SHIPPED), PARTIALLY_CANCELLED → CLOSED(EXCHANGE_PARTIALLY_CANCELLED — 취소 품목 상품값은 사가가 shortage-refunds 로), CANCELLED → CANCELLED(EXCHANGE_OUT_OF_STOCK) + 낸 교환비 돌려줌. 같은 sagaId 재전송은 같은 결과 |
+
+- **이 구현의 선택**: 신청 가능 수량은 반품과 같이 **전달 완료 수량(deliveredQty)** 기준(결정 8 "전달 완료"). 계약 응답 칸 이름은 `handedOverQty` 지만 값은 전달 완료 수량이다. 반품·교환은 같은 수량을 나눠 쓴다(반품 가능 수량에서도 교환을 뺀다). 재고 없음으로 취소된 교환은 수량을 계속 차지한다(다시 교환하려면 상담원).
+- 온도대는 접수 때 정해 `claim_exchange.approval_required`·`claim_exchange_line.storage_type` 에 남긴다(뒤에 상품 정보가 바뀌어도 그대로). 정본에 없는 SKU 는 모름 → 상담원 승인.
+- 교환비 돌려주기는 환불 의도 RETURN_FEE(반품 회수비 돌려주기와 같은 실행·sweep). 교환 클레임은 그 환불이 끝나도 상태를 바꾸지 않는다(이미 끝난 클레임).
+- 이 단계의 한계: 접수 기한(일반 7일·신선 24시간 등) 검사 없음(배송 완료 시각을 받게 되면), 부분 승인 없음, `GET /claims/{id}/decisions/{requestId}` 501.

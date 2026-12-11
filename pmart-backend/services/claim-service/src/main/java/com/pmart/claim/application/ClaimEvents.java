@@ -58,6 +58,12 @@ public class ClaimEvents {
       }
       p.put("returnFee", ReturnRules.fee(c.faultCode()));
     }
+    if (com.pmart.claim.domain.ExchangeRules.EXCHANGE.equals(c.type())) {
+      // 교환(ADR-0087, 2026-12-11): 채널·계정·교환비 — 알림·사건함 표시용(필드 추가)
+      p.put("channel", c.channel());
+      p.put("accountId", c.accountId());
+      p.put("exchangeFee", com.pmart.claim.domain.ExchangeRules.fee(c.reason()));
+    }
     publish("ClaimOpened", c.claimId(), c.version(), p);
   }
 
@@ -106,7 +112,55 @@ public class ClaimEvents {
     p.put("paymentAttemptId", paymentAttemptId);
     p.put("deadlineAt", deadlineAt.toString());
     p.put("requestedAt", at.toString());
+    p.put("claimType", c.type()); // 2026-12-11 — RETURN(회수비)·EXCHANGE(교환비) 구분(필드 추가)
     publish("ReturnFeePaymentRequested", c.claimId(), c.version(), p);
+  }
+
+  /**
+   * 교환 승인 → 재발송(ADR-0087 결정 2 — 같은 SKU·같은 수량). order-orchestration 재발송 사가가 newShipmentRef 로 멱등.
+   *
+   * @param approverId 상담원 승인이면 그 직원(approvalRef), 바로 진행이면 null
+   */
+  public void exchangeReshipmentApproved(
+      ClaimRow c,
+      List<LineRow> lines,
+      String newShipmentRef,
+      @Nullable String pickupNote,
+      @Nullable String redeliveryNote,
+      @Nullable String approvalId,
+      @Nullable String approverId,
+      int version,
+      Instant at) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("claimId", c.claimId());
+    p.put("orderId", c.orderId());
+    p.put("accountId", c.accountId());
+    List<Map<String, Object>> ls = new ArrayList<>();
+    for (LineRow l : lines) {
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("orderLineId", l.orderLineId());
+      m.put("sku", l.sku());
+      m.put("qty", l.requestedQty());
+      ls.add(m);
+    }
+    p.put("lines", ls);
+    p.put("newShipmentRef", newShipmentRef);
+    if (approvalId != null) {
+      Map<String, Object> a = new LinkedHashMap<>();
+      a.put("approvalId", approvalId);
+      if (approverId != null) {
+        a.put("approverId", approverId);
+      }
+      p.put("approvalRef", a);
+    }
+    if (pickupNote != null) {
+      p.put("pickupNote", pickupNote);
+    }
+    if (redeliveryNote != null) {
+      p.put("redeliveryNote", redeliveryNote);
+    }
+    p.put("approvedAt", at.toString());
+    publish("ExchangeReshipmentApproved", c.claimId(), version, p);
   }
 
   /**

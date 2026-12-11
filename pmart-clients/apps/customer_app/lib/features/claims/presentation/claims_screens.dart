@@ -24,23 +24,66 @@ import 'return_fee_section.dart';
 import '../../../shared/notice.dart';
 
 /// [type] 이 반품이면 진행 중 문구를 반품용으로(회수·검수·환불 — 취소 문구를 쓰지 않는다).
-String claimStateText(AppLocalizations l10n, ClaimState s, {ClaimType? type}) =>
-    switch (s) {
-      ClaimState.inProgress when type == ClaimType.returnItems =>
-        l10n.clReturnInProgress,
-      ClaimState.opened => l10n.clOpened,
-      // 출고 중지 확인(STOP_PENDING)은 내부 단계라 고객에게는 "확인 중"으로만 보인다(2026-11-02 사용자 결정).
-      ClaimState.underReview || ClaimState.stopPending => l10n.clUnderReview,
-      ClaimState.decided => l10n.clDecided,
-      ClaimState.inProgress => l10n.clInProgress,
-      ClaimState.closed => l10n.clClosed,
-      ClaimState.withdrawn => l10n.clWithdrawn,
-      ClaimState.rejected => l10n.clRejected,
-      ClaimState.feePending => l10n.clFeePending,
-      ClaimState.recoveryFailed => l10n.clRecoveryFailed,
-      ClaimState.cancelled => l10n.clCancelled,
-      ClaimState.unknown => l10n.osUnknown,
-    };
+/// 교환(claim 0.17.0, ADR-0087)은 교환 문구로 — [reshipment] 가 있으면(상세) 재발송 결과까지 가른다.
+String claimStateText(
+  AppLocalizations l10n,
+  ClaimState s, {
+  ClaimType? type,
+  ReshipmentView? reshipment,
+}) => switch (s) {
+  _ when type == ClaimType.exchange => exchangeStateText(l10n, s, reshipment),
+  ClaimState.inProgress when type == ClaimType.returnItems =>
+    l10n.clReturnInProgress,
+  ClaimState.opened => l10n.clOpened,
+  // 출고 중지 확인(STOP_PENDING)은 내부 단계라 고객에게는 "확인 중"으로만 보인다(2026-11-02 사용자 결정).
+  ClaimState.underReview || ClaimState.stopPending => l10n.clUnderReview,
+  ClaimState.decided => l10n.clDecided,
+  ClaimState.inProgress => l10n.clInProgress,
+  ClaimState.closed => l10n.clClosed,
+  ClaimState.withdrawn => l10n.clWithdrawn,
+  ClaimState.rejected => l10n.clRejected,
+  ClaimState.feePending => l10n.clFeePending,
+  ClaimState.recoveryFailed => l10n.clRecoveryFailed,
+  ClaimState.cancelled => l10n.clCancelled,
+  ClaimState.unknown => l10n.osUnknown,
+};
+
+/// 교환 상태 문구. 서버 상태 그대로만 — 접수 ≠ 승인, 보냄은 재발송 출고 작업이 생긴 뒤(FULFILLMENT_CREATED)만.
+String exchangeStateText(
+  AppLocalizations l10n,
+  ClaimState s,
+  ReshipmentView? reshipment,
+) => switch (s) {
+  ClaimState.opened => l10n.clOpened,
+  // 냉장·냉동(또는 온도대 모름) 품목 — 상담원이 사진·사유를 본 뒤 진행(결정 3).
+  ClaimState.underReview || ClaimState.decided => l10n.clExchangeUnderReview,
+  ClaimState.feePending => l10n.clExchangeFeePending,
+  ClaimState.inProgress => l10n.clExchangeInProgress,
+  ClaimState.closed when reshipment?.shipped ?? false => l10n.clExchangeShipped,
+  ClaimState.closed => l10n.clClosed,
+  ClaimState.cancelled when reshipment?.state == ReshipmentState.outOfStock =>
+    l10n.clExchangeOutOfStock,
+  ClaimState.cancelled => l10n.clExchangeCancelled,
+  ClaimState.rejected => l10n.clExchangeRejected,
+  ClaimState.withdrawn => l10n.clWithdrawn,
+  ClaimState.stopPending => l10n.clUnderReview,
+  ClaimState.recoveryFailed => l10n.clRecoveryFailed,
+  ClaimState.unknown => l10n.osUnknown,
+};
+
+/// 교환 상세의 상태 아래 안내 한 줄(서버 상태 그대로). 없으면 null.
+String? exchangeNoteText(AppLocalizations l10n, ClaimView c) {
+  final r = c.reshipment;
+  return switch (c.state) {
+    ClaimState.underReview || ClaimState.decided => l10n.clExchangeReviewNote,
+    ClaimState.inProgress => l10n.clExchangeInProgressNote,
+    ClaimState.closed when r != null && r.cancelledLines.isNotEmpty =>
+      l10n.clExchangePartlyCancelledNote,
+    ClaimState.cancelled when r?.state == ReshipmentState.outOfStock =>
+      l10n.clExchangeOutOfStockNote,
+    _ => null,
+  };
+}
 
 /// 주문 상세의 처리 내역 줄 제목. 모르는 종류는 일반 제목으로.
 String claimTypeText(AppLocalizations l10n, ClaimType t) => switch (t) {
@@ -634,6 +677,11 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                     order?.status == OrderStatus.cancelled
                 ? l10n.claimAutoCancelled
                 : l10n.claimAutoCancelling;
+          } else if (c.type == ClaimType.exchange) {
+            // 교환(ADR-0087): 접수는 승인이 아니다 — 서버 상태대로 안내만.
+            note = c.state == ClaimState.opened
+                ? l10n.clExchangeAcceptedNote
+                : exchangeNoteText(l10n, c);
           } else if (c.state == ClaimState.opened) {
             note = l10n.claimAcceptedNote;
           }
@@ -690,7 +738,12 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        claimStateText(l10n, c.state, type: c.type),
+                        claimStateText(
+                          l10n,
+                          c.state,
+                          type: c.type,
+                          reshipment: c.reshipment,
+                        ),
                         key: const ValueKey('claim-state'),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontSize: 21,
@@ -745,9 +798,13 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                         Row(
                           children: [
                             Text(
-                              c.type == ClaimType.returnItems
-                                  ? l10n.claimSectionReturnLines
-                                  : l10n.claimSectionCancelLines,
+                              switch (c.type) {
+                                ClaimType.returnItems =>
+                                  l10n.claimSectionReturnLines,
+                                ClaimType.exchange =>
+                                  l10n.claimSectionExchangeLines,
+                                _ => l10n.claimSectionCancelLines,
+                              },
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -767,6 +824,9 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                             Divider(height: 1, color: scheme.outlineVariant),
                           _ClaimLineRow(
                             line: l,
+                            exchangeCancelledQty:
+                                c.reshipment?.cancelledQtyOf(l.orderLineId) ??
+                                0,
                             orderLine: order?.lines
                                 .where((o) => o.orderLineId == l.orderLineId)
                                 .firstOrNull,
@@ -796,7 +856,11 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                           ),
                         ),
                         for (final r in productRefunds) _RefundBlock(refund: r),
-                        for (final r in feeRefunds) _RefundBlock(refund: r),
+                        for (final r in feeRefunds)
+                          _RefundBlock(
+                            refund: r,
+                            exchange: c.type == ClaimType.exchange,
+                          ),
                       ],
                     ),
                   ),
@@ -842,6 +906,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
 class _ClaimLineRow extends StatelessWidget {
   const _ClaimLineRow({
     required this.line,
+    this.exchangeCancelledQty = 0,
     this.orderLine,
     this.orderLoading = false,
     this.onRetryOrder,
@@ -849,6 +914,9 @@ class _ClaimLineRow extends StatelessWidget {
 
   final ClaimLineView line;
   final OrderLineView? orderLine;
+
+  /// 재고가 없어 교환을 취소한 수량(claim 0.17.0 `reshipment.cancelledLines`). 0 이면 표시 없음.
+  final int exchangeCancelledQty;
 
   /// 이름을 붙일 주문 상세를 아직 읽는 중.
   final bool orderLoading;
@@ -973,6 +1041,15 @@ class _ClaimLineRow extends StatelessWidget {
                               fg: scheme.onSurfaceVariant,
                             ),
                           },
+                          if (exchangeCancelledQty > 0)
+                            _chip(
+                              context,
+                              l10n.claimLineExchangeCancelled(
+                                exchangeCancelledQty,
+                              ),
+                              bg: scheme.errorContainer,
+                              fg: scheme.error,
+                            ),
                           if (l.requestedQty case final q?)
                             Text(
                               l10n.claimRequested(q),
@@ -1025,9 +1102,12 @@ class _ClaimLineRow extends StatelessWidget {
 /// 환불 한 건: 상태 칩(진행 중 연보라 / 완료 회색 / 실패 분홍 / 확인 중 회색) + 큰 금액(서버 값), 완료면 완료 시각.
 /// 회수비를 돌려받는 환불은 "반품 회수비 환불" 줄로 따로.
 class _RefundBlock extends StatelessWidget {
-  const _RefundBlock({required this.refund});
+  const _RefundBlock({required this.refund, this.exchange = false});
 
   final RefundView refund;
+
+  /// 교환의 교환비 돌려주기(RETURN_FEE — 교환 취소 때, 결정 5)면 교환비 문구.
+  final bool exchange;
 
   @override
   Widget build(BuildContext context) {
@@ -1044,10 +1124,12 @@ class _RefundBlock extends StatelessWidget {
         padding: const EdgeInsets.only(top: 12),
         child: Row(
           children: [
-            Text(
-              r.done ? l10n.refundFeeDone : l10n.refundFeeInProgress,
-              style: theme.textTheme.bodyMedium,
-            ),
+            Text(switch ((exchange, r.done)) {
+              (true, true) => l10n.refundExchangeFeeDone,
+              (true, false) => l10n.refundExchangeFeeInProgress,
+              (false, true) => l10n.refundFeeDone,
+              (false, false) => l10n.refundFeeInProgress,
+            }, style: theme.textTheme.bodyMedium),
             const Spacer(),
             Text(amount, style: theme.textTheme.bodyMedium),
           ],

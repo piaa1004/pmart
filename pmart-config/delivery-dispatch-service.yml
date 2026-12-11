@@ -56,5 +56,5 @@ spring:
           destination: delivery.rider.v1
         caseEvents-in-0: # case MisdeliveryConfirmed → 오배송 회수 배송·배차(DD-2, 2026-11-16). 처음 켜기 전 시작 위치 latest
           destination: platform.case.v1
-        claimEvents-in-0: # claim ReturnPickupRequested → 고객 반품 회수 배송·배차(CL-1, 2026-11-17). 처음 켜기 전 시작 위치 latest
+        claimEvents-in-0: # claim ReturnPickupRequested → 고객 반품 회수 배송·배차(CL-1, 2026-11-17), ExchangeReshipmentApproved → 교환 재발송 표시(2026-12-11 ADR-0087). 처음 켜기 전 시작 위치 latest
           destination: order.claim.v1

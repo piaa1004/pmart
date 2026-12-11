@@ -7,3 +7,10 @@ pmart:
   claim:
     order-base-url: http://order-service:8201 # 주문 원장(심사·환불 근거)
     payment-base-url: http://payment-service:8205 # 환불 실행
+    product-base-url: http://product-service:8101 # 교환 SKU 온도대(0.17.0 ADR-0087 결정 3)
+  storage:
+    s3: # 교환 증빙 사진(0.17.0) — case 문의 사진과 같은 SeaweedFS, 버킷만 따로. access-key·secret-key 는 Vault config/claim-service,lan
+      endpoint: 'http://s3:8333'
+      bucket: 'pmart-claim'
+      path-style: true
+      create-bucket: true

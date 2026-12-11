@@ -368,7 +368,7 @@ function CustomerDetail({ d }: { readonly d: Detail }) {
                     <Link to={`/claims/${encodeURIComponent(x.claimId ?? '')}`}>{claimLabel(x.orderNumber, x.type, x.openedAt, x.claimSeq)}</Link>
                   </td>
                   <td>
-                    <StatusBadge tone={claimTone(x.state)}>{label(messages.claims.stateName, x.state)}</StatusBadge>
+                    <StatusBadge tone={claimTone(x.state, x.type)}>{label(messages.claims.stateName, x.state)}</StatusBadge>
                   </td>
                   <td>{x.reason ? <CodeLabel code={x.reason} names={messages.claims.reasonName} /> : messages.none}</td>
                   <td>

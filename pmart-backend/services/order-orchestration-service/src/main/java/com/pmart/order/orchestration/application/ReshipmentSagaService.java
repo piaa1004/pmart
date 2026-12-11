@@ -46,6 +46,11 @@ import tools.jackson.databind.ObjectMapper;
  * </ol>
  *
  * 하위 명령 키 {@code sagaId:단계}. 업무 거절은 상신(ESCALATED — 수동), 결과 모름·미전달은 같은 키로 sweep 이 다시.
+ *
+ * <p>교환 재발송(2026-12-11, ADR-0087 결정 2·5·6): claim ExchangeReshipmentApproved(order.claim.v1)로 같은
+ * 사가(mode RESHIP, source EXCHANGE, case_id {@code EX-<claimId>})를 연다. 보낼 줄은 사건의 줄(같은 SKU·수량 — 배송 조회
+ * 없음), 재고가 모자라면 주문 때 고른 품절 처리대로(CANCEL_ALL 이면 이번 교환 전부 취소·환불), 마지막에 REPORT_EXCHANGE_RESULT(claim
+ * exchange-results). 라이더 요청사항은 작업 지시 계약에 칸이 없어 사가 행에만 둔다.
  */
 @Service
 public class ReshipmentSagaService {
@@ -170,6 +175,65 @@ public class ReshipmentSagaService {
         });
   }
 
+  /**
+   * order.claim.v1 — ExchangeReshipmentApproved(교환 승인, 2026-12-11 ADR-0087 결정 2)로 교환 재발송 사가를
+   * 연다(inbox 트랜잭션 안). 같은 교환은 사가 하나({@code EX-<claimId>}). 다른 사건은 지나간다. 커밋 뒤 진행.
+   */
+  public void onClaimEvent(EventEnvelope e) {
+    if (!"ExchangeReshipmentApproved".equals(e.eventType())) {
+      return;
+    }
+    JsonNode p = e.payload();
+    String claimId = p.path("claimId").asString("");
+    String orderId = p.path("orderId").asString("");
+    List<Line> lines = new ArrayList<>();
+    for (JsonNode l : p.path("lines")) {
+      String lineId = l.path("orderLineId").asString("");
+      int qty = l.path("qty").asInt(0);
+      if (!lineId.isBlank() && qty > 0) {
+        lines.add(new Line(lineId, l.path("sku").asString(""), qty, null));
+      }
+    }
+    if (claimId.isBlank() || orderId.isBlank() || lines.isEmpty()) {
+      log.warn("교환 승인 사건 {} 에 claimId·orderId·줄이 없어 재발송 안 함", e.eventId());
+      return;
+    }
+    String ref = ReshipmentRules.exchangeRef(claimId);
+    String sagaId = "SAGA-R-" + UUID.randomUUID();
+    if (!store.insertExchange(
+        sagaId,
+        ref,
+        claimId,
+        orderId,
+        json(lines),
+        null, // 품절 처리는 RESOLVE_ORDER 가 주문 원장(order 0.29.0)에서 읽는다
+        note(p, "pickupNote"),
+        note(p, "redeliveryNote"),
+        instant(p, "approvedAt"),
+        ReshipmentRules.RESOLVE_ORDER,
+        clock.instant())) {
+      return;
+    }
+    log.info("교환 재발송 사가 {} 시작 — 클레임 {} 주문 {} {}줄", sagaId, claimId, orderId, lines.size());
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            kick(sagaId);
+          }
+        });
+  }
+
+  /** 라이더 요청사항(각 50자, 결정 6) — 비면 null. 개인정보가 섞일 수 있어 로그에 남기지 않는다. */
+  private static @Nullable String note(JsonNode p, String field) {
+    String v = p.path(field).asString(null);
+    if (v == null || v.isBlank()) {
+      return null;
+    }
+    v = v.strip();
+    return v.length() > 50 ? v.substring(0, 50) : v;
+  }
+
   void kick(String sagaId) {
     executor.execute(
         () -> {
@@ -279,7 +343,17 @@ public class ReshipmentSagaService {
               step,
               participants.shortageRefund(key, refundBody(s, shortLines)),
               now,
-              ok -> finish(s, ok.body().path("claimId").asString(null), now));
+              ok -> {
+                String refundClaimId = ok.body().path("claimId").asString(null);
+                if (s.exchange()) {
+                  store.refunded(
+                      s.sagaId(), refundClaimId, ReshipmentRules.REPORT_EXCHANGE_RESULT, now);
+                } else {
+                  finish(s, refundClaimId, now);
+                }
+              });
+      case ReshipmentRules.REPORT_EXCHANGE_RESULT ->
+          reportExchange(s, key, reserved, shortLines, now);
       default -> throw new IllegalStateException("알 수 없는 단계 " + step);
     };
   }
@@ -289,13 +363,7 @@ public class ReshipmentSagaService {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("orderId", s.orderId());
     m.put("lines", changes(shortLines));
-    m.put(
-        "reasonDetail",
-        switch (s.mode()) {
-          case "CUSTOMER_REFUND" -> "오배송(고객 잘못) 회수 후 환불 — 회수비 공제(사건 " + s.caseId() + ")";
-          case "REFUND" -> "오배송 환불(사건 " + s.caseId() + ")";
-          default -> "오배송 재발송 재고 부족(사건 " + s.caseId() + ")";
-        });
+    m.put("reasonDetail", reasonDetail(s));
     m.put("sourceRef", s.sagaId());
     if ("CUSTOMER_REFUND".equals(s.mode())) {
       m.put("feeDeduction", ReshipmentRules.CUSTOMER_FAULT_FEE);
@@ -307,12 +375,27 @@ public class ReshipmentSagaService {
     return m;
   }
 
+  private static String reasonDetail(ReshipmentRow s) {
+    if (s.exchange()) {
+      return "교환 재발송 재고 없음 — 교환 취소(클레임 " + s.exchangeClaimId() + ")";
+    }
+    return switch (s.mode()) {
+      case "CUSTOMER_REFUND" -> "오배송(고객 잘못) 회수 후 환불 — 회수비 공제(사건 " + s.caseId() + ")";
+      case "REFUND" -> "오배송 환불(사건 " + s.caseId() + ")";
+      default -> "오배송 재발송 재고 부족(사건 " + s.caseId() + ")";
+    };
+  }
+
   /** 배송 → 주문 → 보낼 줄. */
   private boolean resolve(ReshipmentRow s, Instant now) {
+    if (s.exchange()) {
+      return resolveExchange(s, now);
+    }
     String orderId = s.orderId();
+    String deliveryId = s.deliveryId();
     try {
-      if (orderId == null || orderId.isBlank()) {
-        orderId = participants.deliveryAssignment(s.deliveryId()).path("orderId").asString(null);
+      if ((orderId == null || orderId.isBlank()) && deliveryId != null) {
+        orderId = participants.deliveryAssignment(deliveryId).path("orderId").asString(null);
       }
     } catch (HttpClientErrorException.NotFound e) {
       return escalate(s, ReshipmentRules.RESOLVE_ORDER, "DELIVERY_NOT_FOUND", "배송을 찾지 못했습니다", now);
@@ -370,6 +453,62 @@ public class ReshipmentSagaService {
     return true;
   }
 
+  /**
+   * 교환(2026-12-11, ADR-0087) — 보낼 줄은 사건의 줄 그대로(같은 SKU·수량). 주문 원장에서 센터·상품명(SKU 가 비면 SKU)과 품절 처리(결정
+   * 5)를 정한다. 품절 처리는 원장 → 사건 → 이 서비스의 OrderConfirmed 사본 순, 없으면 CANCEL_OOS_ONLY.
+   */
+  private boolean resolveExchange(ReshipmentRow s, Instant now) {
+    String orderId = s.orderId();
+    if (orderId == null || orderId.isBlank()) {
+      return escalate(s, ReshipmentRules.RESOLVE_ORDER, "ORDER_UNKNOWN", "교환 주문 ID 가 없습니다", now);
+    }
+    JsonNode o = participants.orderLedger(orderId);
+    if (o == null) {
+      store.touch(s.sagaId(), now);
+      return false;
+    }
+    if ("CANCELLED".equals(o.path("status").asString(""))) {
+      return escalate(s, ReshipmentRules.RESOLVE_ORDER, "ORDER_CANCELLED", "취소된 주문입니다", now);
+    }
+    Map<String, JsonNode> byLine = new LinkedHashMap<>();
+    for (JsonNode l : o.path("lines")) {
+      byLine.put(l.path("orderLineId").asString(""), l);
+    }
+    List<Line> resend = new ArrayList<>();
+    for (Line l : lines(s.linesJson())) {
+      JsonNode ol = byLine.get(l.orderLineId());
+      if (ol == null) {
+        return escalate(
+            s,
+            ReshipmentRules.RESOLVE_ORDER,
+            "ORDER_LINE_NOT_FOUND",
+            "교환 품목 " + l.orderLineId() + " 이 주문에 없습니다",
+            now);
+      }
+      String sku = l.sku().isBlank() ? ol.path("sku").asString("") : l.sku();
+      resend.add(new Line(l.orderLineId(), sku, l.qty(), ol.path("productName").asString(null)));
+    }
+    // 주문 원장(order 0.29.0 InternalOrder.outOfStockPreference)이 정본. 값이 없는 옛 주문은 기본(CANCEL_OOS_ONLY)
+    String preference = o.path("outOfStockPreference").asString(null);
+    store.resolved(
+        s.sagaId(),
+        orderId,
+        o.path("mfcId").asString(),
+        ReshipmentRules.shipmentId(orderId, s.caseId()),
+        json(resend),
+        "[]",
+        ReshipmentRules.RECORD_RESHIPMENT,
+        now);
+    store.preference(s.sagaId(), ReshipmentRules.preference(preference));
+    log.info(
+        "교환 재발송 사가 {} — 주문 {} {}줄, 품절 처리 {}",
+        s.sagaId(),
+        orderId,
+        resend.size(),
+        ReshipmentRules.preference(preference));
+    return true;
+  }
+
   /** 재고 예약 — 부족하면 가용·적격 수량까지 줄여 다음 시도(새 키). */
   private boolean reserve(
       ReshipmentRow s, String key, List<Line> lines, List<Line> shortLines, Instant now) {
@@ -414,7 +553,12 @@ public class ReshipmentSagaService {
       case Rejected rej
           when "INSUFFICIENT_STOCK".equals(rej.code())
               && s.reserveAttempt() + 1 < ReshipmentRules.MAX_RESERVE_ATTEMPTS -> {
-        List<List<Line>> cut = ReshipmentRules.shrink(want, details(rej.details()));
+        // 교환은 주문 때 고른 품절 처리대로 — CANCEL_ALL 이면 이번 교환 전부를 못 보내는 줄로(2026-12-11, ADR-0087 결정 5)
+        List<List<Line>> cut =
+            ReshipmentRules.cutForShortage(
+                s.exchange() ? ReshipmentRules.preference(s.outOfStockPreference()) : null,
+                want,
+                details(rej.details()));
         if (cut == null) {
           yield escalate(s, ReshipmentRules.RESERVE_INVENTORY, rej.code(), rej.message(), now);
         }
@@ -479,8 +623,10 @@ public class ReshipmentSagaService {
         ok -> {
           // 모자란 줄이 없으면 다음 단계 없음 → 완료(2026-11-18 고침: 예전에는 private next 가 null 을 같은 단계로 바꿔 작업 지시를 끝없이
           // 다시 불렀다)
+          // 교환이면 끝 대신 결과 알리기(REPORT_EXCHANGE_RESULT)
           String next =
-              ReshipmentRules.next(ReshipmentRules.REQUEST_WORK, true, !shortLines.isEmpty());
+              ReshipmentRules.next(
+                  ReshipmentRules.REQUEST_WORK, true, !shortLines.isEmpty(), s.exchange());
           store.work(
               s.sagaId(),
               ok.body().path("fulfillmentId").asString(""),
@@ -489,6 +635,42 @@ public class ReshipmentSagaService {
           if (next == null) {
             finish(s, null, now);
           }
+        });
+  }
+
+  /**
+   * 교환 결과를 claim exchange-results 에 알린다(2026-12-11, ADR-0087 결정 2·5). 결과는 예약해 보낸 줄·못 보낸 줄로 정한다. 키
+   * sagaId:REPORT_EXCHANGE_RESULT(같은 sagaId 재전송은 claim 이 재생).
+   */
+  private boolean reportExchange(
+      ReshipmentRow s, String key, List<Line> reserved, List<Line> shortLines, Instant now) {
+    String claimId = s.exchangeClaimId();
+    if (claimId == null || claimId.isBlank()) {
+      return escalate(
+          s, ReshipmentRules.REPORT_EXCHANGE_RESULT, "CLAIM_UNKNOWN", "교환 클레임 ID 가 없습니다", now);
+    }
+    String outcome = ReshipmentRules.exchangeOutcome(!reserved.isEmpty(), !shortLines.isEmpty());
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("sagaId", s.sagaId());
+    body.put("outcome", outcome);
+    if (!ReshipmentRules.CANCELLED.equals(outcome) && s.shipmentId() != null) {
+      body.put("shipmentRef", s.shipmentId());
+    }
+    if (!shortLines.isEmpty()) {
+      List<Map<String, Object>> cancelled = new ArrayList<>();
+      for (Line l : shortLines) {
+        cancelled.add(Map.of("orderLineId", l.orderLineId(), "sku", l.sku(), "qty", l.qty()));
+      }
+      body.put("cancelledLines", cancelled);
+    }
+    return handle(
+        s,
+        ReshipmentRules.REPORT_EXCHANGE_RESULT,
+        participants.exchangeResult(claimId, key, body),
+        now,
+        ok -> {
+          store.exchangeOutcome(s.sagaId(), outcome);
+          finish(s, null, now);
         });
   }
 

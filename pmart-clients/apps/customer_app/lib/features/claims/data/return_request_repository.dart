@@ -1,13 +1,19 @@
+import 'package:dio/dio.dart';
+import 'package:pmart_api_claim/pmart_api_claim.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/order_status.dart';
+import '../../../shared/providers.dart' show sourceSystem;
 import '../../orders/data/mock_orders_repository.dart';
+import '../../orders/data/orders_repository.dart';
+import '../../orders/domain/orders.dart' show OrderDetail, OrderLineView;
 import '../domain/claims.dart';
 import '../domain/return_request.dart';
+import 'claims_repository.dart' show claimFromContract;
 import 'mock_claims_repository.dart';
 
-/// 고객 반품·교환 신청(레퍼런스 12). 계약에 고객 접수·자격 조회가 없어(claim 0.2.0 — 인계 뒤 반품은 고객센터만)
-/// 지금은 목에서만 쓴다. BR-95.
+/// 고객 반품·교환 신청(레퍼런스 12). 고객 앱은 **교환만** 접수한다(claim 0.17.0, ADR-0087 — BR-95 해소).
+/// 반품은 고객센터만 — 자격은 늘 false 이고 접수는 422 UNSUPPORTED_ACTION.
 abstract interface class ReturnRequestRepository {
   /// 이 주문의 신청 자격·품목. 실패는 던진다(빈 목록으로 바꾸지 않는다).
   Future<ReturnEligibility> eligibility(String orderId);
@@ -19,7 +25,8 @@ abstract interface class ReturnRequestRepository {
   });
 }
 
-/// 실서버: 계약이 없어 앱에서 신청할 수 없다고 답한다(화면은 흐린 칸 + 고객센터 문의로 잇는다). BR-95.
+/// 서버에 신청 창구가 없을 때(목 저장소를 못 고른 경우): 앱에서 신청할 수 없다고 답한다
+/// (화면은 흐린 칸 + 고객센터 문의로 잇는다).
 final class UnavailableReturnRequestRepository
     implements ReturnRequestRepository {
   const UnavailableReturnRequestRepository();
@@ -39,9 +46,191 @@ final class UnavailableReturnRequestRepository
     ReturnRequestDraft draft, {
     required IdempotencyKey key,
   }) => throw const ProblemFailure(
-    Problem(status: 422, code: 'UNSUPPORTED_ACTION'),
+    Problem(status: 422, code: ClaimProblemCode.unsupportedAction),
   );
 }
+
+/// 앱 이유 → 계약 ClaimReason(BR-95 요청서 R4 표 + claim 0.17.0).
+/// - 변심·실수(교환비 9,000원 — 결정 4): 마음에 안 듦·잘못 주문 → CHANGE_OF_MIND, 주소 잘못 → ADDRESS_ERROR.
+/// - 상품 문제(교환비 없음, 상세 이유·사진 필수): 설명과 다름 → NOT_AS_ADVERTISED, 기능·변질·이물질·기한 지남 → DEFECT.
+/// - 배달 문제(교환비 없음, 상세 이유·사진 필수): 파손 → DAMAGED_IN_DELIVERY, 일부·모두 다른 상품 → WRONG_ITEM.
+/// - 일부 안 옴·배달완료인데 안 옴 → MISSING_ITEM: 교환 사유가 아니다(서버 400 — 결정 7). 앱은 교환 이유로 보이지 않는다.
+/// 앱 세부 이유(13개)는 서버에 따로 남지 않는다(계약에 칸이 없음) — 고객이 쓴 상세 이유만 reasonDetail 로 간다.
+api.ClaimReason claimReasonOf(ReturnReason r) => switch (r) {
+  ReturnReason.dislike ||
+  ReturnReason.wrongOrder => api.ClaimReason.CHANGE_OF_MIND,
+  ReturnReason.wrongAddress => api.ClaimReason.ADDRESS_ERROR,
+  ReturnReason.notAsDescribed => api.ClaimReason.NOT_AS_ADVERTISED,
+  ReturnReason.malfunction ||
+  ReturnReason.spoiled ||
+  ReturnReason.foreignObject ||
+  ReturnReason.expired => api.ClaimReason.DEFECT,
+  ReturnReason.damaged => api.ClaimReason.DAMAGED_IN_DELIVERY,
+  ReturnReason.partlyWrong ||
+  ReturnReason.allWrong => api.ClaimReason.WRONG_ITEM,
+  ReturnReason.partlyMissing ||
+  ReturnReason.notArrived => api.ClaimReason.MISSING_ITEM,
+};
+
+/// 증빙 사진 한 장의 멱등키 — 접수 키에서 만든다. 같은 접수를 같은 키로 다시 보내면 사진도 같은 키로 올라가
+/// 서버가 같은 photoId 를 준다(사진이 두 번 쌓이지 않는다).
+IdempotencyKey evidencePhotoKey(IdempotencyKey submitKey, int index) =>
+    IdempotencyKey('${submitKey.value}-photo-$index');
+
+/// 실서버(claim 0.17.0): 자격 `GET /claims/exchange-eligibility`, 사진 `POST /claims/evidence-photos`,
+/// 접수 `POST /claims` type EXCHANGE channel CUSTOMER_APP.
+final class ApiReturnRequestRepository implements ReturnRequestRepository {
+  ApiReturnRequestRepository(Dio dio, {this.orders})
+    : _claims = api.PmartApiClaim(dio: dio).getClaimsApi();
+
+  final api.ClaimsApi _claims;
+
+  /// 회수·재배달 주소(원주문 주소 고정)와 이름이 빠진 품목의 제목을 주문 상세에서 붙인다. 없거나 실패하면 붙이지 않는다
+  /// (주소·제목은 표시용 — 자격 판정은 서버 값만).
+  final OrdersRepository? orders;
+
+  @override
+  Future<ReturnEligibility> eligibility(String orderId) async {
+    final orderFuture = _orderOrNull(orderId);
+    final res = await pmartGuard(
+      () => _claims.getExchangeEligibility(orderId: orderId),
+    );
+    final body =
+        res.data ??
+        (throw const ContractViolationFailure('ExchangeEligibility 본문 없음'));
+    return exchangeEligibilityFromContract(body, order: await orderFuture);
+  }
+
+  Future<OrderDetail?> _orderOrNull(String orderId) async {
+    final o = orders;
+    if (o == null) return null;
+    try {
+      return await o.get(orderId);
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<ClaimView> submit(
+    ReturnRequestDraft draft, {
+    required IdempotencyKey key,
+  }) async {
+    // 반품은 고객센터만(ADR-0087 결정 1) — 서버도 고객 RETURN 을 422 로 막는다. 보내지 않는다.
+    if (draft.type != ReturnRequestType.exchange ||
+        !draft.reason.exchangeable) {
+      throw const ProblemFailure(
+        Problem(status: 422, code: ClaimProblemCode.unsupportedAction),
+      );
+    }
+    // 사진을 먼저 한 장씩 올린다. 각 사진 키는 접수 키에서 만들어, 결과를 모를 때 같은 키로 다시 보내면 같은 photoId.
+    final photoIds = <String>[];
+    for (final (i, bytes) in draft.photos.indexed) {
+      final photoKey = evidencePhotoKey(key, i);
+      final res = await pmartGuard(
+        () => _claims.uploadClaimEvidencePhoto(
+          idempotencyKey: photoKey.value,
+          xSourceSystem: sourceSystem,
+          file: MultipartFile.fromBytes(bytes, filename: 'exchange-$i.jpg'),
+          extra: commandOptions(photoKey).extra,
+        ),
+      );
+      photoIds.add(
+        (res.data ?? (throw UnknownResultFailure(requestId: photoKey.value)))
+            .photoId,
+      );
+    }
+    final res = await pmartGuard(
+      () => _claims.createClaim(
+        idempotencyKey: key.value,
+        xSourceSystem: sourceSystem,
+        createClaimRequest: exchangeClaimRequest(draft, photoIds),
+        extra: commandOptions(key).extra,
+      ),
+    );
+    return claimFromContract(
+      res.data ?? (throw UnknownResultFailure(requestId: key.value)),
+    );
+  }
+}
+
+/// 교환 접수 본문. 상세 이유·요청사항은 앞뒤 공백을 빼고, 비면 보내지 않는다.
+api.CreateClaimRequest exchangeClaimRequest(
+  ReturnRequestDraft draft,
+  List<String> photoIds,
+) => api.CreateClaimRequest(
+  orderId: draft.orderId,
+  type: api.ClaimType.EXCHANGE,
+  channel: api.CreateClaimRequestChannelEnum.CUSTOMER_APP,
+  lines: [
+    for (final l in draft.lines)
+      api.ClaimLineRequest(orderLineId: l.orderLineId, qty: l.qty),
+  ],
+  reason: claimReasonOf(draft.reason),
+  reasonDetail: _blankToNull(draft.detail),
+  evidenceRefs: photoIds.isEmpty ? null : photoIds,
+  pickupNote: _blankToNull(draft.pickupNote),
+  redeliveryNote: _blankToNull(draft.redeliveryNote),
+);
+
+/// 계약 교환 자격 → 앱 값. 반품은 늘 false(고객센터만), 변심 교환은 모든 품목에서 받는다(결정 4 — 교환비).
+/// 이름이 빠진 품목은 주문 상세 품목 제목(없으면 SKU — 주문 화면과 같은 규칙)으로.
+ReturnEligibility exchangeEligibilityFromContract(
+  api.ExchangeEligibility e, {
+  OrderDetail? order,
+}) {
+  final orderLines = {
+    for (final l in order?.lines ?? const <OrderLineView>[]) l.orderLineId: l,
+  };
+  String title(String id, String? sku, String? name, String? option) =>
+      switch (_blankToNull(name)) {
+        final n? => [n, ?_blankToNull(option)].join(' · '),
+        null => orderLines[id]?.title ?? sku ?? '',
+      };
+  return ReturnEligibility(
+    orderId: e.orderId,
+    returnAllowed: false,
+    exchangeAllowed: e.exchangeAllowed,
+    changeOfMindFee: e.changeOfMindFee,
+    pickupAddress: order?.shippingAddress,
+    lines: [
+      for (final l in e.lines)
+        ReturnableLine(
+          orderLineId: l.orderLineId,
+          productId: l.productId ?? orderLines[l.orderLineId]?.productId,
+          title: title(l.orderLineId, l.sku, l.productName, l.optionLabel),
+          imageUrl:
+              _blankToNull(l.imageUrl) ?? orderLines[l.orderLineId]?.imageUrl,
+          unitPrice: l.unitPrice,
+          lineAmount: l.lineAmount,
+          orderedQty: l.handedOverQty,
+          requestableQty: l.requestableQty,
+          needsAgentApproval: l.approvalRequired,
+          bundleSize: switch (l.bundleSize) {
+            final b? when b > 1 => b,
+            _ => 1,
+          },
+        ),
+    ],
+    unavailable: [
+      for (final u in e.unavailable)
+        UnavailableLine(
+          orderLineId: u.orderLineId,
+          title: title(u.orderLineId, u.sku, u.productName, u.optionLabel),
+          imageUrl:
+              _blankToNull(u.imageUrl) ?? orderLines[u.orderLineId]?.imageUrl,
+          unitPrice: u.unitPrice,
+          lineAmount: u.lineAmount,
+          qty: u.qty,
+        ),
+    ],
+  );
+}
+
+String? _blankToNull(String? v) => switch (v?.trim()) {
+  final t? when t.isNotEmpty => t,
+  _ => null,
+};
 
 /// 목: 주문 목의 전달 완료 수량으로 자격을 만들고, 접수하면 클레임 목에 반품·교환 클레임을 넣는다.
 /// 변심 사유면 회수비 결제 대기(FEE_PENDING) — 지금 처리 내역 화면의 회수비 결제가 그대로 이어진다.
@@ -144,6 +333,8 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
           fee: draft.reason.group == ReturnReasonGroup.changeOfMind
               ? changeOfMindFee
               : null,
+          pickupNote: draft.pickupNote,
+          redeliveryNote: draft.redeliveryNote,
         );
     if (!_byKey.containsKey(key.value)) submitted.add(draft);
     _byKey[key.value] = id;
@@ -153,22 +344,11 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
   /// 목 주문에서 냉장(신선) 품목 줄 ID.
   Set<String> freshLineIds(String orderId) => {
     for (final l
-        in (claims.orders?.orderJson(orderId)?['lines'] as List? ?? const [])
+        in (orders.orderJson(orderId)?['lines'] as List? ?? const [])
             .cast<Map<String, Object?>>())
       if (freshProducts.contains(l['productId'])) l['orderLineId'] as String,
   };
 
-  /// 앱 이유 → 계약 ClaimReason(BR-95 요청서와 같은 대응).
-  static String wireReason(ReturnReason r) => switch (r) {
-    ReturnReason.dislike || ReturnReason.wrongOrder => 'CHANGE_OF_MIND',
-    ReturnReason.wrongAddress => 'ADDRESS_ERROR',
-    ReturnReason.notAsDescribed => 'NOT_AS_ADVERTISED',
-    ReturnReason.malfunction ||
-    ReturnReason.spoiled ||
-    ReturnReason.foreignObject ||
-    ReturnReason.expired => 'DEFECT',
-    ReturnReason.damaged => 'DAMAGED_IN_DELIVERY',
-    ReturnReason.partlyWrong || ReturnReason.allWrong => 'WRONG_ITEM',
-    ReturnReason.partlyMissing || ReturnReason.notArrived => 'MISSING_ITEM',
-  };
+  /// 앱 이유 → 계약 ClaimReason 문자열(실서버와 같은 대응 — [claimReasonOf]).
+  static String wireReason(ReturnReason r) => claimReasonOf(r).value;
 }

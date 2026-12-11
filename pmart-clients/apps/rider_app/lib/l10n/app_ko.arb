@@ -1118,5 +1118,11 @@
   "deductionObjectClosed": "이의 기한이 지났거나 이미 이의했어요.",
   "deductionObjectUnknown": "이의가 접수됐는지 확인하지 못했어요. 다시 누르면 같은 이의로 확인해요.",
   "deductionObjectFailed": "이의를 보내지 못했어요. 잠시 후 다시 해 주세요.",
-  "deductionEmpty": "오배송 차감 내역이 없어요"
+  "deductionEmpty": "오배송 차감 내역이 없어요",
+  "exchangeTag": "교환 — 기존 상품 회수",
+  "exchangeTitle": "교환 배송 — 새 상품을 건네고 기존 상품을 회수해 주세요",
+  "exchangeRecoverItems": "회수할 기존 상품",
+  "exchangeRecoverItemsUnknown": "회수할 상품 정보를 아직 받지 못했어요. 건넨 상품과 같은 상품을 회수해 주세요",
+  "exchangePickupNoteLabel": "회수 요청사항",
+  "exchangeRedeliveryNoteLabel": "재배달 요청사항"
 }

@@ -71,7 +71,11 @@ public class ClaimService {
       ClaimStore.@Nullable FeeRow fee,
       List<ClaimStore.PickupRow> pickups,
       int claimSeq,
-      java.util.Map<String, Integer> refundSeqs) {
+      java.util.Map<String, Integer> refundSeqs,
+      com.pmart.claim.infrastructure.ExchangeStore.@Nullable ExchangeRow exchange,
+      java.util.Map<String, com.pmart.claim.infrastructure.ExchangeStore.ExchangeLineRow>
+          exchangeLines,
+      List<String> evidenceRefs) {
 
     static ClaimView of(ClaimStore store, String claimId) {
       return of(store, store.find(claimId).orElseThrow());
@@ -79,14 +83,18 @@ public class ClaimService {
 
     static ClaimView of(ClaimStore store, ClaimRow c) {
       boolean ret = "RETURN".equals(c.type());
+      boolean exchange = "EXCHANGE".equals(c.type());
       return new ClaimView(
           c,
           store.lines(c.claimId()),
           store.refunds(c.claimId()),
-          ret ? store.fee(c.claimId()).orElse(null) : null,
+          ret || exchange ? store.fee(c.claimId()).orElse(null) : null, // 교환비도 같은 표(0.17.0)
           ret ? store.pickups(c.claimId()) : List.of(),
           store.claimSeqs(List.of(c.claimId())).getOrDefault(c.claimId(), 0),
-          store.refundSeqs(c.claimId()));
+          store.refundSeqs(c.claimId()),
+          exchange ? store.exchange(c.claimId()).orElse(null) : null,
+          exchange ? store.exchangeLines(c.claimId()) : java.util.Map.of(),
+          exchange ? store.evidenceRefs(c.claimId()) : List.of());
     }
   }
 
@@ -155,7 +163,7 @@ public class ClaimService {
         return createStaffCancel(idempotencyKey, sourceSystem, who, in, extras);
       }
       if (!"RETURN".equals(in.type())) {
-        throw unsupported("고객센터는 상품준비 전 주문 취소(CANCEL)와 인계 뒤 회수(RETURN)만 접수합니다.");
+        throw unsupported("고객센터는 주문 취소(CANCEL)·반품(RETURN)·교환(EXCHANGE)만 접수합니다.");
       }
       return returns.create(
           idempotencyKey,
@@ -179,7 +187,7 @@ public class ClaimService {
       throw unsupported("받으신 뒤 반품·회수는 고객센터로 문의해 주세요.");
     }
     if (!"CANCEL".equals(in.type())) {
-      throw unsupported("교환 접수는 아직 준비 중입니다.");
+      throw unsupported("교환(EXCHANGE)은 교환 접수 경로로 받습니다."); // 컨트롤러가 ExchangeService 로 보낸다(0.17.0)
     }
     if ("FULFILLMENT_REJECTED".equals(in.reason())
         || OUT_OF_STOCK.equals(in.reason())

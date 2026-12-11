@@ -22,6 +22,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class DispatchStore {
 
+  /** 교환 재발송의 재발송 번호 앞자리(claim ExchangeReshipmentApproved.newShipmentRef = {@code EX-<claimId>}). */
+  public static final String EXCHANGE_CASE_PREFIX = "EX-";
+
   public record DeliveryRow(
       String deliveryId,
       int version,
@@ -106,6 +109,16 @@ public class DispatchStore {
     /** 고객 반품 회수(CL-1, 2026-11-17) — 고객 집에서 받아 MFC 로. 픽업지가 MFC 가 아니라 따로 배차한다. */
     public boolean claimReturn() {
       return "RETURN".equals(type) && "CLAIM_RETURN".equals(purpose);
+    }
+
+    /**
+     * 교환 재발송(ADR-0087 결정 2, 2026-12-11) — 오배송 재발송과 같은 길(purpose MISDELIVERY_RESHIPMENT)이고 case_id 가
+     * {@code EX-<claimId>}. 라이더가 새 상품을 건네며 기존 상품을 회수한다.
+     */
+    public boolean exchange() {
+      return "MISDELIVERY_RESHIPMENT".equals(purpose)
+          && caseId != null
+          && caseId.startsWith(EXCHANGE_CASE_PREFIX);
     }
 
     /** 9,000원 결제를 기다리는 다시 배송(200m 이상, 결제 확인 전). */
@@ -626,6 +639,57 @@ public class DispatchStore {
             + " COALESCE(case_id, ?) WHERE delivery_id = ?",
         caseId,
         deliveryId);
+  }
+
+  /** 교환 재발송 표시(ADR-0087 결정 2·6, V18) — 회수할 줄·고객 요청사항. */
+  public record ExchangeRow(
+      String caseRef,
+      String claimId,
+      String orderId,
+      String linesJson,
+      @Nullable String pickupNote,
+      @Nullable String redeliveryNote) {}
+
+  /** 교환 승인 사건 한 건(같은 case_ref 면 처음 것을 둔다). 넣었으면 true. */
+  public boolean saveExchangeReshipment(
+      String caseRef,
+      String claimId,
+      String orderId,
+      String linesJson,
+      @Nullable String pickupNote,
+      @Nullable String redeliveryNote,
+      Instant now) {
+    return jdbc.update(
+            "INSERT INTO exchange_reshipment (case_ref, claim_id, order_id, lines, pickup_note,"
+                + " redelivery_note, received_at) VALUES (?, ?, ?, ?::jsonb, ?, ?, ?) ON CONFLICT"
+                + " (case_ref) DO NOTHING",
+            caseRef,
+            claimId,
+            orderId,
+            linesJson,
+            pickupNote,
+            redeliveryNote,
+            ts(now))
+        == 1;
+  }
+
+  /** 교환 재발송 표시(case_ref = 재발송 배송 case_id 'EX-<claimId>'). 사건이 아직 안 왔으면 empty. */
+  public Optional<ExchangeRow> exchangeReshipment(String caseRef) {
+    return jdbc
+        .query(
+            "SELECT case_ref, claim_id, order_id, lines::text, pickup_note, redelivery_note FROM"
+                + " exchange_reshipment WHERE case_ref = ?",
+            (rs, i) ->
+                new ExchangeRow(
+                    rs.getString(1),
+                    rs.getString(2),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getString(5),
+                    rs.getString(6)),
+            caseRef)
+        .stream()
+        .findFirst();
   }
 
   /** 같은 오배송 사건으로 처음 만든 배송 시각(회수 배송 — 오배송 확인 때). 없으면 null. */

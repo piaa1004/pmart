@@ -494,4 +494,139 @@ class ReshipmentSagaIT extends PostgresKafkaContainerSupport {
     parts.verify(
         0, postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/system-cancellations")));
   }
+
+  // ---------- 교환 재발송(2026-12-11, ADR-0087 결정 2·5) ----------
+
+  void exchangeApproved(String claimId, String o) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("claimId", claimId);
+    p.put("orderId", o);
+    p.put("accountId", "ACC-1");
+    p.put(
+        "lines",
+        List.of(
+            Map.of("orderLineId", o + "-L1", "sku", "E-0000000A", "qty", 2),
+            Map.of("orderLineId", o + "-L2", "sku", "E-0000000B", "qty", 1)));
+    p.put("newShipmentRef", "EX-" + claimId);
+    p.put("approvedAt", Instant.now().toString());
+    p.put("pickupNote", "문 앞 상자에 두었어요");
+    p.put("redeliveryNote", "벨 누르지 마세요");
+    String json =
+        EventEnvelopeFixtures.envelope("ExchangeReshipmentApproved")
+            .from("claim-service")
+            .aggregate("Claim", claimId, 3)
+            .payload(p)
+            .buildJson();
+    kafka.send("order.claim.v1", o, json).join();
+  }
+
+  /** 주문 원장(전달 완료) + 주문 때 고른 품절 처리, claim 교환 결과 받기. */
+  void exchangeParticipants(String o, String claimId, String preference) {
+    Map<String, Object> order = new LinkedHashMap<>();
+    order.put("orderId", o);
+    order.put("status", "COMPLETED");
+    order.put("mfcId", "MFC-T1");
+    order.put("outOfStockPreference", preference);
+    order.put(
+        "lines",
+        List.of(line(o + "-L1", "E-0000000A", 2, "두부"), line(o + "-L2", "E-0000000B", 1, "우유")));
+    parts.stubFor(
+        WireMock.get(urlPathEqualTo("/api/v1/internal/orders/" + o)).willReturn(json(200, order)));
+    participants(o);
+    parts.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .willReturn(json(200, Map.of("claimId", claimId, "type", "EXCHANGE"))));
+  }
+
+  /**
+   * 교환 승인 → 같은 SKU·수량 재발송(배송 조회 없음). 품절 처리 CANCEL_OOS_ONLY — 재고 없는 B 만 교환 취소·환불, A 는 재발송 작업. 끝에
+   * claim 에 PARTIALLY_CANCELLED. 같은 교환 사건 다시 → 사가 하나.
+   */
+  @Test
+  void exchangeShipsInStockLinesAndCancelsOnlyShortOnes() throws Exception {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String claimId = "CLM-" + UUID.randomUUID();
+    exchangeParticipants(o, claimId, "CANCEL_OOS_ONLY");
+    exchangeApproved(claimId, o);
+    exchangeApproved(claimId, o);
+    ReshipmentRow s = await("EX-" + claimId, "COMPLETED");
+    assertThat(s.source()).isEqualTo("EXCHANGE");
+    assertThat(s.mode()).isEqualTo("RESHIP");
+    assertThat(s.exchangeClaimId()).isEqualTo(claimId);
+    assertThat(s.deliveryId()).isNull();
+    assertThat(s.outOfStockPreference()).isEqualTo("CANCEL_OOS_ONLY");
+    assertThat(s.exchangeOutcome()).isEqualTo("PARTIALLY_CANCELLED");
+    assertThat(s.pickupNote()).isEqualTo("문 앞 상자에 두었어요");
+    assertThat(s.redeliveryNote()).isEqualTo("벨 누르지 마세요");
+    assertThat(s.claimId()).isEqualTo("CLM-RS-" + o);
+    assertThat(sagas.byOrder(o)).hasSize(1);
+
+    parts.verify(
+        0, WireMock.getRequestedFor(WireMock.urlPathMatching("/api/v1/internal/deliveries/.*")));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/orders/" + o + "/line-quantity-changes"))
+            .withRequestBody(matchingJsonPath("$.reason", WireMock.equalTo("RESHIPMENT")))
+            .withRequestBody(matchingJsonPath("$.sourceRef", WireMock.equalTo("EX-" + claimId))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/work-orders"))
+            .withRequestBody(matchingJsonPath("$.kind", WireMock.equalTo("RESHIPMENT")))
+            .withRequestBody(matchingJsonPath("$.reshipmentRef", WireMock.equalTo("EX-" + claimId)))
+            .withRequestBody(
+                matchingJsonPath("$.shipments[0].lines[0].productName", WireMock.equalTo("두부"))));
+    parts.verify(
+        0,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/work-orders"))
+            .withRequestBody(matchingJsonPath("$.shipments[0].lines[1]")));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/shortage-refunds"))
+            .withRequestBody(
+                matchingJsonPath("$.lines[0].orderLineId", WireMock.equalTo(o + "-L2")))
+            .withRequestBody(WireMock.notContaining("refundOrderFees")));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":REPORT_EXCHANGE_RESULT"))
+            .withRequestBody(matchingJsonPath("$.sagaId", WireMock.equalTo(s.sagaId())))
+            .withRequestBody(matchingJsonPath("$.outcome", WireMock.equalTo("PARTIALLY_CANCELLED")))
+            .withRequestBody(matchingJsonPath("$.shipmentRef", WireMock.equalTo(s.shipmentId())))
+            .withRequestBody(
+                matchingJsonPath("$.cancelledLines[0].orderLineId", WireMock.equalTo(o + "-L2")))
+            .withRequestBody(matchingJsonPath("$.cancelledLines[0].qty", WireMock.equalTo("1"))));
+  }
+
+  /**
+   * 품절 처리 CANCEL_ALL — 하나라도 재고가 없으면 이번 교환 전체 취소: 작업 지시·예약 확정 없이 전 품목 SHORTAGE·환불, claim 에
+   * CANCELLED(출고 번호 없음).
+   */
+  @Test
+  void exchangeWithCancelAllCancelsWholeExchangeWhenAnyLineIsShort() throws Exception {
+    String o = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
+    String claimId = "CLM-" + UUID.randomUUID();
+    exchangeParticipants(o, claimId, "CANCEL_ALL");
+    exchangeApproved(claimId, o);
+    ReshipmentRow s = await("EX-" + claimId, "COMPLETED");
+    assertThat(s.outOfStockPreference()).isEqualTo("CANCEL_ALL");
+    assertThat(s.exchangeOutcome()).isEqualTo("CANCELLED");
+    assertThat(s.reservationId()).isNull();
+
+    parts.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/internal/work-orders")));
+    parts.verify(
+        0,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/reservations"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(s.sagaId() + ":RESERVE_INVENTORY:1")));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/orders/" + o + "/line-quantity-changes"))
+            .withRequestBody(matchingJsonPath("$.reason", WireMock.equalTo("SHORTAGE")))
+            .withRequestBody(
+                matchingJsonPath("$.changes[1].orderLineId", WireMock.equalTo(o + "-L2"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/shortage-refunds"))
+            .withRequestBody(matchingJsonPath("$.lines[0].qty", WireMock.equalTo("2")))
+            .withRequestBody(matchingJsonPath("$.lines[1].qty", WireMock.equalTo("1"))));
+    parts.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/claims/" + claimId + "/exchange-results"))
+            .withRequestBody(matchingJsonPath("$.outcome", WireMock.equalTo("CANCELLED")))
+            .withRequestBody(WireMock.notContaining("shipmentRef"))
+            .withRequestBody(
+                matchingJsonPath("$.cancelledLines[1].orderLineId", WireMock.equalTo(o + "-L2"))));
+  }
 }

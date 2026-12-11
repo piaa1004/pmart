@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.pmart.local/events/ExchangeReshipmentApproved.v1.json",
   "title": "ExchangeReshipmentApproved",
-  "description": "교환 승인(재배송은 교환 건만). 발행 claim-service. 구독 order, delivery-dispatch, mfc-fulfillment. 토픽 order.claim.v1. 단계 ②",
+  "description": "교환 승인 → 재발송(ADR-0087 결정 2 — 같은 SKU·같은 수량, 새 주문·결제 없음). 발행 claim-service. 구독 order-orchestration(재발송 사가)·delivery-dispatch(회수 품목·라이더 요청사항 표시). 토픽 order.claim.v1. newShipmentRef = 'EX-<claimId>'(사가 멱등 키). 2026-12-11 sku·accountId·pickupNote·redeliveryNote(선택) 보탬",
   "allOf": [
     {
       "$ref": "_envelope.v1.json"
@@ -45,6 +45,9 @@
                   },
                   "qty": {
                     "$ref": "_defs.v1.json#/$defs/PositiveQty"
+                  },
+                  "sku": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": true
@@ -59,6 +62,17 @@
             },
             "approvedAt": {
               "$ref": "_defs.v1.json#/$defs/DateTime"
+            },
+            "accountId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "pickupNote": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "redeliveryNote": {
+              "type": "string",
+              "maxLength": 50
             }
           },
           "additionalProperties": true

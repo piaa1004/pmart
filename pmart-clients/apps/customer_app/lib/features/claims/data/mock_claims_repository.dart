@@ -250,8 +250,18 @@ base class MockClaimsRepository
     required String reason,
     int? fee,
     bool needsApproval = false,
+    String? pickupNote,
+    String? redeliveryNote,
   }) {
     final id = 'claim-${++_seq}';
+    // 교환(ADR-0087): 교환비가 있으면 결제 대기, 냉장·냉동이 있으면 상담원 검토, 상온만이면 바로 진행.
+    final state = fee != null
+        ? 'FEE_PENDING'
+        : !exchange
+        ? 'OPENED'
+        : needsApproval
+        ? 'UNDER_REVIEW'
+        : 'IN_PROGRESS';
     final orderLines = {
       for (final l
           in (orders?.orderJson(orderId)?['lines'] as List? ?? const [])
@@ -263,14 +273,7 @@ base class MockClaimsRepository
       'version': 1,
       'orderId': orderId,
       'type': exchange ? 'EXCHANGE' : 'RETURN',
-      // 교환(ADR-0087): 교환비가 있으면 결제 대기, 냉장·냉동이 있으면 상담원 검토, 상온만이면 바로 진행.
-      'state': fee != null
-          ? 'FEE_PENDING'
-          : !exchange
-          ? 'OPENED'
-          : needsApproval
-          ? 'UNDER_REVIEW'
-          : 'IN_PROGRESS',
+      'state': state,
       'channel': 'CUSTOMER_APP',
       'reason': reason,
       'openedAt': _clock.toIso8601String(),
@@ -283,6 +286,14 @@ base class MockClaimsRepository
           'paymentAttemptId': 'PAY-RET-$id-1',
           'state': 'WAITING',
           'deadlineAt': _clock.add(const Duration(hours: 24)).toIso8601String(),
+        },
+      // 교환 재발송(claim 0.17.0 `Claim.reshipment`) — 바로 진행이면 승인(APPROVED), 그 밖은 아직 없음.
+      if (exchange)
+        'reshipment': {
+          'state': state == 'IN_PROGRESS' ? 'APPROVED' : 'NOT_APPLICABLE',
+          'approvalRequired': needsApproval,
+          'pickupNote': ?pickupNote,
+          'redeliveryNote': ?redeliveryNote,
         },
       'lines': [
         for (final l in lines)
@@ -301,6 +312,26 @@ base class MockClaimsRepository
       'refunds': <Object?>[],
     };
     return id;
+  }
+
+  /// 시험용: 교환 재발송 결과(claim 0.17.0 내부 `exchange-results` 흉내). [cancelled] 는 재고가 없어 교환을 취소한 줄.
+  /// SHIPPED·PARTIALLY_CANCELLED → CLOSED + FULFILLMENT_CREATED, CANCELLED → CANCELLED + OUT_OF_STOCK.
+  void setExchangeResult(
+    String id, {
+    required String outcome,
+    List<({String orderLineId, int qty})> cancelled = const [],
+  }) {
+    final c = claims[id]!;
+    final all = outcome == 'CANCELLED';
+    c['state'] = all ? 'CANCELLED' : 'CLOSED';
+    c['reshipment'] = <String, Object?>{
+      ...((c['reshipment'] as Map?) ?? const {}).cast<String, Object?>(),
+      'state': all ? 'OUT_OF_STOCK' : 'FULFILLMENT_CREATED',
+      if (!all) 'shipmentId': 'SHP-$id',
+      'cancelledLines': [
+        for (final l in cancelled) {'orderLineId': l.orderLineId, 'qty': l.qty},
+      ],
+    };
   }
 
   /// 시험용: 서버 상태를 바로 바꾼다(기한 지남 등).

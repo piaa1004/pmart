@@ -272,6 +272,9 @@ class CustomerOrderHistoryIT extends PostgresKafkaContainerSupport {
     assertThat(detailLines.path(2).path("imageUrl").isNull()).isTrue();
     // BR-92(0.21.0): 내부 원장 — 옵션 라벨은 늘, 사진은 includeImages=true 일 때만
     String svc = TestJwt.service("claim-service");
+    // 0.29.0(ADR-0087 결정 5): 주문 때 고른 품절 처리 — 교환 재발송이 따른다
+    assertThat(ok(svc, "/internal/orders/" + seven).path("outOfStockPreference").asString())
+        .isEqualTo("CANCEL_OOS_ONLY");
     JsonNode plain = ok(svc, "/internal/orders/" + seven).path("lines");
     assertThat(plain.path(0).path("optionLabel").asString()).isEqualTo("300g");
     assertThat(

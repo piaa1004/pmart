@@ -83,9 +83,11 @@ public class ManualActionStore {
    */
   private static String reshipmentPart() {
     return "SELECT s.saga_id, 'RESHIPMENT' AS saga_type, COALESCE(s.order_id, '') AS order_id,"
-        + " s.state, s.current_step, s.last_error_step, s.last_error_code, '오배송 사건 ' ||"
-        + " s.case_id || ' · 배송 ' || s.delivery_id || COALESCE(' — ' || s.last_error_message, '')"
-        + " AS last_error_message, s.updated_at FROM reshipment_saga s WHERE"
+        + " s.state, s.current_step, s.last_error_step, s.last_error_code, CASE WHEN s.source ="
+        + " 'EXCHANGE' THEN '교환 클레임 ' || COALESCE(s.exchange_claim_id, '') ELSE '오배송 사건 ' ||"
+        + " s.case_id || ' · 배송 ' || COALESCE(s.delivery_id, '') END || COALESCE(' — ' ||"
+        + " s.last_error_message, '') AS last_error_message, s.updated_at FROM reshipment_saga s"
+        + " WHERE"
         + STUCK;
   }
 

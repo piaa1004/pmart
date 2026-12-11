@@ -139,6 +139,8 @@ GET /api/v1/centers/{centerId}/calendar OPERATOR
 GET /api/v1/change-requests/{changeRequestId} OPERATOR
 GET /api/v1/claims CUSTOMER,OPERATOR
 GET /api/v1/claims/counts CUSTOMER,OPERATOR
+GET /api/v1/claims/evidence-photos/{photoId} CUSTOMER,OPERATOR
+GET /api/v1/claims/exchange-eligibility CUSTOMER
 GET /api/v1/claims/metrics/refunds OPERATOR
 GET /api/v1/claims/{claimId} CUSTOMER,OPERATOR
 GET /api/v1/claims/{claimId}/decisions/{requestId} OPERATOR
@@ -567,6 +569,7 @@ POST /api/v1/change-requests OPERATOR
 POST /api/v1/change-requests/{changeRequestId}/submissions OPERATOR
 POST /api/v1/change-requests/{changeRequestId}/withdrawals OPERATOR
 POST /api/v1/claims CUSTOMER,OPERATOR
+POST /api/v1/claims/evidence-photos CUSTOMER,OPERATOR
 POST /api/v1/claims/{claimId}/decisions OPERATOR
 POST /api/v1/claims/{claimId}/fee-payment-attempts CUSTOMER
 POST /api/v1/claims/{claimId}/recovery-actions OPERATOR

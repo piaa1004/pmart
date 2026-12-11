@@ -1,8 +1,12 @@
 openapi: 3.1.0
 info:
   title: claim-service
-  version: 0.16.0
+  version: 0.17.0
   description: |
+    0.17.0(2026-12-11, ADR-0087 고객 앱 교환 접수 — 사용자 "F-2 교환 접수 해"): 고객 토큰 `POST /claims` type EXCHANGE(반품 RETURN 은 그대로 고객센터만),
+      직원 EXCHANGE(상담원이 고객 대신), 자격 조회 `GET /claims/exchange-eligibility`, 증빙 사진 `POST /claims/evidence-photos`·`GET …/{photoId}`,
+      상담원 승인 `POST /claims/{id}/decisions`(EXCHANGE 승인 대기만), 진행 결과 내부 `POST /internal/claims/{id}/exchange-results`(orchestration 재발송 사가),
+      `CreateClaimRequest.pickupNote`·`redeliveryNote`, `Claim.reshipment` 칸 보탬, 사건 `ExchangeReshipmentApproved`(order.claim.v1 — 결정 2 재발송 흐름).
     0.16.0(2026-12-01, 지시서 1011 클레임 연결 — 사용자 "추천대로"): 내부 `GET /internal/claim-search-exports` — 검색 적재(claim-search 백필)용, 고객에게 보일 칸만.
     0.14.0(2026-11-24 BR-92 — 고객 앱 요청 "취소·반품 내역에 상품이 SKU 로 보여"): `ClaimLine` 에 접수 때의 주문 품목 사본 `productName`·`optionLabel`·`imageUrl`
       (order 내부 원장 — 이름·옵션은 주문 당시 사본, 사진은 접수 때의 대표 사진). 이름 사본이 없는 옛 주문(2026-11-02 이전)·이 판 전에 접수된 클레임·사진 조회 실패는 null.
@@ -67,7 +71,16 @@ paths:
         - 예외(회사 사유 — 본인 확인 없음, 인계 전이면 상품준비 뒤라도): reason `DISPATCH_UNAVAILABLE`(0.7.0 배차 불가)·`OPERATOR_DECISION`(0.8.0 관리자 판단, ADR-0076 — reasonDetail 필수).
           배차 불가는 그 센터 MFC_SUPERVISOR(남의 센터 404)·CS_AGENT·OPERATOR_ADMIN, 관리자 판단은 그 센터 MFC_SUPERVISOR·OPERATOR_ADMIN 만(CS_AGENT 403). 채널 CS·OPERATOR.
         [2026-11-17 구현, 0.2.0 — CL-1·D-7·ADR-0060 결정 2] **인계 뒤 회수(type RETURN)는 고객센터만** 접수한다. 흐름 정본 docs/business/flows/return-exchange-refund.md §6.
-        - 직원 토큰(OPERATOR) + 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). 직원은 RETURN 과 아래 CANCEL(0.4.0)만(EXCHANGE 422 UNSUPPORTED_ACTION). 고객 토큰의 RETURN 은 422 UNSUPPORTED_ACTION(고객센터로 문의).
+        - 직원 토큰(OPERATOR) + 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). 직원은 RETURN·CANCEL(0.4.0)·EXCHANGE(0.17.0). 고객 토큰의 RETURN 은 422 UNSUPPORTED_ACTION(고객센터로 문의).
+        [0.17.0 — ADR-0087 교환] type EXCHANGE 는 고객 토큰(channel CUSTOMER_APP)·직원 토큰(CS_AGENT·OPERATOR_ADMIN, identityCheck 필수 — RETURN 과 같음) 모두 받는다.
+        - 품목: 품목별 qty ≤ 교환 가능 수량(= order `deliveredQty`(전달 완료) − 이 주문의 진행·완료 반품·교환 수량, 결정 8 — 넘으면 422 QUANTITY_EXCEEDS_AVAILABLE, 인계 없음 422 NOT_HANDED_OVER).
+          1+1·2+1 줄은 반품과 같은 묶음 단위(422 RETURN_BUNDLE_REQUIRED). exchangeSku 는 받지 않는다(같은 SKU·같은 수량만 — 다른 값 400). 기한은 반품과 같은 claim 접수 기한 정책값(결정 8).
+        - 사유: MISSING_ITEM 은 교환 사유가 아니다(교환할 실물이 없음 — 결정 7) 400. 고객 사유 CHANGE_OF_MIND·ADDRESS_ERROR 는 교환비(반품 회수비와 같은 9,000원 — 결정 4) FEE_PENDING → 결제 뒤 다음 단계.
+          그 밖(DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY·OTHER)은 회사 잘못으로 교환비 없음이고, reasonDetail(1자 이상)·evidenceRefs(1~3장, `POST /claims/evidence-photos` 로 먼저 올린 내 사진)가 필수(없으면 422 EVIDENCE_REQUIRED, 남의·없는 사진 422 PHOTO_NOT_FOUND).
+        - 승인(결정 3): 품목 SKU 온도대(product `GET /internal/skus` logistics.storageType)가 모두 AMBIENT 면 바로 진행(사건 ExchangeReshipmentApproved, 상태 IN_PROGRESS),
+          하나라도 CHILLED·FROZEN(또는 온도대를 모름)이면 UNDER_REVIEW(상담원 승인 대기 — `POST /claims/{id}/decisions`). 교환비가 있으면 결제가 먼저(FEE_PENDING → 결제 → 위 판정).
+        - pickupNote·redeliveryNote(각 50자) — 회수·재배달 라이더 요청사항(결정 6). 재발송 배송 메모로 간다.
+        - 같은 주문에 진행 중인 교환이 있으면 422 DUPLICATE_CLAIM.
         - identityCheck 필수(본인 확인 방법만 기록 — case CS 접수와 같은 값, OTHER 면 note 필수). channel 은 CS(기본)·OPERATOR.
         - order `GET /internal/orders/{id}` 로 심사: 없는 주문 404, 행마다 요청 ≤ **전달 완료 수량(deliveredQty — 2026-11-17 사용자 "배달 중이나 전달 완료 전에는 반품 불가")** − 이 주문의 진행·완료 반품 수량(취소된 반품 제외). 전달 완료된 수량이 없으면 422 NOT_DELIVERED_YET, 넘으면 QUANTITY_EXCEEDS_AVAILABLE. 수량 행사(1+1·2+1) 줄은 묶음 단위로만 — 원수량 ÷ gcd(유상, 무료)의 배수가 아니면 422 RETURN_BUNDLE_REQUIRED(ADR-0090 A4, 2026-11-26). 접수 기한(7일·24시간)은 아직 보지 않는다(상담원 판단).
         - faultCode(회사 잘못 — 오배송·상품 불량·배송 중 파손·약속 시간 크게 지연·잘못된 대체)가 있으면 **회수비 면제** → 바로 IN_PROGRESS + 회수 요청(ReturnPickupRequested).
@@ -181,6 +194,10 @@ paths:
         부분 승인 가능(3건 중 2건 승인 → 2건만 후속). 회수 없는 처리(skipPickup)는 승인 사유·증빙 필수.
         비용 결정(회수비·교환비)은 근거·승인자와 함께 기록. 환불 의도는 여기서 산정되며 PG 실행은 payment가 한다.
         CANCEL 유형은 S3 결과(orchestration 확정 수량)로 자동 결정되므로 운영자 결정 대상이 아니다(UNSUPPORTED_ACTION).
+        [0.17.0 구현 — ADR-0087 결정 3] 지금 받는 것은 **EXCHANGE 의 UNDER_REVIEW(냉장·냉동 상담원 승인 대기)** 하나(그 밖 422 UNSUPPORTED_ACTION, 상태가 다르면 409 INVALID_STATE).
+        CS_AGENT·OPERATOR_ADMIN(그 밖 403). 줄 전부 APPROVED 또는 전부 REJECTED(섞으면 400 — 부분 승인은 아직 없음). approvedQty·pickupRequired·skipPickup·fees·refundTrigger 는 무시.
+        APPROVED → IN_PROGRESS + ExchangeReshipmentApproved. REJECTED → REJECTED(rejectReason 필수 400) + ClaimClosed, 낸 교환비가 있으면 돌려준다(환불 의도 RETURN_FEE).
+        응답 202 는 결정 반영(동기) — CommandResponse status APPLIED.
       operationId: createClaimDecision
       x-pmart-user-types: [OPERATOR]
       parameters:
@@ -299,6 +316,93 @@ paths:
                   asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
         '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
         '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /claims/exchange-eligibility:
+    get:
+      tags: [claims]
+      summary: 교환 신청 자격 (고객 — 0.17.0, ADR-0087)
+      x-added-in: '2026-12-11'
+      description: |
+        이 주문에서 지금 교환할 수 있는 품목·수량(서버 판정 — 앱은 표시·막기에만, 최종 판정은 POST /claims). 남의 주문·없는 주문 404.
+        품목별 requestableQty = 전달 완료 수량(order deliveredQty — 결정 8 "배송완료 수량") − 진행·완료 반품·교환 수량(결정 8). 0 인 품목은 unavailable 로(reason ALREADY_CLAIMED·NOT_HANDED_OVER).
+        approvalRequired = 그 SKU 가 CHILLED·FROZEN(또는 온도대 모름) — 상담원 승인 뒤 진행(결정 3). 온도대 조회가 실패하면 503(자격을 지어내지 않는다).
+        exchangeAllowed false 면 notAllowedReason: NOT_HANDED_OVER(받은 상품 없음)·NOTHING_LEFT(모두 신청함)·EXCHANGE_IN_PROGRESS(진행 중 교환 있음).
+        changeOfMindFee = 고객 사유 교환비(반품 회수비와 같은 값). 반품은 앱에서 받지 않는다(returnAllowed 늘 false — 고객센터).
+      operationId: getExchangeEligibility
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - { name: orderId, in: query, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExchangeEligibility' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /claims/evidence-photos:
+    post:
+      tags: [claims]
+      summary: 교환 증빙 사진 올리기 (고객·상담원 — 한 장씩, 0.17.0)
+      x-added-in: '2026-12-11'
+      description: |
+        case 문의 사진(`POST /inquiry-photos`)과 같은 규칙: JPEG·PNG·WEBP(파일 앞부분으로 판정), 장당 10MB 이하. 돌려준 photoId 를 POST /claims 의 evidenceRefs 에 넣는다(교환 하나에 3장).
+        올린 사람만 붙일 수 있다(직원이 올린 사진은 그 직원). 24시간 안에 클레임에 붙지 않은 사진은 지운다. 같은 Idempotency-Key 재전송은 같은 photoId.
+        저장소(버킷)가 설정되지 않았으면 503.
+      operationId: uploadClaimEvidencePhoto
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: 저장(아직 어느 클레임에도 붙지 않음)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimEvidencePhoto' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '422':
+          description: PHOTO_INVALID (형식·크기)
+          content:
+            application/problem+json:
+              schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /claims/evidence-photos/{photoId}:
+    get:
+      tags: [claims]
+      summary: 교환 증빙 사진 본문 (0.17.0)
+      x-added-in: '2026-12-11'
+      description: |
+        붙은 사진은 그 클레임을 볼 수 있는 사람(클레임 고객 본인, 직원 CS_AGENT·OPERATOR_ADMIN). 아직 안 붙은 사진은 올린 사람만. 그 밖 404. 공유 캐시 금지(private).
+      operationId: getClaimEvidencePhoto
+      x-pmart-user-types: [CUSTOMER, OPERATOR]
+      parameters:
+        - { name: photoId, in: path, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 이미지 바이트
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
 
   /claims/metrics/refunds:
     get:
@@ -501,6 +605,38 @@ paths:
               schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
         '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
 
+  /internal/claims/{claimId}/exchange-results:
+    post:
+      tags: [internal]
+      summary: '[orchestration→claim] 교환 재발송 결과 (0.17.0, ADR-0087 결정 2·5)'
+      x-added-in: '2026-12-11'
+      description: |
+        재발송 사가(ExchangeReshipmentApproved 로 시작)가 작업 지시까지 끝내면 부른다. outcome:
+        - SHIPPED: 모든 품목 재발송 작업을 만들었다 → reshipment.state FULFILLMENT_CREATED, 클레임 CLOSED(ClaimClosed EXCHANGE_SHIPPED).
+        - PARTIALLY_CANCELLED: 재고 없는 품목만 교환 취소(주문 품절 처리 CANCEL_OOS_ONLY) — cancelledLines 기록, 나머지 FULFILLMENT_CREATED, CLOSED.
+        - CANCELLED: 교환 전체 취소(재고 없음 + CANCEL_ALL, 또는 하나도 못 보냄) → reshipment.state OUT_OF_STOCK, 클레임 CANCELLED(ClaimClosed EXCHANGE_OUT_OF_STOCK),
+          낸 교환비는 돌려준다(환불 의도 RETURN_FEE — 결정 5).
+        취소 품목의 상품 금액 환불은 사가가 shortage-refunds 로 따로 부른다(여기서 만들지 않는다). 같은 sagaId 재전송은 같은 결과(멱등). 클레임이 EXCHANGE·IN_PROGRESS 가 아니면 409 INVALID_STATE.
+      operationId: recordExchangeResult
+      parameters:
+        - { name: claimId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExchangeResultRequest' }
+      responses:
+        '200':
+          description: 반영(또는 같은 결과 재생)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Claim' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '_common.yaml#/components/responses/Conflict' }
+
   /internal/claims/shortage-refunds:
     post:
       tags: [internal]
@@ -668,6 +804,78 @@ components:
               reason: { type: string, enum: [CANCEL, SHORTAGE, RETURN, RETURN_FEE, OTHER] }
               amount: { type: integer, format: int64, minimum: 0 }
               count: { type: integer }
+    ExchangeEligibility:
+      type: object
+      x-added-in: '2026-12-11'
+      description: '(0.17.0 ADR-0087) 교환 신청 자격 — 서버 판정'
+      required: [orderId, exchangeAllowed, returnAllowed, lines, unavailable]
+      properties:
+        orderId: { type: string }
+        exchangeAllowed: { type: boolean }
+        notAllowedReason: { type: [string, 'null'], enum: [NOT_HANDED_OVER, NOTHING_LEFT, EXCHANGE_IN_PROGRESS, null] }
+        returnAllowed: { type: boolean, description: '늘 false — 반품은 고객센터만(결정 1)' }
+        changeOfMindFee: { $ref: '_common.yaml#/components/schemas/Money', description: '고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR) 교환비' }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [orderLineId, sku, handedOverQty, requestableQty, approvalRequired]
+            properties:
+              orderLineId: { type: string }
+              sku: { type: string }
+              productId: { type: [string, 'null'] }
+              productName: { type: [string, 'null'] }
+              optionLabel: { type: [string, 'null'] }
+              imageUrl: { type: [string, 'null'] }
+              unitPrice: { type: [integer, 'null'], format: int64 }
+              lineAmount: { type: [integer, 'null'], format: int64, description: 줄 순액(할인 뒤) }
+              handedOverQty: { type: integer, minimum: 0, description: '전달 완료 수량(order 원장 deliveredQty — 이름은 접수 규칙과 맞춤)' }
+              requestableQty: { type: integer, minimum: 1 }
+              bundleSize: { type: integer, minimum: 1, description: '1+1·2+1 줄은 이 수의 배수로만(아니면 1)' }
+              storageType: { type: [string, 'null'], enum: [AMBIENT, CHILLED, FROZEN, null] }
+              approvalRequired: { type: boolean, description: '냉장·냉동·온도대 모름 — 상담원 승인 뒤 진행' }
+        unavailable:
+          type: array
+          items:
+            type: object
+            required: [orderLineId, qty, reason]
+            properties:
+              orderLineId: { type: string }
+              sku: { type: string }
+              productName: { type: [string, 'null'] }
+              optionLabel: { type: [string, 'null'] }
+              imageUrl: { type: [string, 'null'] }
+              unitPrice: { type: [integer, 'null'], format: int64 }
+              lineAmount: { type: [integer, 'null'], format: int64 }
+              qty: { type: integer, minimum: 0, description: '주문 수량' }
+              reason: { type: string, enum: [NOT_HANDED_OVER, ALREADY_CLAIMED] }
+    ClaimEvidencePhoto:
+      type: object
+      x-added-in: '2026-12-11'
+      required: [photoId, contentType, sizeBytes, uploadedAt]
+      properties:
+        photoId: { type: string }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: integer, format: int64 }
+        uploadedAt: { type: string, format: date-time }
+    ExchangeResultRequest:
+      type: object
+      x-added-in: '2026-12-11'
+      required: [sagaId, outcome]
+      properties:
+        sagaId: { type: string, maxLength: 64 }
+        outcome: { type: string, enum: [SHIPPED, PARTIALLY_CANCELLED, CANCELLED] }
+        shipmentRef: { type: string, maxLength: 64, description: 재발송 출고 번호(SHIPPED·PARTIALLY_CANCELLED) }
+        cancelledLines:
+          type: array
+          description: PARTIALLY_CANCELLED·CANCELLED — 교환을 취소한 품목
+          items:
+            type: object
+            required: [orderLineId, qty]
+            properties:
+              orderLineId: { type: string }
+              sku: { type: string }
+              qty: { type: integer, minimum: 1 }
     ClaimType:
       type: string
       enum: [CANCEL, RETURN, EXCHANGE]
@@ -798,6 +1006,8 @@ components:
           $ref: '#/components/schemas/IdentityCheck'
           description: 직원 접수(RETURN·CANCEL — 0.4.0) 필수
         caseRef: { type: string, maxLength: 64, description: '직원 접수(RETURN·CANCEL) — 연결할 CS 접수·사건 ID(선택, 기록만)', x-added-in: '2026-11-17' }
+        pickupNote: { type: string, maxLength: 50, x-added-in: '2026-12-11', description: '(0.17.0 EXCHANGE 만) 회수할 때 라이더 요청사항' }
+        redeliveryNote: { type: string, maxLength: 50, x-added-in: '2026-12-11', description: '(0.17.0 EXCHANGE 만) 재배달할 때 라이더 요청사항' }
     ClaimLine:
       type: object
       properties:
@@ -880,6 +1090,20 @@ components:
           properties:
             state: { type: string, enum: [NOT_APPLICABLE, APPROVED, FULFILLMENT_CREATED, IN_PROGRESS, DELIVERED, OUT_OF_STOCK] }
             shipmentId: { type: string }
+            approvalRequired: { type: boolean, x-added-in: '2026-12-11', description: '(0.17.0) 냉장·냉동(또는 온도대 모름) 품목이 있어 상담원 승인이 필요한 교환' }
+            pickupNote: { type: string, x-added-in: '2026-12-11' }
+            redeliveryNote: { type: string, x-added-in: '2026-12-11' }
+            cancelledLines:
+              type: array
+              x-added-in: '2026-12-11'
+              description: '(0.17.0 결정 5) 재고가 없어 교환을 취소한 품목(주문 때 고른 품절 처리대로 — 그 금액은 refunds[] 로 환불)'
+              items:
+                type: object
+                required: [orderLineId, qty]
+                properties:
+                  orderLineId: { type: string }
+                  sku: { type: string }
+                  qty: { type: integer, minimum: 1 }
         openedAt: { type: string, format: date-time }
         decidedAt: { type: string, format: date-time }
         closedAt: { type: string, format: date-time }

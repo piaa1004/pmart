@@ -31,7 +31,7 @@
             },
             "outcome": {
               "type": "string",
-              "description": "종결 결과 코드 — CANCELLED_REFUNDED(취소 환불 완료), REJECTED_HANDED_OVER(인계돼 취소 불가), 반품(2026-11-17 CL-1): RETURN_REFUNDED(모든 행 검수·환불 완료), RETURN_FEE_UNPAID(회수비 기한 안 미결제), RETURN_CANCELLED(상담원 취소), 추가 결정(2026-11-17): RETURN_SHORT_CLOSED(상담원 \"받은 만큼만 끝내기\" — 받은 수량만 환불, 남은 수량 환불 없음), RETURN_EXPIRED(반품 기한 접수 + 7일 안에 회수 안 됨 — 자동 취소)"
+              "description": "종결 결과 코드 — CANCELLED_REFUNDED(취소 환불 완료), REJECTED_HANDED_OVER(인계돼 취소 불가), 반품(2026-11-17 CL-1): RETURN_REFUNDED(모든 행 검수·환불 완료), RETURN_FEE_UNPAID(회수비 기한 안 미결제), RETURN_CANCELLED(상담원 취소), 추가 결정(2026-11-17): RETURN_SHORT_CLOSED(상담원 \"받은 만큼만 끝내기\" — 받은 수량만 환불, 남은 수량 환불 없음), RETURN_EXPIRED(반품 기한 접수 + 7일 안에 회수 안 됨 — 자동 취소), 교환(2026-12-11 ADR-0087): EXCHANGE_SHIPPED(재발송 보냄), EXCHANGE_PARTIALLY_CANCELLED(일부 재고 없어 그 수량만 취소·환불, 나머지 보냄), EXCHANGE_OUT_OF_STOCK(전부 재고 없음 — 교환 취소, 낸 교환비 돌려줌), EXCHANGE_REJECTED(상담원 거절 — 낸 교환비 돌려줌), EXCHANGE_FEE_UNPAID(교환비 기한 안 미결제)"
             },
             "type": {
               "type": "string",

@@ -102,7 +102,7 @@
 - **사가**: S1 결제 진입·확정, S2 이행·결품·부분취소, S3 취소 vs 인계, S4 예약 시간 변경, 오배송 재발송(2026-11-16 — `misdelivery-recovery-reshipment.md`) (`docs/business/flows/`).
 - **API**: 사가 조회(원요청 ID), 수동 재처리(승인 필요: 원결과 재조회/미전달 재전송/보상 실행 — 각각 분리).
 - **발행**: `CheckoutSagaStateChanged`, `CompensationExecuted`, `ReconciliationRequired`.
-- **구독**: `OrderConfirmed`(S2 시작, 2026-11-07), `MisdeliveryConfirmed`(case — 재발송 사가, 2026-11-16), `PaymentApproved/Failed/Unknown`, `InventoryHeld/Released/Expired/Blocked`, `CapacityHoldResult`, `SlotHoldResult`, `WorkAccepted/Rejected`, `LineShortageReported`, `PackageHandedOver`, `WorkStopResult`.
+- **구독**: `OrderConfirmed`(S2 시작, 2026-11-07), `MisdeliveryConfirmed`(case — 재발송 사가, 2026-11-16), `ExchangeReshipmentApproved`(claim — 교환 재발송 사가, 2026-12-11 ADR-0087), `PaymentApproved/Failed/Unknown`, `InventoryHeld/Released/Expired/Blocked`, `CapacityHoldResult`, `SlotHoldResult`, `WorkAccepted/Rejected`, `LineShortageReported`, `PackageHandedOver`, `WorkStopResult`.
 - **의존(동기)**: mfc-inventory, mfc-capacity, delivery-capacity, payment, mfc-fulfillment, order, claim, delivery-dispatch.
 
 ### fulfillment-routing-service `[1단계 얇게 / 3단계 완성]`
@@ -113,7 +113,7 @@
 
 ### claim-service `[1단계: 취소·반품 접수 / 2단계: 교환·회수 완성]`
 - **소유**: 취소·반품·교환 신청·심사·승인 범위, 자격 판정(일반 7일, 신선 24h, 하자·오배송·광고상이 교환 3개월 또는 인지 30일; Asia/Seoul 실제 수령시각 기준, 달력 월 계산), 신청 가능량(전달량 − 완료/진행 점유), 회수 지시·검수 결과 연결, 환불 의도·금액(원가격·원안분, 봉투값 전체 취소만, 교환 왕복 9,000원), 환불 상태(접수→심사/승인→실행 대기→PG 결과 확인→완료/실패/확인 중), 쿠폰 복원 요청(3차), 철회.
-- **소유하지 않음**: PG 실행(payment), 회수 수행(delivery), 검수·재입고(mfc), 주문 수량 정본(order).
+- **소유하지 않음**: PG 실행(payment), 회수 수행(delivery), 검수·재입고(mfc), 주문 수량 정본(order), SKU 온도대 정본(product — 교환 접수·자격 조회 때 `GET /internal/skus` 로 읽어 클레임에 남김, 2026-12-11 ADR-0087).
 - **API**: 취소 접수(→orchestration S3), 반품/교환 접수·심사, 환불 상태 조회, 운영자 심사(BO-12~14). **인계 뒤 회수 반품(2026-11-17, CL-1·D-7)**: 고객센터 접수(`POST /claims` type RETURN — CS_AGENT·OPERATOR_ADMIN), 회수비 9,000원 결제 시도(고객 `…/fee-payment-attempts`, 회사 잘못 사유면 면제), 회수 실패 뒤 상담원 조치(`…/recovery-actions` — 다시 회수(전체 3번)·취소(낸 회수비 돌려줄지 규칙·상담원 판단)·받은 만큼만 끝내기, 2026-11-17 추가 결정), 반품 기한(접수 + 7일 — 지나면 자동 취소). 회수비는 상품 환불과 별개 결제(payment 결제 시도 `RTF-<claimId>`) — claim 이 소유(금액·면제·결제 대기·기한), 결제 실행은 payment.
 - **발행**: `CancellationRequested`, `ClaimOpened`, `ClaimDecided`, `ReturnPickupRequested`, `RefundIntentCreated`, `ExchangeReshipmentApproved`, `ClaimClosed`, `ReturnFeePaymentRequested`·`ReturnRecoveryFailed`(2026-11-17).
 - **구독**: `WorkStopResult`, `PackageHandedOver`, `ReturnPickedUp/Delivered`, `ReturnInspected`, `RefundResult`, `OrderLineQuantityChanged`. 2026-11-17 실제 구독 추가: `DeliveryCreated`(purpose CLAIM_RETURN)·`ReturnPickedUp/Delivered`·`DeliveryFailed`(delivery.delivery.v1), `ReturnItemReceived`(mfc.inbound.v1), `ReturnInspected`(mfc.quality.v1), `PaymentApproved`(회수비 결제 시도만).
@@ -314,7 +314,7 @@
 - **소유하지 않음**: 라이더 정본(rider), 수행 상태(execution), 인계 확정(mfc-fulfillment), 주문 취소(order/claim), 배달료 정산(execution).
 - **API**: 배차 요청(점원만 — 2026-11-13 BR-51 자동 요청 뺌), 제안 응답(라이더), 배차 취소, 배송 조회, 회수 배차 요청(claim), 배차 상태 조회(orchestration S3).
 - **발행**: `DeliveryCreated`, `DispatchOfferSent`, `DeliveryAssigned`, `DeliveryAssignmentChanged`, `DispatchFailed`(기사 없음/반복 거절/만료/장애 구분), `DispatchDelayed`, `DeliveryCancelledBeforePickup`.
-- **구독**: `ShipmentReady`, `PackingFinished`, `OrderCancelled`, `ReturnPickupRequested`, `ExchangeReshipmentApproved`, `RiderStateChanged`, `RiderRestricted`, `PackageHandedOver`, `DeliveryCompleted`·`DeliveryFailed`(배송 CLOSED — 2026-11-13 H2·전달 실패 확정), `MisdeliveryConfirmed`(case — 오배송 회수 배송·배차, 2026-11-16 DD-2), `ReturnPickedUp`·`ReturnDelivered`(회수 배송 PICKED_UP·CLOSED).
+- **구독**: `ShipmentReady`, `PackingFinished`, `OrderCancelled`, `ReturnPickupRequested`, `ExchangeReshipmentApproved`(2026-12-11 ADR-0087 — 교환 재발송 배송(`EX-<claimId>`)의 회수할 기존 상품·고객 회수/재배달 요청사항, 배차 조회·제안 요약 `exchange`), `RiderStateChanged`, `RiderRestricted`, `PackageHandedOver`, `DeliveryCompleted`·`DeliveryFailed`(배송 CLOSED — 2026-11-13 H2·전달 실패 확정), `MisdeliveryConfirmed`(case — 오배송 회수 배송·배차, 2026-11-16 DD-2), `ReturnPickedUp`·`ReturnDelivered`(회수 배송 PICKED_UP·CLOSED).
 - **의존**: rider, delivery-tracking(거리, 오배송 회수지 = 원래 라이더 완료 시각 위치 — 2026-11-16), mfc-fulfillment(포장 정보), order(이행 계획). AI 추천 배차 계산은 **Python AI 최적화 서버**(GreedRL·RouteFinder, 내부 계산 서버 — ADR-0058), 거리·시간은 카카오모빌리티 길찾기, 알뜰배달 묶음은 OR-Tools 또는 AI(ADR-0050 일부 대체).
 
 ### delivery-execution-service `[1단계]`

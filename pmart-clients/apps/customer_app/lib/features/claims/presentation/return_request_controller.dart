@@ -11,7 +11,7 @@ import '../domain/return_request.dart';
 import 'claims_controller.dart';
 
 /// 반품·교환 신청(레퍼런스 12). 목은 주문·클레임 목 인스턴스를 같이 쓴다(접수하면 처리 내역에 바로 보인다).
-/// 실서버는 계약이 없어(claim 0.2.0 — 인계 뒤 반품은 고객센터만) 신청할 수 없다고 답한다. BR-95.
+/// 실서버는 claim 0.17.0 교환 접수(ADR-0087) — 반품은 고객센터만.
 final returnRequestRepositoryProvider = Provider<ReturnRequestRepository>(
   (ref) => switch (ref.watch(envProvider)) {
     PmartEnv.mock => switch ((
@@ -22,7 +22,10 @@ final returnRequestRepositoryProvider = Provider<ReturnRequestRepository>(
         MockReturnRequestRepository(orders: o, claims: c),
       _ => const UnavailableReturnRequestRepository(),
     },
-    PmartEnv.local => const UnavailableReturnRequestRepository(),
+    PmartEnv.local => ApiReturnRequestRepository(
+      ref.watch(dioProvider),
+      orders: ref.watch(ordersRepositoryProvider),
+    ),
   },
 );
 

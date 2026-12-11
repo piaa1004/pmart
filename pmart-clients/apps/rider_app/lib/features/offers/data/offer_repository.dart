@@ -3,6 +3,7 @@ import 'package:pmart_api_delivery_dispatch/pmart_api_delivery_dispatch.dart';
 import 'package:pmart_api_rider/pmart_api_rider.dart' as rd;
 import 'package:pmart_core/pmart_core.dart';
 
+import '../../delivery/data/delivery_repository.dart' show exchangeFromContract;
 import '../../delivery/data/trip_repository.dart' show rememberOfferTrip;
 
 import '../../../shared/providers.dart' show sourceSystem;
@@ -286,6 +287,7 @@ OfferList offerListFromContract(ListMyOffers200Response body) {
             type: o.deliveryType?.value,
             purpose: o.purpose?.value,
           ),
+          exchange: exchangeFromContract(o.summary?.exchange),
         ),
     ],
     pollAfter: switch (body.pollAfterSec) {

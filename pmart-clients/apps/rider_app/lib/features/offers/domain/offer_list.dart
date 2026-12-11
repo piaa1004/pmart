@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../delivery/domain/delivery.dart' show RecoveryPurpose;
+import '../../delivery/domain/delivery.dart' show ExchangeView, RecoveryPurpose;
 
 /// `GET /offers` 결과(화면용).
 @immutable
@@ -41,7 +41,11 @@ class OfferItem {
     this.bundleSize,
     this.stopSequence,
     this.recovery,
+    this.exchange,
   });
+
+  /// 교환 재발송 제안이면 회수할 기존 상품·고객 요청사항(배차 0.19.0 `summary.exchange`, ADR-0087). 아니면 null.
+  final ExchangeView? exchange;
 
   /// 회수 배송 제안이면 목적(반품 회수·오배송 회수). 거리 = 회수지 → MFC.
   final RecoveryPurpose? recovery;

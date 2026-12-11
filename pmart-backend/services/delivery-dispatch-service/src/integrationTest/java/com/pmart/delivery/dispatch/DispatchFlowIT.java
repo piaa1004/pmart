@@ -3150,6 +3150,111 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     assertThat(view.path("purpose").asString()).isEqualTo("MISDELIVERY_RESHIPMENT");
   }
 
+  /**
+   * 교환 재발송(2026-12-11, ADR-0087 결정 2·6, 계약 0.19.0): 재발송 번호 {@code EX-<claimId>} 재발송 배송의 배차 조회에
+   * {@code exchange}(회수할 기존 상품·고객 회수/재배달 요청사항). claim 사건이 배송보다 늦게 와도(A), 먼저 와도(B) 같다. 오배송 재발송(EX-
+   * 아님)은 exchange 없음.
+   */
+  @Test
+  void exchangeReshipmentShowsRecoverItemsAndNotesInEitherOrder() {
+    String mfc = "MFC-D21";
+    String ro = TestJwt.operator("OP-RO", List.of("RIDER_OPS"), List.of());
+    // A: 배송 먼저 — 사건 전에는 claimId 만, 사건 뒤에는 줄·요청사항
+    String claimA = "CLM-" + UUID.randomUUID();
+    String orderA = "ORD-" + UUID.randomUUID();
+    String deliveryA = reshipmentShipment(mfc, orderA, "EX-" + claimA);
+    JsonNode before = dispatchView(ro, deliveryA).path("exchange");
+    assertThat(before.path("claimId").asString()).isEqualTo(claimA);
+    assertThat(before.path("recoverItems").size()).isZero();
+    assertThat(before.path("pickupNote").isNull() || before.path("pickupNote").isMissingNode())
+        .isTrue();
+    kafka
+        .send("order.claim.v1", claimA, exchangeApproved(claimA, orderA, "문 앞에 내놓을게요", null))
+        .join();
+    awaitSql("SELECT count(*) FROM exchange_reshipment WHERE case_ref = 'EX-" + claimA + "'");
+    JsonNode after = dispatchView(ro, deliveryA).path("exchange");
+    assertThat(after.path("claimId").asString()).isEqualTo(claimA);
+    assertThat(after.path("pickupNote").asString()).isEqualTo("문 앞에 내놓을게요");
+    assertThat(after.path("recoverItems").get(0).path("sku").asString()).isEqualTo("SKU-EX-1");
+    assertThat(after.path("recoverItems").get(0).path("qty").asInt()).isEqualTo(2);
+
+    // B: 사건 먼저 — 배송이 생기자마자 줄·요청사항(같은 사건을 다시 받아도 한 줄)
+    String claimB = "CLM-" + UUID.randomUUID();
+    String orderB = "ORD-" + UUID.randomUUID();
+    String approved = exchangeApproved(claimB, orderB, "경비실에 맡겨 둘게요", "벨 누르지 말아 주세요");
+    kafka.send("order.claim.v1", claimB, approved).join();
+    kafka.send("order.claim.v1", claimB, approved).join();
+    awaitSql("SELECT count(*) FROM exchange_reshipment WHERE case_ref = 'EX-" + claimB + "'");
+    String deliveryB = reshipmentShipment(mfc, orderB, "EX-" + claimB);
+    JsonNode ex = dispatchView(ro, deliveryB).path("exchange");
+    assertThat(ex.path("claimId").asString()).isEqualTo(claimB);
+    assertThat(ex.path("pickupNote").asString()).isEqualTo("경비실에 맡겨 둘게요");
+    assertThat(ex.path("redeliveryNote").asString()).isEqualTo("벨 누르지 말아 주세요");
+    assertThat(ex.path("recoverItems").size()).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM exchange_reshipment WHERE claim_id = ?",
+                Integer.class,
+                claimB))
+        .isEqualTo(1);
+
+    // 오배송 재발송(EX- 아님)은 교환 표시 없음
+    String plain = reshipmentShipment(mfc, "ORD-" + UUID.randomUUID(), "CASE-" + UUID.randomUUID());
+    JsonNode none = dispatchView(ro, plain).path("exchange");
+    assertThat(none.isMissingNode() || none.isNull()).isTrue();
+  }
+
+  /**
+   * 재발송 출고(ShipmentReady purpose MISDELIVERY_RESHIPMENT·caseId)로 배송을 만들고 ID 를 돌려준다(배차 요청 전
+   * CREATED).
+   */
+  String reshipmentShipment(String mfc, String order, String caseId) {
+    String shipment = order + "-RS-" + UUID.randomUUID().toString().substring(0, 8);
+    Map<String, Object> ready = new LinkedHashMap<>();
+    ready.put("orderId", order);
+    ready.put("shipmentId", shipment);
+    ready.put("mfcId", mfc);
+    ready.put("readyAt", Instant.now().toString());
+    ready.put(
+        "packages",
+        List.of(
+            Map.of(
+                "packageId",
+                "PKG-ex-" + shipment,
+                "bagCount",
+                1,
+                "weightG",
+                500,
+                "alcohol",
+                false)));
+    ready.put("purpose", "MISDELIVERY_RESHIPMENT");
+    ready.put("caseId", caseId);
+    send("ShipmentReady", shipment, ready);
+    return awaitDelivery(shipment);
+  }
+
+  String exchangeApproved(
+      String claimId, String orderId, String pickupNote, String redeliveryNote) {
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("claimId", claimId);
+    payload.put("orderId", orderId);
+    payload.put("accountId", "ACC-ex");
+    payload.put("lines", List.of(Map.of("orderLineId", "L-ex-1", "sku", "SKU-EX-1", "qty", 2)));
+    payload.put("newShipmentRef", "EX-" + claimId);
+    payload.put("approvedAt", Instant.now().toString());
+    if (pickupNote != null) {
+      payload.put("pickupNote", pickupNote);
+    }
+    if (redeliveryNote != null) {
+      payload.put("redeliveryNote", redeliveryNote);
+    }
+    return EventEnvelopeFixtures.envelope("ExchangeReshipmentApproved")
+        .from("claim-service")
+        .aggregate("Claim", claimId, 1)
+        .payload(payload)
+        .buildJson();
+  }
+
   /** 원래 배송 하나를 r1 이 배정받아 전달 완료까지(배차 쪽 기록). 완료 시각을 돌려준다. */
   Instant completedOrigin(String mfc, String r1, String origin) {
     String offerId =

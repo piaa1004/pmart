@@ -14,6 +14,10 @@ pmart:
     # 없으면 반품 접수 422 CONFIG_REQUIRED. 기한 점검 간격은 return-deadline-sweep-interval(기본 PT5M)
     return-deadline: P7D
 spring:
+  servlet:
+    multipart: # 교환 증빙 사진(0.17.0 ADR-0087) — 1장 상한은 EvidencePhotoRules.MAX_PHOTO_BYTES(10MB), 넘으면 422 PHOTO_INVALID 로 답하려고 조금 크게
+      max-file-size: 11MB
+      max-request-size: 12MB
   # 이벤트 소비(Spring Cloud Stream, ADR-0035): 함수(빈) 이름 → 토픽. 그룹·재시도·DLQ({토픽}.DLT)·커밋은 common-messaging 기본값.
   # 함수를 더하거나 빼면 코드(PmartEventConsumer 빈)와 함께 바꾼다 — 빠지면 기동이 멈춘다. 바꾸면 재시작한다
   cloud:

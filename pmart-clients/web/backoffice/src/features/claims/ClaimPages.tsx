@@ -1,5 +1,6 @@
-// 클레임 조회(고객센터) — claim-service 0.1.0 `GET /claims`, `GET /claims/{id}`, `GET /claims/{id}/refunds`. 조회만.
-// 클레임 결정(`POST …/decisions`)은 서버가 아직 501 — 화면에 넣지 않는다(요청서 §2). PG 환불 성공 전에는 "완료"로 보이지 않는다(서버 상태 그대로).
+// 클레임 조회(고객센터) — claim-service 0.1.0 `GET /claims`, `GET /claims/{id}`, `GET /claims/{id}/refunds`.
+// 클레임 결정(`POST …/decisions`)은 claim 0.17.0 부터 EXCHANGE 의 UNDER_REVIEW(냉장·냉동 교환 승인 대기)만 — ExchangeClaim.tsx(ADR-0087 결정 3).
+// PG 환불 성공 전에는 "완료"로 보이지 않는다(서버 상태 그대로).
 import type { components as BffC } from '../../api/generated/backoffice-bff';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -20,6 +21,7 @@ import { isOrderNumber, orderIdOfNumber, useDeliveryNumber, useOrderNumbers } fr
 import { label, text, when, won } from '../../shared/ops';
 import { PreviewDrawer, PreviewFacts, usePreview } from '../../shared/Preview';
 import { availableActions, RecoveryActions, ReturnProgress } from './ReturnClaim';
+import { ExchangeDecision, ExchangeProgress, isAwaitingExchangeApproval } from './ExchangeClaim';
 
 type ClaimType = components['schemas']['ClaimType'];
 type ClaimState = components['schemas']['ClaimState'];
@@ -40,9 +42,16 @@ export const claimLabel = (orderNumber: string | null | undefined, type: string 
     ? `${orderNumber} ${label(m.claims.typeName, type ?? null)}${seq ? ` ${seq}` : ''}`
     : `${label(m.claims.typeName, type ?? null)} · ${openedAt ? when(openedAt) : m.none}`;
 
-/** 상태 꼬리표 색(표시만) */
-export const claimTone = (s: string | null | undefined): Tone =>
-  s === 'CLOSED' ? 'success' : s === 'REJECTED' || s === 'CANCELLED' || s === 'WITHDRAWN' ? 'ghost' : s === 'RECOVERY_FAILED' ? 'error' : s === 'FEE_PENDING' || s === 'STOP_PENDING' ? 'warning' : 'info';
+/** 상태 꼬리표 색(표시만). 교환 승인 대기(EXCHANGE·UNDER_REVIEW)는 상담원 할 일이라 주의 색 */
+export const claimTone = (s: string | null | undefined, type?: string | null): Tone =>
+  isAwaitingExchangeApproval(type, s) ? 'warning' : s === 'CLOSED' ? 'success' : s === 'REJECTED' || s === 'CANCELLED' || s === 'WITHDRAWN' ? 'ghost' : s === 'RECOVERY_FAILED' ? 'error' : s === 'FEE_PENDING' || s === 'STOP_PENDING' ? 'warning' : 'info';
+
+/** 상태 글자 — 교환 승인 대기는 "심사 중" 대신 "교환 승인 대기"(claim 0.17.0), 그 밖은 서버 상태 이름 */
+function ClaimStateLabel({ type, state }: { readonly type: string | null | undefined; readonly state: string | null | undefined }) {
+  if (!state) return <>{m.none}</>;
+  if (isAwaitingExchangeApproval(type, state)) return <>{m.claims.exchange.awaitingState}</>;
+  return <CodeLabel code={state} names={m.claims.stateName} />;
+}
 
 function useClaimList(filter: { orderId?: string | undefined; customerId?: string | undefined; type?: ClaimType | undefined; state?: ClaimState | undefined }) {
   const api = useApi();
@@ -174,7 +183,9 @@ function ClaimTable({ query, withCount = false, preview = false, stage }: { read
                 </td>
               )}
               <td>
-                <StatusBadge tone={claimTone(c.state)}>{c.state ? <CodeLabel code={c.state} names={m.claims.stateName} /> : m.none}</StatusBadge>
+                <StatusBadge tone={claimTone(c.state, c.type)}>
+                  <ClaimStateLabel type={c.type} state={c.state} />
+                </StatusBadge>
               </td>
               <td>
                 <When iso={c.openedAt} />
@@ -194,7 +205,7 @@ function ClaimTable({ query, withCount = false, preview = false, stage }: { read
                   <ClaimTypeChip type={c.type} />
                   <PreviewFacts
                     rows={[
-                      [m.claims.state, <StatusBadge key="s" tone={claimTone(c.state)}>{c.state ? <CodeLabel code={c.state} names={m.claims.stateName} /> : m.none}</StatusBadge>],
+                      [m.claims.state, <StatusBadge key="s" tone={claimTone(c.state, c.type)}><ClaimStateLabel type={c.type} state={c.state} /></StatusBadge>],
                       [
                         m.claims.orderId,
                         c.orderId ? (
@@ -306,9 +317,15 @@ export function ClaimListPage() {
         count={listCount(query)}
         refresh={refreshOf(query)}
         actions={
-          <Link className="btn btn-sm" to="/return-intake">
-            {cl.newReturn}
-          </Link>
+          <>
+            {/* 교환 승인 대기(claim 0.17.0 — 냉장·냉동 교환은 상담원 승인 뒤 진행): 있는 종류·상태 조건으로 모아 보기 */}
+            <Link className="btn btn-sm" to="/claims?type=EXCHANGE&state=UNDER_REVIEW" data-testid="claim-exchange-pending">
+              {m.claims.exchange.pendingLink}
+            </Link>
+            <Link className="btn btn-sm" to="/return-intake">
+              {cl.newReturn}
+            </Link>
+          </>
         }
       />
       <div className="space-y-1.5">
@@ -339,7 +356,7 @@ export function ClaimListPage() {
             { key: 'orderId', label: m.claims.orderId, text: { hint: m.claims.orderFilterHint, maxLength: 64, show: (v) => (isOrderNumber(v) ? v : m.searchChip.oneOrder) } },
             { key: 'customerId', label: m.claims.customer, text: { hint: m.claims.customerFilterHint, maxLength: 64, show: () => m.searchChip.oneCustomer } },
             { key: 'type', label: m.claims.type, options: TYPES.map((t) => ({ value: t, label: m.claims.typeName[t] ?? t })) },
-            { key: 'state', label: m.claims.state, options: STATES.map((st) => ({ value: st, label: m.claims.stateName[st] ?? st })) },
+            { key: 'state', label: m.claims.state, options: STATES.map((st) => ({ value: st, label: st === 'UNDER_REVIEW' ? m.claims.exchange.underReviewOption : (m.claims.stateName[st] ?? st) })) },
           ]}
           value={{ orderId, customerId, type: type ?? '', state: state ?? '' }}
           onChange={(patch) => void submit({ orderId: patch.orderId === undefined ? orderId : (patch.orderId ?? ''), customerId: patch.customerId === undefined ? customerId : (patch.customerId ?? ''), type: patch.type === undefined ? (type ?? '') : (patch.type ?? ''), state: patch.state === undefined ? (state ?? '') : (patch.state ?? '') })}
@@ -429,14 +446,15 @@ export function ClaimDetailPage() {
         {(c) => {
           // 다음 할 일 — 회수 조치 칸(RecoveryActions)이 열리는 서버 상태와 같은 판정(availableActions)만 쓴다
           const can = availableActions(c);
-          const next =
-            can.size === 0
+          const next = isAwaitingExchangeApproval(c.type, c.state)
+            ? { tone: 'warning' as const, title: m.claims.exchange.nextTitle, body: m.claims.exchange.nextBody, href: '#exchange-decision', go: m.claims.exchange.nextGo }
+            : can.size === 0
               ? null
               : c.state === 'FEE_PENDING'
-                ? { tone: 'info' as const, title: m.claims.nextStep.feeTitle, body: m.claims.nextStep.feeBody }
+                ? { tone: 'info' as const, title: m.claims.nextStep.feeTitle, body: m.claims.nextStep.feeBody, href: '#recovery-actions', go: m.claims.nextStep.go }
                 : c.state === 'RECOVERY_FAILED'
-                  ? { tone: 'warning' as const, title: m.claims.nextStep.recoveryTitle, body: m.claims.nextStep.recoveryBody }
-                  : { tone: 'warning' as const, title: m.claims.nextStep.shortTitle, body: m.claims.nextStep.shortBody };
+                  ? { tone: 'warning' as const, title: m.claims.nextStep.recoveryTitle, body: m.claims.nextStep.recoveryBody, href: '#recovery-actions', go: m.claims.nextStep.go }
+                  : { tone: 'warning' as const, title: m.claims.nextStep.shortTitle, body: m.claims.nextStep.shortBody, href: '#recovery-actions', go: m.claims.nextStep.go };
           return (
           <>
             <DetailHeader
@@ -453,8 +471,8 @@ export function ClaimDetailPage() {
               // 종류는 제목·번호에 이미 있어 꼬리표를 또 달지 않는다(2026-11-21 점검 — "반품"이 세 번 보였다)
               badges={
                 <>
-                  <StatusBadge tone={claimTone(c.state)} testId="claim-state">
-                    {c.state ? <CodeLabel code={c.state} names={m.claims.stateName} /> : m.none}
+                  <StatusBadge tone={claimTone(c.state, c.type)} testId="claim-state">
+                    <ClaimStateLabel type={c.type} state={c.state} />
                   </StatusBadge>
                 </>
               }
@@ -462,8 +480,8 @@ export function ClaimDetailPage() {
             />
             {next && (
               <NextAction tone={next.tone} title={next.title} body={next.body}>
-                <a className="btn btn-sm" href="#recovery-actions">
-                  {m.claims.nextStep.go}
+                <a className="btn btn-sm" href={next.href}>
+                  {next.go}
                 </a>
               </NextAction>
             )}
@@ -482,6 +500,12 @@ export function ClaimDetailPage() {
                 <div id="recovery-actions" className="scroll-mt-12 empty:hidden">
                   <RecoveryActions claim={c} />
                 </div>
+                {/* 교환 승인·거절(claim 0.17.0) — 교환 승인 대기일 때만(보낸 뒤에는 결과가 남는다) */}
+                {c.type === 'EXCHANGE' && (
+                  <div id="exchange-decision" className="scroll-mt-12 empty:hidden">
+                    <ExchangeDecision claim={c} />
+                  </div>
+                )}
 
                 <Section id="claim-lines" title={m.claims.lines} aside={<span className="text-base-content/55">{m.orders.lineCount((c.lines ?? []).length)}</span>}>
                   <DataTable>
@@ -529,6 +553,12 @@ export function ClaimDetailPage() {
                 {c.type === 'RETURN' && (
                   <Section title={m.claims.sectionReturn}>
                     <ReturnProgress claim={c} />
+                  </Section>
+                )}
+
+                {c.type === 'EXCHANGE' && (
+                  <Section id="claim-exchange" title={m.claims.exchange.section} testId="claim-exchange">
+                    <ExchangeProgress claim={c} />
                   </Section>
                 )}
 

@@ -1,5 +1,6 @@
 package com.pmart.claim.application;
 
+import com.pmart.claim.domain.ExchangeRules;
 import com.pmart.claim.domain.ReturnRules;
 import com.pmart.claim.infrastructure.ClaimStore;
 import com.pmart.claim.infrastructure.ClaimStore.ClaimRow;
@@ -48,6 +49,7 @@ public class ReturnFeeService {
   private final Upstreams upstreams;
   private final ClaimEvents events;
   private final ReturnPickups pickups;
+  private final ExchangeReshipments reshipments;
   private final TransactionTemplate tx;
   private final ExecutorService executor;
   private final ClaimProperties props;
@@ -58,6 +60,7 @@ public class ReturnFeeService {
       Upstreams upstreams,
       ClaimEvents events,
       ReturnPickups pickups,
+      ExchangeReshipments reshipments,
       TransactionTemplate tx,
       ExecutorService refundExecutor,
       ClaimProperties props,
@@ -66,6 +69,7 @@ public class ReturnFeeService {
     this.upstreams = upstreams;
     this.events = events;
     this.pickups = pickups;
+    this.reshipments = reshipments;
     this.tx = tx;
     this.executor = refundExecutor;
     this.props = props;
@@ -96,7 +100,7 @@ public class ReturnFeeService {
   void retry(String claimId, String accountId) {
     Instant now = clock.instant();
     ClaimRow c = store.lock(claimId).orElse(null);
-    if (c == null || !accountId.equals(c.accountId()) || !"RETURN".equals(c.type())) {
+    if (c == null || !accountId.equals(c.accountId()) || !feeClaim(c)) {
       throw PmartException.notFound("CLAIM_NOT_FOUND", "클레임이 없습니다.");
     }
     FeeRow f = store.lockFee(claimId).orElse(null);
@@ -104,7 +108,7 @@ public class ReturnFeeService {
         || !ReturnRules.FEE_PENDING.equals(c.state())
         || !ReturnRules.FEE_WAITING.equals(f.state())
         || ReturnRules.expired(f.deadlineAt(), now)) {
-      throw PmartException.invalidState("회수비 결제를 기다리는 반품이 아닙니다.");
+      throw PmartException.invalidState("회수비·교환비 결제를 기다리는 클레임이 아닙니다.");
     }
     if (f.paymentAttemptId() == null) {
       startAttempt(c, f, now, true);
@@ -260,13 +264,17 @@ public class ReturnFeeService {
   private void startAttempt(ClaimRow c, FeeRow f, Instant now, boolean customerWaiting) {
     int next = f.attemptNo() + 1;
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("orderId", ReturnRules.feeChargeRef(c.claimId()));
+    boolean exchange = ExchangeRules.EXCHANGE.equals(c.type());
+    // 교환비(ADR-0087 결정 4)는 주문 참조 EXF-<claimId> — 반품 회수비(RTF-)와 같은 결제 경로, 참조만 다르게
+    body.put(
+        "orderId",
+        exchange ? ExchangeRules.feeChargeRef(c.claimId()) : ReturnRules.feeChargeRef(c.claimId()));
     body.put("sagaId", c.claimId());
     body.put("amount", f.amount());
     body.put("currency", "KRW");
     body.put("method", "TOSS_PAYMENTS");
     body.put("customerRef", c.accountId());
-    body.put("orderName", ReturnRules.FEE_ORDER_NAME);
+    body.put("orderName", orderName(c.type()));
     body.put("resourceExpiresAt", f.deadlineAt().toString());
     Upstreams.Result res =
         upstreams.startPayment(ReturnRules.feeRequestId(c.claimId(), next), body);
@@ -310,6 +318,10 @@ public class ReturnFeeService {
       log.warn("반품 {} 회수비 결제됨 — 클레임이 {} 라 회수를 요청하지 않는다", c.claimId(), c.state());
       return;
     }
+    if (ExchangeRules.EXCHANGE.equals(c.type())) {
+      reshipments.afterFee(c, now); // 교환: 승인 대기 또는 바로 재발송(ADR-0087 결정 3·4)
+      return;
+    }
     store.updateState(c.claimId(), ReturnRules.IN_PROGRESS, null, now, null, now);
     ClaimRow fresh = store.lock(c.claimId()).orElseThrow();
     pickups.request(fresh, "SYSTEM", now);
@@ -320,7 +332,12 @@ public class ReturnFeeService {
   private void unpaid(ClaimRow c, Instant now) {
     store.updateFee(c.claimId(), ReturnRules.FEE_UNPAID, null, null, null, null, now);
     store.updateState(c.claimId(), ReturnRules.CANCELLED, "FEE_UNPAID", null, now, now);
-    events.claimClosed(c, "RETURN_FEE_UNPAID", now);
+    events.claimClosed(
+        c,
+        ExchangeRules.EXCHANGE.equals(c.type())
+            ? ExchangeRules.OUTCOME_FEE_UNPAID
+            : "RETURN_FEE_UNPAID",
+        now);
     log.info("반품 {} 회수비 기한까지 미결제 — 취소", c.claimId());
   }
 
@@ -364,6 +381,18 @@ public class ReturnFeeService {
       case Upstreams.Unknown u ->
           store.updateFee(c.claimId(), f.state(), null, null, null, trim(u.code()), now);
     }
+  }
+
+  /** 결제가 붙는 클레임 — 반품 회수비·교환비(2026-12-11 ADR-0087). */
+  static boolean feeClaim(ClaimRow c) {
+    return "RETURN".equals(c.type()) || ExchangeRules.EXCHANGE.equals(c.type());
+  }
+
+  /** 결제창 표시용 주문명. */
+  public static String orderName(String claimType) {
+    return ExchangeRules.EXCHANGE.equals(claimType)
+        ? ExchangeRules.FEE_ORDER_NAME
+        : ReturnRules.FEE_ORDER_NAME;
   }
 
   private static String trim(String code) {

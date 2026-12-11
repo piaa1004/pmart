@@ -115,6 +115,8 @@ void main() {
           .onPressed !=
       null;
 
+  String? stateText(WidgetTester t) => t.widget<Text>(key('claim-state')).data;
+
   Future<void> tapVisible(WidgetTester t, String k) async {
     await t.ensureVisible(key(k));
     await t.pumpAndSettle();
@@ -146,6 +148,10 @@ void main() {
     expect(d.lines.single, (orderLineId: 'ol-3', qty: 2));
     expect(d.reason, ReturnReason.dislike);
     expect(d.redeliveryNote, isNotNull);
+    // 변심 교환 = 교환 배달팁 결제 대기(ADR-0087 결정 4) — 반품 회수비 문구가 아니다.
+    expect(stateText(t), '교환 배달팁 결제를 기다리고 있어요');
+    expect(find.text('교환 배달팁 결제가 필요해요'), findsOneWidget);
+    expect(find.text('반품 회수비 결제가 필요해요'), findsNothing);
   });
 
   testWidgets('냉장·냉동 품목도 변심 교환 가능(교환비) — "상담원 확인" 표시, 접수 뒤 심사 중(ADR-0087)', (
@@ -211,6 +217,29 @@ void main() {
     expect(find.byType(ClaimScreen), findsOneWidget);
     expect(mock.submitted.single.photos, hasLength(1));
     expect(mock.submitted.single.type, ReturnRequestType.exchange);
+    // 상온·회사 잘못 = 바로 진행(교환비 없음).
+    expect(stateText(t), '교환 상품을 준비하고 있어요');
+    expect(find.text('교환 상품'), findsOneWidget);
+  });
+
+  testWidgets('냉장·냉동 + 상품문제 교환은 상담원 확인 중으로 보인다(ADR-0087 결정 3)', (t) async {
+    await openEntry(t, freshSeed: true);
+    await t.tap(key('rr-go-exchange'));
+    await t.pumpAndSettle();
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-group-delivery');
+    await tapVisible(t, 'rr-reason-damaged');
+    await t.ensureVisible(key('rr-detail'));
+    await t.enterText(key('rr-detail'), '상자가 찌그러져 왔어요');
+    await t.pumpAndSettle();
+    await tapVisible(t, 'rr-photo-add');
+    await tapVisible(t, 'rr-submit');
+    expect(find.byType(ClaimScreen), findsOneWidget);
+    expect(stateText(t), '상담원이 확인하고 있어요');
+    expect(
+      find.text('냉장·냉동 상품이 있어 상담원이 사진과 이유를 확인한 뒤 교환을 진행해요'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('입력하다 뒤로 가면 "신청을 취소할까요?" — 아니요면 남고, 신청 취소면 나간다', (t) async {
@@ -266,7 +295,7 @@ void main() {
     expect(mock.submitted, hasLength(1));
   });
 
-  testWidgets('실서버(계약 전): 두 칸 모두 흐리게 + 고객센터 문의로', (t) async {
+  testWidgets('신청 창구가 없으면(목 저장소 못 고름): 두 칸 모두 흐리게 + 고객센터 문의로', (t) async {
     await openEntry(t, unavailable: true);
     expect(key('rr-not-allowed-return'), findsOneWidget);
     expect(key('rr-not-allowed-exchange'), findsOneWidget);

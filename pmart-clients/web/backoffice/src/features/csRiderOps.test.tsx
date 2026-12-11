@@ -293,7 +293,7 @@ describe('클레임 조회', () => {
   it('목록 → 상세·환불. 결정 버튼 없음, PG 성공 전 환불은 완료로 보이지 않는다', async () => {
     const user = userEvent.setup();
     renderAt('/claims', as.cs);
-    expect(await screen.findAllByTestId('claim-row')).toHaveLength(3);
+    expect(await screen.findAllByTestId('claim-row')).toHaveLength(4); // 교환 승인 대기(CLM-MOCK-EX) 포함
     await user.click(screen.getByText('74939003 취소'));
     expect(await screen.findByTestId('claim-state')).toHaveTextContent('출고 중지 대기');
     expect(await screen.findByTestId('refund-row')).toHaveTextContent('실행 대기');

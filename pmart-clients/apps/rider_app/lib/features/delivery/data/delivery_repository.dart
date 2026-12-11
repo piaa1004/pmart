@@ -49,6 +49,10 @@ abstract interface class DeliveryRepository {
 
   /// 회수지 연락처·주소(`GET /deliveries/{id}/recovery-contact`) + 좌표(배차 `recovery.pickup`).
   Future<RecoveryContactView> recoveryContact(String deliveryId);
+
+  /// 교환 재발송이면 회수할 기존 상품·고객 요청사항(배차 `GET /deliveries/{id}/dispatch` 의 `exchange`, 0.19.0).
+  /// 교환이 아니면 null. 실패는 [PmartFailure].
+  Future<ExchangeView?> exchange(String deliveryId);
 }
 
 /// 지원센터 상담 대화(도움요청 한 건 = 대화 한 줄기). delivery-execution 0.6.0
@@ -341,6 +345,14 @@ final class ApiDeliveryRepository implements DeliveryRepository {
       lat: pin?.lat?.toDouble(),
       lng: pin?.lng?.toDouble(),
     );
+  }
+
+  @override
+  Future<ExchangeView?> exchange(String deliveryId) async {
+    final res = await pmartGuard(
+      () => _dispatch.getDeliveryDispatch(deliveryId: deliveryId),
+    );
+    return exchangeFromContract(res.data?.exchange);
   }
 
   @override
@@ -789,6 +801,7 @@ DeliveryView deliveryFromContract(ex.DeliveryExecution d) => DeliveryView(
   mfcPhone: d.mfcPhone,
   bundleId: d.bundleId,
   stopSequence: d.stopSequence,
+  reshipment: d.type?.value == 'RESHIPMENT',
   failureConfirmed:
       d.failure?.decision == ex.DeliveryExecutionFailureDecisionEnum.CONFIRM,
   goodsWithRider: switch (d.failure?.custody) {
@@ -801,6 +814,21 @@ DeliveryView deliveryFromContract(ex.DeliveryExecution d) => DeliveryView(
       d.failure?.returnBy ==
       ex.DeliveryExecutionFailureReturnByEnum.OTHER_RIDER,
 );
+
+/// 배차 `exchange`(0.19.0) → 화면 모델. 빈 요청사항은 없는 것으로 본다.
+ExchangeView? exchangeFromContract(dp.ExchangeInfo? e) {
+  if (e == null) return null;
+  String? text(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
+  return ExchangeView(
+    claimId: e.claimId,
+    recoverItems: [
+      for (final i in e.recoverItems)
+        (name: text([?i.name, ?i.optionLabel].join(' ')), qty: i.qty),
+    ],
+    pickupNote: text(e.pickupNote),
+    redeliveryNote: text(e.redeliveryNote),
+  );
+}
 
 /// 받을 품목. 반품 회수는 `returnLines`(서버가 이름을 채운다 — execution 0.14.3, 짝짓지 않는다),
 /// 반품 줄이 없는 회수(오배송·전달 실패 반납)는 원래 주문 품목 전부(백엔드 회신 2026-11-17).

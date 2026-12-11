@@ -14,6 +14,7 @@ import '../../../shared/rider_widgets.dart';
 import '../../delivery/data/trip_repository.dart';
 import '../../delivery/domain/trip.dart';
 import '../../delivery/presentation/delivery_texts.dart';
+import '../../delivery/presentation/exchange_notice.dart';
 import '../../delivery/presentation/phone_caller.dart';
 import '../../delivery/presentation/trip_widgets.dart';
 import '../domain/offer_list.dart';
@@ -198,6 +199,9 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                         ),
                       ] else ...[
                         _EtaStrip(offer: offer, trip: trip),
+                        // 교환 재발송(ADR-0087): 수락 전부터 회수할 기존 상품·고객 요청사항
+                        if (offer.exchange case final ex?)
+                          ExchangeNotice(exchange: ex),
                         const SectionGap(),
                         // 레퍼런스 image 12: 픽업지 주소 밑에 가게전화연결, 전달지 주소 밑에 고객전화연결.
                         PlaceSection(

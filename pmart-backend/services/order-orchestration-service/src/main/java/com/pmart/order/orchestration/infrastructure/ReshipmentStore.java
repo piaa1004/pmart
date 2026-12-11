@@ -1,5 +1,6 @@
 package com.pmart.order.orchestration.infrastructure;
 
+import com.pmart.order.orchestration.domain.ReshipmentRules;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -10,14 +11,17 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** 오배송 재발송 사가(V8, JDBC). 줄 묶음은 JSON 문자열 그대로 둔다(규칙 쪽이 읽고 쓴다). */
+/**
+ * 오배송 재발송 사가(V8, JDBC). 줄 묶음은 JSON 문자열 그대로 둔다(규칙 쪽이 읽고 쓴다). V13(2026-12-11): 교환 재발송(source
+ * EXCHANGE) — 교환 클레임·품절 처리·라이더 요청사항·알린 결과.
+ */
 @Repository
 public class ReshipmentStore {
 
   public record ReshipmentRow(
       String sagaId,
       String caseId,
-      String deliveryId,
+      @Nullable String deliveryId,
       @Nullable String orderId,
       @Nullable String mfcId,
       @Nullable String shipmentId,
@@ -37,7 +41,18 @@ public class ReshipmentStore {
       @Nullable Instant confirmedAt,
       Instant startedAt,
       Instant updatedAt,
-      @Nullable Instant finishedAt) {}
+      @Nullable Instant finishedAt,
+      String source,
+      @Nullable String exchangeClaimId,
+      @Nullable String outOfStockPreference,
+      @Nullable String pickupNote,
+      @Nullable String redeliveryNote,
+      @Nullable String exchangeOutcome) {
+
+    public boolean exchange() {
+      return "EXCHANGE".equals(source);
+    }
+  }
 
   private final JdbcTemplate jdbc;
 
@@ -56,16 +71,54 @@ public class ReshipmentStore {
       String firstStep,
       Instant now) {
     return jdbc.update(
-            "INSERT INTO reshipment_saga (saga_id, case_id, delivery_id, order_id, mode, state,"
-                + " current_step, confirmed_at, started_at, updated_at) VALUES"
-                + " (?,?,?,?,?,'RUNNING',?,?,?,?) ON CONFLICT (case_id) DO NOTHING",
+            "INSERT INTO reshipment_saga (saga_id, case_id, delivery_id, order_id, mode, source,"
+                + " state, current_step, confirmed_at, started_at, updated_at) VALUES"
+                + " (?,?,?,?,?,?,'RUNNING',?,?,?,?) ON CONFLICT (case_id) DO NOTHING",
             sagaId,
             caseId,
             deliveryId,
             orderId,
             mode,
+            ReshipmentRules.sourceOf(caseId),
             firstStep,
             confirmedAt == null ? null : Timestamp.from(confirmedAt),
+            Timestamp.from(now),
+            Timestamp.from(now))
+        == 1;
+  }
+
+  /**
+   * 교환 재발송(2026-12-11, ADR-0087) — 같은 교환({@code EX-<claimId>})이면 만들지 않는다. 보낼 줄은 사건의 줄(주문 원장에서
+   * 센터·상품명을 채우기 전). true = 새로 만듦.
+   */
+  public boolean insertExchange(
+      String sagaId,
+      String caseId,
+      String claimId,
+      String orderId,
+      String linesJson,
+      @Nullable String outOfStockPreference,
+      @Nullable String pickupNote,
+      @Nullable String redeliveryNote,
+      @Nullable Instant approvedAt,
+      String firstStep,
+      Instant now) {
+    return jdbc.update(
+            "INSERT INTO reshipment_saga (saga_id, case_id, order_id, lines, mode, source,"
+                + " exchange_claim_id, out_of_stock_preference, pickup_note, redelivery_note,"
+                + " state, current_step, confirmed_at, started_at, updated_at) VALUES"
+                + " (?,?,?,?::jsonb,'RESHIP','EXCHANGE',?,?,?,?,'RUNNING',?,?,?,?) ON CONFLICT"
+                + " (case_id) DO NOTHING",
+            sagaId,
+            caseId,
+            orderId,
+            linesJson,
+            claimId,
+            outOfStockPreference,
+            pickupNote,
+            redeliveryNote,
+            firstStep,
+            approvedAt == null ? null : Timestamp.from(approvedAt),
             Timestamp.from(now),
             Timestamp.from(now))
         == 1;
@@ -154,6 +207,31 @@ public class ReshipmentStore {
         sagaId);
   }
 
+  /** 교환 — 주문 원장에서 정한 품절 처리(결정 5). */
+  public void preference(String sagaId, String outOfStockPreference) {
+    jdbc.update(
+        "UPDATE reshipment_saga SET out_of_stock_preference = ? WHERE saga_id = ?",
+        outOfStockPreference,
+        sagaId);
+  }
+
+  /** 교환 — 못 보내는 줄 환불 뒤(환불 클레임 기록) 결과 알리기로. */
+  public void refunded(String sagaId, @Nullable String claimId, String step, Instant at) {
+    jdbc.update(
+        "UPDATE reshipment_saga SET claim_id = COALESCE(?, claim_id), current_step = ?,"
+            + " updated_at = ? WHERE saga_id = ?",
+        claimId,
+        step,
+        Timestamp.from(at),
+        sagaId);
+  }
+
+  /** 교환 — claim 에 알린 결과. */
+  public void exchangeOutcome(String sagaId, String outcome) {
+    jdbc.update(
+        "UPDATE reshipment_saga SET exchange_outcome = ? WHERE saga_id = ?", outcome, sagaId);
+  }
+
   public void work(String sagaId, String fulfillmentId, String step, Instant at) {
     jdbc.update(
         "UPDATE reshipment_saga SET fulfillment_id = ?, current_step = ?, updated_at = ? WHERE"
@@ -227,6 +305,12 @@ public class ReshipmentStore {
         c == null ? null : c.toInstant(),
         rs.getTimestamp("started_at").toInstant(),
         rs.getTimestamp("updated_at").toInstant(),
-        f == null ? null : f.toInstant());
+        f == null ? null : f.toInstant(),
+        rs.getString("source"),
+        rs.getString("exchange_claim_id"),
+        rs.getString("out_of_stock_preference"),
+        rs.getString("pickup_note"),
+        rs.getString("redelivery_note"),
+        rs.getString("exchange_outcome"));
   }
 }
