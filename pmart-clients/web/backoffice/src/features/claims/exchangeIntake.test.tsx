@@ -230,6 +230,21 @@ describe('교환 상세 — 안 날부터 30일로 받은 교환', () => {
     expect(within(late).getByTestId('exchange-late-date')).toHaveTextContent('2026-12-03');
     expect(within(late).getByTestId('exchange-late-note')).toHaveTextContent('12월 3일에 처음 열어 봄');
     expect(await within(late).findByText(/최상담/)).toBeInTheDocument();
+    expect(within(late).getByTestId('exchange-late-hint')).toHaveTextContent('3개월이 지났지만');
+  });
+
+  it('3개월 안에 받은 교환에 적은 안 날은 기록으로만 — 30일 규칙 문구가 아니다', async () => {
+    const user = userEvent.setup();
+    renderAt('/exchange-intake?orderId=ORD-MOCK-1001', as.cs);
+    await fillExchange(user, '상품 불량');
+    await addFaultEvidence(user, [photo('a.png')]);
+    await user.click(within(screen.getByTestId('exchange-late')).getByRole('checkbox', { name: /하자를 늦게 알았어요/ }));
+    fireEvent.change(screen.getByLabelText('안 날(필수)'), { target: { value: seoulToday() } });
+    await user.type(screen.getByLabelText('늦게 안 근거(필수, 500자)'), '상담 기록');
+    await user.click(submit());
+    const late = await screen.findByTestId('exchange-late-discovery');
+    expect(within(late).getByTestId('exchange-late-hint')).toHaveTextContent('기록으로만');
+    expect(screen.getByTestId('exchange-pickup-state')).toHaveTextContent('회수 요청'); // 상온·교환비 없음 = 접수와 함께 회수 요청
   });
 
   it('lateDiscovery 가 없으면(null) 칸이 없다', async () => {

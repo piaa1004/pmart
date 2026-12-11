@@ -557,9 +557,11 @@ function createExchange(body: ClaimC['schemas']['CreateClaimRequest'], operatorI
       approvalRequired: false,
       ...(body.pickupNote ? { pickupNote: body.pickupNote } : {}),
       ...(body.redeliveryNote ? { redeliveryNote: body.redeliveryNote } : {}),
-      // 0.19.0 안 날부터 30일로 받은 것만 남는다(3개월 안이면 쓰이지 않음)
-      lateDiscovery: rule === 'DEFECT_AWARE_30D' && late ? { discoveredAt: late.discoveredAt, note: late.note, recordedBy: operatorId } : null,
+      // 0.19.0 적은 안 날·근거는 30일 규칙을 쓰지 않았어도(3개월 안) 기록으로 남는다(계약 Claim.reshipment.lateDiscovery)
+      lateDiscovery: late ? { discoveredAt: late.discoveredAt, note: late.note, recordedBy: operatorId } : null,
     },
+    // 서버처럼: 교환비 없는 상온 교환은 접수와 함께 기존 상품 회수 요청(ReturnPickupRequested), 교환비는 결제 뒤
+    ...(fee ? {} : { pickup: { addressFixedToOrder: true, state: 'REQUESTED' as const, attempts: 1, failedAttempts: 0 } }),
     lines: lines.map((l, i) => {
       const line = order.lines.find((x) => x.orderLineId === l.orderLineId);
       return { claimLineId: `${claimId}-L${i + 1}`, orderLineId: l.orderLineId, sku: line?.sku ?? '', productName: line?.productName ?? null, optionLabel: line?.optionLabel ?? null, imageUrl: null, requestedQty: l.qty, decision: 'PENDING' as const, deliveredAt: received, windowDeadline: new Date(deadline).toISOString(), windowRule: rule };

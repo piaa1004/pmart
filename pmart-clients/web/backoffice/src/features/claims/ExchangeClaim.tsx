@@ -161,7 +161,9 @@ export function ExchangeProgress({ claim }: { readonly claim: Claim }) {
       {r?.lateDiscovery && (
         <div className="space-y-1 rounded-box border border-info/40 bg-info/5 px-3 py-2" data-testid="exchange-late-discovery">
           <h3 className="text-sm font-semibold">{m.lateDiscovery}</h3>
-          <p className="text-xs text-base-content/60">{m.lateHint}</p>
+          <p className="text-xs text-base-content/60" data-testid="exchange-late-hint">
+            {(claim.lines ?? []).some((l) => l.windowRule === 'DEFECT_AWARE_30D') ? m.lateHint : m.lateRecordOnly}
+          </p>
           <SideFields
             rows={[
               [m.lateDiscoveredAt, <span key="ld" data-testid="exchange-late-date">{text(r.lateDiscovery.discoveredAt)}</span>],

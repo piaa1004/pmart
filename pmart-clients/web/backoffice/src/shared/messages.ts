@@ -1780,6 +1780,8 @@ export const messages = {
       lateNote: '근거',
       lateRecordedBy: '접수 직원',
       lateHint: '받은 뒤 3개월이 지났지만 안 날부터 30일 안이라 받은 교환이에요.',
+      /** 줄이 모두 3개월 안(DEFECT_3M)에 받혀 30일 규칙을 쓰지 않은 때 — 적은 값은 기록으로만(claim 0.19.0) */
+      lateRecordOnly: '3개월 안이라 원래 기한으로 받았어요. 적은 안 날·근거는 기록으로만 남아요.',
       /** 고객 사유 교환의 FEE_PENDING — 반품의 "회수비 결제 대기" 대신 */
       feePendingState: '교환비 결제 대기',
       cancelledNote: '주문 때 고른 품절 처리대로 취소됐어요. 그 금액은 아래 환불로 돌려줘요.',
