@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: case-service
-  version: 0.46.1
+  version: 0.47.0
   description: |
     **0.46.1(2026-12-02 — Q-1202-0007 자동 답변 안 됨)**: 재발송 배송이 잇기(0.44.0) 전에 생겨 잇지 못한 채 도착하면 1분 작업이 같은 주문의 MISDELIVERY_RESHIPMENT 배송(고른 뒤 전달 완료)으로 찾아 같은 결과 답변·자동 닫기(한 번, 이미 닫힌 문의는 그대로). API 모양 그대로.
     **0.46.0(2026-12-02 — 사용자 "자동으로 문의 닫기 하고싶어서 답을 남기라고", 0.44.0 고침)**: 오배송 문의 결과(다시 보낸 배송 도착·환불 SUCCESS)면 시스템 글(MISDELIVERY_RESULT) 대신
@@ -906,6 +906,8 @@ paths:
         - { name: customerId, in: query, x-added-in: '2026-11-19', schema: { type: string, maxLength: 64 }, description: '(0.29.0 — 백오피스 "고객" 상세 BF-2) 직원 고객 거르기 — 그 고객의 **고객 문의**(상담원 접수 STAFF_INTAKE 포함, 라이더 문의 제외). 고객 문의를 못 보는 직원 403(orderId 와 같음). 고객·라이더 토큰은 무시(늘 본인 것)' }
         - { name: riderId, in: query, x-added-in: '2026-11-21', schema: { type: string, maxLength: 64 }, description: '(0.32.0 — R-11 라이더 백오피스 라이더 상세) 직원 라이더 거르기 — 그 라이더의 **라이더 문의**만(탈퇴한 라이더도), 최근 접수 순. 라이더 문의를 못 보는 직원(CS_AGENT 등) 403. customerId·orderId·deliveryIssue·requesterType=CUSTOMER 와 같이 주면 400. 고객·라이더 토큰은 무시(늘 본인 것)' }
         - { name: centerId, in: query, x-added-in: '2026-11-24', schema: { type: string, maxLength: 64 }, description: '(0.40.0) 직원 센터 거르기 — 그 센터 문의 + **센터가 없는 문의(늘 함께, 사용자 결정 b)**. 고객 문의 = 주문 이행 센터, 라이더 문의 = 접수 때 운행 센터. 고객·라이더 토큰은 무시' }
+        - { name: category, in: query, x-added-in: '2026-12-10', schema: { $ref: '#/components/schemas/InquiryCategory' }, description: '(0.47.0 — 백오피스 문의 목록 "종류로 거르기") 문의 종류 완전 일치. 고객·라이더 토큰도 본인 것 안에서' }
+        - { name: inquiryNumber, in: query, x-added-in: '2026-12-10', schema: { type: string, maxLength: 32 }, description: '(0.47.0 — 백오피스 문의 목록 "문의 번호로 찾기") 화면 번호(Q-1119-0003) 완전 일치 — 앞뒤 공백·대소문자 무시. 없는 번호면 빈 목록' }
       responses:
         '200':
           description: OK

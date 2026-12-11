@@ -1077,6 +1077,28 @@ public class DispatchStore {
     return n != null && n > 0;
   }
 
+  /** 재발송 작업 지시 중지 기록(DD-7) — 그 재발송 배송이 나중에 생기거나 배차 요청이 와도 배차하지 않는다. */
+  public void recordStoppedReshipment(
+      String caseId, String orderId, String stopRequestId, Instant now) {
+    jdbc.update(
+        "INSERT INTO stopped_reshipment (case_id, order_id, stop_request_id, stopped_at)"
+            + " VALUES (?, ?, ?, ?) ON CONFLICT (case_id) DO NOTHING",
+        caseId,
+        orderId,
+        stopRequestId,
+        ts(now));
+  }
+
+  public boolean reshipmentStopped(@Nullable String caseId) {
+    if (caseId == null || caseId.isBlank()) {
+      return false;
+    }
+    Integer n =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM stopped_reshipment WHERE case_id = ?", Integer.class, caseId);
+    return n != null && n > 0;
+  }
+
   /** 라이더별 최근 배차취소 수(라이더 본인이 한 것) — 배차 알림 감소에 쓴다(제재 아님). */
   public java.util.Map<String, Integer> recentRiderCancellations(
       Collection<String> riderIds, Instant since) {

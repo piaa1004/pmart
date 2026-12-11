@@ -153,10 +153,13 @@ public class FulfillmentEventHandler {
         recheckPickup(d.deliveryId(), now); // 포장 목록을 이제 알면 인계 기록으로 다시 판정(M4)
       }
       if (requested && "CREATED".equals(d.state())) {
-        if (store.orderStopped(orderId)) {
+        String caseOf = reshipmentCase != null ? reshipmentCase : d.caseId();
+        if (store.orderStopped(orderId)
+            || ("RESHIPMENT".equals(d.type()) || reshipmentCase != null)
+                && store.reshipmentStopped(caseOf)) {
           store.setState(
               d.deliveryId(), "BLOCKED", "ORDER_CANCELLED", now); // 중지된 주문 — 배차하지 않는다(H1)
-          log.info("배송 {} 배차 요청 무시 — 주문 {} 작업 중지됨", d.deliveryId(), orderId);
+          log.info("배송 {} 배차 요청 무시 — 주문 {} 또는 재발송 작업 중지됨", d.deliveryId(), orderId);
         } else {
           store.setState(d.deliveryId(), "DISPATCHING", null, now);
           startDispatch(d.deliveryId(), now);
@@ -164,7 +167,10 @@ public class FulfillmentEventHandler {
       }
       return;
     }
-    boolean stopped = store.orderStopped(orderId);
+    // 원주문 작업 중지, 또는 이 재발송 작업 지시가 먼저 멈췄으면(DD-7 — 중지가 배송 생성보다 먼저 온 경우) 기록만
+    boolean stopped =
+        store.orderStopped(orderId)
+            || reshipmentCase != null && store.reshipmentStopped(reshipmentCase);
     String deliveryId = "DLV-" + UUID.randomUUID();
     String pkgs = packagesJson == null ? "[]" : packagesJson;
     store.insertDelivery(
@@ -210,7 +216,12 @@ public class FulfillmentEventHandler {
     String fulfillmentId = p.path("fulfillmentId").asString("");
     if (!fulfillmentId.isBlank()
         && "MISDELIVERY_RESHIPMENT".equals(p.path("purpose").asString(""))) {
-      onReshipmentStop(orderId, p.path("caseId").asString(""), verdicts, now);
+      onReshipmentStop(
+          orderId,
+          p.path("caseId").asString(""),
+          p.path("stopRequestId").asString(""),
+          verdicts,
+          now);
       return;
     }
     if (verdicts.isEmpty()) {
@@ -242,10 +253,19 @@ public class FulfillmentEventHandler {
   /**
    * 재발송 작업 지시 하나의 중지(mfc 0.37.0 work-order stop — 교환 전체 취소, 2026-12-11 DD-7). 그 재발송 배송(case_id 같은
    * 것)만 본다: 포장 판정이 없거나(포장 전 중지) 아는 포장이 모두 STOPPED 이고 인계 전이면 취소. 주문 단위 멈춤 기록(stopped_order)은 남기지 않는다
-   * — 원주문·다른 재발송 배차를 막지 않게.
+   * — 원주문·다른 재발송 배차를 막지 않게. 대신 재발송 사건 단위로 남겨(stopped_reshipment) 늦게 온 그 재발송의 배송·배차 요청을 막는다.
    */
   private void onReshipmentStop(
-      String orderId, String caseId, Map<String, String> verdicts, Instant now) {
+      String orderId,
+      String caseId,
+      String stopRequestId,
+      Map<String, String> verdicts,
+      Instant now) {
+    if (!caseId.isBlank()
+        && (verdicts.isEmpty() || verdicts.values().stream().allMatch("STOPPED"::equals))) {
+      // 배송 생성·배차 요청이 이 판정보다 늦게 와도 배차하지 않게 남겨 둔다(키가 달라 순서 보장 없음 — H1 과 같은 이유)
+      store.recordStoppedReshipment(caseId, orderId, stopRequestId, now);
+    }
     for (DeliveryRow d : store.lockByOrder(orderId)) {
       if (CLOSED.contains(d.state())
           || !"RESHIPMENT".equals(d.type())

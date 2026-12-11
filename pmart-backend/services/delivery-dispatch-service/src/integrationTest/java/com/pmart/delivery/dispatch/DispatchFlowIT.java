@@ -3284,6 +3284,66 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
   }
 
   /**
+   * 재발송 작업 지시 중지(DD-7, 2026-12-11)가 그 재발송 배송 생성·배차 요청보다 먼저 오면 — 키가 달라 순서 보장 없음 — 나중에 온 재발송 배송은
+   * BLOCKED(DeliveryCreated 없음). 같은 주문의 다른 재발송 사건은 막지 않는다(주문 단위 멈춤 기록 없음).
+   */
+  @Test
+  void reshipmentStopBeforeShipmentBlocksOnlyThatReshipment() {
+    String mfc = "MFC-D27";
+    riders(mfc);
+    String order = "ORD-" + UUID.randomUUID();
+    String stoppedCase = "EX-CLM-" + UUID.randomUUID();
+    String otherCase = "EX-CLM-" + UUID.randomUUID();
+    Map<String, Object> stop = new LinkedHashMap<>();
+    stop.put("orderId", order);
+    stop.put("fulfillmentId", "FUL-rs-" + UUID.randomUUID());
+    stop.put("purpose", "MISDELIVERY_RESHIPMENT");
+    stop.put("caseId", stoppedCase);
+    stop.put("stopRequestId", "STOP-rs-" + UUID.randomUUID());
+    stop.put("perPackage", List.of());
+    stop.put("notStartedLines", List.of(Map.of("orderLineId", "L-1", "qty", 1)));
+    stop.put("decidedAt", Instant.now().toString());
+    send("WorkStopResult", order, stop);
+    awaitSql("SELECT count(*) FROM stopped_reshipment WHERE case_id = '" + stoppedCase + "'");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM stopped_order WHERE order_id = ?", Integer.class, order))
+        .isZero();
+
+    String blocked = reshipmentShipment(mfc, order, stoppedCase);
+    String other = reshipmentShipment(mfc, order, otherCase);
+    for (String[] d : new String[][] {{blocked, stoppedCase}, {other, otherCase}}) {
+      String shipment =
+          jdbc.queryForObject(
+              "SELECT shipment_id FROM delivery WHERE delivery_id = ?", String.class, d[0]);
+      Map<String, Object> req = new LinkedHashMap<>();
+      req.put("orderId", order);
+      req.put("shipmentId", shipment);
+      req.put("mfcId", mfc);
+      req.put("trigger", "MANUAL");
+      req.put("estimatedReadyAt", Instant.now().toString());
+      req.put("requestedAt", Instant.now().toString());
+      req.put("purpose", "MISDELIVERY_RESHIPMENT");
+      req.put("caseId", d[1]);
+      send("DispatchRequested", shipment, req);
+    }
+    awaitSql(
+        "SELECT count(*) FROM outbox_event WHERE aggregateid = '"
+            + other
+            + "' AND type = 'DeliveryCreated'");
+    awaitSql(
+        "SELECT count(*) FROM delivery WHERE delivery_id = '"
+            + blocked
+            + "' AND state = 'BLOCKED'");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM outbox_event WHERE aggregateid = ? AND type = 'DeliveryCreated'",
+                Integer.class,
+                blocked))
+        .isZero();
+  }
+
+  /**
    * 재발송 출고(ShipmentReady purpose MISDELIVERY_RESHIPMENT·caseId)로 배송을 만들고 ID 를 돌려준다(배차 요청 전
    * CREATED).
    */

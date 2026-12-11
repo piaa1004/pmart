@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: product-service
-  version: 0.7.0
+  version: 0.8.0
   description: |
+    0.8.0(2026-12-10, 클라이언트 BR-26 "상품 등록 진행 중" — 사용자 "파악한 문제 다 고치자"): `GET /product-drafts` — 상품 초안 목록(최근 바뀐 순, 상태 거르기,
+    keyset 커서). 기본은 개별 입력·수정 초안만(일괄 등록 행은 `includeBatch=true` 때). 초안을 ID 로만 열던 것.
     0.5.0(2026-11-20, 백오피스 PD-4 PN-1 — PC 2 요청 #274, 사용자 "진행해라"): `GET /products?q=` — 관리용 명칭 부분 일치(대소문자·띄어쓰기 무시), SKU 코드·바코드 완전 일치도. 고객용 상품명(PN-2)은 넣지 않음.
     기초상품·상품·SKU(E-/B- 8자리, 재사용 금지)·구성 낱개 수·카테고리(4단계·노드별 필터, ADR-0015)·바코드↔SKU·판매 단위·중량·물류 규격·전사 판매 상태·승인 버전의 정본. (docs/architecture/service-map.md §1, ADR-0001)
     비정본: 센터별 취급 ON/OFF·재고(각 inventory), 가격(pricing), 상세 콘텐츠(product-content), 승인 워크플로(approval).
@@ -348,6 +350,37 @@ paths:
         '404': { $ref: '_common.yaml#/components/responses/NotFound' }
 
   /product-drafts:
+    get:
+      tags: [registration]
+      summary: 상품 초안 목록 (0.8.0 — 등록 진행 중)
+      description: |
+        작성 중·승인 대기·반영·반려 초안을 최근 바뀐 순(updatedAt·draftId 내림차순)으로. `state` 는 여러 번 줄 수 있다(?state=DRAFT&state=SUBMITTED).
+        기본은 개별 입력·수정 초안(일괄 등록 배치에 속하지 않은 것)만 — 일괄 등록 행은 배치 화면에서 본다. `includeBatch=true` 면 모두.
+        커서는 응답 `page.nextCursor` 그대로(틀리면 400). 권한은 초안 조회와 같다(운영자).
+      operationId: listProductDrafts
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - name: state
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, items: { type: string, enum: [DRAFT, SUBMITTED, APPLIED, REJECTED] } }
+        - { name: includeBatch, in: query, schema: { type: boolean, default: false } }
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ProductDraftSummary' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
     post:
       tags: [registration]
       summary: 상품 등록 초안 1건 (임시 백오피스 개별 입력)
@@ -1003,6 +1036,23 @@ components:
             반영·반려된 초안은 null(결과는 resultProductId·resultSkus). (BR-39, 2026-11-03)
         existingProductId: { type: [string, 'null'], description: registration=UPDATE 일 때 갱신될 상품 }
         existingSkus: { type: array, items: { $ref: '_common.yaml#/components/schemas/Sku' }, description: registration=UPDATE 일 때 그 상품의 SKU(유지된다) }
+        version: { $ref: '_common.yaml#/components/schemas/Version' }
+        updatedAt: { type: string, format: date-time }
+    ProductDraftSummary:
+      type: object
+      description: 초안 목록 한 줄(0.8.0) — 본문(input)·SKU 결과는 상세(`GET /product-drafts/{draftId}`)에서
+      required: [draftId, state, validationState, problemCount, version, updatedAt]
+      properties:
+        draftId: { type: string }
+        state: { type: string, enum: [DRAFT, SUBMITTED, APPLIED, REJECTED] }
+        validationState: { type: string, enum: [VALID, INVALID] }
+        problemCount: { type: integer, description: 검증 문제 수(VALID 면 0) }
+        internalName: { type: [string, 'null'], description: 입력의 관리용 명칭 }
+        targetProductId: { type: [string, 'null'], description: 수정 초안이면 고칠 상품 }
+        batchId: { type: [string, 'null'] }
+        approvalId: { type: [string, 'null'] }
+        resultProductId: { type: [string, 'null'] }
+        createdBy: { type: string, description: 만든 직원(운영자 ID) }
         version: { $ref: '_common.yaml#/components/schemas/Version' }
         updatedAt: { type: string, format: date-time }
     ImportBatch:

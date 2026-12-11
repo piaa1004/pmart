@@ -429,13 +429,16 @@ public class TaskStore {
         == 1;
   }
 
-  /** 그 주문의 PICK 이 시작됐는가(중지 판정 — 집품 뒤 취소는 IV-08). */
+  /**
+   * 그 주문의 원래 작업 지시(kind ORIGINAL) PICK 이 시작됐는가(주문 단위 중지 판정 — 집품 뒤 취소는 IV-08). 재발송 작업 지시는 세지
+   * 않는다(2026-12-11 — 재발송 피킹 중이라고 원주문 중지를 "피킹 뒤"로 보면 안 된다. 재발송은 작업 지시 단위 중지 pickStartedOf).
+   */
   public boolean pickStarted(String orderId) {
     Integer n =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM task t JOIN shipment s ON s.shipment_id = t.shipment_id"
                 + " JOIN work_order w ON w.fulfillment_id = s.fulfillment_id WHERE w.order_id = ?"
-                + " AND t.task_type = 'PICK' AND (t.started_at IS NOT NULL"
+                + " AND w.kind = 'ORIGINAL' AND t.task_type = 'PICK' AND (t.started_at IS NOT NULL"
                 + " OR EXISTS (SELECT 1 FROM task_line l WHERE l.task_id = t.task_id AND l.completed_qty > 0))",
             Integer.class,
             orderId);

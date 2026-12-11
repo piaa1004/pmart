@@ -15,6 +15,7 @@ import com.pmart.common.test.TestJwt;
 import com.pmart.common.test.TestJwtConfiguration;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -603,7 +604,8 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     String account = "CU-EXW-" + UUID.randomUUID();
     String customer = TestJwt.customer(account);
     order(orderId, account, AMBIENT_SKU);
-    Instant got = Instant.now().minus(java.time.Duration.ofDays(10));
+    // DB 는 마이크로초까지 — 비교가 나노초에서 어긋나지 않게 자른다
+    Instant got = Instant.now().minus(java.time.Duration.ofDays(10)).truncatedTo(ChronoUnit.MICROS);
     deliveryCompleted(orderId, got);
     until(
         () ->
