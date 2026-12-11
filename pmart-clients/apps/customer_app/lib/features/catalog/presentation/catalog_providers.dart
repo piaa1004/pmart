@@ -44,6 +44,19 @@ QuantityOffer? quantityOfferOf(
       data: (i) => i.of(sku: sku, productId: productId),
     );
 
+/// 홈 할인 탭 "+1 하나더" 카드(수량 행사 상품 앞 30개 — 순위는 화면이 정한다, promotion 계약 설명).
+final quantityOfferTilesProvider = FutureProvider<List<ProductTile>>((
+  ref,
+) async {
+  final idx = await ref.watch(quantityOffersProvider.future);
+  return ref
+      .watch(catalogRepositoryProvider)
+      .tilesByIds(
+        idx.items.productIds.take(30).toList(),
+        mfcId: ref.watch(currentMfcIdProvider),
+      );
+});
+
 final recentSearchesRepositoryProvider = Provider<RecentSearchesRepository>(
   (ref) => switch (ref.watch(envProvider)) {
     PmartEnv.mock => MockRecentSearchesRepository(),

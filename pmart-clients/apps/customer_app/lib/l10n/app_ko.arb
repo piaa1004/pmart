@@ -2557,5 +2557,7 @@
       "paid": {"type": "int"},
       "free": {"type": "int"}
     }
-  }
+  },
+  "quantityOfferSectionTitle": "+1 하나더",
+  "quantityOfferSectionSubtitle": "하나 사면 하나 더 주는 상품"
 }

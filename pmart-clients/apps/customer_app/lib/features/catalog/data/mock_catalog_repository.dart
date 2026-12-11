@@ -436,6 +436,28 @@ base class MockCatalogRepository implements CatalogRepository {
 
   /// 목: 같은 카테고리의 다른 상품(가격 낮은 순)으로 흉내 낸다 — 화면 모양 확인용.
   @override
+  Future<List<ProductTile>> tilesByIds(
+    List<String> productIds, {
+    String? mfcId,
+  }) async {
+    final all = <ProductTile>[];
+    String? cursor;
+    do {
+      final page = await search(
+        const ProductQuery(),
+        mfcId: mfcId,
+        cursor: cursor,
+      );
+      all.addAll(page.items);
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    final byId = {for (final t in all) t.productId: t};
+    return [
+      for (final id in productIds) ?byId[id],
+    ];
+  }
+
+  @override
   Future<List<ProductTile>> boughtTogether(
     String productId, {
     String? mfcId,

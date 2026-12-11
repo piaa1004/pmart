@@ -134,10 +134,16 @@ void main() {
     expect(find.text('할인율순'), findsOneWidget);
     double rate(MockProduct p) => 1 - p.salePrice! / p.price;
     final top = (sale..sort((a, b) => rate(b).compareTo(rate(a)))).first;
+    // 할인 목록 카드만(맨 위 "+1 하나더" 진열 카드는 빼고 — 열쇠 `sale-tile-…`).
     final first = find
         .descendant(
           of: key('home-tab-body-sale'),
-          matching: find.byType(ProductTileCard),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is ProductTileCard &&
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('sale-tile-'),
+          ),
         )
         .first;
     expect(

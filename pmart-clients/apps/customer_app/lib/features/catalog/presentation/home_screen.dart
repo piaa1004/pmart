@@ -683,6 +683,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                           ),
                                           circles: true,
                                           rateChips: true,
+                                          // 수량 행사 모아 보기(ADR-0090, promotion quantity-offer-items).
+                                          top: const [QuantityOfferSection()],
                                           slide: slideBox,
                                         )
                                       else if (custom == null &&
@@ -3984,6 +3986,51 @@ class _RankGridState extends State<_RankGrid> {
 
 /// 가로 진열(사용자 폰 캡처 2026-11-26): 칸 폭 103.9 · 사이 8.4 · 좌우 16. 두 줄로 나눠도 화면을 넘칠 만큼(8개 이상)일
 /// 때만 두 줄. 칸이 적어 화면 폭을 다 못 채우면(사용자 2026-11-26 "왼쪽으로 몰림") 칸을 넓혀 화면 폭에 맞춘다.
+/// 할인 탭 맨 위 "+1 하나더"(ADR-0090): 진행 중 수량 행사 상품 가로 진열. 행사가 없으면 영역을 그리지 않고,
+/// 못 읽으면 "불러오지 못했어요 · 다시 시도"(빈 영역으로 숨기지 않는다). 읽는 중에는 자리를 잡지 않는다.
+class QuantityOfferSection extends ConsumerWidget {
+  const QuantityOfferSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final tiles = ref.watch(quantityOfferTilesProvider);
+    return switch (tiles) {
+      AsyncData(:final value) when value.isEmpty => const SizedBox.shrink(),
+      AsyncData(:final value) => Padding(
+        key: const ValueKey('quantity-offer-section'),
+        padding: const EdgeInsets.only(top: 14, bottom: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PmartSectionHeader(
+              title: l10n.quantityOfferSectionTitle,
+              subtitle: l10n.quantityOfferSectionSubtitle,
+            ),
+            _Rail(items: value, rank: false),
+          ],
+        ),
+      ),
+      AsyncError() => Padding(
+        key: const ValueKey('quantity-offer-section-error'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+        child: Row(
+          children: [
+            const PmartLineIcon(PmartLineIcons.alert, size: 22),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.sectionUnavailable)),
+            TextButton(
+              onPressed: () => ref.invalidate(quantityOffersProvider),
+              child: Text(l10n.sectionRetry),
+            ),
+          ],
+        ),
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+}
+
 class _Rail extends StatelessWidget {
   const _Rail({required this.items, required this.rank});
 

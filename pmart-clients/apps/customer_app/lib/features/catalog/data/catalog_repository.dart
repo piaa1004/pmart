@@ -22,6 +22,13 @@ abstract interface class CatalogRepository {
   /// 최근 30일 확정 주문에 같이 담긴 상품, 많은 순. 없으면 빈 목록.
   Future<List<ProductTile>> boughtTogether(String productId, {String? mfcId});
 
+  /// 상품 ID 여러 개의 카드(product-content `GET /product-contents?productIds=`, 최대 100). 준 순서대로,
+  /// 게시되지 않은 상품(missing)은 빠진다. 홈 "+1 하나더"(수량 행사 상품)용. 실패는 [PmartFailure].
+  Future<List<ProductTile>> tilesByIds(
+    List<String> productIds, {
+    String? mfcId,
+  });
+
   /// MD 탭 내용(storefront 0.9.0 `GET /storefront/custom-tabs/{tabKey}`). 기간이 지나면 404 TAB_NOT_FOUND.
   Future<HomeView> customTab(String tabKey, {String? mfcId});
 
@@ -108,6 +115,30 @@ final class ApiCatalogRepository implements CatalogRepository {
     return [
       for (final i in res.data?.items ?? const <sf.DisplayItem>[])
         _tileFromDisplay(i),
+    ];
+  }
+
+  @override
+  Future<List<ProductTile>> tilesByIds(
+    List<String> productIds, {
+    String? mfcId,
+  }) async {
+    if (productIds.isEmpty) return const [];
+    final ids = productIds.take(100).toList();
+    // 계약은 style=form, explode=false(`productIds=a,b`) — 가격 조회와 같이 직접 잇는다.
+    final res = await pmartGuard(
+      () => _contents.listProductContents(
+        productIds: [ids.join(',')],
+        mfcId: mfcId,
+      ),
+    );
+    final byId = {
+      for (final c in res.data?.items ?? const <pc.ProductCard>[])
+        if (c.productId != null) c.productId!: c,
+    };
+    return [
+      for (final id in ids)
+        if (byId[id] case final c?) ?tileFromCard(c),
     ];
   }
 
@@ -413,6 +444,39 @@ SaleState _saleState(String? wire) => switch (wire) {
   'SALE_STOPPED' => SaleState.saleStopped,
   _ => SaleState.unknown,
 };
+
+/// 상품 카드(product-content) → 목록 카드. 첫 판매 옵션을 대표로(가격·판매 상태·가용). 이름이 없으면 뺀다(지어내지 않는다).
+ProductTile? tileFromCard(pc.ProductCard c) {
+  final name = c.name?.trim();
+  if (c.productId == null || name == null || name.isEmpty) return null;
+  final o = (c.options ?? const <pc.SaleOption>[])
+      .where((o) => _saleState(o.saleState) != SaleState.saleStopped)
+      .firstOrNull;
+  return ProductTile(
+    productId: c.productId!,
+    name: name,
+    imageUrl: c.mainImage?.url,
+    representativeSku: o?.sku,
+    basePrice: o?.priceNotSet == true ? null : o?.price?.basePrice,
+    saleState: _saleState(o?.saleState),
+    carried: o?.availability?.carried,
+    soldOut:
+        o?.availability?.state == pc.SaleOptionAvailabilityStateEnum.SOLD_OUT,
+    lowStockQty: o?.availability?.lowStockQty,
+    rating: c.rating?.averageRating?.toDouble(),
+    reviewCount: c.rating?.reviewCount,
+    discount: switch (o?.price?.discount) {
+      final d? => saleDiscountOf(
+        salePrice: d.salePrice,
+        basePrice: o?.price?.basePrice,
+        ratePercent: d.ratePercent,
+        name: d.name,
+        endsAt: d.endsAt,
+      ),
+      null => null,
+    },
+  );
+}
 
 ProductTile _tileFromDisplay(sf.DisplayItem i) => ProductTile(
   productId: _required(i.productId, 'DisplayItem.productId'),
