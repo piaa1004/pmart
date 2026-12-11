@@ -12,8 +12,7 @@
 
 <a href="#-팀"><img src="https://img.shields.io/badge/%ED%8C%80%EC%9B%90_%C2%B7_%EB%8B%B4%EB%8B%B9-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="팀원 · 담당"></a> <a href="pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="#-가상-현장-시뮬레이터"><img src="https://img.shields.io/badge/%EC%8B%9C%EB%AE%AC%EB%A0%88%EC%9D%B4%ED%84%B0-2B3150?style=for-the-badge&logo=threedotjs&logoColor=white" alt="시뮬레이터"></a>
 
-<sub>개발 기간 2026.10.23 ~ 2026.12.04</sub><br>
-<a href=".github/workflows/ci.yml"><img src="https://github.com/piaa1004/pmart/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<sub>개발 기간 2026.10.23 ~ 2026.12.04</sub>
 
 <br>
 
@@ -181,7 +180,7 @@ cd pmart/pmart-backend
 ## 🤝 일하는 방식
 
 - 📜 서버 API 를 바꿀 때는 **규격(OpenAPI) 부터** 고치고, 서버·앱·웹·게이트웨이 허용 목록을 같은 작업에서 맞춥니다.
-- 🧪 [CI](.github/workflows/ci.yml) 가 푸시마다 웹 5종(타입·lint·시험)과 백엔드(형식·단위 시험)를 돌립니다.
+- 🧪 올리기 전에 웹 5종(타입·lint·시험)과 백엔드(형식·단위 시험)를 돌려 통과한 것만 올립니다.
 - 🗂️ 결정은 ADR(`*/docs/adr/`), 매일 한 일은 작업 일지(`*/docs/worklog/`)로 남깁니다.
 - 팀 시절(2026.10~12)에는 저장소마다 브랜치 → PR 로 합쳤고, 다른 팀 서비스에 필요한 것은 요청서(`docs/handoff/`)로 주고받았습니다.
 
