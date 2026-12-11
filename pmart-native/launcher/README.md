@@ -81,6 +81,7 @@ LAN 과 같은 데이터를 승인·정식 입고·인사 등록 경로(API)로 
 
 - 시험 직원 로그인: `<아이디>@pmart.com` / `pmart-local`(로컬 공개 시험값). 사서함은 웹메일(터널 http://localhost:18190)에서 같은 아이디로.
 - 업무 흐름 시험: 백엔드 LAN 확인 스크립트(`deploy/lan/checks/*_e2e.py`)도 `runtime/lan-seed.sh <스크립트>` 로 돌린다.
+  - 반품·교환 스모크(서버 반영 직후): `runtime/lan-seed.sh return_exchange_e2e.py --account <시험 고객ID>` — 기본은 아무것도 만들지 않고(자격 조회 0.21.0 칸·거절 검사·사진 버킷), `--create` 를 붙이면 하자·변심 반품을 실제로 만든다. 계정은 auth 허용 목록(`PMART_DEV_CUSTOMER_ACCOUNTS`)에 있어야 한다.
 
 ## 키는 어디서 오나
 
