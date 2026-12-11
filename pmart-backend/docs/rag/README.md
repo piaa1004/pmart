@@ -4,7 +4,7 @@
 
 > **인수인계·최신 상태는 [`HANDOVER.md`](HANDOVER.md)**(2026-11-13 — 두 RAG 서비스, 색인 문서 경로, LAN PC 5 배치·모델, 명령, 평가, 남은 일). 아래 "현재 상태"는 2026-11-05 기준이다.
 
-- **"RAG"** 는 이 저장소에서 `ai-assistant-service` 의 내부 운영자용 정책·업무 절차 질의응답(검색 증강 답변)을 가리킨다(2026-11-05 사용자 지정).
+- **"RAG"** 는 이 저장소에서 `ai-assistant-service` 의 내부 운영자용 정책·업무 절차 질의응답(검색 증강 답변)을 가리킨다(2026-11-05 지정).
 - 서비스 이름·코드 패키지(`com.pmart.assistant`)·계약 이름은 그대로 `ai-assistant-service` 다.
 - 이 폴더에는 RAG 에 관한 작업 일지·검토 원문·검증 자료를 모은다. 설계 결정·계약·코드는 원래 자리에 둔다.
 
@@ -13,8 +13,7 @@
 | 경로 | 내용 |
 |---|---|
 | [`worklog.md`](worklog.md) | **RAG 작업 일지**(날짜별). 앞으로 RAG 작업은 여기에 쓴다. 일반 일지 `docs/worklog/` 에는 한 줄 안내만 둔다 |
-| [`codex-opinion/`](codex-opinion/README.md) | 붙여 넣은 설계·검토 원문(1~6차)과 1차 계획, 반영 여부 표. 원문은 수정하지 않는다 |
-| [`references/`](references/README.md) | 사용자가 넣은 외부 자료(검토 글·모델 추천·그림)의 **원본**, 날짜별. 수정하지 않는다 |
+| [`references/`](references/README.md) | 외부 자료(검토 글·모델 추천·그림)의 **원본**, 날짜별. 수정하지 않는다 |
 | [`planning/`](planning/README.md) | 원본과 현재 구현을 대조한 정리·계획·새 그림. 결정 대기 목록 |
 | [`verification/2026-11-05/`](verification/2026-11-05/README.md) | 2026-11-05 검토 자료: 빌드·시험 로그, diff, 검색 평가 전후, 시험 결과 |
 

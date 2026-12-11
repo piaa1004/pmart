@@ -2,10 +2,10 @@
 
 고객앱 고객센터 **자주 묻는 질문 목록**(`GET /customer-assistant/faqs`)에 나오는 고객 공개 문서입니다. 2026-11-20 부터 AI 상담 답변 근거는 `docs/rag/rag-docs/customer_app/` 이고 이 문서는 FAQ 목록 전용입니다(manifest 주석) — 두 문서의 정책은 같게 고친다.
 
-- 문서 버전: 1.1 (2026-11-23 BR-78 — 로그인·가입 휴대폰 확인·탈퇴·찜·쿠폰·회사 사정 취소·문의 답변 알림·문의 사진 반영, **사용자 승인 전**. 1.0 은 **사용자 승인 2026-11-09** — "결정 필요" 6건은 Claude 추천대로. 고객용 RAG `customer-assistant-service` 색인 대상 — `services/customer-assistant-service/src/main/resources/knowledge/manifest.yml`, 이 README 는 넣지 않는다)
-- 고치면: 사용자 승인 → manifest 확인 → `deploy/lan/lan.sh render` → `lan.sh rag-ingest-customer pc2`
+- 문서 버전: 1.1 (2026-11-23 BR-78 — 로그인·가입 휴대폰 확인·탈퇴·찜·쿠폰·회사 사정 취소·문의 답변 알림·문의 사진 반영, **승인 전**. 1.0 은 **승인 2026-11-09** — "결정 필요" 6건은 추천안대로. 고객용 RAG `customer-assistant-service` 색인 대상 — `services/customer-assistant-service/src/main/resources/knowledge/manifest.yml`, 이 README 는 넣지 않는다)
+- 고치면: 승인 → manifest 확인 → `deploy/lan/lan.sh render` → `lan.sh rag-ingest-customer pc2`
 - 작성일: 2026-11-09
-- 승인: Claude 초안 → 사용자 승인(2026-11-09 결정 C1)
+- 승인: 초안 → 승인(2026-11-09 결정 C1)
 - 기준: PMart 업무 문서의 확정 정책·채택 설계, ADR-0049·0052. 고객에게 알려도 되는 내용만 담았습니다(내부 처리 절차·라이더 지급·귀책 판단 기준·내부 승인 단계는 넣지 않음).
 
 ## 문서 목록
@@ -32,7 +32,7 @@
 - 절 제목 끝 지위 태그: `[확정 정책]`·`[채택 설계]`(업무 문서 근거), `[설계안]`(이 문서에서 정한 안내 방식), `[결정 필요]`.
 - 주문마다 다른 내용(내 주문 상태)은 문서가 아니라 **최근 주문 목록·주문 상세 조회**로 답합니다(2026-11-09 결정 C6 — customer-assistant-service 가 정해진 문장으로 답함, 모델에 주문 정보를 넘기지 않음).
 
-## 근거가 없을 때 (결정 C4 — 문구는 Claude 가 정함)
+## 근거가 없을 때 (결정 C4)
 
 AI 가 문서에서 답을 찾지 못하면 아래 문구와 함께 **고객센터 문의 남기기**로 연결합니다.
 
@@ -45,7 +45,7 @@ AI 가 문서에서 답을 찾지 못하면 아래 문구와 함께 **고객센�
 - 주문에 대한 문의면 주문을 고른 상태로 문의가 접수되게 합니다.
 - 결제·개인정보처럼 확인이 필요한 질문도 같은 연결을 씁니다.
 
-## 결정 기록 (2026-11-09 사용자 — Claude 추천대로)
+## 결정 기록 (2026-11-09 — 추천안대로)
 
 | 위치 | 결정 |
 |---|---|

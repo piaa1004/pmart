@@ -1,6 +1,6 @@
 # ai-assistant 검토 자료 (2026-11-05)
 
-외부 검토 요청에 따라 임시 폴더(Windows `%TEMP%`, 세션 scratchpad)와 `build/` 에만 있던 로그·diff·평가 결과를 이곳에 모았다. 아직 커밋하지 않았다(커밋·push 보류).
+외부 검토 요청에 따라 임시 폴더(Windows `%TEMP%`)와 `build/` 에만 있던 로그·diff·평가 결과를 이곳에 모았다. 아직 커밋하지 않았다(커밋·push 보류).
 
 ## 1. 저장소 상태
 
@@ -24,7 +24,7 @@
 
 ## 3. BR-46 질문 목록 페이지 결함 수정
 
-- **결함**: `PolicyQuestionService.history()` 는 권한 재검사로 빠지는 행이 있으면 목록이 중간에 끊겼다.
+- **결함**: `PolicyQuestionService.history` 는 권한 재검사로 빠지는 행이 있으면 목록이 중간에 끊겼다.
   - 최근 순 [A(권한 없음), B, C, D], size 2 → 1쪽 [B, C] 뒤 `nextCursor = null` → D 를 영영 못 봄(사례 A·B·C·D).
   - 반대로 뒤에 숨김 행만 남았는데 커서를 주는 경우도 있었다.
 - **수정**:

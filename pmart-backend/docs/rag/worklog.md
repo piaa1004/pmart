@@ -3,7 +3,7 @@
 - 대상: `ai-assistant-service`(RAG, [`README.md`](README.md)).
 - 2026-11-04~05 기록은 일반 작업 일지(`docs/worklog/2026-11-04.md`·`2026-11-05.md`)에서 RAG 부분만 모아 다시 정리했다. 원래 기록은 그 일지에 남아 있다.
 - 앞으로 RAG 작업은 이 파일에 쓴다.
-- 검토 원문은 [`codex-opinion/`](codex-opinion/README.md), 검증 자료는 [`verification/`](verification/2026-11-05/README.md)에 있다.
+- 검증 자료는 [`verification/`](verification/2026-11-05/README.md)에 있다.
 
 ---
 

@@ -1,6 +1,6 @@
 # 작업 B — AI 꼬리표 근거 검증 (2026-12-01, 지시서 0559 §5) — **부분 완료**
 
-- 지시서: `docs/rag/product-search-es-first/directive-2026-12-01-0559-followup.md` — 순서 D → C → A → **B**(사용자 "(나)로 하고 B 작업 바로 해주고나서 다한 다음 브리핑 해줘")
+- 지시서: `docs/rag/product-search-es-first/directive-2026-12-01-0559-followup.md` — 순서 D → C → A → **B**
 - 도구: `deploy/lan/checks/tag_audit.py`(읽기만 — 태그·벡터를 바꾸지 않고 모델도 부르지 않음). 결과 `before/summary.json`·`tags.json`(상품마다)·`review.json`(검토 목록)·`sample-supported-30.json`(자동 통과 표본)
 - 근거: products 문서의 상품명·설명·원재료·원산지 글(작업 C 에서 원천과 같음 확인) + 발효 카테고리 경로 + 승인 동의어(search-synonym-rules state, 28 규칙). LLM 재평가로 판정하지 않았다.
 

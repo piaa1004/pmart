@@ -43,7 +43,7 @@
 <td align="center" width="200">
 
 ### 📦 이미지
-**Docker Hub `piaa73`**<br>
+**Docker Hub `<계정>`**<br>
 <sub>pmart-native-&lt;앱&gt;</sub>
 
 </td>
@@ -76,7 +76,7 @@ flowchart LR
     subgraph B[빌드 VM · 쓸 때만]
         BUILD[Native 빌드<br/>웹 · 시뮬레이터]
     end
-    HUB[(Docker Hub<br/>piaa73)]
+    HUB[(Docker Hub)]
     subgraph R[실행 VM pmart-run · netns 하나]
         INFRA[Postgres · Kafka · Vault<br/>Keycloak · ES · Redis]
         APPS[서버 50여 개]
@@ -84,13 +84,13 @@ flowchart LR
         MON[Prometheus · Grafana<br/>Kibana]
         SIM[시뮬레이터 3종]
     end
-    DEV[폰 · 노트북<br/>Tailscale] -->|pmart-seo.duckdns.org| R
+    DEV[폰 · 노트북<br/>Tailscale] -->|<내 도메인>| R
     OPS --> B --> HUB --> R
     OPS -.켜기 · 끄기.-> R
 ```
 
 1. **노트북**에서 `ops/` 스크립트로 VM 을 켜고 끄고, 빌드 VM 을 만듭니다.
-2. **빌드 VM** 이 이미지를 만들어 Docker Hub(`piaa73`)에 올리고, 끝나면 지웁니다.
+2. **빌드 VM** 이 이미지를 만들어 Docker Hub에 올리고, 끝나면 지웁니다.
 3. **실행 VM** 은 이미지를 받아 모든 컨테이너를 한 네트워크(netns)에 띄웁니다. 컨테이너끼리는 `localhost` + 포트로 부릅니다.
 4. 폰 · 노트북은 **Tailscale** 을 켜고 도메인으로 들어옵니다. 인증서는 Let's Encrypt 입니다.
 
@@ -102,8 +102,8 @@ flowchart LR
 
 | 주소 | 무엇 |
 |---|---|
-| `https://pmart-seo.duckdns.org:8443/api/v1` | 🚪 API 게이트웨이 — 앱 · 백오피스가 모두 여기로 |
-| `https://pmart-seo.duckdns.org` | 🏢 통합 백오피스 |
+| `https://<내 도메인>:8443/api/v1` | 🚪 API 게이트웨이 — 앱 · 백오피스가 모두 여기로 |
+| `https://<내 도메인>` | 🏢 통합 백오피스 |
 | `:8444` · `:8445` · `:8446` · `:8447` | 👤 인사 · 📦 MFC · 🛵 라이더 · 🏭 DC 백오피스 |
 | `:8090` | 📜 Swagger UI |
 | `:3000` · `:5601` | 📈 Grafana(Prometheus 도 여기서) · 🔎 Kibana(로그) |
@@ -197,7 +197,6 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 | [묶음 · 빌드 결정](docs/compose-profiles.md) | 어떤 앱을 어떤 묶음으로 띄우는지, 이미지 형태를 고른 이유 |
 | [기획](docs/pmart-home-native.md) | 목표 · 아키텍처 · 메모리 예산 |
 | [웹 컨테이너](docs/web-containers.md) · [시뮬레이터 컨테이너](docs/simulator-containers.md) | 화면을 컨테이너로 띄우는 방법 |
-| [팀원 안내](docs/team-guide/README.md) | 다른 사람이 자기 계정으로 같은 환경을 만드는 순서 |
 | [작업 일지](docs/worklog/README.md) · [인수인계](docs/handover) | 날마다 무엇을 만들고 어떻게 검증했는지 |
 
 <br>
@@ -211,7 +210,7 @@ ops/build-vm.sh push && ops/build-vm.sh fetch && ops/build-vm.sh delete
 
 PMart 백엔드를 **GCP VM 한 대(e2 맞춤형 6 vCPU · 42GB, Ubuntu)** 에서 기능별 compose 파일로 띄우는 개발 환경. 서비스는 GraalVM **Native 이미지**(기본 musl 정적 + `FROM scratch`, 정적이 안 되는 앱만 glibc + Distroless cc)로 돌린다. OR-Tools 서비스 2개만 JVM(ADR-0053).
 
-> **2026-12-02 사용자 결정: 실행 대상이 32GB Windows PC → GCP VM(42GB) 으로 바뀌었다(VM 전용).** LAN 에 있던 것(앱·DB·인프라·감시·로그·API 문서)을 전부 VM 한 대에서 띄운다. 접속은 고정 공개 IP + HTTPS(VM 전용 사설 CA, 방화벽은 사용자 IP 만). 이미지는 **별도 빌드 VM** 에서 빌드해 `docker.io/piaa73` 에 올린다.
+> **2026-12-02 결정: 실행 대상이 32GB Windows PC → GCP VM(42GB) 으로 바뀌었다(VM 전용).** LAN 에 있던 것(앱·DB·인프라·감시·로그·API 문서)을 전부 VM 한 대에서 띄운다. 접속은 고정 공개 IP + HTTPS(VM 전용 사설 CA, 방화벽은 사용자 IP 만). 이미지는 **별도 빌드 VM** 에서 빌드해 `docker.io/<Docker Hub 계정>` 에 올린다.
 > 시작은 **[`docs/vm-setup.md`](docs/vm-setup.md)**. 지난 PC 방식은 `docs/archive/`.
 
 설계·결정: [`docs/compose-profiles.md`](docs/compose-profiles.md)(§3-2 가 VM), 기획: [`docs/pmart-home-native.md`](docs/pmart-home-native.md).
@@ -230,7 +229,7 @@ PMart 백엔드를 **GCP VM 한 대(e2 맞춤형 6 vCPU · 42GB, Ubuntu)** 에�
 #### 빠른 시작
 
 ```bash
-#### 개발자 PC (Git Bash) — VM 생성은 비용이 든다(사용자가 정해서)
+#### 개발자 PC (Git Bash) — VM 생성은 비용이 든다
 ops/run-vm.sh create && ops/run-vm.sh upload && ops/run-vm.sh ssh
 
 #### 실행 VM
@@ -309,7 +308,7 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 | `rag-docs-github-token` · `rag-docs-webhook-secret` · `rag-docs-smee-url` | integration-service | 문서 저장소(GitHub) 웹훅 → RAG 문서 갱신 | 문서 자동 갱신만 안 됨 | **안 씀**(2026-12-07) — 웹훅 대신 `launcher/8-rag-docs.sh` 로 손으로 색인. 한 저장소에 smee 웹훅을 걸면 모든 코드 push 가 공개 중계를 지나서 쓰지 않는다 |
 
 - 받는 법: 12개 모두 `launcher/1-keys-fetch.sh`(드라이브 묶음). 값이 바뀌면 그 파일을 지우고 다시 받는다(이미 있는 파일은 덮어쓰지 않는다). 자세히 `launcher/README.md` "키는 어디서 오나".
-- **쓰지 않아 뺀 것**(2026-12-01, 사용자 "실제로 쓰는 것 기준으로, 기존 내용은 복사본 폴더에"): `es-search-*-password` 9개(LAN 검색 ES 계정 — 로컬 ES 는 인증을 켜지 않아 안 씀, 드라이브 묶음에 없고 PC 1 이 직접 옮겨 준 것)와 PC1 설명서 `README-pmart-key-pc6-ver3.md`. 정리 전 폴더 전체(22개)는 **`D:\pmart-keys-old-2026-12-01\`** 에 그대로 있다(해시 대조 일치). 로컬 ES 인증을 켜게 되면 거기서 다시 가져온다 — **복사본 폴더는 지우지 않는다.**
+- **쓰지 않아 뺀 것**(2026-12-01: `es-search-*-password` 9개(LAN 검색 ES 계정 — 로컬 ES 는 인증을 켜지 않아 안 씀, 드라이브 묶음에 없고 PC 1 이 직접 옮겨 준 것)와 PC1 설명서 `README-pmart-key-pc6-ver3.md`. 정리 전 폴더 전체(22개)는 **`D:\pmart-keys-old-2026-12-01\`** 에 그대로 있다(해시 대조 일치). 로컬 ES 인증을 켜게 되면 거기서 다시 가져온다 — **복사본 폴더는 지우지 않는다.**
 - 로컬 공개 고정값(비밀 아님 — 파일 없어도 됨): 라이더 면허·검색·직원 CSRF 해시 키 3개는 `vault-setup.sh` 기본값.
 
 - **저절로 생기는 것**: `~/pmart/.pmart-vault/`(Vault 열쇠 — **생긴 뒤 지우지 않는다**), `runtime/apps.yml`, `runtime/monitoring/targets-apps.yml`, Docker 볼륨 `pmart-home_*`.
@@ -320,7 +319,7 @@ clone 한 뒤 이 셋만 준비하면 띄울 수 있다. 나머지는 처음 켤
 ```bash
 ops/build-vm.sh create && ops/build-vm.sh upload && ops/build-vm.sh login
 ops/build-vm.sh run       # sync-runtime → setup-workspace → build-all → web-build → sim-build
-ops/build-vm.sh push      # 사용자가 요청할 때만 — docker.io/piaa73, Hub API 로 이미 있는 태그는 건너뜀
+ops/build-vm.sh push      # 필요할 때만 — docker.io/<Docker Hub 계정>, Hub API 로 이미 있는 태그는 건너뜀
 ops/build-vm.sh fetch && ops/build-vm.sh delete
 cd runtime && ./gen-apps.sh && ./gen-compose.sh   # 그다음 ops/run-vm.sh upload
 ```

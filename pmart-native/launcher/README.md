@@ -61,7 +61,7 @@ docker logs --tail 100 pmart-home-<앱>-1          # 모아 보기는 Kibana htt
 - 묶음: `setup` `shop` `checkout` `delivery` `mfc` `cdc` `backoffice` `search` `ai` `mail` `all`, `first`(= setup,backoffice,mfc,mail,cdc). 자세히 `docs/compose-profiles.md` §3
 - 인프라는 늘 켠다(42GB — 끄는 옵션 없음): DB·Kafka·Vault·Keycloak·ES·Zipkin·pgvector + 감시(Prometheus·Alertmanager·Grafana·지표 수집기) + 로그(Kibana·logstash-logs·filebeat·log-janitor)
 - `mail` 묶음: 메일 서버·mail-provisioner·웹메일. **새 직원을 등록할 때만** 켠다
-- 시뮬레이터가 쓰는 관리자 계정(`claude-mfc-sup`·`claude-dev`·센터 관리자)은 `6-seed-all.sh staff` 끝의 `sim_accounts.py` 가 만든다
+- 시뮬레이터가 쓰는 관리자 계정(`<MFC 센터 관리자>`·`<시험 관리자>`·센터 관리자)은 `6-seed-all.sh staff` 끝의 `sim_accounts.py` 가 만든다
 
 ## 전체 시험 데이터 (`6-seed-all.sh`) — 2026-11-30 PC 6 실측(VM 에서는 아직 안 잼)
 

@@ -126,6 +126,6 @@ ssh pmart-pc2 "docker exec pmart-lan-kafka-1-1 /opt/kafka/bin/kafka-consumer-gro
 - 같은 날 `lan.sh deploy pc4 es-exporter`: pc4 에 `es-exporter` 만 추가(다른 28개 그대로). Prometheus 는 `POST /-/reload` 로 반영. 대상 39개 모두 UP, 경보 규칙 16개, 발생 중인 경보 없음.
 
 ## 배포할 때 (스크립트와 LAN 배포는 따로)
-- (2026-11-03 기록, 단일 노드 때) `lan.sh deploy pc2` 가 Kafka 를 `--no-recreate` 로 먼저 올리고 `topics-init.sh` 를 실행했다. pc4 `es-exporter` 추가는 `curl -X POST http://192.168.0.40:9090/-/reload` 로 반영했다.
+- (2026-11-03 기록, 단일 노드 때) `lan.sh deploy pc2` 가 Kafka 를 `--no-recreate` 로 먼저 올리고 `topics-init.sh` 를 실행했다. pc4 `es-exporter` 추가는 `curl -X POST http://<PC4 IP>:9090/-/reload` 로 반영했다.
 - **지금(클러스터)**: `lan.sh deploy` 는 대상 PC 의 kafka-N 을 모두 `--no-recreate` 로 먼저 띄우고, 다 healthy 가 된 뒤 한 노드에서 `topics-init.sh` 를 실행하고, 그다음 config-server·나머지를 올린다. 노드 하나만으로는 과반이 안 돼 healthy 가 되지 않는다(2026-11-05 로컬 시험).
 - 다른 PC 가 이름으로 부르지 않는 보조 구성요소(`es-exporter-*`·`kafka-exporter`)는 `extra_hosts` 에 넣지 않는다(`render.sh` `NO_EXTRA_HOST`). 넣으면 다른 PC 의 컨테이너가 모두 재생성된다.

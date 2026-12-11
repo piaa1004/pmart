@@ -9,8 +9,8 @@ PC 접속·원격 docker 설정은 `docs/worklog/2026-10-24.md` 참조. 배포 �
 | `placement.conf` | 배치 정보 — PC 이름·IP·ssh 별칭·구성요소. PC 수는 가변 |
 | `render.sh` | 배치 → `build/<pc>/compose.yml`, `.env`, `init-db.sql` 생성 |
 | `init-secrets.sh` | `.secrets/`(git 제외)에 DB 비밀번호·auth 서명키·S3 자격 증명 생성. 있으면 유지. **재생성하면 LAN 과 값이 달라지므로** 잃어버렸으면 PC 1 백업(`%USERPROFILE%\.pmart-lan-secrets-backup\`, 저장소 밖)에서 되돌린다 |
-| `.secrets/keycloak-claude-dev-password`·`keycloak-admin-password` | **LAN 시험 직원 토큰**(2026-11-13 — auth-service 운영자 로그인을 없앤 뒤): `deploy/lan/checks/staff_auth.py` 가 Keycloak(pmart-dev-cli) 로그인 → employee-auth-service 시험용 교환으로 `claude-dev`(OPERATOR_ADMIN) 토큰을 받고, 다른 시험 계정은 실행마다 Keycloak 비밀번호를 새로 정한다. 시험 스크립트·`seed/mfc_layout.py`·`seed/Seed.java` 가 쓴다. 옛 `claude-dev-login`·`claude-dev-password`·`claude-dev-hash`·`operator-admin-*` 는 더 쓰지 않는다 |
-| `.secrets/registry.env` | Docker Hub 액세스 토큰(읽기·쓰기, 사용자가 발급 — 저장소 밖). `set -a; . deploy/lan/.secrets/registry.env; set +a` 로 `REGISTRY_USERNAME`·`REGISTRY_PASSWORD` 를 넣으면 Jib 이 Docker Desktop 로그인 대신 이 값으로 push 한다(401 회피) |
+| `.secrets/keycloak-<시험 관리자>-password`·`keycloak-admin-password` | **LAN 시험 직원 토큰**(2026-11-13 — auth-service 운영자 로그인을 없앤 뒤): `deploy/lan/checks/staff_auth.py` 가 Keycloak(pmart-dev-cli) 로그인 → employee-auth-service 시험용 교환으로 `<시험 관리자>`(OPERATOR_ADMIN) 토큰을 받고, 다른 시험 계정은 실행마다 Keycloak 비밀번호를 새로 정한다. 시험 스크립트·`seed/mfc_layout.py`·`seed/Seed.java` 가 쓴다. 옛 `<시험 관리자>-login`·`<시험 관리자>-password`·`<시험 관리자>-hash`·`operator-admin-*` 는 더 쓰지 않는다 |
+| `.secrets/registry.env` | Docker Hub 액세스 토큰(읽기·쓰기, 직접 발급 — 저장소 밖). `set -a; . deploy/lan/.secrets/registry.env; set +a` 로 `REGISTRY_USERNAME`·`REGISTRY_PASSWORD` 를 넣으면 Jib 이 Docker Desktop 로그인 대신 이 값으로 push 한다(401 회피) |
 | `lan.sh` | 실행기: `render` / `deploy` / `status` / `logs` / `restart` / `down` / `config-push` |
 | `config-server/github-host-key.conf` | config-server 가 GitHub 에 SSH 로 붙을 때 확인하는 호스트 키(공개 지문과 대조함, 비밀 아님) |
 | `.config-repo/` | (예전 배치만) 설정 저장소 GitHub pmart-config 를 따로 clone 한 사본(git 제외). **한 저장소 `piaa1004/pmart` 에서는 쓰지 않고 옆 폴더 `../pmart-config` 가 정본**이다(위치 규칙은 `config-dir.sh`). 설정은 정본에서 고치고 `config-push` 로 올린다 |
@@ -66,7 +66,7 @@ printf %s 'sha256:…' > services/<name>/build/jib-image.digest
 - 로컬 개발(개발자 PC): config-server 를 먼저 `./gradlew :platform-services:config-server:bootRun --args='--spring.profiles.active=local'`(설정 폴더를 파일로 읽음, 기본 한 저장소의 `../pmart-config`, 예전 배치는 `PMART_CONFIG_LOCAL_DIR`) → 서비스는 지금처럼 `--spring.profiles.active=local`.
 - 통합 시험은 config-server 없이 돈다: 서비스마다 `src/integrationTest/resources/pmart-config/` 에 정본 사본(`application.yml`·`<앱>.yml`)이 있다 — **정본을 바꾸면 `deploy/lan/config-copies.sh sync`** (확인만: `check`, 배포 전 `lan.sh deploy` 도 확인한다).
 
-### 처음 한 번 (사용자 GitHub 권한)
+### 처음 한 번 (GitHub 권한)
 1. `deploy/lan/lan.sh render` — `init-secrets.sh` 가 `config-encrypt-key`·`config-encrypt-salt`·`config-password`·`config-deploy-key`(ed25519) 를 만든다.
 2. GitHub 에 **private** 저장소 `code-and-pick/pmart-config` 를 만든다.
 3. 저장소 Settings → Deploy keys → `deploy/lan/.secrets/config-deploy-key.pub` 를 **읽기 전용**(Allow write access 끔)으로 등록.
@@ -82,7 +82,7 @@ pmart-config push → GitHub 웹훅 → smee.io 채널 → config-relay(pc4) →
 - `config-relay` 는 `render.sh` 가 config-server PC 에 자동으로 붙인다(placement.conf 에 적지 않는다, 포트 없음). 뜰 때 npm 에서 `smee-client` 를 받는다.
 - 웹훅이 403 이면(서명 불일치) 갱신만 안 되고 앱은 그대로다 — 재시작으로 반영한다. ADR-0033 '결과'(smee 재직렬화) 참고.
 
-#### 처음 한 번 (사용자 GitHub 권한)
+#### 처음 한 번 (GitHub 권한)
 1. `deploy/lan/init-secrets.sh` — `config-webhook-secret`(서명 비밀)과 `smee-url`(smee.io 새 채널) 을 만든다. 둘 다 `.secrets/`(git 제외).
 2. GitHub `code-and-pick/pmart-config` → Settings → Webhooks → Add webhook:
    - Payload URL: `.secrets/smee-url` 의 주소(config-server 주소가 아니다) · Content type: **application/json**(기본 form 이면 /monitor 가 못 읽는다) · Secret: `.secrets/config-webhook-secret` 의 값(앞뒤 공백·줄바꿈 없이) · SSL verification: Enable
@@ -93,20 +93,20 @@ pmart-config push → GitHub 웹훅 → smee.io 채널 → config-relay(pc4) →
 
 ## 비밀 — Vault 에서 직접 (ADR-0100)
 
-서비스 비밀은 pc2 Vault(`https://192.168.0.34:8200`)의 `config/<앱>,lan` 에 있고, 서비스가 Spring Cloud Vault(서비스별 AppRole)로 직접 읽는다.
+서비스 비밀은 pc2 Vault(`https://<PC2 IP>:8200`)의 `config/<앱>,lan` 에 있고, 서비스가 Spring Cloud Vault(서비스별 AppRole)로 직접 읽는다.
 Vault 쪽 운영(unseal·토큰 갱신·스냅샷·새 서비스 AppRole)은 `deploy/vault/README.md`.
 
 - **켜기**: `deploy/lan/vault-apps.conf`(git 추적)에 앱 이름(한 줄에 하나) 또는 `all` 을 넣고 **커밋**한다. 비면 지금처럼(Vault 안 씀).
-  `lan.sh deploy` 는 매번 render 하므로 켠 목록은 이 파일이 정본이다 — 셸 변수로만 켜면 다른 세션의 배포가 Vault 설정을 빼고,
+  `lan.sh deploy` 는 매번 render 하므로 켠 목록은 이 파일이 정본이다 — 셸 변수로만 켜면 다른 작업의 배포가 Vault 설정을 빼고,
   `{cipher}` 삭제 뒤에는 비밀 없이 기동 실패한다. 셸의 `PMART_VAULT_APPS` 는 파일보다 우선(시험용, 배포에 쓰지 않는다).
   ```bash
   echo payment-service >> deploy/lan/vault-apps.conf && git commit ...   # 한 서비스 먼저(ADR-0100 결정 9)
   deploy/lan/lan.sh deploy pc2
   # 확인 뒤 파일을 all 로 → 커밋 → deploy/lan/lan.sh deploy all
   ```
-  **배포에 쓰는 토큰은 루트 토큰**(2026-11-29 사용자 결정, ADR-0102)이며 ① 셸의 `VAULT_DEPLOYER_TOKEN` ② 파일 `deploy/lan/.secrets/vault-root-token`(git 제외,
+  **배포에 쓰는 토큰은 루트 토큰**(2026-11-29 결정, ADR-0102)이며 ① 셸의 `VAULT_DEPLOYER_TOKEN` ② 파일 `deploy/lan/.secrets/vault-root-token`(git 제외,
   다른 곳이면 `PMART_VAULT_TOKEN_FILE` — 메모장 저장 그대로 써도 BOM·줄바꿈은 뗀다) ③ 숨김 입력 순으로 찾는다. **파일은 PC 1 에 계속 둔다**
-  (Vault 앱을 켜면 render 가 전 PC 를 만들어 **모든 세션의 모든 deploy 가 토큰을 쓴다**. 지우면 다음 배포가 멈춘다).
+  (Vault 앱을 켜면 render 가 전 PC 를 만들어 **모든 deploy 가 토큰을 쓴다**. 지우면 다음 배포가 멈춘다).
   루트 토큰은 **Vault 전체를 읽고 바꿀 수 있다** — 다른 PC·메신저·Git 으로 옮기지 않는다. 만료가 없어 갱신하지 않는다. 다시 만들 때는
   `bash deploy/vault/vault-remote.sh generate-root`.
   토큰은 curl 헤더로 표준입력에만 — 명령줄·로그에 남지 않는다.
@@ -117,7 +117,7 @@ Vault 쪽 운영(unseal·토큰 갱신·스냅샷·새 서비스 AppRole)은 `de
 - 주소를 바꿀 때 `PMART_VAULT_URI`. 새 앱은 pc2 `deploy/vault/service-roles.sh` 로 AppRole 을 먼저 만든다(없으면 render 가 멈춘다).
 
 ## 서비스 등록·조회 (Eureka, ADR-0032)
-- pc4 의 `eureka-server:8761`. 대시보드 `http://192.168.0.40:8761` — 사용자 `pmart`, 비밀번호 `deploy/lan/.secrets/eureka-password`(`init-secrets.sh` 가 만든다).
+- pc4 의 `eureka-server:8761`. 대시보드 `http://<PC4 IP>:8761` — 사용자 `pmart`, 비밀번호 `deploy/lan/.secrets/eureka-password`(`init-secrets.sh` 가 만든다).
 - 모든 Spring 앱(config-server 제외)은 lan 프로필에서 **자기 PC 의 LAN IP + 포트**로 등록한다(`PMART_HOST_IP`, render.sh 가 placement.conf 의 IP 로 넣는다). 설정은 저장소 `application-lan.yml` 의 `eureka.*`.
 - 게이트웨이는 `lb://<서비스>`(api-gateway-lan.yml, 등록이 없으면 503 — 재배포 직후 10~20초), 서비스 간 호출은 common-web 이 주소의 호스트(서비스 이름)가 등록돼 있으면 그 인스턴스로 바꾸고, 없으면 원래 주소(이름 + `extra_hosts`)로 보낸다.
 - Kafka·PostgreSQL·Redis·Zipkin·Elasticsearch 주소는 Eureka 와 상관없이 이름 + `extra_hosts` 그대로.
@@ -125,13 +125,13 @@ Vault 쪽 운영(unseal·토큰 갱신·스냅샷·새 서비스 AppRole)은 `de
 ## 관측 (ADR-0030·0031)
 | 화면 | 주소 | 내용 |
 |---|---|---|
-| Grafana | `http://192.168.0.40:3000` (admin / `.secrets/grafana-admin-password`) | 대시보드 **PMart 개요**: PC별 Windows C: 여유(`host-disk`, :9100), 앱 UP/DOWN, 미처리 메시지, HTTP 요청·5xx·응답 시간, Kafka 소비 지연, JVM 힙, DB 커넥션 |
-| Prometheus | `http://192.168.0.40:9090` | 수집 대상 = `placement.conf` 의 모든 Spring 앱(render 가 `monitoring/prometheus.yml` 생성), 보존 7일 또는 2GB |
-| Alertmanager | `http://192.168.0.40:9093` | 알림 규칙 `monitoring/alert-rules.yml`(앱 DOWN·미처리 메시지·소비 지연·5xx·**Windows C: 여유 15%/10GB 미만**). **전송 채널 없음** — 화면에서 본다 |
-| Kibana | `http://192.168.0.40:5601` | 앱 로그(Discover, 데이터 뷰 `pmart-logs`). `traceId:"…"` 로 한 요청을 전 서비스에서 따라간다. 3일(ILM) 또는 색인 1GB·전체 4GB(log-janitor)에서 삭제. 인프라(kafka·connect 등) 로그와 초당 500건을 넘는 폭주 구간은 빠진다 — `lan.sh logs` 로 본다 |
-| 로그 ES | `http://192.168.0.40:9200` (`es-logs`) | 앱 로그(`pmart-logs-*`)만, ADR-0038 |
-| 검색 ES | `http://192.168.0.222:9200` (`es-search`) | 상품 검색 색인(`products`·`sku-prices`·`sku-handlings` 별칭, 재색인은 `elastic/REINDEX.md`, nori+n-gram)만, ADR-0031·0038 |
-| Kafka 지표 | `http://192.168.0.40:9308/metrics` (`kafka-exporter`) | 브로커 수·파티션 리더·ISR·소비 그룹 지연, ADR-0037 |
+| Grafana | `http://<PC4 IP>:3000` (admin / `.secrets/grafana-admin-password`) | 대시보드 **PMart 개요**: PC별 Windows C: 여유(`host-disk`, :9100), 앱 UP/DOWN, 미처리 메시지, HTTP 요청·5xx·응답 시간, Kafka 소비 지연, JVM 힙, DB 커넥션 |
+| Prometheus | `http://<PC4 IP>:9090` | 수집 대상 = `placement.conf` 의 모든 Spring 앱(render 가 `monitoring/prometheus.yml` 생성), 보존 7일 또는 2GB |
+| Alertmanager | `http://<PC4 IP>:9093` | 알림 규칙 `monitoring/alert-rules.yml`(앱 DOWN·미처리 메시지·소비 지연·5xx·**Windows C: 여유 15%/10GB 미만**). **전송 채널 없음** — 화면에서 본다 |
+| Kibana | `http://<PC4 IP>:5601` | 앱 로그(Discover, 데이터 뷰 `pmart-logs`). `traceId:"…"` 로 한 요청을 전 서비스에서 따라간다. 3일(ILM) 또는 색인 1GB·전체 4GB(log-janitor)에서 삭제. 인프라(kafka·connect 등) 로그와 초당 500건을 넘는 폭주 구간은 빠진다 — `lan.sh logs` 로 본다 |
+| 로그 ES | `http://<PC4 IP>:9200` (`es-logs`) | 앱 로그(`pmart-logs-*`)만, ADR-0038 |
+| 검색 ES | `http://<검색 ES PC IP>:9200` (`es-search`) | 상품 검색 색인(`products`·`sku-prices`·`sku-handlings` 별칭, 재색인은 `elastic/REINDEX.md`, nori+n-gram)만, ADR-0031·0038 |
+| Kafka 지표 | `http://<PC4 IP>:9308/metrics` (`kafka-exporter`) | 브로커 수·파티션 리더·ISR·소비 그룹 지연, ADR-0037 |
 
 - 로그 수집(Elastic Stack, ADR-0031): PC 마다 `log-shipper`(Filebeat)가 Docker Desktop VM 의 `/var/lib/docker/containers` 를 읽어(앱 JSON 로그만, 초당 500건, 메모리 큐) pc4 `logstash-logs:5044` 로 보낸다 → es-logs `pmart-logs-YYYY.MM.DD`. render 가 모든 PC 에 자동으로 붙인다. `es-init-logs` 는 로그 ILM·색인 틀·Kibana 데이터 뷰를, `es-init-search`(pc3)는 검색 색인·별칭을 만들고 끝나며(배포마다 다시 돌아도 같다) 같은 쪽 Logstash 는 그 뒤에 뜬다. `log-janitor` 가 5분마다 es-logs 크기 상한을 지킨다(ADR-0038).
 - 상품 검색 색인: pc3 `logstash-search` 의 파이프라인 `search-index`(search-service 소유 `src/main/logstash/search-index.conf`)가 이력 토픽 3개를 읽어 es-search 에 색인한다(소비 그룹은 `elastic/search-index.env` 의 `PMART_SEARCH_GROUP_ID`). 재색인은 `elastic/reindex.sh`·[`elastic/REINDEX.md`](elastic/REINDEX.md)(새 색인 + 새 소비 그룹 + 별칭 교체).
@@ -147,9 +147,9 @@ Vault 쪽 운영(unseal·토큰 갱신·스냅샷·새 서비스 AppRole)은 `de
   DB 가 없는 search-service 는 `dead_letter` 없이 `{topic}.DLT` 에만 남는다(색인은 버전 비교로 멱등 — 다시 넣으면 된다).
 
 ## API 문서 (Swagger UI, 2026-11-06)
-- `http://192.168.0.40:8090` — 구성요소 `api-docs`(`swaggerapi/swagger-ui`, api-gateway PC 에 자동으로 붙음). 위쪽 목록에서 서비스를 고른다.
+- `http://<PC4 IP>:8090` — 구성요소 `api-docs`(`swaggerapi/swagger-ui`, api-gateway PC 에 자동으로 붙음). 위쪽 목록에서 서비스를 고른다.
 - 명세는 `contracts/openapi/*.yaml`(계약 정본) 그대로다. render 가 복사하면서 `servers` 만 게이트웨이 절대 주소(`http://<게이트웨이 PC>:8080/api/v1`)로 바꾼다 — 그래서 "Try it out" 은 게이트웨이를 거친다(`/internal/**` 은 게이트웨이가 막는다).
-- 호출하려면 **Authorize** 에 토큰(`Bearer` 없이 값만)을 넣는다. 보기만은 토큰 없이 된다. 게이트웨이 CORS 에 `http://192.168.0.40:8090` 이 있어야 한다(pmart-config `api-gateway-lan.yml`, 바꾸면 게이트웨이 재시작).
+- 호출하려면 **Authorize** 에 토큰(`Bearer` 없이 값만)을 넣는다. 보기만은 토큰 없이 된다. 게이트웨이 CORS 에 `http://<PC4 IP>:8090` 이 있어야 한다(pmart-config `api-gateway-lan.yml`, 바꾸면 게이트웨이 재시작).
 - 계약을 고친 뒤 반영: `lan.sh deploy <게이트웨이 PC> api-docs`(파일만 바뀌면 컨테이너는 그대로 — 브라우저 새로 고침). LAN 전용, 운영에는 띄우지 않는다.
 
 ## 장애 대비 (2026-10-27, `docs/worklog/2026-10-27.md`)
@@ -179,7 +179,7 @@ PC 2·3·4·5 는 DHCP 로 IP 를 받는다(공유기는 우리가 설정할 수
   | `UNVERIFIED <ip>` | 이름이 다른 LAN 주소를 가리키나 그 주소의 SSH 호스트 키가 이 PC 와 다르거나 응답 없음 | 평소대로, 사람이 확인 |
   | `AMBIGUOUS <ip들>` | 호스트 키가 일치하는 LAN 주소가 여럿 | 평소대로, 사람이 확인 |
   | `CHANGED <새 ip>` | 다른 LAN 주소에서 **이 PC 의 호스트 키가 확인됨** = IP 변경 확정 | **모든 재시작 보류**(재시작으로는 복구 안 됨) |
-- 수동 확인: `deploy/lan/ipcheck.sh pmart-pc4 192.168.0.40` → 판정 한 줄.
+- 수동 확인: `deploy/lan/ipcheck.sh pmart-pc4 <PC4 IP>` → 판정 한 줄.
 
 ### 절차 (`CHANGED` 가 떴을 때)
 1. 확인: `cat ~/.pmart-lan-watch/ip-*`, `deploy/lan/ipcheck.sh <별칭> <배치 IP>`, `ssh <별칭> hostname`(이름으로 접속되는지).
@@ -192,7 +192,7 @@ PC 2·3·4·5 는 DHCP 로 IP 를 받는다(공유기는 우리가 설정할 수
 
 ## 사내 메일 (2026-11-12, ADR-0056 결정 9)
 
-- PC 5: `mailserver`(docker-mailserver 16.0.1, `pmart.com` 로컬 전용, **LAN 포트 없음**)·`roundcube`(1.7.6, **https://192.168.0.101:8190**, 사설 CA). 설정 `deploy/lan/mail/`.
+- PC 5: `mailserver`(docker-mailserver 16.0.1, `pmart.com` 로컬 전용, **LAN 포트 없음**)·`roundcube`(1.7.6, **https://<PC5 IP>:8190**, 사설 CA). 설정 `deploy/lan/mail/`.
 - 밖으로 보내지 않는다: `mail/postfix-main.cf` 의 `default_transport`·`relay_transport` = error(외부 주소는 `5.7.1 PMart LAN mail stays inside pmart.com` 으로 반송).
 - 같은 PC Docker 네트워크(172.28.0.0/24)는 `PERMIT_DOCKER=connected-networks` — Keycloak 이 HELO 로 컨테이너 ID 를 보내 FQDN 검사에 걸렸다.
 - 기본 사서함 `no-reply@`(Keycloak 발신)·`postmaster@` 은 `mail-accounts-init` 이 계정 파일에 없을 때만 넣는다(비밀번호 `.secrets/mail-*-password`, 서버엔 해시만). 계정 파일은 `mail-config` 볼륨 — 직원 사서함은 나중에 mail-provisioner(hr-service 와 함께).
@@ -207,32 +207,32 @@ PC 2·3·4·5 는 DHCP 로 IP 를 받는다(공유기는 우리가 설정할 수
 - 기기 신뢰: `lan.sh tls-trust <pc|all>`(PC 2~5 원격, Windows LocalMachine\Root), `lan.sh tls-trust pc1`(이 PC — **관리자 승인 창**). Firefox·안드로이드는 문서 §6.
 - 아직 어느 구성요소도 HTTPS 로 뜨지 않는다 — 메일 서버(ADR-0056 2단계)부터 쓰고, 게이트웨이·Keycloak 은 ADR-0056 4단계와 같은 배포에서.
 
-## 새 PC 추가 (2026-11-10, PC 5 192.168.0.101)
+## 새 PC 추가 (2026-11-10, PC 5 <PC5 IP>)
 
-1. **그 PC 에서(사용자)**: 관리자 PowerShell 로 `deploy/lan/pc-bootstrap.ps1` 실행(그 PC 에 sshd·비밀번호 로그인이 이미 되면 PC 1 의 별도 터미널에서 `scp deploy/lan/pc-bootstrap.ps1 <사용자>@<IP>:pc-bootstrap.ps1` → `ssh <사용자>@<IP> powershell -NoProfile -ExecutionPolicy Bypass -File pc-bootstrap.ps1` — 비밀번호는 사용자가 직접 입력) — OpenSSH 서버·PC 1 LAN 공개 키·SSH 기본 셸 PowerShell·방화벽(SSH·ping, 192.168.0.0/24). 끝에 컴퓨터 이름·사용자를 출력한다.
-   Docker Desktop 설치, `%USERPROFILE%\.docker-pmart` 로 Docker Hub 읽기 전용 로그인(`docker --config "$env:USERPROFILE\.docker-pmart" login`, 별도 터미널)도 사용자가 한다.
+1. **그 PC 에서(직접)**: 관리자 PowerShell 로 `deploy/lan/pc-bootstrap.ps1` 실행(그 PC 에 sshd·비밀번호 로그인이 이미 되면 PC 1 의 별도 터미널에서 `scp deploy/lan/pc-bootstrap.ps1 <사용자>@<IP>:pc-bootstrap.ps1` → `ssh <사용자>@<IP> powershell -NoProfile -ExecutionPolicy Bypass -File pc-bootstrap.ps1` — 비밀번호는 사용자가 직접 입력) — OpenSSH 서버·PC 1 LAN 공개 키·SSH 기본 셸 PowerShell·방화벽(SSH·ping, <LAN 대역>). 끝에 컴퓨터 이름·사용자를 출력한다.
+   Docker Desktop 설치, `%USERPROFILE%\.docker-pmart` 로 Docker Hub 읽기 전용 로그인(`docker --config "$env:USERPROFILE\.docker-pmart" login`, 별도 터미널)도 직접 한다.
 2. **PC 1**: `~/.ssh/config` 에 `Host pmart-pcN`(HostName = 컴퓨터 이름, HostKeyAlias pmart-pcN, AddressFamily inet, User, IdentityFile ~/.ssh/pmart_lan.pem) → 첫 접속 호스트 키 확인.
 3. **PC 1 → SSH 로 맞춤(PC 3 기준, `docs/worklog/2026-10-28.md` 11:40)**: 방화벽 `PMart Docker published ports (LAN)`(com.docker.backend.exe), `.docker-pmart\config.json` `cliPluginsExtraDirs`, `.wslconfig` 메모리, 예약 작업 'PMart Docker Desktop Start', Docker Desktop AutoStart, 절전 끔.
-4. `placement.conf` 에 줄 추가(구성요소는 사용자 결정) → `lan.sh render` → `lan.sh deploy pcN` → `watch.sh --dry-run`.
+4. `placement.conf` 에 줄 추가(구성요소는 결정) → `lan.sh render` → `lan.sh deploy pcN` → `watch.sh --dry-run`.
 
-### LAN 환경에 참여하지 않는 PC 에 SSH 만 잇기 — PC 6 (2026-11-28, 192.168.0.217)
-PC 6 은 같은 LAN(192.168.0.x)에 있지만 **집 Native 환경(pmart-native — LAN 서비스를 부르지 않고 혼자 도는 로컬 환경)을 만드는 PC** 다. LAN 5대 환경(PC 1~5 배포)에는 참여하지 않는다 — `placement.conf`·`render`·`deploy`·`watch` 대상이 아니고, 위 3·4 단계는 하지 않는다. PC 1 이 SSH 로 붙는 것은 **키 파일 같은 Git 밖 자료를 옮길 때만**이다(사용자 2026-11-28, 네이티브 작업 세션이 PC 1 → PC 6 으로 옮겨 감).
+### LAN 환경에 참여하지 않는 PC 에 SSH 만 잇기 — PC 6 (2026-11-28, <PC6 IP>)
+PC 6 은 같은 LAN에 있지만 **집 Native 환경(pmart-native — LAN 서비스를 부르지 않고 혼자 도는 로컬 환경)을 만드는 PC** 다. LAN 5대 환경(PC 1~5 배포)에는 참여하지 않는다 — `placement.conf`·`render`·`deploy`·`watch` 대상이 아니고, 위 3·4 단계는 하지 않는다. PC 1 이 SSH 로 붙는 것은 **키 파일 같은 Git 밖 자료를 옮길 때만**이다(2026-11-28, 네이티브 작업이 PC 1 → PC 6 으로 옮겨 감).
 
-1. **PC 6 에서(사용자, 관리자 PowerShell)**: 위 1단계와 같이 `pc-bootstrap.ps1` 실행 — OpenSSH 서버, PC 1 LAN 공개 키(`administrators_authorized_keys`), SSH 기본 셸 PowerShell, 방화벽 SSH·ping. 스크립트는 `192.168.0.0/24` 전체에 22번을 연다 — PC 1 만 열려면 실행 뒤
-   `Set-NetFirewallRule -DisplayName 'PMart SSH (LAN)' -RemoteAddress 192.168.0.32`.
+1. **PC 6 에서(직접, 관리자 PowerShell)**: 위 1단계와 같이 `pc-bootstrap.ps1` 실행 — OpenSSH 서버, PC 1 LAN 공개 키(`administrators_authorized_keys`), SSH 기본 셸 PowerShell, 방화벽 SSH·ping. 스크립트는 `<LAN 대역>` 전체에 22번을 연다 — PC 1 만 열려면 실행 뒤
+   `Set-NetFirewallRule -DisplayName 'PMart SSH (LAN)' -RemoteAddress <PC1 IP>`.
    파일을 옮기는 방법: USB·메신저 등으로 `pc-bootstrap.ps1` 하나만(공개 키뿐이라 비밀 아님, UTF-8 BOM 이라 PowerShell 5.1 에서도 한글이 안 깨진다). Docker Hub 로그인·Docker 설정은 이 문서 대상이 아니다(PC 6 의 일).
    실행(시작 메뉴 "Windows PowerShell" → 오른쪽 클릭 "관리자 권한으로 실행", 파일을 `C:\pmart\` 에 뒀을 때):
    ```powershell
    cd C:\pmart
    powershell -NoProfile -ExecutionPolicy Bypass -File .\pc-bootstrap.ps1
-   Set-NetFirewallRule -DisplayName 'PMart SSH (LAN)' -RemoteAddress 192.168.0.32   # 선택 — SSH 를 PC 1 에서만
+   Set-NetFirewallRule -DisplayName 'PMart SSH (LAN)' -RemoteAddress <PC1 IP>   # 선택 — SSH 를 PC 1 에서만
    ```
    끝에 컴퓨터 이름·사용자(관리자 True/False)·IPv4·sshd 상태가 나온다 — PC 1 에 알려 준다. 관리자가 아니면(False) 공개 키 자리가 `%USERPROFILE%\.sshuthorized_keys` 라 따로 맞춘다.
-2. **PC 1**: `~/.ssh/config` 에 `Host pmart-pc6`(HostName = PC 6 컴퓨터 이름 또는 192.168.0.217, HostKeyAlias pmart-pc6, AddressFamily inet, User = PC 6 관리자 계정, IdentityFile ~/.ssh/pmart_lan.pem) → `ssh pmart-pc6 hostname` 으로 첫 접속·호스트 키 확인. `deploy/lan/build/pc6` 은 만들지 않는다(LAN 배포 대상 아님).
-3. **키 옮기기(PC 1 → PC 6, 사용자가 옮길 목록을 정한 뒤)**: 받는 폴더는 저장소 밖(예 `D:\pmart-keys\`, Git 제외 — pmart-native `runtime/.env` 의 `SECRETS_DIR`). `scp <파일> pmart-pc6:D:/pmart-keys/` 로 파일만 — 값은 화면·로그·메시지·Git 에 남기지 않는다. 옮긴 뒤 파일 이름 목록만 네이티브 작업 세션에 알린다.
-   - 후보(기능마다 선택, 원본 `deploy/lan/.secrets/`): toss-secret-key·toss-client-key, kakao-rest-api-key·kakao-mobility-rest-api-key·kakao-admin-key.txt·kakao-rider-admin-key.txt, octomo-api-key.txt, pmart-123-firebase-adminsdk-*.json. pmart-clients: `apps/customer_app/.secrets/customer.env`, 두 앱 `android/app/google-services.json`(PC 6 clone 의 같은 경로로). `%USERPROFILE%\.android\debug.keystore`(세 앱 서명 — 옮기면 소셜 콘솔 그대로). pmart-rider-simulation `.env.local`.
+2. **PC 1**: `~/.ssh/config` 에 `Host pmart-pc6`(HostName = PC 6 컴퓨터 이름 또는 <PC6 IP>, HostKeyAlias pmart-pc6, AddressFamily inet, User = PC 6 관리자 계정, IdentityFile ~/.ssh/pmart_lan.pem) → `ssh pmart-pc6 hostname` 으로 첫 접속·호스트 키 확인. `deploy/lan/build/pc6` 은 만들지 않는다(LAN 배포 대상 아님).
+3. **키 옮기기(PC 1 → PC 6, 옮길 목록을 정한 뒤)**: 받는 폴더는 저장소 밖(예 `D:\pmart-keys\`, Git 제외 — pmart-native `runtime/.env` 의 `SECRETS_DIR`). `scp <파일> pmart-pc6:D:/pmart-keys/` 로 파일만 — 값은 화면·로그·메시지·Git 에 남기지 않는다. 옮긴 뒤 파일 이름 목록만 네이티브 작업 PC 에 알린다.
+   - 후보(기능마다 선택, 원본 `deploy/lan/.secrets/`): toss-secret-key·toss-client-key, kakao-rest-api-key·kakao-mobility-rest-api-key·kakao-admin-key.txt·kakao-rider-admin-key.txt, octomo-api-key.txt, <Firebase 프로젝트>-firebase-adminsdk-*.json. pmart-clients: `apps/customer_app/.secrets/customer.env`, 두 앱 `android/app/google-services.json`(PC 6 clone 의 같은 경로로). `%USERPROFILE%\.android\debug.keystore`(세 앱 서명 — 옮기면 소셜 콘솔 그대로). pmart-rider-simulation `.env.local`.
    - **옮기지 않는다**(LAN 전용): config-encrypt-key·salt, 토큰 서명 키 3종, 사설 CA·인증서, LAN DB·Keycloak·Eureka·S3·Grafana 비밀번호, service-clients, SSH 키, registry.env. 집 환경 계정·키는 PC 6 에서 새로 만든다.
-   - 상품 seed zip·사진 보정 자료(`p마트 상품\`·`상품데이터 보정\`)는 Git·공개 저장소·운영에 올리지 않는 규칙 — PC 6 로 복사할지도 사용자가 정한다.
+   - 상품 seed zip·사진 보정 자료(`p마트 상품\`·`상품데이터 보정\`)는 Git·공개 저장소·운영에 올리지 않는 규칙 — PC 6 로 복사할지도 따로 정한다.
 4. 다 옮기면 PC 6 의 22번을 닫아도 된다(`Disable-NetFirewallRule -DisplayName 'PMart SSH (LAN)'`) — 다시 옮길 때 켠다.
 
 ## 주의

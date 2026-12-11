@@ -33,7 +33,7 @@ public class CustomerAssistantController implements CustomerAssistantApi {
 
   static final String BUTTON = "고객센터에 문의 남기기";
 
-  /** C4 — 문구 정본 docs/business/customer-faq/README.md "근거가 없을 때". 답변 알림이 없어 "내 문의"에서 확인하게 한다. */
+  /** C4 — 문구 정본 pmart-all-docs/customer/faq/README.md "근거가 없을 때". 답변 알림이 없어 "내 문의"에서 확인하게 한다. */
   static final String HANDOFF_NO_GROUNDING =
       "고객센터에 문의를 남겨 주시면 담당자가 확인한 뒤 답변드릴게요. 답변은 고객센터의 내 문의에서 확인할 수 있어요.";
 

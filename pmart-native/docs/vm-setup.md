@@ -31,7 +31,6 @@ LAN 에 있던 것(앱 53개, DB·Kafka·Vault·Keycloak·ES, 감시·로그·AP
 - Spot 이 무료 체험에서 막혀 있으면 `PMART_SPOT=0` 으로 만든다.
 - 리팩토링 이전 방식(SSH 터널·HTTP, 다시 빌드 없음)은 fork **main** 의 `runtime/compose.vm.<묶음>.yml` + `docs/gcp-vm-run.md` 에 그대로 있다.
 
-> **팀원이 자기 PC·VM 에 적용하려면 [`docs/team-guide/`](team-guide/README.md)** — 키 묶음·Vault(02), 임시 IP + DuckDNS + Let's Encrypt(01), 구글·Firebase·카카오·네이버 요청(03).
 
 ## 1. 브라우저 주소 (https://<고정 IP>)
 

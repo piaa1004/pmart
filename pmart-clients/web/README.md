@@ -20,7 +20,7 @@ npm run gen:api -w web/backoffice        # 계약 → 웹 5개 + core 의 src/ap
 | 목(MSW, 서버 없음) | `npm run dev -w web/backoffice` |
 | 로컬 게이트웨이 | `npm run dev:local -w web/backoffice` — 프록시 `/api` → `PMART_GATEWAY`(기본 `http://localhost:8080`) |
 | 로컬 Native(PC 6) | `PMART_GATEWAY=http://localhost:18080 npm run dev:local -w web/<앱>` — 자세히 [`docs/operations/local-native-env.md`](../docs/operations/local-native-env.md) |
-| LAN 서버 | `npm run dev:lan -w web/backoffice` (게이트웨이 `https://192.168.0.40:8443/api/v1`), 배포용 빌드 `npm run build:lan` — LAN 에 올리는 건 백엔드 |
+| LAN 서버 | `npm run dev:lan -w web/backoffice` (게이트웨이 `https://<PC4 IP>:8443/api/v1`), 배포용 빌드 `npm run build:lan` — LAN 에 올리는 건 백엔드 |
 
 PowerShell 에서는 `$env:PMART_GATEWAY='http://localhost:18080'; npm run dev:local -w web/<앱>`.
 

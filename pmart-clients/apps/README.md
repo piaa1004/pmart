@@ -33,7 +33,7 @@ cd apps/customer_app && flutter pub get
 | 환경 | 명령(앱 폴더에서) |
 |---|---|
 | 목(서버 없음) | `flutter run --dart-define=PMART_ENV=mock` |
-| LAN 서버 | `flutter build apk --profile --dart-define=PMART_ENV=local --dart-define=PMART_API_BASE_URL=https://192.168.0.40:8443/api/v1` (고객앱은 `--dart-define-from-file=.secrets/customer.env` 도) |
+| LAN 서버 | `flutter build apk --profile --dart-define=PMART_ENV=local --dart-define=PMART_API_BASE_URL=https://<PC4 IP>:8443/api/v1` (고객앱은 `--dart-define-from-file=.secrets/customer.env` 도) |
 | 로컬 Native(PC 6) | `adb reverse tcp:18080 tcp:18080` · `adb reverse tcp:18180 tcp:18180` 후 `flutter run --dart-define=PMART_ENV=local --dart-define=PMART_API_BASE_URL=http://localhost:18080/api/v1` — 자세히 [`docs/operations/local-native-env.md`](../docs/operations/local-native-env.md) |
 
 - debug·profile 빌드만 LAN 사설 CA 와 로컬 주소 http 를 믿는다. release 는 https 만.

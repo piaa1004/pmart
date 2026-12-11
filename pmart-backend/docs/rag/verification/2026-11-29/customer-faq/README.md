@@ -1,6 +1,6 @@
 # 고객: 생성 대신 FAQ 원문을 답으로 보여 주면? (2026-11-29, PC 1)
 
-- 방법: `deploy/lan/checks/eval/es-first-v2/customer_faq_measure.py` — 평가셋 고객 질문 26개를 rag-query 에 묻고 근거 3개의 FAQ 위치와 본문을 본다. 판정은 세션이 손으로.
+- 방법: `deploy/lan/checks/eval/es-first-v2/customer_faq_measure.py` — 평가셋 고객 질문 26개를 rag-query 에 묻고 근거 3개의 FAQ 위치와 본문을 본다. 판정은 손으로.
 - 원본: `faq-results.json`
 
 ## 결과

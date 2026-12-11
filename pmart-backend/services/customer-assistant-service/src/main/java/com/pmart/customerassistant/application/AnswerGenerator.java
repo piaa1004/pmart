@@ -83,6 +83,6 @@ public interface AnswerGenerator {
     }
   }
 
-  /** 근거 없음(C4, 문구는 docs/business/customer-faq/README.md). 뒤에 고객센터 문의 연결(handoff)이 붙는다. */
+  /** 근거 없음(C4, 문구는 pmart-all-docs/customer/faq/README.md). 뒤에 고객센터 문의 연결(handoff)이 붙는다. */
   String NO_GROUNDING_TEXT = "이 문의는 지금 바로 답변드리기 어려워요. 고객센터에 문의를 남겨 주시면 담당자가 확인한 뒤 답변드릴게요.";
 }

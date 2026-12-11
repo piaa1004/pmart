@@ -1,6 +1,6 @@
 # 작업 일지 (worklog)
 
-Claude Code가 이 저장소에서 수행한 작업의 "무엇을·왜·어떻게 검증했는지" 기록. 항목은 시간순. 형식은 백엔드 `docs/worklog/README.md` 와 같다.
+이 저장소에서 수행한 작업의 "무엇을·왜·어떻게 검증했는지" 기록. 항목은 시간순. 형식은 백엔드 `docs/worklog/README.md` 와 같다.
 
 ## 위치 — 앱 영역별 폴더 (2026-11-14 부터)
 - **`docs/worklog/<앱 영역>/YYYY-MM-DD.md`** — 앱 영역은 customer-app·mfc-app·rider-app·backoffice·hr-backoffice·web-common (`docs/operations/pc-split.md`). 여러 PC 가 같은 날 한 파일에 쓰면 합칠 때 충돌하므로 자기 영역 파일에만 쓴다.
@@ -17,7 +17,7 @@ Claude Code가 이 저장소에서 수행한 작업의 "무엇을·왜·어떻�
 ## 항목 형식
 ```markdown
 ## HH:MM 제목
-- 요청: 사용자의 말(요약 또는 인용)
+- 요청: 요청 내용(요약)
 - 한 일: 변경한 파일·범위
 - 결정: 선택과 근거
 - 검증: 실행한 명령과 결과

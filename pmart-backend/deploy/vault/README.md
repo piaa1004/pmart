@@ -1,7 +1,7 @@
 # deploy/vault — 팀 공용 Vault 서버
 
 비밀값의 정본(ADR-0100). LAN 서비스는 Spring Cloud Vault 로 자기 비밀을 여기서 직접 읽고, pmart-config 의 `{cipher}` 는 없앤다.
-pc2 에서 운영 중: `https://192.168.0.34:8200`(TLS, 사설 CA). 서비스 연결(render.sh)·{cipher} 삭제는 PC 1 후속 — 아래 "{cipher} 제거".
+pc2 에서 운영 중: `https://<PC2 IP>:8200`(TLS, 사설 CA). 서비스 연결(render.sh)·{cipher} 삭제는 PC 1 후속 — 아래 "{cipher} 제거".
 
 바탕: `C:\development\VaultStudy\vault-config-study`(학습 프로젝트)의 LAB 08 서버 모드 — Raft 단일 노드, 정책, init 흐름.
 
@@ -55,7 +55,7 @@ unset VAULT_TOKEN
   `read -rsp "관리자 토큰: " VAULT_TOKEN; echo; export VAULT_TOKEN; docker compose exec -e VAULT_TOKEN vault vault token renew; unset VAULT_TOKEN`
 - 갱신을 놓치면 unseal 키로 root 를 다시 만들어(`vault operator generate-root`) 관리자 토큰을 새로 만든다.
 - 갱신 명령(관리자·배포 토큰 둘 다): `./vault.sh renew` — 숨김 입력, 남은 기간을 보여 준다.
-  PC 1(Vault CLI 없음)에서 배포 토큰: `read -rsp "배포 토큰: " T; echo; curl -s --cacert deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -H "X-Vault-Token: $T" -X POST https://192.168.0.34:8200/v1/auth/token/renew-self -o /dev/null -w "%{http_code}
+  PC 1(Vault CLI 없음)에서 배포 토큰: `read -rsp "배포 토큰: " T; echo; curl -s --cacert deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -H "X-Vault-Token: $T" -X POST https://<PC2 IP>:8200/v1/auth/token/renew-self -o /dev/null -w "%{http_code}
 "; unset T` → 200
 
 ## 백업
@@ -69,7 +69,7 @@ unset VAULT_TOKEN
 
 ## 운영 기록 (pc2, 2026-11-28)
 - `pmart-vault` 를 pc2 127.0.0.1:8200(로컬 모드)에 띄움 → init(키 3개·해제 2개) → setup → 이관(아래 seed) → 관리자 토큰(-orphan, period 768h) 생성·확인 → **root 폐기**.
-- unseal 키·관리자 토큰 파일은 사용자가 구글 드라이브(관리자 전용 폴더)로 옮겼고(크기 확인), PC 의 `.init/` 는 지웠다.
+- unseal 키·관리자 토큰 파일은 관리자가 구글 드라이브(관리자 전용 폴더)로 옮겼고(크기 확인), PC 의 `.init/` 는 지웠다.
 
 ## 비밀 경로 (KV v2 마운트 `pmart/`)
 
@@ -98,7 +98,7 @@ unset VAULT_TOKEN
   - `pmart-keys-pc6` + `seed-map.conf`: 13개 경로·24개 필드 일치
   - `pmart-keys-lan`(PC 1 `.secrets` 98개, PC 1 이 sha256 98/98 확인) + `seed-map-lan.conf`: 11개 경로·83개 필드 일치
     (`shared/lan/{infra,signing,keycloak,service-clients,hash-keys,test-accounts,external}`, `ops/{config-server,tls,registry,alerts}`)
-  - 넣지 않음(사용자 결정): `pmart-42b37` Firebase 키, 발급된 토큰(`customer-token`, `.kc-claude-dev-token`). 외부 키 11개는 두 묶음 sha256 이 같아 한 번만 넣었다.
+  - 넣지 않음(결정): `pmart-42b37` Firebase 키, 발급된 토큰(`customer-token`, `.kc-<시험 관리자>-token`). 외부 키 11개는 두 묶음 sha256 이 같아 한 번만 넣었다.
 
 ## {cipher} 제거 — 서비스가 Vault 에서 직접 읽는다 (ADR-0100)
 
@@ -119,14 +119,14 @@ unset VAULT_TOKEN
 - 같은 비밀이 `pmart/shared/lan`(파일 형식)과 `config/`(속성 형식) 두 곳에 있다. **서비스 비밀의 정본은 `config/`**, `pmart/shared/lan` 에는 config-server 를 거치지 않는 것(postgres·Keycloak·config-server 자신 등)만 남기도록 정리한다(6단계 뒤).
 - 목록 추출 `verify/list-ciphers.py`, 복호화 `verify/CipherFingerprint.java`(config-server 와 같은 EncryptorFactory, Gradle 캐시 jar).
 
-## PC 1 운영 (2026-11-29 사용자 결정 — 운영 폴더 A, 실행 방식 가)
+## PC 1 운영 (2026-11-29 결정 — 운영 폴더 A, 실행 방식 가)
 Vault 서버는 pc2 그대로, **운영은 PC 1** 이 `deploy/vault/vault-remote.sh` 로 한다(ssh → pc2 `remote.sh` → `vault.sh`). PMart LAN 배포(render·`lan.sh deploy`)와 합치지 않는다.
 - **운영 폴더(pc2)**: `C:\development\pmart-project\pmart-vault-ops` — pc2 저장소의 **main 전용 worktree(분리 HEAD)**. 개발 폴더(`pmart-backend`)와 떼어, 브랜치·병합이 Vault 의 설정·정책 파일을 바꾸지 않게 한다. 갱신은 `vault-remote.sh sync`(origin/main, 추적 파일이 깨끗할 때만).
   - `tls/`(인증서·개인키)는 Git 밖 — 운영 폴더의 `deploy/vault/tls/` 에 복사해 둔다. `.init/` 은 만들자마자 옮기고 지운다.
   - 데이터는 named volume `pmart-vault_data`(compose 프로젝트 이름 `pmart-vault` 를 따른다 — 폴더를 바꿔도 같다).
 - **토큰·키**: PC 1 의 **별도 터미널**에서 숨김 입력. 값은 ssh 표준입력으로만 넘긴다(명령줄·로그·파일·저장소에 두지 않는다). pc2 의 ssh 기본 셸(PowerShell)이 줄 끝에 CR 을 붙여 `remote.sh` 가 지운다(2026-11-29 시험 — 그대로면 한 글자 길어진다).
 - 명령: `status`·`unseal`·`setup`·`snapshot`(PC 1 `pmart-vault-backups/` 에 사본)·`renew`·`deployer-token`(PC 1 `deploy/lan/.secrets/` 로)·`load-appconfig`·`up`·`start|stop|restart`·`logs`·`audit [N]`·`sync`. 멈췄다 켜거나 다시 만들면 sealed → `unseal`.
-- **옛 폴더에서 운영 폴더로 옮기기(한 번)**: ① `snapshot`(관리자 토큰) ② pc2 에 운영 폴더(worktree) + `tls/` 복사 ③ `up`(운영 폴더에서 컨테이너를 다시 만듦 — 데이터 볼륨 그대로) ④ `unseal` ⑤ `status` 의 운영 폴더가 `pmart-vault-ops` 인지. 옛 폴더의 `deploy/vault/`(추적 안 됨)는 지우지 않고 둔다(사용자가 정할 때까지).
+- **옛 폴더에서 운영 폴더로 옮기기(한 번)**: ① `snapshot`(관리자 토큰) ② pc2 에 운영 폴더(worktree) + `tls/` 복사 ③ `up`(운영 폴더에서 컨테이너를 다시 만듦 — 데이터 볼륨 그대로) ④ `unseal` ⑤ `status` 의 운영 폴더가 `pmart-vault-ops` 인지. 옛 폴더의 `deploy/vault/`(추적 안 됨)는 지우지 않고 둔다(정할 때까지).
 
 ## 운영 절차
 
@@ -159,7 +159,7 @@ Vault 서버는 pc2 그대로, **운영은 PC 1** 이 `deploy/vault/vault-remote
 - `docker compose down -v` 금지 — 데이터 볼륨이 지워지면 모든 비밀이 사라진다. 백업은 `vault operator raft snapshot save`(관리자 토큰).
 - TLS 를 켜기 전에는 `VAULT_BIND` 를 127.0.0.1 밖으로 바꾸지 않는다.
 
-## 남은 결정 (사용자)
+## 남은 결정
 결정됨(2026-11-28, ADR-0100): 서버 pc2 유지, TLS(사설 CA), {cipher} 는 없애고 서비스가 직접 읽음(서비스별 AppRole).
 1. 팀원 로그인 방식(추천: GitHub 조직 `code-and-pick` 인증 — 팀별 정책)
 2. HashiCorp Vault(BUSL 1.1) 유지 또는 OpenBao

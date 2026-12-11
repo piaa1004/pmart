@@ -1,6 +1,6 @@
 // 마크다운을 React 요소로 그린다(2026-11-28 — 운영자 RAG 문서 미리 보기·상담 도우미 본인 확인 표, ADR-0092·0093).
 // 서버 본문은 신뢰할 수 없는 텍스트다: HTML 로 해석하지 않고(dangerouslySetInnerHTML 없음) 글자로만 넣는다. 링크·그림도 만들지 않는다.
-// 문서 작성 규칙(docs/rag/rag-docs/backoffice/README.md)이 쓰는 것만: 제목(#~####), 문단, 목록(-·*·1.), 표, 인용(>), 코드 울타리(```), 가로줄, 굵게(**)·코드(`).
+// 문서 작성 규칙(pmart-all-docs/operator/backoffice/README.md)이 쓰는 것만: 제목(#~####), 문단, 목록(-·*·1.), 표, 인용(>), 코드 울타리(```), 가로줄, 굵게(**)·코드(`).
 import type { ReactNode } from 'react';
 
 export type Block =

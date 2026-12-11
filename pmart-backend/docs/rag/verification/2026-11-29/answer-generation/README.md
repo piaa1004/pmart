@@ -3,7 +3,7 @@
 - 대상: 평가셋 `deploy/lan/checks/eval/es-first-v2/questions.json` 62문항. 생성은 설계대로 **벡터까지 간 질문(HYBRID)만** — 42건(ES 16 · 답변 불가 4).
 - 방법: `deploy/lan/checks/eval/es-first-v2/answer_generation_measure.py` — 옛 서비스의 지시문(직원·고객 따로), `<doc id="D1">` 근거 3개,
   `format: json`, `think: false`, `qwen3:4b`, 온도 0.2, 문맥 8192. LAN 설정은 바꾸지 않았다(ollama 직접 호출).
-- 재지 않은 것: 옛 인용 검사(CitationVerifier)·재시도·발췌 대체. 판정은 **PC 1 세션이 손으로** 했다(사람 검토 전). 한 번씩만 돌렸다.
+- 재지 않은 것: 옛 인용 검사(CitationVerifier)·재시도·발췌 대체. 판정은 **손으로** 했다(사람 검토 전). 한 번씩만 돌렸다.
 - 결과 원본: `old-prompt-results.json`
 
 ## 시간

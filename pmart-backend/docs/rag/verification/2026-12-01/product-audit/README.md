@@ -1,6 +1,6 @@
 # 상품 전체 원천 전수 대조 (2026-12-01 02:07 KST — 지시서 v2 2026-11-30 20:51 §8)
 
-- 사용자 "발행기 배포 → (다) 켜기 → §8 → BR-115 … 그냥 이순서로 다해줘".
+-.
 - 도구: `deploy/lan/checks/product_audit.py`(읽기만). 원천 = 소유 서비스 API(product-service 목록 커서 끝까지·상세·카테고리 트리, product-content `include=search`, pricing `/prices`, mfc-inventory `/internal/availability-exports` 센터 5곳 끝까지, promotion `/internal/price-discounts`). 검색 = ES `products` 별칭(products-v12)·`sku-discounts`.
 - 결과 원본: `before/audit.json`(상품별), `before/summary.json`.
 
