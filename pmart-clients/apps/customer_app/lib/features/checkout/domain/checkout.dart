@@ -414,14 +414,33 @@ class DraftLineView {
     this.optionLabel,
     this.quantity,
     this.unitPrice,
+    this.freeQuantity = 0,
+    this.paidQuantity,
   });
 
   final String sku;
   final String? cartItemId;
   final String? productName;
   final String? optionLabel;
+
+  /// 전체 수량(유상 + 무료).
   final int? quantity;
   final int? unitPrice;
+
+  /// 수량 행사(1+1·2+1, ADR-0090 — order 0.26.0) 무료 수량. 옛 응답·행사 없음은 0. 무료분 금액은 discountShare 안에 있다.
+  final int freeQuantity;
+
+  /// 유상 수량(서버 값). 없으면 null.
+  final int? paidQuantity;
+
+  /// 무료 수량이 있으면 (유상, 무료). 유상이 없으면 전체 − 무료. 무료가 없으면 null.
+  ({int paid, int free})? get offerSplit => switch (freeQuantity) {
+    final f when f > 0 => (
+      paid: paidQuantity ?? ((quantity ?? f) - f),
+      free: f,
+    ),
+    _ => null,
+  };
 
   /// 화면 제목: 상품명(+ 옵션). 이름 사본이 없으면 null(호출 쪽이 장바구니 이름 → sku 순으로 대신한다).
   String? get title => switch (productName) {

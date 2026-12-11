@@ -22,6 +22,7 @@ import '../../cart/presentation/cart_controller.dart';
 import '../../cart/presentation/cart_messages.dart';
 import 'widgets/content_image.dart';
 import 'widgets/discount_price.dart';
+import 'widgets/quantity_offer_tag.dart';
 import 'widgets/low_stock_toast.dart';
 import 'widgets/product_tile_card.dart';
 import 'home_providers.dart' show homeDeliveryOptionsProvider;
@@ -599,6 +600,16 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                       fontSize: 13.4,
                       color: scheme.onSurfaceVariant,
                     ),
+                  ),
+                ),
+              // 수량 행사(ADR-0090): 고른 옵션 SKU 에 걸린 1+1·2+1. 무료 수량은 장바구니·주문서에서 서버가 정한다.
+              if (quantityOfferOf(ref, sku: selected.sku) case final o?)
+                Padding(
+                  key: const ValueKey('product-offer'),
+                  padding: const EdgeInsets.only(top: 6),
+                  child: QuantityOfferLine(
+                    offer: o,
+                    text: l10n.quantityOfferRule(o.buyQuantity, o.freeQuantity),
                   ),
                 ),
             ],

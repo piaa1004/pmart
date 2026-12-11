@@ -10,6 +10,8 @@ import '../../../../shared/providers.dart';
 import '../../domain/catalog.dart';
 import '../../../cart/presentation/cart_controller.dart';
 import 'discount_price.dart';
+import 'quantity_offer_tag.dart';
+import '../catalog_providers.dart' show quantityOfferOf;
 import '../../../wishlist/presentation/wish_heart_button.dart';
 import 'quick_add_button.dart';
 import '../../../../shared/network_image.dart';
@@ -202,6 +204,11 @@ class ProductTileCard extends ConsumerWidget {
     );
     final tile = soldInCart ? this.tile.asSoldOut() : this.tile;
     final dimmed = !tile.canOfferAdd;
+    final offer = quantityOfferOf(
+      ref,
+      sku: tile.representativeSku,
+      productId: tile.productId,
+    );
     final status = switch ((tile.saleState, tile.carried)) {
       (SaleState.temporarilySoldOut, _) => l10n.soldOutTemporarily,
       _ when tile.soldOut => l10n.listSoldOut,
@@ -285,6 +292,17 @@ class ProductTileCard extends ConsumerWidget {
             ),
           ),
         if (badge != null) Positioned(left: 0, top: 0, child: badge),
+        // 수량 행사 1+1·2+1(ADR-0090) — 칸 높이가 고정이라 줄을 더하지 않고 사진 왼쪽 아래에 얹는다(담기 + 는 오른쪽 아래).
+        if (offer != null)
+          Positioned(
+            left: 5,
+            bottom: 5,
+            child: QuantityOfferTag(
+              offer,
+              key: ValueKey('tile-offer-${tile.productId}'),
+              compact: true,
+            ),
+          ),
         // 찜 하트(customer 0.13.0) — 카드(상세 이동)와 따로 눌린다.
         if (look.showWish)
           Positioned(

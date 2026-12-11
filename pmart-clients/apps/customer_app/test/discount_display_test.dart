@@ -182,4 +182,42 @@ void main() {
     expect(find.byKey(const ValueKey('line-discount-ol-1')), findsNothing);
     expect(find.byKey(const ValueKey('line-now-sale-ol-1')), findsNothing);
   });
+  testWidgets('주문상세 줄: 수량 행사(1+1) 유상·무료 수량을 "N개 + 무료 M개"로 보인다(ADR-0090)', (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(800, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(testApp(const []));
+    await t.pumpAndSettle();
+    final router = GoRouter.of(t.element(find.byType(Scaffold).first));
+    // order-seed-2 의 ol-3: 2개 중 1개 무료(목). 금액은 서버 값 그대로.
+    unawaited(router.push('/orders/order-seed-2'));
+    await t.pumpAndSettle();
+    final amount = find.byKey(const ValueKey('line-amount-ol-3'));
+    await t.scrollUntilVisible(
+      amount,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      t.widget<Text>(amount).textSpan!.toPlainText(),
+      '11,960원  1개 + 무료 1개',
+    );
+
+    // 무료 수량이 없는 줄은 예전처럼 "N개".
+    unawaited(router.push('/orders/order-seed-1'));
+    await t.pumpAndSettle();
+    final plain = find.byKey(const ValueKey('line-amount-ol-1'));
+    await t.scrollUntilVisible(
+      plain,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      t.widget<Text>(plain).textSpan!.toPlainText(),
+      allOf(endsWith('10개'), isNot(contains('무료'))),
+    );
+  });
 }

@@ -360,6 +360,8 @@ OrderDraft draftFromContract(api.OrderDraft d) {
             optionLabel: l.optionLabel,
             quantity: l.quantity,
             unitPrice: l.unitPrice,
+            freeQuantity: l.freeQuantity ?? 0,
+            paidQuantity: l.paidQuantity,
           ),
     ],
     payment: switch (d.payment) {

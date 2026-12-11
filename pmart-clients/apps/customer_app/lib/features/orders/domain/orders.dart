@@ -21,9 +21,23 @@ class OrderListLine {
     this.productName,
     this.optionLabel,
     this.imageUrl,
+    this.freeQuantity = 0,
+    this.paidQuantity,
   });
 
   final String orderLineId;
+
+  /// 수량 행사(1+1·2+1, ADR-0090 — order 0.26.0) 무료 수량. [quantity] 에 들어 있다. 옛 응답·행사 없음은 0.
+  final int freeQuantity;
+
+  /// 유상 수량(서버 값). 없으면 null.
+  final int? paidQuantity;
+
+  /// 무료 수량이 있으면 (유상, 무료). 유상이 없으면 전체 − 무료. 무료가 없으면 null.
+  ({int paid, int free})? get offerSplit => switch (freeQuantity) {
+    final f when f > 0 => (paid: paidQuantity ?? (quantity - f), free: f),
+    _ => null,
+  };
 
   /// 지금 상품의 대표 사진(order 0.19.0 BR-71 `lines[].imageUrl`). null 이면(게시 안 됨·조회 실패·옛 응답) 상품 조회로 찾는다.
   final String? imageUrl;
@@ -180,7 +194,24 @@ class OrderLineView {
     this.lineAmount,
     this.discountShare,
     this.imageUrl,
+    this.freeQuantity = 0,
+    this.paidQuantity,
   });
+
+  /// 수량 행사(1+1·2+1, ADR-0090 — order 0.26.0) 무료 수량. [originalQty] 에 들어 있고 무료분 금액은 [discountShare] 안. 옛 응답은 0.
+  final int freeQuantity;
+
+  /// 유상 수량(서버 값). 없으면 null.
+  final int? paidQuantity;
+
+  /// 무료 수량이 있으면 (유상, 무료). 유상이 없으면 주문 수량 − 무료. 무료가 없으면 null.
+  ({int paid, int free})? get offerSplit => switch (freeQuantity) {
+    final f when f > 0 => (
+      paid: paidQuantity ?? ((originalQty ?? f) - f),
+      free: f,
+    ),
+    _ => null,
+  };
 
   /// 지금 상품의 대표 사진(order 0.19.0 BR-71). null 이면 상품 조회로 찾는다.
   final String? imageUrl;

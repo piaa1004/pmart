@@ -167,6 +167,15 @@ base class MockCartRepository implements CartRepository {
             'discountRatePercent': s.rate,
             'discountName': MockProduct.discountName,
           },
+          // 수량 행사(cart 0.6.0, ADR-0090) — 목 행사 목록(MockQuantityOfferRepository)과 같은 SKU.
+          if (_mockOffers[l.sku] case (final buy, final free)) ...{
+            'quantityOffer': {
+              'name': '[목] $buy+$free',
+              'buyQuantity': buy,
+              'freeQuantity': free,
+            },
+            'freeQuantity': l.quantity ~/ buy * free,
+          },
           'saleState': s.saleState,
           'availability': (inventoryDown || noMfc)
               ? 'UNKNOWN'
@@ -380,3 +389,9 @@ base class MockCartRepository implements CartRepository {
     return changeResultFromContract(api.CartChangeResult.fromJson(result));
   }
 }
+
+/// 목 수량 행사(SKU → buy·free). `MockQuantityOfferRepository` 와 같게.
+const _mockOffers = <String, (int, int)>{
+  'E-00000003': (1, 1),
+  'E-00000005': (2, 1),
+};

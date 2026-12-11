@@ -2537,5 +2537,25 @@
   "productTopRated": "믿고 구매하는 평점 좋은 상품",
   "productCategoryPopular": " 인기상품",
   "cartRecoTitle": "회원님을 위한 추천 상품",
-  "cartRecoMore": "다른 추천 상품 보기"
+  "cartRecoMore": "다른 추천 상품 보기",
+  "quantityOfferRule": "{buy}개 사면 {free}개 더",
+  "@quantityOfferRule": {
+    "placeholders": {
+      "buy": {"type": "int"},
+      "free": {"type": "int"}
+    }
+  },
+  "quantityOfferFreeAdded": "무료 {free}개 함께 와요",
+  "@quantityOfferFreeAdded": {
+    "placeholders": {
+      "free": {"type": "int"}
+    }
+  },
+  "quantityOfferPaidFree": "{paid}개 + 무료 {free}개",
+  "@quantityOfferPaidFree": {
+    "placeholders": {
+      "paid": {"type": "int"},
+      "free": {"type": "int"}
+    }
+  }
 }

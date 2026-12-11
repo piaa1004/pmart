@@ -8,6 +8,7 @@ import '../../../shared/providers.dart';
 import '../../../shared/shopping_context.dart';
 import '../data/catalog_repository.dart';
 import '../data/mock_catalog_repository.dart';
+import '../data/quantity_offer_repository.dart';
 import '../data/recent_searches_repository.dart';
 import '../../auth/domain/auth.dart' show MemberSession;
 import '../../auth/presentation/auth_controller.dart' show sessionProvider;
@@ -19,6 +20,29 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
     PmartEnv.local => ApiCatalogRepository(ref.watch(dioProvider)),
   },
 );
+
+final quantityOfferRepositoryProvider = Provider<QuantityOfferRepository>(
+  (ref) => switch (ref.watch(envProvider)) {
+    PmartEnv.mock => MockQuantityOfferRepository(),
+    PmartEnv.local => ApiQuantityOfferRepository(ref.watch(dioProvider)),
+  },
+);
+
+/// 진행 중 수량 행사(1+1·2+1). 못 읽으면 꼬리표만 안 보인다(카드·상세·가격은 그대로 — 행사 없음으로 확정하지 않고 숨김).
+final quantityOffersProvider = FutureProvider<QuantityOfferIndex>(
+  (ref) => ref.watch(quantityOfferRepositoryProvider).list(),
+);
+
+/// 한 상품(대표 SKU·상품 ID)의 수량 행사. 목록을 아직 모르거나 실패면 null.
+QuantityOffer? quantityOfferOf(
+  WidgetRef ref, {
+  String? sku,
+  String? productId,
+}) => ref
+    .watch(quantityOffersProvider)
+    .whenOrNull(
+      data: (i) => i.of(sku: sku, productId: productId),
+    );
 
 final recentSearchesRepositoryProvider = Provider<RecentSearchesRepository>(
   (ref) => switch (ref.watch(envProvider)) {

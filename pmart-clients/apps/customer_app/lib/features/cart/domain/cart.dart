@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import '../../catalog/domain/catalog.dart' show SaleDiscount, SaleState;
+import '../../catalog/domain/catalog.dart'
+    show QuantityOffer, SaleDiscount, SaleState;
 
 /// 장바구니 품목의 현재 센터 가용 사본. 조회 실패는 [unknown] 이지 품절이 아니다.
 enum LineAvailability { available, low, soldOut, notCarried, unknown }
@@ -22,7 +23,15 @@ class CartLine {
     this.unitPrice,
     this.availableQty,
     this.discount,
+    this.quantityOffer,
+    this.freeQuantity = 0,
   });
+
+  /// 수량 행사(cart 0.6.0 `display.quantityOffer`, ADR-0090). 걸리면 기간 할인은 없다.
+  final QuantityOffer? quantityOffer;
+
+  /// [quantity](유상)에 붙는 무료 수량(서버 표시값 — 주문서 견적이 최종). 없으면 0.
+  final int freeQuantity;
 
   /// 기간 할인(cart 0.4.0 `display.salePrice` 등). 없으면 정가([unitPrice])만.
   final SaleDiscount? discount;
@@ -73,6 +82,11 @@ class CartLine {
     availability: availability,
     availableQty: availableQty,
     discount: discount,
+    quantityOffer: quantityOffer,
+    // 수량이 바뀌면 무료 수량도 바뀐다 — 서버가 다시 줄 때까지 보이지 않는다(앱이 계산하지 않는다).
+    freeQuantity: quantity == null || quantity == this.quantity
+        ? freeQuantity
+        : 0,
   );
 }
 

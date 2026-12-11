@@ -434,6 +434,8 @@ OrderPage orderPageFromContract(api.ListOrders200Response r) => OrderPage(
               },
               quantity: l.quantity,
               lineAmount: l.lineAmount,
+              freeQuantity: l.freeQuantity ?? 0,
+              paidQuantity: l.paidQuantity,
             ),
         ],
       ),
@@ -479,6 +481,8 @@ OrderDetail orderFromContract(api.Order o) => OrderDetail(
           final u? when u.isNotEmpty => u,
           _ => null,
         },
+        freeQuantity: l.freeQuantity ?? 0,
+        paidQuantity: l.paidQuantity,
       ),
   ],
   shipments: [

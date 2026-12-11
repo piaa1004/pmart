@@ -25,6 +25,8 @@ import '../../address/presentation/phone_number_formatter.dart';
 import 'contact_sheet.dart';
 import 'delivery_select_screen.dart'
     show modeLabel, saveOutOfStockPreference, slotDayLabel, windowText;
+import '../../catalog/presentation/widgets/discount_price.dart'
+    show discountRateColor;
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage;
 import 'shipping_address_view.dart';
@@ -36,11 +38,14 @@ String _money(AppLocalizations l10n, int? amount) => switch (amount) {
   null => l10n.amountUnavailable,
 };
 
+/// 요청 줄에 맞는 초안 줄(서버 사본). cartItemId, 없으면 sku 로 맞춘다.
+DraftLineView? _serverLine(OrderDraft draft, DraftLine l) =>
+    draft.lines.where((d) => d.cartItemId == l.cartItemId).firstOrNull ??
+    draft.lines.where((d) => d.sku == l.sku).firstOrNull;
+
 /// 주문서 품목 제목. 초안에 고정된 상품명·옵션 사본(BR-35) → 장바구니 이름 → sku 순. 사본은 cartItemId, 없으면 sku 로 맞춘다.
 String orderSheetLineTitle(OrderDraft draft, Cart? cart, DraftLine l) {
-  final server =
-      draft.lines.where((d) => d.cartItemId == l.cartItemId).firstOrNull ??
-      draft.lines.where((d) => d.sku == l.sku).firstOrNull;
+  final server = _serverLine(draft, l);
   return server?.title ??
       cart?.lines
           .where((c) => c.cartItemId == l.cartItemId)
@@ -1396,9 +1401,37 @@ class _ItemsPreviewState extends State<_ItemsPreview> {
                       for (final l in widget.lines)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(
-                            '${orderSheetLineTitle(widget.draft, cart, l)} · ${l10n.cartLineQuantity(l.quantity)}',
-                          ),
+                          // 수량 행사(1+1·2+1, ADR-0090): 서버가 준 유상·무료 수량을 그대로 "N개 + 무료 M개"로.
+                          child: switch (_serverLine(
+                            widget.draft,
+                            l,
+                          )?.offerSplit) {
+                            final o? => Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text:
+                                        '${orderSheetLineTitle(widget.draft, cart, l)} · ',
+                                  ),
+                                  TextSpan(
+                                    text: l10n.quantityOfferPaidFree(
+                                      o.paid,
+                                      o.free,
+                                    ),
+                                    style: const TextStyle(
+                                      color: discountRateColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              key: ValueKey(
+                                'checkout-line-offer-${l.cartItemId}',
+                              ),
+                            ),
+                            null => Text(
+                              '${orderSheetLineTitle(widget.draft, cart, l)} · ${l10n.cartLineQuantity(l.quantity)}',
+                            ),
+                          },
                         ),
                     ],
                   ),

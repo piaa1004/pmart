@@ -226,6 +226,9 @@ base class MockOrdersRepository implements OrdersRepository {
           'discountShare': 3980,
           'originalQty': 2,
           'deliveredQty': 2,
+          // 수량 행사(1+1, ADR-0090 — order 0.26.0 흉내): 2개 중 1개 무료. 금액은 그대로(화면 확인용).
+          'paidQuantity': 1,
+          'freeQuantity': 1,
         },
       ],
       'shipments': [
@@ -490,6 +493,8 @@ base class MockOrdersRepository implements OrdersRepository {
                       'productName': l['productName'],
                       'optionLabel': l['optionLabel'],
                       'quantity': l['originalQty'] as int? ?? 0,
+                      'paidQuantity': l['paidQuantity'],
+                      'freeQuantity': l['freeQuantity'],
                       'lineAmount':
                           (l['unitPrice'] as int? ?? 0) *
                           (l['originalQty'] as int? ?? 0),

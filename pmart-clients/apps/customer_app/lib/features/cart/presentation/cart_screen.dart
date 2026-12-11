@@ -14,6 +14,7 @@ import '../../../shared/cart_recommendations.dart'
     show cartRecommendationsProvider;
 import '../../catalog/domain/catalog.dart' show ProductTile, SaleState;
 import '../../catalog/presentation/widgets/discount_price.dart';
+import '../../catalog/presentation/widgets/quantity_offer_tag.dart';
 import '../../catalog/presentation/catalog_providers.dart'
     show productDetailProvider;
 import '../../catalog/presentation/product_detail_screen.dart'
@@ -1054,6 +1055,21 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                      // 수량 행사(ADR-0090): 서버가 준 무료 수량이 있으면 "무료 N개 함께 와요", 아직 모자라면 행사 조건.
+                      if (line.quantityOffer case final o?)
+                        Padding(
+                          key: ValueKey('cart-offer-$id'),
+                          padding: const EdgeInsets.only(top: 3),
+                          child: QuantityOfferLine(
+                            offer: o,
+                            text: line.freeQuantity > 0
+                                ? l10n.quantityOfferFreeAdded(line.freeQuantity)
+                                : l10n.quantityOfferRule(
+                                    o.buyQuantity,
+                                    o.freeQuantity,
+                                  ),
                           ),
                         ),
                       const SizedBox(height: 3),

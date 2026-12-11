@@ -93,6 +93,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
     required String name,
     required int? amount,
     required int quantity,
+    ({int paid, int free})? offer,
   }) {
     final scheme = theme.colorScheme;
     return Padding(
@@ -140,12 +141,22 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              TextSpan(
-                                text: '  ${l10n.cartLineQuantity(quantity)}',
-                                style: TextStyle(
-                                  color: scheme.onSurfaceVariant,
+                              // 수량 행사(1+1·2+1, ADR-0090): 서버 유상·무료 수량 그대로.
+                              switch (offer) {
+                                final o? => TextSpan(
+                                  text:
+                                      '  ${l10n.quantityOfferPaidFree(o.paid, o.free)}',
+                                  style: const TextStyle(
+                                    color: discountRateColor,
+                                  ),
                                 ),
-                              ),
+                                null => TextSpan(
+                                  text: '  ${l10n.cartLineQuantity(quantity)}',
+                                  style: TextStyle(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              },
                             ],
                           ),
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -225,6 +236,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                   // 주문상세 줄과 같이: 서버 줄 금액, 없으면(옛 응답) 단가
                   amount: l.lineAmount ?? l.unitPrice,
                   quantity: l.originalQty ?? 0,
+                  offer: l.offerSplit,
                 ),
           ],
         ),
@@ -932,6 +944,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
             name: [?l.productName, ?l.optionLabel].join(' · '),
             amount: l.lineAmount,
             quantity: l.quantity,
+            offer: l.offerSplit,
           ),
         if (o.moreQty != null) ..._moreLines(theme, l10n, o),
         if (o.lines.isNotEmpty) ...[
@@ -2560,7 +2573,13 @@ class _LineTile extends ConsumerWidget {
                           text: '${formatKrw(amount)}  ',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                      if (l.originalQty case final q?)
+                      // 수량 행사(1+1·2+1, ADR-0090): 서버 유상·무료 수량 그대로. 무료분 금액은 아래 할인 줄에 들어 있다.
+                      if (l.offerSplit case final o?)
+                        TextSpan(
+                          text: l10n.quantityOfferPaidFree(o.paid, o.free),
+                          style: const TextStyle(color: discountRateColor),
+                        )
+                      else if (l.originalQty case final q?)
                         TextSpan(
                           text: l10n.cartLineQuantity(q),
                           style: TextStyle(color: scheme.onSurfaceVariant),

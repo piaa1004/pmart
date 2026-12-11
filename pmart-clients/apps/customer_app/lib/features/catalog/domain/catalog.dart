@@ -109,6 +109,26 @@ class SaleDiscount {
   final DateTime? endsAt;
 }
 
+/// 수량 행사(ADR-0090 1+1·2+1, 서버 값 — 표시만). 유상 [buyQuantity] 개마다 [freeQuantity] 개를 더 준다.
+/// 무료 수량·금액은 견적(주문서)이 정한다 — 앱이 계산해 확정하지 않는다.
+@immutable
+class QuantityOffer {
+  const QuantityOffer({
+    required this.buyQuantity,
+    required this.freeQuantity,
+    this.name,
+    this.endsAt,
+  });
+
+  final int buyQuantity;
+  final int freeQuantity;
+  final String? name;
+  final DateTime? endsAt;
+
+  /// "1+1"·"2+1".
+  String get label => '$buyQuantity+$freeQuantity';
+}
+
 /// 단위 가격(서버 계산 — 앱은 표시만). [basis] 100 · [unitLabel] g/ml · [price] 원.
 @immutable
 class UnitPrice {

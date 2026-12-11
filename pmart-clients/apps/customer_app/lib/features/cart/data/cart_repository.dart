@@ -3,7 +3,7 @@ import 'package:pmart_api_cart/pmart_api_cart.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/providers.dart' show sourceSystem;
-import '../../catalog/domain/catalog.dart' show SaleState;
+import '../../catalog/domain/catalog.dart' show QuantityOffer, SaleState;
 import '../../catalog/data/catalog_repository.dart' show saleDiscountOf;
 import '../domain/cart.dart';
 
@@ -204,6 +204,15 @@ Cart cartFromContract(api.Cart c) => Cart(
           _ => LineAvailability.unknown,
         },
         availableQty: i.display?.availableQty,
+        quantityOffer: switch (i.display?.quantityOffer) {
+          null => null,
+          final o => QuantityOffer(
+            buyQuantity: o.buyQuantity,
+            freeQuantity: o.freeQuantity,
+            name: o.name,
+          ),
+        },
+        freeQuantity: i.display?.freeQuantity ?? 0,
       ),
   ],
 );
