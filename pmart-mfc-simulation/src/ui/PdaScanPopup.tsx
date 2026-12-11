@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp, useTick } from '../app/context';
 import { inboundJobs, type InboundJob } from '../sim/inboundTrack';
 import { Barcode } from './Barcode';
-import { BACKEND_FACTS, TEST_INBOUND } from '../config';
+import { BACKEND_FACTS } from '../config';
+import { receiveSteps } from '../sim/receiveSteps';
 import type { RealBoard } from '../sim/realBoard';
 import { pendingReturnInspection } from '../sim/returnInspectView';
 import { returnInspectClaimed } from '../sim/realWorker';
@@ -37,20 +38,15 @@ function codesOf(j: InboundJob): { title: string; key: string; codes: Code[] } {
       key: `${j.key}:unload`,
       codes: a.boxes.map((b, i) => ({ step: `하차 박스 ${i + 1}/${a.boxes.length}`, hint: '박스를 다 찍으면 PDA 에서 인계', value: b.lpn, caption: b.lpn })),
     };
-  if (j.stage === 'RECEIVE' && a) {
-    const boxes = a.boxes.filter((b) => b.trfId === j.trfId);
+  if (j.stage === 'RECEIVE' && a)
+    // PDA 수령 화면 순서 그대로: 도착(송장) → 박스 → 낱개(박스 열기 → 상품) 또는 수령(상품) → 확인(온도대마다 입고칸)
     return {
       title: 'PDA 입고 → 수령',
       key: `${j.key}:receive`,
-      codes: [
-        ...(j.trf ? [{ step: '1 송장', hint: '수령 첫 단계', value: j.trf.label, caption: j.trf.label }] : []),
-        ...boxes.map((b, i) => ({ step: `2 박스 확인 ${i + 1}/${boxes.length}`, hint: '박스를 다시 찍기', value: b.lpn, caption: b.lpn })),
-        // PDA 수령 화면이 온도대마다 입고칸을 찍으라고 함(C-6 반영 — 아무 코드나 받아 서버가 LOCATION_NOT_REGISTERED 로 거절, 사용자 2026-11-27 "상품 수령 등록 안 된다잖아")
-        { step: '3 입고칸', hint: `${{ AMBIENT: '상온', CHILLED: '냉장', FROZEN: '냉동' }[a.tempClass]} 입고칸 스캔`, value: TEST_INBOUND.receivingByTemp[a.tempClass], caption: TEST_INBOUND.receivingByTemp[a.tempClass] },
-        ...(j.trf?.products ?? []).flatMap((p) => p.barcodes.slice(0, 1).map((v) => ({ step: '4 상품 수량', hint: `${p.name} × ${p.expected}`, value: v, caption: `${p.name} × ${p.expected}` }))),
-      ],
+      codes: receiveSteps(j.trf, a.boxes.filter((b) => b.trfId === j.trfId).map((b) => b.lpn), a.tempClass).flatMap((s) =>
+        s.codes.map((c) => ({ step: c.label, hint: c.hint, value: c.value, caption: c.caption, note: c.value ? undefined : c.hint, noteKind: 'none' as const })),
+      ),
     };
-  }
   const it = j.open.find((x) => !!x.task.assigneeId);
   if (it) {
     const t = it.task;

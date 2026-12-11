@@ -331,9 +331,9 @@ export async function runLanOne(
         const stage = loc ? [{ label: '출고대기 자리(먼저)', value: stagingCodeFor(loc, mfcNo) }] : [];
         return [...stage, ...(await lpnCodes('검품할 박스', (x) => !x.inspection))];
       };
-      await waitStage('PDA 피킹', 'DC 업무 → 피킹 → 다음 작업 받기 → 칸·상품 스캔', (t) => (sum(t, 'allocatedQty') > 0 && sum(t, 'pickedQty') >= sum(t, 'allocatedQty')) || (pickTasksDone && t.state !== 'IN_WAVE'), (t) => `집음 ${sum(t, 'pickedQty')}/${sum(t, 'allocatedQty')}`, pickCodes);
-      await waitStage('PDA 분배·패킹', 'DC 업무 → 분배 → 박스(LPN) 닫기', (t) => sum(t, 'pickedQty') > 0 && sum(t, 'sortedQty') >= sum(t, 'pickedQty'), (t) => `박스에 담음 ${sum(t, 'sortedQty')}/${sum(t, 'pickedQty')}`, sortCodes);
-      await waitStage('PDA 검품', 'DC 업무 → 검품 → 출고대기 박스 스캔', (t) => sum(t, 'sortedQty') > 0 && sum(t, 'inspectedQty') >= sum(t, 'sortedQty'), (t) => `합격 ${sum(t, 'inspectedQty')}/${sum(t, 'sortedQty')}`, inspectCodes);
+      await waitStage('PDA 피킹', 'DC 업무 → 피킹 → 다음 작업 받기 → 지역 카드 → 위치 → 상품 스캔', (t) => (sum(t, 'allocatedQty') > 0 && sum(t, 'pickedQty') >= sum(t, 'allocatedQty')) || (pickTasksDone && t.state !== 'IN_WAVE'), (t) => `집음 ${sum(t, 'pickedQty')}/${sum(t, 'allocatedQty')}`, pickCodes);
+      await waitStage('PDA 분배·패킹', 'DC 업무 → 분배·패킹 → BOX 스캔 → 상품 스캔 → BOX 닫기', (t) => sum(t, 'pickedQty') > 0 && sum(t, 'sortedQty') >= sum(t, 'pickedQty'), (t) => `박스에 담음 ${sum(t, 'sortedQty')}/${sum(t, 'pickedQty')}`, sortCodes);
+      await waitStage('PDA 검품', 'DC 업무 → 검품 → TRF 고르기 → 출고대기 → BOX 스캔 → 판정', (t) => sum(t, 'sortedQty') > 0 && sum(t, 'inspectedQty') >= sum(t, 'sortedQty'), (t) => `합격 ${sum(t, 'inspectedQty')}/${sum(t, 'sortedQty')}`, inspectCodes);
       await step('PDA 상차 — 도크 스캔 → 운행 → 박스 스캔 → 상차완료', async () => {
         for (;;) {
           const trip = (await deps.gateway.call<{ state?: string; vehicleId?: string | null; plateNo?: string | null }>('GET', `/trips/${encodeURIComponent(tripId)}`)).body;

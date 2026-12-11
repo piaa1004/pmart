@@ -5,6 +5,7 @@
 //  - 수령(TIN) = 보유 H+q(검사 전), 검사 정상 → 적치(PUTAWAY)에서 판매 가능 E+q (mfc-inventory 0.33~ "E 는 검수·적치 뒤에만 는다")
 
 import type { CenterStock, InboundPromise, InboundTask, TmsTrip } from '../domain/contract';
+import type { InboundTemp } from '../domain/testInbound';
 
 export type TrackStage = 'EXPECTED' | 'ARRIVED' | 'RECEIVED' | 'STOWING' | 'DONE' | 'CANCELLED';
 
@@ -128,6 +129,10 @@ export interface DcArrivalTrf {
   /** 수령 가능(출발 기록·품목 있음) — 아니면 R-49 */
   canReceipt: boolean;
   products: { sku: string; name: string; expected: number; barcodes: string[] }[];
+  /** 입고 예정 packages 중 박스 LPN 이 있는 줄(mfc-inbound 0.22.0) — 있으면 PDA 수령이 박스 → 낱개 단계로 간다 */
+  boxes?: { lpn: string; sku: string; qty: number }[];
+  /** 줄 온도대(중복 없이) — PDA 확인 단계가 온도대마다 입고칸을 찍게 한다 */
+  zones?: InboundTemp[];
 }
 
 /** 송장 라벨 값 — 버전은 TRF 버전(없으면 입고 예정 버전) */

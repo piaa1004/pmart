@@ -80,7 +80,7 @@ export function DcArrivals() {
           {a.stop !== 'ARRIVED' && (
             <div className="dca-next">
               <span>
-                다음 · PDA 입고 → <b>수령</b>: 송장 → 박스 확인 → 입고칸 {TEST_INBOUND.receivingByTemp[a.tempClass]} → 상품 수량
+                다음 · PDA 입고 → <b>수령</b>: 도착(송장) → {(a.trfs ?? []).some((t) => t.boxes?.length) ? '박스 → 낱개(박스 열고 상품)' : '수령(상품)'} → 확인(입고칸 {TEST_INBOUND.receivingByTemp[a.tempClass]})
               </span>
               <button className="link" onClick={() => ctl.rightView !== 'scan' && ctl.toggleRight('scan')}>
                 바코드 ›

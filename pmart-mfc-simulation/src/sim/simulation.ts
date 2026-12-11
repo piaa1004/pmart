@@ -1443,6 +1443,9 @@ export class Simulation {
             // 마지막 수령이 거절이고 반영된 수령이 없으면 그 까닭(PDA 다시 수령 안내)
             rejected: !(p.receipts ?? []).some((r) => r.inventoryApplyStatus === 'APPLIED') ? ((p.receipts ?? []).filter((r) => r.inventoryApplyStatus === 'REJECTED').pop()?.rejectReason ?? null) : null,
             products: p.lines.map((l) => ({ sku: l.sku, name: l.productName ?? this.productName(l.sku), expected: l.expectedQty, barcodes: l.barcodes ?? [] })),
+            // PDA 수령이 박스 → 낱개로 가는지·온도대마다 입고칸(receiveSteps) — PDA 와 같은 값에서
+            boxes: (p.packages ?? []).flatMap((b) => (b.lpn?.trim() ? [{ lpn: b.lpn.trim(), sku: b.sku, qty: b.qty }] : [])),
+            zones: [...new Set(p.lines.map((l) => l.temperatureZone).filter((z): z is InboundTemp => z === 'AMBIENT' || z === 'CHILLED' || z === 'FROZEN'))],
           }));
       // 정차 출발 뒤에도 PDA 수령 전이면 남긴다(차량이 먼저 떠나도 송장·상품 바코드를 찍을 수 있게). 수령 끝·오래된 것은 뺀다
       const keepMs = REAL_DC.keepDepartedHours * 3600_000;
