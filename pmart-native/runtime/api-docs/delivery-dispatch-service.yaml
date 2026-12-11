@@ -3,7 +3,7 @@ info:
   title: delivery-dispatch-service
   version: 0.20.0
   description: |
-    0.20.0(2026-12-11, ADR-0087 보탬 — 사용자 "회수한 기존 상품을 MFC 로 돌려보내는 건 새 배송건으로 잡아야지. 회수배송을 위한 배차를 잡아야지"): 교환의 기존 상품은
+    0.20.0(2026-12-11, ADR-0087 보탬): 교환의 기존 상품은
       **재발송 라이더가 받지 않고 따로 배차한 회수 배송이 받는다** — claim `ReturnPickupRequested`(claimType EXCHANGE·pickupNote)로 반품과 같은 회수 배송(type RETURN·purpose CLAIM_RETURN, 반납·검수 길 같음)을 만든다.
       `ExchangeInfo` 에 `role`(RESHIPMENT 재발송 — 새 상품만 건넴 / PICKUP 교환 회수 배송 — 기존 상품을 받아 MFC 로)·`deliverItems`(RESHIPMENT — 건넬 새 상품) 보탬.
       `recoverItems`·`pickupNote` 는 PICKUP 에만(재발송은 빈 목록·null), `redeliveryNote` 는 RESHIPMENT 에만. 교환 회수 배송의 `Delivery.exchange`·제안 `summary.exchange` 도 이제 채운다(반품 회수는 그대로 null).
@@ -1106,7 +1106,7 @@ components:
       type: object
       x-added-in: '2026-12-11'
       description: |
-        교환 배송(ADR-0087). 교환 하나에 배송이 둘이다(0.20.0 — 사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지"):
+        교환 배송(ADR-0087). 교환 하나에 배송이 둘이다(0.20.0 — 2026-12-11):
         - role RESHIPMENT: 재발송 배송(type RESHIPMENT·purpose MISDELIVERY_RESHIPMENT·재발송 번호 `EX-<claimId>`). 라이더는 **새 상품만 건넨다**(회수하지 않는다) — deliverItems·redeliveryNote.
           줄·요청사항은 claim `ExchangeReshipmentApproved` 사본 — 아직 못 받았으면 deliverItems 빈 목록·redeliveryNote null.
         - role PICKUP: 교환 회수 배송(type RETURN·purpose CLAIM_RETURN — claim `ReturnPickupRequested` claimType EXCHANGE). 라이더는 고객 집에서 **기존 상품을 받아 MFC 로 반납**한다 — recoverItems·pickupNote.

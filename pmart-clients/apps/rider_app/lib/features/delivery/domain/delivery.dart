@@ -146,7 +146,7 @@ RecoveryPurpose? recoveryPurposeFrom({String? type, String? purpose}) {
   };
 }
 
-/// 교환 배송의 역할(배차 0.20.0 `exchange.role`). 교환 하나에 배송이 둘이다(사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지").
+/// 교환 배송의 역할(배차 0.20.0 `exchange.role`). 교환 하나에 배송이 둘이다(2026-12-11).
 enum ExchangeRole {
   /// 재발송 배송 — 새 상품만 건넨다(회수하지 않는다).
   reshipment,

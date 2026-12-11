@@ -23,7 +23,7 @@ import 'claims_controller.dart';
 import 'return_request_controller.dart';
 
 // 반품·교환 신청 — 4단계(사용자 레퍼런스 2026-12-11 "반품·교환 (1/4)·(2/4)", 3·4 단계는 같은 모양으로).
-// 실서버는 claim 교환 접수(ADR-0087, 0.20.0 기한), 반품은 고객센터만(사용자 결정). 브랜드색은 연보라.
+// 실서버는 claim 교환 접수(ADR-0087, 0.20.0 기한), 반품은 고객센터만(결정). 브랜드색은 연보라.
 // 접수는 승인이 아니다 — 처리 내역이 진행을 보인다. 금액·기한은 서버 값만.
 
 String rrTypeText(AppLocalizations l10n, ReturnRequestType t) => switch (t) {
@@ -328,7 +328,7 @@ class _GuideSection extends StatelessWidget {
 }
 
 /// ① 어떤 처리를 원하세요?(사용자 레퍼런스 1/4). 상품 반품·상품 교환 두 칸 중 하나를 고르고 아래 버튼으로 간다.
-/// 반품은 고객센터로만(사용자 결정 — BR-95 회신): 고르면 안내와 [고객센터 문의하기].
+/// 반품은 고객센터로만(결정 — BR-95 회신): 고르면 안내와 [고객센터 문의하기].
 /// 교환이 안 되는 주문은 서버 까닭(notAllowedReason)을 보이고 고객센터로 잇는다.
 class ReturnExchangeEntryScreen extends ConsumerStatefulWidget {
   const ReturnExchangeEntryScreen({super.key, required this.orderId});
@@ -472,7 +472,7 @@ class _ReturnExchangeEntryScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 반품 금액은 계약에 없다 — 지어내지 않고 "고객센터 접수"로(반품은 고객센터만, 사용자 결정).
+                    // 반품 금액은 계약에 없다 — 지어내지 않고 "고객센터 접수"로(반품은 고객센터만, 결정).
                     choice(
                       ReturnRequestType.returnItems,
                       icon: PmartLineIcons.undo,
@@ -482,7 +482,7 @@ class _ReturnExchangeEntryScreenState
                       allowed: true,
                     ),
                     if (!exchange)
-                      // 반품(환불)은 고객센터로만(백엔드 회신 2026-11-25 BR-95 — 사용자 결정).
+                      // 반품(환불)은 고객센터로만(백엔드 회신 2026-11-25 BR-95 — 결정).
                       note('rr-not-allowed-return', l10n.rrReturnViaCenter),
                     const SizedBox(height: 12),
                     // 교환 배달팁은 서버 값(단순 변심·실수 — 상품·배달 문제는 0원). 모르면 금액을 적지 않는다.

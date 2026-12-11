@@ -82,7 +82,7 @@
 - 처리 대기(stuck-sagas): sagaType RESHIPMENT 그대로, 사유 앞에 `교환 클레임 <claimId>`.
 - 작업 지시 뒤 피킹 중 품절은 §2.5.1.
 
-### 2.5.1 교환 재발송 피킹 중 품절 (2026-12-11 — 사용자 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해", claim 0.18.0 `stage`)
+### 2.5.1 교환 재발송 피킹 중 품절 (2026-12-11 , claim 0.18.0 `stage`)
 - 받기: 교환 재발송 작업(purpose MISDELIVERY_RESHIPMENT, `caseId` = `EX-<claimId>`)의 `LineShortageReported` 는 일반 결품 사가가 아니라 **그 교환 재발송 사가**가 받는다(`reshipment_pick_shortage` V14, 사건 ID 유일). 사가가 끝나 있으면(COMPLETED) 다시 열고, 진행 중이면 지금 단계(작업 지시 결과 알림 등) 뒤에 가져간다. 사가가 없거나 상신(ESCALATED) 중이면 예전처럼 일반 결품 사가가 그 품목만 처리한다(claim 에는 알리지 않음 — 수동).
 - 묶음 단계(키 `<sagaId>:<단계>:<묶음 번호>`): PICK_SHORTAGE_TAKE → PICK_RESOLVE_WORK(fulfillment shortage-resolutions, 줄마다 — 막힌 PICK 은 다시 진행, 남은 집품 0 이면 PICK 끝·포장 준비) → PICK_RELEASE(inventory shortfall-releases, 항목마다) → PICK_APPLY_SHORTAGE(order SHORTAGE, sourceRef `EX-…:PICK_SHORTAGE:<n>`) → PICK_REFUND(claim shortage-refunds). 업무 거절은 상신, 결과 모름은 같은 키로 sweep.
 - **CANCEL_ALL**: 재발송 PICK 에 아직 집은 양이 없으면(fulfillment 작업 지시 조회 PICK completedQty 합 0) **남은 줄 전부**를 한 묶음으로 — 품절 수량은 결품 해제(OUT_OF_STOCK_CANCELLED, 부분 종료 잔량이면 PARTIAL_CLOSE_CANCELLED), 나머지는 집지 않은 예약 해제(PARTIAL_CLOSE_CANCELLED — inventory 0.41.0, BLOCKED 먼저·모자라면 집지 않은 예약). 모두 작업에서 빠져 아무것도 포장·배송되지 않는다.

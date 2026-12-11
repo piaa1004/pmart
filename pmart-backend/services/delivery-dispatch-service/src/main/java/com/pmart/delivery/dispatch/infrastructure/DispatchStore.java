@@ -114,8 +114,8 @@ public class DispatchStore {
     }
 
     /**
-     * 교환 기존 상품 회수(V19, 2026-12-11 — 사용자 "회수배송을 위한 배차를 잡아야지") — 반품 회수와 같은 배송(type RETURN·purpose
-     * CLAIM_RETURN)이고 claim 회수 요청의 claimType 이 EXCHANGE.
+     * 교환 기존 상품 회수(V19, 2026-12-11) — 반품 회수와 같은 배송(type RETURN·purpose CLAIM_RETURN)이고 claim 회수 요청의
+     * claimType 이 EXCHANGE.
      */
     public boolean exchangePickup() {
       return claimReturn() && "EXCHANGE".equals(claimType);

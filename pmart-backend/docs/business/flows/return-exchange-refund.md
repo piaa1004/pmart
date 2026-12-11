@@ -6,7 +6,7 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 접수 기한 | 반품: 실제 수령 후 **7일**, 신선식품(냉장/냉동) **24시간**. **교환(2026-12-11 사용자 "교환은 받은 날부터 7일 안에만")**: 받은 날 + **7일 그날 밤 12시**까지 — 사유와 관계없이(하자·오배송도), 냉장·냉동 단순 변심·기타만 받은 뒤 **24시간**. 3개월·안 날부터 30일 특례 없음 |
+| 접수 기한 | 반품: 실제 수령 후 **7일**, 신선식품(냉장/냉동) **24시간**. **교환(2026-12-11)**: 받은 날 + **7일 그날 밤 12시**까지 — 사유와 관계없이(하자·오배송도), 냉장·냉동 단순 변심·기타만 받은 뒤 **24시간**. 3개월·안 날부터 30일 특례 없음 |
 | 기한 계산 | Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능. 교환 7일은 받은 한국 날짜 + 7일 그날 23:59:59.999. 분할배송은 신청 품목의 실제 수령시각 |
 | 주소 | 회수·재배달 주소는 원주문 주소 고정 |
 | 비용 | 단순 변심 교환 왕복 9,000원 합계. 상품/배달 문제는 0원. 일반 반품 회수비·환불 개시점·거절품 처분 `[팀 확인 필요]` |
@@ -151,7 +151,7 @@ claim-service 쪽만. 재발송(회수 + 새 배송)은 order-orchestration 재�
 - 교환비 돌려주기는 환불 의도 RETURN_FEE(반품 회수비 돌려주기와 같은 실행·sweep). 교환 클레임은 그 환불이 끝나도 상태를 바꾸지 않는다(이미 끝난 클레임).
 - 이 단계의 한계(0.17.0): 접수 기한 검사 없음, 부분 승인 없음 — 0.18.0 에서 채움(아래). `GET /claims/{id}/decisions/{requestId}` 는 여전히 501.
 
-### 7.1 보탬 (2026-12-11, claim 계약 0.18.0·V10 — 사용자 "회수는 새 배송건·배차로", "교환 접수 기한은 알아서", "부분 승인도", "피킹 중 품절도 전체 취소")
+### 7.1 보탬 (2026-12-11, claim 계약 0.18.0·V10)
 
 | 단계 | 누가 | 무엇 |
 |---|---|---|
@@ -160,7 +160,7 @@ claim-service 쪽만. 재발송(회수 + 새 배송)은 order-orchestration 재�
 | 회수 끝 | claim | `ReturnDelivered` 로 승인 수량을 모두 받음(수거 사건이 빠졌으면 반납 줄로 셈, `ReturnItemReceived` 가 모두 받았어도 같음) 또는 상담원 `recovery-actions` CLOSE_AS_RECEIVED(받은 것이 없어도 — 회수 종료) → `claim_exchange.pickup_done_at` |
 | 종결 | claim | 재발송 결과(SHIPPED·PARTIALLY_CANCELLED·CANCELLED)와 회수 끝이 **둘 다** 있어야 — 늦게 온 쪽이 닫는다. CLOSED(EXCHANGE_SHIPPED·EXCHANGE_PARTIALLY_CANCELLED) / CANCELLED(EXCHANGE_OUT_OF_STOCK). 회수 실패(RECOVERY_FAILED) 중에는 닫지 않는다 |
 | 접수 기한 | claim | 품목 실제 수령시각 = claim 이 받아 둔 `DeliveryCompleted`(배송·주문 줄마다, `claim_line_receipt`) 중 그 줄의 가장 늦은 전달. (0.20.0) 받은 한국 날짜 + 7일 그날 끝(windowRule GENERAL_7D — 상품·배달 문제도), 냉장·냉동 단순 변심·주소 오류·기타는 받은 뒤 24시간(FRESH_24H). 경계시각까지 가능. 지나면 422 CLAIM_WINDOW_EXPIRED(details 에 품목), 자격 조회 줄에 receivedAt·두 기한, 7일이 지난 줄은 unavailable WINDOW_EXPIRED |
-| 안 날부터 30일 | — | 0.19.0 으로 만들었다가 배포 전에 뺐다(2026-12-11 사용자 "교환은 받은 날부터 7일 안에만" — 0.20.0). V11 마이그레이션도 지움(어디에도 적용 전) |
+| 안 날부터 30일 | — | 0.19.0 으로 만들었다가 배포 전에 뺐다(2026-12-11 — 0.20.0). V11 마이그레이션도 지움(어디에도 적용 전) |
 | 부분 승인 | CS_AGENT·OPERATOR_ADMIN | 줄마다 APPROVED(approvedQty, 묶음 배수) 또는 REJECTED(rejectReason). 승인 줄이 하나라도 있으면 진행 — 재발송·회수 모두 승인 수량만, 거절 수량은 점유하지 않음. 전부 거절이면 REJECTED |
 | 결과 단계 | orchestration | `stage` WORK_REQUESTED(기본)·PICKING_SHORTAGE, (사가·단계)마다 한 번. 취소 품목은 쌓이고, 승인 수량을 모두 취소하면 CANCELLED 로 본다. CANCELLED 면 낸 교환비를 한 번 돌려줌. 회수가 먼저 끝나 이미 CLOSED 인 교환의 피킹 중 품절은 기록·교환비 돌려주기만(CLOSED 그대로, ClaimClosed 다시 안 냄) |
 

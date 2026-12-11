@@ -703,8 +703,8 @@ public class ReshipmentSagaService {
 
   /**
    * mfc.fulfillment.v1 — 교환 재발송 작업({@code caseId = EX-…}, purpose MISDELIVERY_RESHIPMENT)의
-   * LineShortageReported 를 이 사가가 받는다(inbox 트랜잭션 안). 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해".
-   * PackingFinished 는 포장이 끝났다는 표시(그 뒤로 품절 없음 — 부분 취소를 claim 에 알릴 때).
+   * LineShortageReported 를 이 사가가 받는다(inbox 트랜잭션 안). 2026-12-11. PackingFinished 는 포장이 끝났다는 표시(그 뒤로
+   * 품절 없음 — 부분 취소를 claim 에 알릴 때).
    *
    * @return 이 사가가 맡았으면 true. false 면 일반 결품 사가가 그 품목만 처리한다(교환 사가가 없거나 상신된 경우).
    */

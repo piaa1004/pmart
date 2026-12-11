@@ -816,7 +816,7 @@ DeliveryView deliveryFromContract(ex.DeliveryExecution d) => DeliveryView(
 );
 
 /// 배차 `exchange`(0.20.0) → 화면 모델. 빈 요청사항은 없는 것으로 본다. 역할에 맞지 않는 칸은 버린다
-/// (재발송은 회수하지 않는다 — 사용자 2026-12-11 "회수배송을 위한 배차를 잡아야지").
+/// (재발송은 회수하지 않는다 — 2026-12-11).
 ExchangeView? exchangeFromContract(dp.ExchangeInfo? e) {
   if (e == null) return null;
   String? text(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();

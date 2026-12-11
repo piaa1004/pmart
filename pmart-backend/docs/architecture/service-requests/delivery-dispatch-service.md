@@ -112,10 +112,10 @@ delivery-dispatch-service 는 아직 스캐폴딩(모든 엔드포인트 501)이
 - **구현(2026-11-25 PC 5, dispatch 0.18.0)**: `bucket=HOUR|DAY|WEEK|MONTH`(기본 DAY). 칸 = 약속 끝(`promised_at`)을 Asia/Seoul 로 `date_trunc` — 제안대로. 줄 `date`(칸 시작 날짜, 주는 월요일·달은 1일)·`hour`(HOUR 만, +09:00, 그 밖 null). 기간 HOUR 7일·DAY 31일(예전 그대로)·WEEK·MONTH 366일, 넘거나 모르는 단위는 400. 첫·끝 주·달은 from·to 로 잘림. 0건 칸 줄 없음. 권한 그대로. 경로가 같아 게이트웨이 변경 없음.
 
 ## DD-7. 작업 지시 단위 중지(재발송)의 `WorkStopResult` — 그 출고 배송만 닫기 (2026-12-11, 보낸 영역 mfc-fulfillment·order-orchestration — 요청 F-14 의 뒤)
-- **왜**: mfc-fulfillment 0.37.0 이 재발송(kind RESHIPMENT) 작업 지시 단위 중지를 구현했다(교환 CANCEL_ALL 피킹 중 품절 — 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해"). 판정 사건 `WorkStopResult` 에 이제 `fulfillmentId`·`purpose: MISDELIVERY_RESHIPMENT`·`caseId`·`shipmentIds` 가 실린다(이벤트 스키마 추가 칸). 지금 `FulfillmentEventHandler.onStop` 은 주문 키로만 본다:
+- **왜**: mfc-fulfillment 0.37.0 이 재발송(kind RESHIPMENT) 작업 지시 단위 중지를 구현했다(교환 CANCEL_ALL 피킹 중 품절 — 2026-12-11). 판정 사건 `WorkStopResult` 에 이제 `fulfillmentId`·`purpose: MISDELIVERY_RESHIPMENT`·`caseId`·`shipmentIds` 가 실린다(이벤트 스키마 추가 칸). 지금 `FulfillmentEventHandler.onStop` 은 주문 키로만 본다:
   1. `perPackage` 가 비면(포장 전 중지 — 피킹만 했거나 피킹 전) 아무것도 안 한다 → **배차 요청(피킹 시작 전부터 가능, 0.14.0)으로 이미 만든 재발송 배송이 그대로 남는다**(라이더가 와도 포장이 없다 — 인계 허가는 fulfillment 가 막음).
   2. `perPackage` 가 모두 STOPPED 면 `stopped_order`(주문 키 PK)에 넣는다 → **같은 주문의 이후 배차 요청(다른 교환·오배송 재발송)이 BLOCKED** 가 된다.
 - **필요한 것**: `fulfillmentId`(또는 `purpose`)가 있는 WorkStopResult 는 `shipmentIds` 의 출고 배송만 판단 — 그 출고 배송이 인계 전이면 픽업 전 취소(포장 목록을 몰라도), 늦게 온 같은 출고의 배차 요청은 막기(출고 키 기록). `stopped_order`(주문 키)에는 넣지 않는다.
 - **지금(임시)**: 포장 뒤 중지는 기존 규칙(모든 포장 STOPPED)으로 그 재발송 배송이 취소되지만 같은 주문이 `stopped_order` 에 남는다. 포장 전 중지는 배송이 남는다 — 운영자가 배차 취소.
 - **반영(2026-12-11, 같은 작업)**: `FulfillmentEventHandler.onReshipmentStop` — `fulfillmentId` + `purpose: MISDELIVERY_RESHIPMENT` 인 판정은 같은 주문의 RESHIPMENT 배송 중 `case_id` 가 같은 것만 본다. 인계 전이고 (포장 판정 없음 · 아는 포장 없음 · 아는 포장 모두 STOPPED) 이면 픽업 전 취소, `stopped_order` 에는 넣지 않는다. 늦게 온 같은 출고의 배차 요청 막기는 넣지 않았다(중지 때 fulfillment 가 출고를 취소해 배차 요청이 새로 오지 않는다 — 오면 남는 배송은 운영자 취소).
-- 사용자 결정 필요: 없음. 상태: **반영**(2026-12-11).
+- 결정 필요: 없음. 상태: **반영**(2026-12-11).

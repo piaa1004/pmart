@@ -3,17 +3,17 @@ info:
   title: claim-service
   version: 0.20.0
   description: |
-    0.20.0(2026-12-11, 사용자 "교환은 받은 날부터 7일 안에만 가능하다고 바꿔주고" — 모든 사유 7일, 7일째 밤 12시까지, 냉장·냉동 변심 24시간 그대로):
+    0.20.0(2026-12-11 — 모든 사유 7일, 7일째 밤 12시까지, 냉장·냉동 변심 24시간 그대로):
       교환 접수 기한 = 품목을 받은 한국 날짜 + 7일 그날 끝(23:59:59.999 Asia/Seoul — 12/11 수령이면 12/18 밤 12시까지), 사유와 관계없이(회사 잘못 사유도).
       고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR)·OTHER 이고 그 품목이 CHILLED·FROZEN 이면 받은 시각 + 24시간. 회사 잘못 사유의 3개월 기한은 없앤다.
       0.19.0 의 `lateDiscovery`(안 날부터 30일 — 배포 전)를 뺀다: `CreateClaimRequest.lateDiscovery`·`Claim.reshipment.lateDiscovery` 없음, windowRule 은 GENERAL_7D·FRESH_24H 둘.
-    0.19.0(2026-12-11, 사용자 "안 날부터 30일 이거 지금 직원 접수에는 기한을 넘기는 장치도 만들어"): 직원 EXCHANGE 접수에 `lateDiscovery`(하자 등을 안 날·근거 메모) —
+    0.19.0(2026-12-11): 직원 EXCHANGE 접수에 `lateDiscovery`(하자 등을 안 날·근거 메모)
       회사 잘못 사유이고 받은 뒤 3개월이 지났어도 안 날부터 30일 이내면 받는다(줄 windowRule DEFECT_AWARE_30D). 고객 토큰은 쓸 수 없다(400).
-    0.18.0(2026-12-11, ADR-0087 보탬 — 사용자 "회수는 새 배송건·배차로", "교환 접수 기한은 알아서", "부분 승인도", "피킹 중 품절도 전체 취소"):
+    0.18.0(2026-12-11, ADR-0087 보탬):
       교환 기존 상품 회수는 재배달과 **따로인 회수 배송**(사건 ReturnPickupRequested claimType EXCHANGE — 반품 회수와 같은 배차·MFC 반납·검수 길). 교환 클레임은 재발송 결과와 회수 수령이 모두 끝나야 CLOSED.
       교환 접수 기한(자격 줄 `receivedAt`·`changeOfMindDeadlineAt`·`faultDeadlineAt`, unavailable reason `WINDOW_EXPIRED`, 접수 422 CLAIM_WINDOW_EXPIRED).
       `decisions` 부분 승인(줄별 APPROVED·REJECTED·approvedQty). `exchange-results` 에 `stage`(WORK_REQUESTED·PICKING_SHORTAGE) — 피킹 중 품절 결과.
-    0.17.0(2026-12-11, ADR-0087 고객 앱 교환 접수 — 사용자 "F-2 교환 접수 해"): 고객 토큰 `POST /claims` type EXCHANGE(반품 RETURN 은 그대로 고객센터만),
+    0.17.0(2026-12-11, ADR-0087 고객 앱 교환 접수): 고객 토큰 `POST /claims` type EXCHANGE(반품 RETURN 은 그대로 고객센터만),
       직원 EXCHANGE(상담원이 고객 대신), 자격 조회 `GET /claims/exchange-eligibility`, 증빙 사진 `POST /claims/evidence-photos`·`GET …/{photoId}`,
       상담원 승인 `POST /claims/{id}/decisions`(EXCHANGE 승인 대기만), 진행 결과 내부 `POST /internal/claims/{id}/exchange-results`(orchestration 재발송 사가),
       `CreateClaimRequest.pickupNote`·`redeliveryNote`, `Claim.reshipment` 칸 보탬, 사건 `ExchangeReshipmentApproved`(order.claim.v1 — 결정 2 재발송 흐름).

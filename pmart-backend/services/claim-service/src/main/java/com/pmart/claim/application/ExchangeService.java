@@ -38,7 +38,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode;
 
 /**
- * 교환 — ADR-0087 고객 앱 교환 접수(2026-11-25 사용자 결정, 계약 0.17.0 2026-12-11). 흐름 정본
+ * 교환 — ADR-0087 고객 앱 교환 접수(2026-11-25 결정, 계약 0.17.0 2026-12-11). 흐름 정본
  * docs/business/flows/return-exchange-refund.md §7.
  *
  * <ol>

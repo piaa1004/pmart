@@ -24,7 +24,7 @@ services:
       - "8090:8090"
       - "3000:3000"
       - "5601:5601"
-      # 시뮬레이터(HTTPS — socat TLS 가 Let's Encrypt 인증서로 받아 vite 로, runtime/sim/entrypoint-tls.sh. 2026-12-03 사용자 "로컬 안 씀" → 도메인 https://<PMART_PUBLIC_HOST>:15180~15182)
+      # 시뮬레이터(HTTPS — socat TLS 가 Let's Encrypt 인증서로 받아 vite 로, runtime/sim/entrypoint-tls.sh. 2026-12-03 → 도메인 https://<PMART_PUBLIC_HOST>:15180~15182)
       # ⚠ 2026-12-11 S-12: 시뮬레이터는 "127.0.0.1 에서 온 요청"이면 직원·라이더 토큰을 내주는데 socat 이 넘기면 밖의 요청도 127.0.0.1 로 보인다.
       #   그래서 공개 주소(0.0.0.0)에 열지 않고 **VM 의 Tailscale 주소에만** 묶는다(내 tailnet 기기만 닿음). 값은 launcher/_common.sh 가
       #   `tailscale ip -4` 로 넣는다(PMART_SIM_BIND). 비어 있으면 127.0.0.1 — 밖에서 안 열린다(터널로만).

@@ -742,9 +742,9 @@ class ReshipmentSagaIT extends PostgresKafkaContainerSupport {
   }
 
   /**
-   * 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해": CANCEL_ALL 교환을 다 보내려고 작업 지시까지 했는데(claim 에
-   * WORK_REQUESTED·SHIPPED) 피킹 중 B 가 품절 — 아직 집은 것이 없으므로 남은 줄 전부 작업에서 빼고·예약 해제·SHORTAGE·환불, claim 에
-   * PICKING_SHORTAGE·CANCELLED(전 줄). 일반 결품 사가는 만들지 않는다.
+   * 2026-12-11: CANCEL_ALL 교환을 다 보내려고 작업 지시까지 했는데(claim 에 WORK_REQUESTED·SHIPPED) 피킹 중 B 가 품절 — 아직
+   * 집은 것이 없으므로 남은 줄 전부 작업에서 빼고·예약 해제·SHORTAGE·환불, claim 에 PICKING_SHORTAGE·CANCELLED(전 줄). 일반 결품
+   * 사가는 만들지 않는다.
    */
   @Test
   void exchangeCancelAllPickingShortageCancelsWholeExchange() throws Exception {
@@ -856,9 +856,8 @@ class ReshipmentSagaIT extends PostgresKafkaContainerSupport {
   }
 
   /**
-   * 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해" — 이미 집은 양이 있어도(요청 F-14): CANCEL_ALL 교환의 피킹 중
-   * 품절이면 재발송 작업 지시 전체 중지(fulfillment 가 집은 상품 복귀·예약 전부 해제) → 작업 행 빼기·예약 해제 없이 전 줄 SHORTAGE·환불, claim
-   * 에 PICKING_SHORTAGE·CANCELLED.
+   * 2026-12-11 — 이미 집은 양이 있어도(요청 F-14): CANCEL_ALL 교환의 피킹 중 품절이면 재발송 작업 지시 전체 중지(fulfillment 가 집은
+   * 상품 복귀·예약 전부 해제) → 작업 행 빼기·예약 해제 없이 전 줄 SHORTAGE·환불, claim 에 PICKING_SHORTAGE·CANCELLED.
    */
   @Test
   void exchangeCancelAllPickingShortageAfterPickStopsWholeWorkOrder() throws Exception {

@@ -147,7 +147,7 @@ public final class ReshipmentRules {
     return fromFailure(caseId) ? SOURCE_DELIVERY_FAILURE : SOURCE_MISDELIVERY;
   }
 
-  /** 알 수 없는 값·없음은 CANCEL_OOS_ONLY(부분 취소 — 사용자 결정 5 "주문 시 선택에 따라", 선택이 없으면 덜 취소하는 쪽). */
+  /** 알 수 없는 값·없음은 CANCEL_OOS_ONLY(부분 취소 — 결정 5 "주문 시 선택에 따라", 선택이 없으면 덜 취소하는 쪽). */
   public static String preference(@Nullable String outOfStockPreference) {
     return CANCEL_ALL.equals(outOfStockPreference) ? CANCEL_ALL : CANCEL_OOS_ONLY;
   }
@@ -289,8 +289,8 @@ public final class ReshipmentRules {
   }
 
   /**
-   * 사용자 2026-12-11 "피킹 중 품절 시 전체 취소 고르면 전체 취소되게 해": CANCEL_ALL 이면 집은 양과 상관없이 전체 취소 — 집은 양이 있으면 작업
-   * 지시 단위 중지(F-14), 없으면 작업 행·예약만. 그 밖(CANCEL_OOS_ONLY·없음)은 품절 품목만.
+   * 2026-12-11: CANCEL_ALL 이면 집은 양과 상관없이 전체 취소 — 집은 양이 있으면 작업 지시 단위 중지(F-14), 없으면 작업 행·예약만. 그
+   * 밖(CANCEL_OOS_ONLY·없음)은 품절 품목만.
    */
   public static PickCancel pickCancel(@Nullable String outOfStockPreference, int pickedQty) {
     if (!CANCEL_ALL.equals(preference(outOfStockPreference))) {
