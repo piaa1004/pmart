@@ -70,6 +70,7 @@ void _richOrder(MockOrdersRepository orders) {
   ];
   orders.overrides['order-seed-2'] = {
     ...base,
+    'mfcName': 'P마트 수원광교',
     'lines': [...(base['lines']! as List), ...extra],
     'shipments': [
       {
@@ -111,14 +112,17 @@ void main() {
   }) async {
     if (_dir.isEmpty) fail('SHOT_DIR 필요');
     await t.runAsync(_fonts);
+    WidgetsApp.debugAllowBannerOverride = false; // 오른쪽 위 DEBUG 띠도 찍지 않는다
     t.view
-      ..physicalSize = const Size(1080, 2340)
+      // 레퍼런스 폰과 같은 크기(1080×2639px), 상태줄 88px·아래 3버튼 막대 144px(48dp).
+      ..physicalSize = const Size(1080, 2639)
       ..devicePixelRatio = 3
-      ..padding = const FakeViewPadding(top: 99, bottom: 48)
-      ..viewPadding = const FakeViewPadding(top: 99, bottom: 48);
+      ..padding = const FakeViewPadding(top: 88, bottom: 144)
+      ..viewPadding = const FakeViewPadding(top: 88, bottom: 144);
     addTearDown(t.view.reset);
     await t.pumpWidget(
       testApp([
+        mockBannerProvider.overrideWithValue(false), // 목 띠 없이 찍는다
         returnRequestRepositoryProvider.overrideWith((ref) {
           final orders =
               ref.watch(ordersRepositoryProvider) as MockOrdersRepository;

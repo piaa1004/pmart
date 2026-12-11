@@ -207,7 +207,7 @@ void main() {
       };
       await login(t, orders);
       await go(t, '/orders/order-seed-2');
-      expect(t.widget<Text>(key('order-headline')).data, '배달이 완료됐어요');
+      expect(t.widget<Text>(key('order-headline')).data, '배달이 완료되었어요');
       expect(key('shipment-sh-3-r1'), findsOneWidget);
       expect(key('shipment-sh-3'), findsNothing, reason: '첫 배송 칸은 끝나면 그대로 숨긴다');
       expect(

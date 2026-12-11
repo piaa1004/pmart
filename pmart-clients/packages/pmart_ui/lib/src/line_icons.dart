@@ -88,6 +88,9 @@ enum PmartLineIcons {
   /// 말풍선 안 ?(문의하기 — 고객앱 주문상세, 레퍼런스 9-1·9-2).
   questionBubble,
 
+  /// 말풍선 안 점 세 개(채팅상담 — 고객앱 주문내역, 사용자 레퍼런스 2026-12-11).
+  chatBubble,
+
   /// 크게 보기(↙↗ 대각선 양쪽 화살표 — 고객앱 배달 완료 사진, 레퍼런스 9-2 3-3).
   expand,
 
@@ -99,6 +102,9 @@ enum PmartLineIcons {
 
   /// 되돌리기(↶ — 꺾인 화살표).
   undo,
+
+  /// 반품(되돌아오는 원 화살표 안 작은 상자 — 고객앱 반품·교환 1/4, 사용자 레퍼런스 2026-12-11).
+  returnBox,
 
   /// 맞바꾸기(⇆ — 위 오른쪽 화살표, 아래 왼쪽 화살표: 교환).
   swap,
@@ -536,6 +542,22 @@ class _LinePainter extends CustomPainter {
           line,
         );
         canvas.drawCircle(const Offset(12, 16.2), 1.05, fill);
+      case PmartLineIcons.chatBubble:
+        // questionBubble 과 같은 말풍선 + 가운데 점 세 개.
+        canvas.drawPath(
+          Path()
+            ..addArc(
+              Rect.fromCircle(center: const Offset(12, 12), radius: 8.6),
+              2.6,
+              2 * math.pi - 0.7,
+            )
+            ..lineTo(4.2, 20.6)
+            ..close(),
+          line,
+        );
+        for (final x in const [8.4, 12.0, 15.6]) {
+          canvas.drawCircle(Offset(x, 12), 1.1, fill);
+        }
       case PmartLineIcons.moreVertical:
         for (final y in const [5.5, 12.0, 18.5]) {
           canvas.drawCircle(Offset(12, y), 1.7, fill);
@@ -693,6 +715,29 @@ class _LinePainter extends CustomPainter {
           ..close();
         canvas.drawPath(star(const Offset(10, 13), 7), line);
         canvas.drawPath(star(const Offset(18, 5.6), 2.8), line);
+      case PmartLineIcons.returnBox:
+        // 왼쪽(9시)에서 시작해 시계 방향으로 거의 한 바퀴 도는 원 + 시작점의 아래로 향한 화살촉, 가운데 작은 상자.
+        canvas.drawArc(
+          Rect.fromCircle(center: const Offset(12.5, 12), radius: 8),
+          math.pi + 0.35,
+          2 * math.pi - 0.9,
+          false,
+          line,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(2.4, 8.6)
+            ..lineTo(4.8, 11.6)
+            ..lineTo(7.6, 9.2),
+          line,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(9, 9.6, 7, 5),
+            const Radius.circular(1),
+          ),
+          line,
+        );
       case PmartLineIcons.swap:
         canvas.drawLine(const Offset(4, 8), const Offset(19, 8), line);
         canvas.drawPath(

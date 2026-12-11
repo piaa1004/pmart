@@ -148,6 +148,8 @@ PreferredSizeWidget _stepAppBar(
   final l10n = AppLocalizations.of(context);
   return AppBar(
     centerTitle: true,
+    // 레퍼런스 2/4: 목록이 머리줄 밑으로 지나가도 선·그림자 없음
+    scrolledUnderElevation: 0,
     titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
         ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
     title: Text(l10n.rrStepTitle(step), key: ValueKey('rr-step-$step')),
@@ -253,7 +255,7 @@ class _BottomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PmartBottomBar(
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -389,7 +391,13 @@ class _ReturnExchangeEntryScreenState
           key: ValueKey('rr-go-${rrTypeSlug(t)}'),
           onTap: () => setState(() => _type = t),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+            // 레퍼런스: 두 줄 칸 약 80dp, 한 줄 칸 약 64dp
+            padding: EdgeInsets.fromLTRB(
+              20,
+              right.length > 1 ? 18 : 22,
+              20,
+              right.length > 1 ? 18 : 22,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -416,7 +424,7 @@ class _ReturnExchangeEntryScreenState
                   children: [
                     for (final (i, r) in right.indexed)
                       Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+                        padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
                         child: Text(
                           r,
                           key: i == 0
@@ -472,14 +480,14 @@ class _ReturnExchangeEntryScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 반품 금액은 계약에 없다 — 지어내지 않고 "고객센터 접수"로(반품은 고객센터만, 결정).
+                    // 반품 금액은 계약에 없다 — 지어내지 않고 오른쪽 두 줄 "고객센터 / 접수만 가능"(레퍼런스의 두 줄 금액 자리).
+                    // 레퍼런스처럼 반품 칸은 회색 글자(앱에서 바로 신청하는 칸이 아님) — 누르면 고객센터 안내.
                     choice(
                       ReturnRequestType.returnItems,
-                      icon: PmartLineIcons.undo,
+                      icon: PmartLineIcons.returnBox,
                       title: l10n.rrItemReturn,
-                      right: [l10n.rrReturnCenterShort],
-                      // 반품은 앱 접수가 아니라 고객센터로 잇는 칸 — 흐리게 두지 않는다(레퍼런스 모양).
-                      allowed: true,
+                      right: [l10n.rrReturnRight1, l10n.rrReturnRight2],
+                      allowed: false,
                     ),
                     if (!exchange)
                       // 반품(환불)은 고객센터로만(백엔드 회신 2026-11-25 BR-95 — 결정).
@@ -511,8 +519,7 @@ class _ReturnExchangeEntryScreenState
             fee == null
                 ? l10n.rrGuideFeeNoAmount
                 : l10n.rrGuideFee(formatKrw(fee)),
-            l10n.rrGuideWindow,
-            l10n.rrGuideFresh,
+            l10n.rrGuideWindowFresh,
           ],
           more: InkWell(
             key: const ValueKey('rr-guide-more'),
@@ -934,52 +941,77 @@ class _ReturnRequestFormScreenState
             ),
           ),
         ),
-        if (e.unavailable.isNotEmpty) ...[
-          Padding(
-            key: const ValueKey('rr-unavailable'),
-            padding: const EdgeInsets.fromLTRB(16, 36, 16, 0),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: l10n.rrUnavailableTitle(type),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(text: l10n.rrUnavailableCount(e.unavailable.length)),
-                ],
-              ),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
+        // 레퍼런스 "품절된 상품 N개 / 상품이 품절되어 …"(빨강): 받은 수량이 0 인 품목(NOT_HANDED_OVER — 배달이 끝난 주문에서는
+        // 피킹 때 품절로 빠진 것). 이미 신청·기한 지남은 따로 "교환할 수 없는 상품"에 서버 까닭과 함께.
+        for (final (k, title, note, rows, why) in [
+          (
+            'rr-sold-out',
+            l10n.rrSoldOutTitle,
+            l10n.rrSoldOutNote,
+            [
+              for (final u in e.unavailable)
+                if (u.reason == UnavailableReason.notHandedOver) u,
+            ],
+            false,
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-            child: Text(
-              l10n.rrUnavailableNote,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12,
-                color: scheme.error,
-              ),
-            ),
+          (
+            'rr-unavailable',
+            l10n.rrUnavailableTitle(type),
+            l10n.rrUnavailableNote,
+            [
+              for (final u in e.unavailable)
+                if (u.reason != UnavailableReason.notHandedOver) u,
+            ],
+            true,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _card(
-              theme,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, u) in e.unavailable.indexed) ...[
-                    if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
-                    _UnavailableRow(line: u),
+        ])
+          if (rows.isNotEmpty) ...[
+            Padding(
+              key: ValueKey(k),
+              padding: const EdgeInsets.fromLTRB(16, 36, 16, 0),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: title,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(text: l10n.rrUnavailableCount(rows.length)),
                   ],
-                ],
+                ),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: Text(
+                note,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
+                  color: scheme.error,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _card(
+                theme,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, u) in rows.indexed) ...[
+                      if (i > 0)
+                        Divider(height: 1, color: scheme.outlineVariant),
+                      _UnavailableRow(line: u, showReason: why),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
       ],
     );
   }
@@ -1738,9 +1770,12 @@ class _LineRow extends StatelessWidget {
 
 /// 고를 수 없는 품목 한 줄(레퍼런스 2/4 "품절된 상품" — 흐린 사진·글, 체크 없음) + 서버 까닭.
 class _UnavailableRow extends StatelessWidget {
-  const _UnavailableRow({required this.line});
+  const _UnavailableRow({required this.line, this.showReason = true});
 
   final UnavailableLine line;
+
+  /// 품절 묶음은 제목이 까닭을 말하므로 줄마다 까닭을 붙이지 않는다(레퍼런스).
+  final bool showReason;
 
   @override
   Widget build(BuildContext context) {
@@ -1772,20 +1807,24 @@ class _UnavailableRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // 품절(못 받음)은 레퍼런스처럼 받은 수량 "0개".
                 _QtyPrice(
-                  qty: u.qty,
+                  qty: showReason ? u.qty : 0,
                   amount: u.lineAmount ?? u.unitPrice,
                   color: faint,
                 ),
-                if (rrUnavailableReasonText(l10n, u.reason) case final why?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      why,
-                      key: ValueKey('rr-unavailable-reason-${u.orderLineId}'),
-                      style: theme.textTheme.bodySmall?.copyWith(color: faint),
+                if (showReason)
+                  if (rrUnavailableReasonText(l10n, u.reason) case final why?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        why,
+                        key: ValueKey('rr-unavailable-reason-${u.orderLineId}'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: faint,
+                        ),
+                      ),
                     ),
-                  ),
               ],
             ),
           ),

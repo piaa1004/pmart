@@ -378,7 +378,7 @@ void main() {
       await openOrder(t, 'order-seed-1');
       expect(
         t.widget<Text>(find.byKey(const ValueKey('order-number'))).data,
-        '주문번호 48213907',
+        '주문번호 : 48213907',
       );
     });
 
@@ -386,7 +386,7 @@ void main() {
       await openOrder(t, 'order-seed-3');
       expect(
         t.widget<Text>(find.byKey(const ValueKey('order-number'))).data,
-        '주문번호 order-seed-3',
+        '주문번호 : order-seed-3',
       );
     });
 

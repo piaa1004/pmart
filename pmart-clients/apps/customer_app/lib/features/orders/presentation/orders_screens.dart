@@ -31,6 +31,7 @@ import '../../../shared/cart_icon_button.dart';
 import '../../cart/domain/cart.dart';
 import '../../cart/presentation/cart_controller.dart';
 import '../../cart/presentation/cart_messages.dart';
+import '../../catalog/domain/catalog.dart' show Availability;
 import '../../catalog/presentation/catalog_providers.dart'
     show productDetailProvider;
 import '../../catalog/presentation/widgets/discount_price.dart'
@@ -1266,7 +1267,7 @@ class OrderDetailScreen extends ConsumerWidget {
         // 사용자 레퍼런스(2026-12-11 주문내역): 왼쪽 제목, 오른쪽 ⌂ ⟳ 장바구니.
         centerTitle: false,
         titleSpacing: pmartLeftTitleSpacing,
-        title: Text(l10n.orderDetailTitle),
+        title: Text(l10n.orderDetailAppBar),
         actions: [
           IconButton(
             key: const ValueKey('order-detail-home'),
@@ -1420,15 +1421,10 @@ class _OrderBody extends ConsumerWidget {
     final itemsKey = GlobalObjectKey('$hashCode-items');
     final payKey = GlobalObjectKey('$hashCode-pay');
     final deliveryKey = GlobalObjectKey('$hashCode-delivery');
-    void jump(GlobalKey k) {
-      final c = k.currentContext;
-      if (c != null) {
-        Scrollable.ensureVisible(
-          c,
-          duration: const Duration(milliseconds: 250),
-        );
-      }
-    }
+    // 배송 완료 주문(반품·교환 줄이 회색 띠로 끝남)이고 배송 칸이 없으면 상품 줄이 바로 이어진다(사용자 레퍼런스 2026-12-11).
+    final rxBand =
+        orderDetailActions(o).contains(OrderDetailAction.returnExchange) &&
+        shownShipments.isEmpty;
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -1446,9 +1442,10 @@ class _OrderBody extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
+                // 배달 완료는 레퍼런스(사용자 2026-12-11) "배달이 완료되었어요" — 홈·배송현황 문구는 그대로.
                 // 배송 단계 문구(배송현황·홈 현황판과 같은 제목, 사용자 2026-11-21). 예약 확정(준비 전)이면
                 // 레퍼런스 9-1 3-2 "10월 11일 (일)" 줄바꿈 "오전 8:00~오전 9:00 예약".
-                deliveryPhaseText(
+                switch (deliveryPhaseText(
                   l10n,
                   status: o.status,
                   deliveryMode: o.deliveryMode,
@@ -1457,7 +1454,11 @@ class _OrderBody extends ConsumerWidget {
                     null => null,
                   },
                   reshipping: o.hasOpenShipment,
-                ).title,
+                ).title) {
+                  final t when t == l10n.phDeliveredTitle =>
+                    l10n.orderHeadlineDelivered,
+                  final t => t,
+                },
                 key: const ValueKey('order-headline'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontSize: 14,
@@ -1502,19 +1503,21 @@ class _OrderBody extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // "알뜰배달 · 반품 완료"처럼 방식 · 상태 한 줄(상태가 취소·반품이면 빨강)
-                    Wrap(
-                      children: [
-                        if (mode != null) Text('$mode · '),
-                        Text(
-                          orderStatusText(l10n, o.status),
-                          key: const ValueKey('order-status'),
-                          style: o.status == OrderStatus.cancelled
-                              ? TextStyle(color: scheme.error)
-                              : null,
-                        ),
-                      ],
-                    ),
+                    // "알뜰배달 · 반품 완료"처럼 방식 · 상태 한 줄(상태가 취소·반품이면 빨강). 배달 완료 주문은
+                    // 레퍼런스(사용자 2026-12-11 주문내역)대로 그리지 않는다 — 위 단계 문장이 이미 말한다.
+                    if (o.status != OrderStatus.completed)
+                      Wrap(
+                        children: [
+                          if (mode != null) Text('$mode · '),
+                          Text(
+                            orderStatusText(l10n, o.status),
+                            key: const ValueKey('order-status'),
+                            style: o.status == OrderStatus.cancelled
+                                ? TextStyle(color: scheme.error)
+                                : null,
+                          ),
+                        ],
+                      ),
                     // 주문일시(계약 confirmedAt — 사용자 레퍼런스 2026-11-26). 없으면 줄 없음.
                     if (o.confirmedAt case final at?)
                       Text(
@@ -1526,8 +1529,16 @@ class _OrderBody extends ConsumerWidget {
                         ),
                         key: const ValueKey('order-ordered-at'),
                       ),
+                    // 예약 주문은 예약시간 줄(레퍼런스 "예약시간 :").
+                    if (o.window case final w?)
+                      Text(
+                        l10n.orderReservedLine(
+                          reservedHeadline(l10n, w).replaceAll('\n', ' '),
+                        ),
+                        key: const ValueKey('order-reserved-at'),
+                      ),
                     Text(
-                      l10n.payOrderNumber(o.displayNumber),
+                      l10n.orderNumberLine(o.displayNumber),
                       key: const ValueKey('order-number'),
                     ),
                   ],
@@ -1588,7 +1599,7 @@ class _OrderBody extends ConsumerWidget {
                     'order-chat',
                     l10n.orderChat,
                     () => visit('/support/chat'),
-                    lead: PmartLineIcons.questionBubble,
+                    lead: PmartLineIcons.chatBubble,
                     height: 49,
                     radius: 4,
                   ),
@@ -1680,48 +1691,6 @@ class _OrderBody extends ConsumerWidget {
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
               ),
             ),
-          const SizedBox(height: 24),
-          // 구획 칩: 누르면 그 구획으로
-          Row(
-            children: [
-              for (final (i, (key, label, target)) in [
-                ('order-tab-items', l10n.orderTabItems, itemsKey),
-                ('order-tab-pay', l10n.orderTabPay, payKey),
-                ('order-tab-delivery', l10n.orderTabDelivery, deliveryKey),
-              ].indexed)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Material(
-                    color: i == 0 ? scheme.onSurface : scheme.surface,
-                    shape: StadiumBorder(
-                      side: BorderSide(
-                        color: i == 0
-                            ? scheme.onSurface
-                            : scheme.outlineVariant,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: ValueKey(key),
-                      onTap: () => jump(target),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          label,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: i == 0 ? scheme.surface : scheme.onSurface,
-                            fontWeight: i == 0 ? FontWeight.w700 : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
           if (o.isSplit)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -1831,7 +1800,10 @@ class _OrderBody extends ConsumerWidget {
                   ),
                 ),
               ),
-          const SizedBox(height: 32),
+          if (!rxBand) ...[
+            const SizedBox(height: 24),
+            const _Bleed(height: 8, child: PmartSectionGap()),
+          ],
           KeyedSubtree(
             key: itemsKey,
             child: _OrderLinesSection(order: o),
@@ -2536,87 +2508,61 @@ class _OrderLinesSectionState extends ConsumerState<_OrderLinesSection> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final lines = widget.order.lines;
-    // 레퍼런스 9-1 3-1: "주문 상품" 제목 + 테두리 카드 안에 줄·같은 상품 담기(사용자 2026-11-21 "다닥다닥").
+    // 사용자 레퍼런스(2026-12-11 주문내역): 제목·테두리 없이 줄 목록 — 사진 · 굵은 이름 / 회색 "· 옵션 N개 (단가)" /
+    // 굵은 금액 ··· 오른쪽 작은 [상품 담기](품절이면 흐림). 줄 사이 가는 선. 목록 아래 [같은 상품 담기].
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DetailTitle(l10n.orderTabItems),
-        _DetailBox(
-          children: [
-            for (final (i, l) in lines.indexed) ...[
-              // 레퍼런스 9-1 3-3: 줄과 줄 사이 옅은 선
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.6,
-                  ),
-                ),
-              _LineTile(
-                line: l,
-                first: i == 0,
-                // 레퍼런스 9-1 3-3: 줄마다 동그란 ⊕(글자 "담기" 아님)
-                // 레퍼런스 9-1 3-3: 원 72px ≈ 24dp
-                action: reorderCircle(
-                  context: context,
-                  key: ValueKey('reorder-${l.orderLineId}'),
-                  size: 24,
-                  tooltip: l10n.reorderLine,
-                  onPressed: _busy != null ? null : () => _addOne(l),
-                  icon: _busy == l.orderLineId
-                      ? const SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const PmartLineIcon(PmartLineIcons.plus, size: 20),
-                ),
+        for (final (i, l) in lines.indexed) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+            ),
+          _LineTile(
+            line: l,
+            busy: _busy == l.orderLineId,
+            onAdd: _busy != null ? null : () => _addOne(l),
+          ),
+        ],
+        if (lines.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const ValueKey('reorder-all'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+              foregroundColor: theme.colorScheme.onSurface,
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
               ),
-            ],
-            // 레퍼런스 9-1 3-3: 목록 아래 넓은 테두리 단추 "같은 상품 담기"
-            if (lines.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              OutlinedButton(
-                key: const ValueKey('reorder-all'),
-                style: OutlinedButton.styleFrom(
-                  // 레퍼런스 9-1 3-3: 139px ≈ 46dp, 모서리 8dp
-                  minimumSize: const Size.fromHeight(46),
-                  foregroundColor: theme.colorScheme.onSurface,
-                  side: BorderSide(
-                    color: theme.colorScheme.onSurface,
-                    width: 1.2,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  textStyle: theme.textTheme.titleSmall?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                onPressed: _busy != null ? null : () => _addAll(lines),
-                child: Text(l10n.reorderAll),
+              textStyle: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 8),
-              Text(l10n.reorderNote, style: theme.textTheme.bodySmall),
-            ],
-          ],
-        ),
+            ),
+            onPressed: _busy != null ? null : () => _addAll(lines),
+            child: Text(l10n.reorderAll),
+          ),
+          const SizedBox(height: 8),
+          Text(l10n.reorderNote, style: theme.textTheme.bodySmall),
+        ],
       ],
     );
   }
 }
 
-/// 주문 상품 한 줄(레퍼런스 9-1 3-3): 사진 · 이름 / 옵션 / **금액** 수량 · 오른쪽 ⊕.
-/// 사진은 주문 행에 없어 지금 상품의 대표 사진을 쓴다(상품 조회 — 못 읽으면 자리 그림).
+/// 주문 상품 한 줄(사용자 레퍼런스 2026-12-11 주문내역, 360dp 폭 캡처 px ÷ 3):
+/// 사진 50 · 굵은 이름 16 / 회색 "· 옵션 N개 (단가)" 14 / 굵은 금액 16 ··· 오른쪽 [상품 담기](64×26, 보라 테두리).
+/// 사진은 서버 줄 값, 없으면 지금 상품의 대표 사진. 지금 그 옵션이 품절이면(상품 조회 서버 값) 사진에 "품절"·단추 흐림 —
+/// 담기 결과는 어차피 장바구니 서버가 정한다.
 class _LineTile extends ConsumerWidget {
-  const _LineTile({required this.line, this.action, this.first = false});
-
-  /// 카드의 첫 줄 — 위 여백을 다른 카드(결제·배달 정보)와 같게 줄인다(사용자 2026-11-23 "카드 안 간격 같게").
-  final bool first;
+  const _LineTile({required this.line, this.onAdd, this.busy = false});
 
   final OrderLineView line;
-  final Widget? action;
+  final VoidCallback? onAdd;
+  final bool busy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2624,32 +2570,58 @@ class _LineTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l = line;
-    // "전달 N개·취소 N개·반품 N개" 줄은 두지 않는다(사용자 2026-11-21 "제발 없애라고", 앞서 2026-11-20 "미출고"도 뺌).
-    // 취소·반품은 아래 "처리 내역"과 결제 정보의 환불 금액에서 서버 값으로 보인다.
     final product = switch (l.productId) {
       final id? => ref.watch(productDetailProvider(id)).value,
       null => null,
     };
-    // 사진은 서버 줄 값(order 0.19.0 BR-71)이 먼저, 없으면(옛 응답·조회 실패) 상품 조회의 대표 사진.
     final imageUrl = l.imageUrl ?? product?.mainImageUrl;
-    // 레퍼런스 9-1 "지금 더 할인 중" — 그 옵션이 지금 기간 할인 중일 때(pricing 서버 값). 못 읽으면 없음.
-    final nowOnSale =
-        product?.options.where((o) => o.sku == l.sku).firstOrNull?.discount !=
-        null;
-    // 금액: 서버 행 금액이 먼저, 없으면 단가(옛 응답).
+    final option = product?.options.where((o) => o.sku == l.sku).firstOrNull;
+    final nowOnSale = option?.discount != null;
+    final soldOut = option?.availability == Availability.soldOut;
     final amount = l.lineAmount ?? l.unitPrice;
+    final qty = l.originalQty;
+    final detail = [
+      '· ${l.optionLabel ?? l.productName ?? l.sku}',
+      if (l.offerSplit case final o?)
+        l10n.quantityOfferPaidFree(o.paid, o.free)
+      else if (qty != null)
+        l10n.cartLineQuantity(qty),
+      if (l.unitPrice case final u?) '(${formatKrw(u)})',
+    ].join(' ');
     return Padding(
       key: ValueKey('line-${l.orderLineId}'),
-      // 레퍼런스 9-1 3-3: 줄 사이를 넉넉히(위아래 약 18dp) — 전에는 10dp 라 다닥다닥 붙어 보였다(사용자 2026-11-20).
-      padding: EdgeInsets.only(top: first ? 6 : 18, bottom: 18),
+      padding: const EdgeInsets.only(top: 17, bottom: 15),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ProductImage(
-            key: ValueKey('line-image-${l.orderLineId}'),
-            url: imageUrl,
-            size: 56,
-            radius: 8,
+          Stack(
+            children: [
+              ProductImage(
+                key: ValueKey('line-image-${l.orderLineId}'),
+                url: imageUrl,
+                size: 50,
+                radius: 8,
+              ),
+              if (soldOut)
+                Positioned.fill(
+                  child: Container(
+                    key: ValueKey('line-sold-out-${l.orderLineId}'),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      l10n.orderLineSoldOut,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2672,51 +2644,81 @@ class _LineTile extends ConsumerWidget {
                 // 주문 당시 상품명 사본(BR-35). 없을 때만 sku.
                 Text(
                   l.productName ?? l.sku,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 14,
-                    height: 1.4,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    height: 1.35,
                   ),
                 ),
-                if (l.productName != null && l.optionLabel != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      '• ${l.optionLabel!}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: scheme.onSurfaceVariant,
+                const SizedBox(height: 4),
+                Text(
+                  detail,
+                  key: ValueKey('line-detail-${l.orderLineId}'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 14,
+                    height: 1.35,
+                    color: scheme.outline,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            if (amount != null)
+                              TextSpan(text: formatKrw(amount)),
+                          ],
+                        ),
+                        key: ValueKey('line-amount-${l.orderLineId}'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      if (amount != null)
-                        TextSpan(
-                          text: '${formatKrw(amount)}  ',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                    SizedBox(
+                      height: 26,
+                      child: OutlinedButton(
+                        key: ValueKey('reorder-${l.orderLineId}'),
+                        onPressed: soldOut ? null : onAdd,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(64, 26),
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          foregroundColor: scheme.primary,
+                          disabledForegroundColor: scheme.outlineVariant,
+                          side: BorderSide(
+                            color: soldOut
+                                ? scheme.outlineVariant
+                                : scheme.primary,
+                            width: 1.4,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          textStyle: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      // 수량 행사(1+1·2+1, ADR-0090): 서버 유상·무료 수량 그대로. 무료분 금액은 아래 할인 줄에 들어 있다.
-                      if (l.offerSplit case final o?)
-                        TextSpan(
-                          text: l10n.quantityOfferPaidFree(o.paid, o.free),
-                          style: const TextStyle(color: discountRateColor),
-                        )
-                      else if (l.originalQty case final q?)
-                        TextSpan(
-                          text: l10n.cartLineQuantity(q),
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                    ],
-                  ),
-                  key: ValueKey('line-amount-${l.orderLineId}'),
-                  style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14),
+                        child: busy
+                            ? const SizedBox.square(
+                                dimension: 12,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(l10n.orderLineAdd),
+                      ),
+                    ),
+                  ],
                 ),
-                // 이 줄에 나눠 넣은 할인(order 0.18.0 `discountShare` — 기간 할인 + 쿠폰). 서버 값만, 0 이면 없음.
+                // 이 줄에 나눠 넣은 할인(order 0.18.0 `discountShare`). 서버 값만, 0 이면 없음.
                 if (l.discountShare case final d? when d > 0)
                   Text(
                     l10n.orderLineDiscount(formatKrw(d, negative: true)),
@@ -2729,7 +2731,6 @@ class _LineTile extends ConsumerWidget {
               ],
             ),
           ),
-          if (action case final a?) ...[const SizedBox(width: 8), a],
         ],
       ),
     );

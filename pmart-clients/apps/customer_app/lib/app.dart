@@ -30,6 +30,9 @@ import 'shared/providers.dart';
 /// 화면 어디서든 세션 안내(스낵바)를 띄우기 위한 루트 메신저.
 final rootScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
+/// 목 모드 모서리 띠를 그릴지(기본 그림). 레퍼런스 비교 캡처(`tool/shot_*.dart`)만 끈다.
+final mockBannerProvider = Provider<bool>((ref) => true);
+
 class CustomerApp extends ConsumerWidget {
   const CustomerApp({super.key});
 
@@ -137,7 +140,9 @@ class CustomerApp extends ConsumerWidget {
     // 목 모드는 화면 모서리에 띠를 둔다(실서버와 헷갈리지 않게: 목 로그인은 Google 창 없이 항상 성공한다).
     builder: (context, child) => _RestoreOnResume(
       child: AboveSystemNavBar(
-        child: ref.watch(envProvider) == PmartEnv.mock
+        child:
+            ref.watch(envProvider) == PmartEnv.mock &&
+                ref.watch(mockBannerProvider)
             ? Banner(
                 message: AppLocalizations.of(context).mockBanner,
                 location: BannerLocation.topStart,

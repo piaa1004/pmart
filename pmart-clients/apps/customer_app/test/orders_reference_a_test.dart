@@ -264,10 +264,11 @@ void main() {
       expect(find.byKey(const ValueKey('line-image-ol-5')), findsOneWidget);
       expect(find.textContaining('미출고'), findsNothing);
       expect(find.byKey(const ValueKey('line-notes-ol-5')), findsNothing);
-      final amount = t.widget<Text>(
-        find.byKey(const ValueKey('line-amount-ol-5')),
+      expect(find.byKey(const ValueKey('line-amount-ol-5')), findsOneWidget);
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('line-detail-ol-5'))).data,
+        contains('3개'),
       );
-      expect(amount.textSpan!.toPlainText(), contains('3개'));
 
       // 담은 뒤에도 미출고는 나오지 않는다.
       await t.tap(find.byKey(const ValueKey('reorder-ol-5')));
@@ -431,7 +432,7 @@ void main() {
       },
     );
 
-    testWidgets('줄 ⊕ 는 누를 때마다 1개씩(사용자 2026-11-23), 결과는 아래 알림', (t) async {
+    testWidgets('줄 [상품 담기]는 누를 때마다 1개씩(사용자 2026-11-23), 결과는 아래 알림', (t) async {
       final cart = MockCartRepository(latency: Duration.zero);
       await openOrders(t, cart: cart);
       await t.tapAt(
@@ -455,7 +456,7 @@ void main() {
       // 다시 누르면 1개 더(서버 수량 + 1 로 수량 변경).
       expect(
         t
-            .widget<IconButton>(find.byKey(const ValueKey('reorder-ol-5')))
+            .widget<OutlinedButton>(find.byKey(const ValueKey('reorder-ol-5')))
             .onPressed,
         isNotNull,
       );

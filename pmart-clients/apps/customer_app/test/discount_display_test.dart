@@ -201,9 +201,11 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
+    // 금액은 굵은 줄, 수량(유상·무료)은 그 위 회색 줄 "· 옵션 N개 (단가)"(사용자 레퍼런스 2026-12-11).
+    expect(t.widget<Text>(amount).textSpan!.toPlainText(), '11,960원');
     expect(
-      t.widget<Text>(amount).textSpan!.toPlainText(),
-      '11,960원  1개 + 무료 1개',
+      t.widget<Text>(find.byKey(const ValueKey('line-detail-ol-3'))).data,
+      contains('1개 + 무료 1개'),
     );
 
     // 무료 수량이 없는 줄은 예전처럼 "N개".
@@ -216,8 +218,8 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(
-      t.widget<Text>(plain).textSpan!.toPlainText(),
-      allOf(endsWith('10개'), isNot(contains('무료'))),
+      t.widget<Text>(find.byKey(const ValueKey('line-detail-ol-1'))).data,
+      allOf(contains('10개'), isNot(contains('무료'))),
     );
   });
 }
