@@ -14,8 +14,6 @@
 
 <img src="docs/images/readme/order-flow.webp" width="820" alt="고객 주문, MFC PDA 피킹, 라이더 픽업, 고객 앱 실시간 위치">
 
-<sub>↑ 이 화면들은 모두 이 저장소의 서버를 상대로 찍었습니다</sub>
-
 </div>
 
 <br>
