@@ -4,7 +4,7 @@
 2026-12-02 사용자 결정으로 **VM 전용**이 됐다(그 전 대상이던 32GB Windows PC 는 메모리가 모자라 그만둠 — 지난 내용은 `docs/archive/`). 기존 5대 LAN 환경(`deploy/lan`)은 그대로 둔다 — 이 저장소는 LAN 구조가 아니다.
 
 
-> **새 세션은 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: **`2026-12-12-return-deploy.md`** — 고객 앱 반품 서버 반영·Native 설정이 빌드 때 굳는 문제·미룬 녹화. 그 앞 **`2026-12-05-monorepo.md`** — 한 저장소 piaa1004/pmart·README·저장소 정리·남은 일. 그 앞 `2026-12-02-vm-refactor.md` 는 VM 전용 리팩토링). 운용은 **`docs/vm-setup.md`**, 작업 내역 `docs/vm-refactor-2026-12-02.md`, 실행기 `launcher/README.md`. 그다음 `docs/worklog/` 최신 일지. 그 앞 인수인계서(`2026-12-01-pc6.md` 등)는 PC 시절 기록.
+> **새 세션은 먼저 `docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: **`2026-12-12-return-fixes.md`** — 반품 검토 뒤 고침, 서버 반영 전. 그 앞 **`2026-12-12-return-deploy.md`** — 고객 앱 반품 서버 반영·Native 설정이 빌드 때 굳는 문제·미룬 녹화. 그 앞 **`2026-12-05-monorepo.md`** — 한 저장소 piaa1004/pmart·README·저장소 정리·남은 일. 그 앞 `2026-12-02-vm-refactor.md` 는 VM 전용 리팩토링). 운용은 **`docs/vm-setup.md`**, 작업 내역 `docs/vm-refactor-2026-12-02.md`, 실행기 `launcher/README.md`. 그다음 `docs/worklog/` 최신 일지. 그 앞 인수인계서(`2026-12-01-pc6.md` 등)는 PC 시절 기록.
 
 ## 실행 대상
 - **실행 VM** `pmart-run`(GCP 프로젝트 `pmart-123`, `asia-northeast3-a`): 앱·DB·Kafka·Vault·Keycloak·ES·감시(Prometheus·Alertmanager·Grafana)·로그(Kibana·logstash-logs·filebeat)·Swagger UI 를 모두 한 netns 로 띄운다. LAN Config Server·Eureka·LAN CA·LAN 비밀 없이 혼자 돈다.

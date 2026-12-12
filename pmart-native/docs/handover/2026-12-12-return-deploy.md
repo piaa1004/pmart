@@ -46,7 +46,7 @@
 6. 시뮬레이터 포트 1518x 는 실제로 VM Tailscale 주소(100.x)에 bind 된다(launcher/_common.sh `PMART_SIM_BIND`). `3-status.sh` 표에 "127.0.0.1:1518x" 로 찍히는 건 옛 표시 글자일 뿐(고치지 않음).
 7. 검색 API 를 Git Bash `curl -G --data-urlencode "q=우유"` 로 부르면 한글이 CP949 로 가서 hybrid-query-service 가 500(`Character decoding failed`). 서버 문제 아님 — Python `urllib` 처럼 UTF-8 로 부르면 된다. 상품 검색(`/search/products` 등)은 search-service 가 아니라 **hybrid-query-service** 로 간다(게이트웨이 ADR-0106).
 
-8. 웹 시험(MSW 3)에서 요청이 목을 비껴 `fetch failed`(ECONNREFUSED)로 끝나면, 앞 시험이 끊은 연결이 닫히기 전에 다음 요청이 실린 타이밍 문제다 — mfc-backoffice 는 setup.ts afterEach 20ms 기다림으로 고쳤다(다른 웹 앱에서 같은 증상이 나오면 같은 방법).
+8. 웹 시험(MSW 3)에서 요청이 목을 비껴 `fetch failed`(ECONNREFUSED)로 끝나면, 앞 시험이 끊은 연결이 닫히기 전에 다음 요청이 실린 타이밍 문제다 — mfc-backoffice 는 setup.ts afterEach 의 cleanup() 뒤 20ms 기다림으로 고쳤다(다른 웹 앱에서 같은 증상이 나오면 같은 방법 — afterEach 를 따로 두면 역순으로 돌아 먼저 기다리게 된다).
 
 ## 3. 스모크 `pmart-backend/deploy/lan/checks/return_exchange_e2e.py`
 
