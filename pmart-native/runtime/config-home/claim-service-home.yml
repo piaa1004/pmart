@@ -1,0 +1,14 @@
+# claim-service — 로컬 환경 home 프로필(2026-12-12). 교환·반품 증빙 사진 저장소만 — 나머지는 local 프로필 그대로.
+# 앱은 local,home 으로 뜬다(뒤 프로필이 이긴다). 비밀은 ${환경변수} 로만 — 아래 S3 값은 로컬 SeaweedFS 공용 개발값(case 와 같음).
+# [다시 빌드해야 켜진다] pmart.storage.s3.bucket 은 Native 빌드(AOT) 때 사진 저장소 Bean 을 만들지 정하는 조건이다
+#   (EvidencePhotoStorageConfig @ConditionalOnExpression) — 이 파일 없이 빌드한 이미지는 사진 API 가 늘 503. 고치면 claim 을 다시 빌드한다.
+pmart:
+  storage:
+    s3:
+      endpoint: http://localhost:8333
+      bucket: pmart-claim
+      access-key: pmart-local-s3
+      secret-key: pmart-local-s3-secret
+      region: us-east-1
+      path-style: true
+      create-bucket: true

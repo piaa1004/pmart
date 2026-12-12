@@ -67,94 +67,35 @@ services:
     networks:
       default: null
     ports:
-      - mode: ingress
-        protocol: tcp
-        published: "443"
-        target: 443
-      - mode: ingress
-        protocol: tcp
-        published: "8443"
-        target: 8443
-      - mode: ingress
-        protocol: tcp
-        published: "8444"
-        target: 8444
-      - mode: ingress
-        protocol: tcp
-        published: "8445"
-        target: 8445
-      - mode: ingress
-        protocol: tcp
-        published: "8446"
-        target: 8446
-      - mode: ingress
-        protocol: tcp
-        published: "8447"
-        target: 8447
-      - mode: ingress
-        protocol: tcp
-        published: "8090"
-        target: 8090
-      - mode: ingress
-        protocol: tcp
-        published: "3000"
-        target: 3000
-      - mode: ingress
-        protocol: tcp
-        published: "5601"
-        target: 5601
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "18080"
-        target: 8080
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "18180"
-        target: 8180
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "19411"
-        target: 9411
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "18190"
-        target: 80
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "19090"
-        target: 9090
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "19095"
-        target: 9095
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "15180"
-        target: 5180
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "15181"
-        target: 5181
-      - host_ip: 127.0.0.1
-        mode: ingress
-        protocol: tcp
-        published: "15182"
-        target: 5182
+      - 443:443
+      - 8443:8443
+      - 8444:8444
+      - 8445:8445
+      - 8446:8446
+      - 8447:8447
+      - 8090:8090
+      - 3000:3000
+      - 5601:5601
+      - ${PMART_SIM_BIND:-127.0.0.1}:15180:5180
+      - ${PMART_SIM_BIND:-127.0.0.1}:15181:5181
+      - ${PMART_SIM_BIND:-127.0.0.1}:15182:5182
+      - 127.0.0.1:18080:8080
+      - 127.0.0.1:18180:8180
+      - 127.0.0.1:19411:9411
+      - 127.0.0.1:18190:80
+      - 127.0.0.1:19090:9090
+      - 127.0.0.1:19095:9095
   sim-mfc:
     depends_on:
       netns:
         condition: service_started
         required: true
         restart: true
+    entrypoint:
+      - /bin/sh
+      - /pmart-sim/entrypoint-tls.sh
     environment:
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ${PMART_PUBLIC_HOST:-}
       PMART_CDC_INVENTORY: http://localhost:8601
       PMART_CDC_OUTBOUND: http://localhost:8603
       PMART_CUSTOMER_AUTH: http://localhost:8501
@@ -166,7 +107,7 @@ services:
       PMART_SECRETS_DIR: /secrets
       SIM_INNER_PORT: "5190"
       SIM_PORT: "5180"
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-mfc:4f08c7f
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-mfc:9af3c0b
     mem_limit: 1g
     network_mode: service:netns
     restart: on-failure:5
@@ -179,6 +120,17 @@ services:
       - read_only: true
         source: ${PMART_SEED_DIR:-../../pmart-seed}/mfc/busanjin/labels
         target: /labels
+        type: bind
+        bind: {}
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./sim/entrypoint-tls.sh
+        target: /pmart-sim/entrypoint-tls.sh
+        type: bind
+      - read_only: true
+        source: ${PMART_TLS_DIR:-../../.pmart-tls}/server
+        target: /etc/pmart-tls
         type: bind
         bind: {}
 volumes:

@@ -55,7 +55,8 @@ def summary():
 
 
 def need(name, ok, detail=""):
-    if not check(name, ok, detail):
+    """실패하면 멈춘다. detail 은 실패 안내라 통과면 찍지 않는다."""
+    if not check(name, ok, "" if ok else detail):
         summary()
         sys.exit(1)
 
