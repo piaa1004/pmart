@@ -399,7 +399,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('tile-P-0001')), findsOneWidget);
       expect(find.byKey(const ValueKey('tile-P-0006')), findsOneWidget);
-      expect(find.text('상품 2개'), findsOneWidget);
+      // 목 상품 중 이름에 '우유'가 든 것(실서버 상품을 더해 2개보다 많다 — 2026-12-12)
+      final milk = mockProducts.where((p) => p.name.contains('우유')).length;
+      expect(find.text('상품 $milk개'), findsOneWidget);
 
       await _search(t, '없는상품');
       await t.pumpAndSettle();

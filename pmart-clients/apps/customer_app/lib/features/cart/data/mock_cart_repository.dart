@@ -2,7 +2,7 @@ import 'package:pmart_api_cart/pmart_api_cart.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../catalog/data/mock_catalog_repository.dart'
-    show MockProduct, mockProducts;
+    show MockCatalogRepository, MockProduct, mockProducts;
 import '../domain/cart.dart';
 import 'cart_repository.dart';
 
@@ -159,6 +159,10 @@ base class MockCartRepository implements CartRepository {
         'selected': l.selected,
         'display': {
           'name': s.name,
+          // 목 사진(있는 상품만 — assets/mock/products/README.md)
+          if (mockProducts.where((p) => p.productId == s.productId).firstOrNull
+              case MockProduct(image: _?) && final p)
+            'imageUrl': MockCatalogRepository.mockImageUrl(p),
           'optionLabel': s.label,
           'unitPrice': s.price,
           'priceVersion': 1,

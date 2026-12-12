@@ -122,6 +122,8 @@ flutter:
     - assets/images/wish_empty.png
     # 카테고리 추천 타일 그림(사용자 레퍼런스 2026-11-26)
     - assets/images/category_picks/
+    # 목 모드 상품 사진(Git 제외 — assets/mock/products/README.md)
+    - assets/mock/products/
   # Pretendard (SIL OFL 1.1, assets/fonts/Pretendard-LICENSE.txt). 사용자 지시 2026-11-11.
   fonts:
     - family: Pretendard

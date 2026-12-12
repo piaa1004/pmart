@@ -168,9 +168,14 @@ String? withImageWidth(String? url, double pixels) {
   return '$url?w=$w';
 }
 
+/// 목 데이터 사진 주소 앞머리 — `asset:assets/mock/products/<파일>`. [pmartNetworkImage] 가 앱 안 사진으로 그린다.
+const mockAssetImagePrefix = 'asset:';
+
 String? resolveImageUrl(String? url, String? origin) {
   if (url == null || url.isEmpty) return null;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  // 목 모드 상품 사진(앱 안 assets/mock — 실서버 사진 축소본, 2026-12-12)
+  if (url.startsWith(mockAssetImagePrefix)) return url;
   if (origin == null || !url.startsWith('/')) return null;
   return '$origin$url';
 }

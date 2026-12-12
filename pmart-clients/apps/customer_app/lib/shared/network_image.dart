@@ -30,7 +30,10 @@ Image pmartNetworkImage(
   Color? color,
   BlendMode? colorBlendMode,
 }) {
-  final ImageProvider base = pmartImageDiskCache
+  // 목 모드 상품 사진은 앱 안 파일(`asset:assets/mock/...`, providers.dart mockAssetImagePrefix)
+  final ImageProvider base = src.startsWith('asset:')
+      ? AssetImage(src.substring('asset:'.length))
+      : pmartImageDiskCache
       ? CachedNetworkImageProvider(src)
       : NetworkImage(src);
   return Image(

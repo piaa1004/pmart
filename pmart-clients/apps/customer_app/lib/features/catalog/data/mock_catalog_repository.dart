@@ -27,6 +27,7 @@ final class MockProduct {
     this.bundlePrice,
     this.salePrice,
     this.discountRate,
+    this.image,
   });
 
   final String productId;
@@ -48,6 +49,9 @@ final class MockProduct {
   final int? salePrice;
   final int? discountRate;
 
+  /// 목 사진 파일(`assets/mock/products/`, Git 제외 — 실서버 상품 사진을 받아 둔 PC 에만 있다. 없으면 앱 기본 그림).
+  final String? image;
+
   static const discountName = '[목] 이번 주 할인';
   static const discountEndsAt = '2026-11-30T14:59:59Z';
 }
@@ -55,6 +59,7 @@ final class MockProduct {
 const mockProducts = <MockProduct>[
   MockProduct(
     productId: 'P-0001',
+    image: 'seoul-milk-1l.jpg',
     name: '서울우유 1L',
     sku: 'E-00000001',
     price: 2980,
@@ -68,6 +73,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0002',
+    image: 'greek-yogurt-400g.jpg',
     name: '그릭요거트 플레인 400g',
     salePrice: 3990,
     discountRate: 33,
@@ -82,6 +88,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0003',
+    image: 'jeju-tangerine.jpg',
     name: '제주 감귤 1kg',
     sku: 'E-00000003',
     price: 7900,
@@ -95,6 +102,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0004',
+    image: 'cherry-tomato-500g.jpg',
     name: '친환경 대추방울토마토 500g',
     salePrice: 4340,
     discountRate: 33,
@@ -110,6 +118,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0005',
+    image: 'potato-chips.jpg',
     name: '감자칩 오리지널 110g',
     sku: 'E-00000005',
     price: 1980,
@@ -121,6 +130,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0006',
+    image: 'lowfat-milk.jpg',
     name: '저지방 우유 900mL',
     salePrice: 2500,
     discountRate: 10,
@@ -133,6 +143,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0007',
+    image: 'onion.jpg',
     name: '양파 1.5kg',
     sku: 'E-00000007',
     price: 3980,
@@ -144,6 +155,7 @@ const mockProducts = <MockProduct>[
   ),
   MockProduct(
     productId: 'P-0008',
+    image: 'snack-old.jpg',
     name: '단종 예정 과자 80g',
     sku: 'E-00000008',
     price: 1500,
@@ -151,6 +163,177 @@ const mockProducts = <MockProduct>[
     capacity: '80g',
     saleState: 'SALE_STOPPED',
     availability: 'SOLD_OUT',
+  ),
+  // 실서버 상품 이름·가격(2026-12-12 받음) — 목 화면이 실서버처럼 차 보이게.
+  MockProduct(
+    productId: 'P-0010',
+    name: '매일 소화가 잘되는 우유 930ml',
+    sku: 'E-00000110',
+    price: 3700,
+    categoryId: 'C-MILK',
+    capacity: '930ml',
+    popularity: 20,
+    image: 'maeil-lactose-free.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0011',
+    name: '빙그레 바나나맛우유 240ml 4입',
+    sku: 'E-00000111',
+    price: 5810,
+    categoryId: 'C-MILK',
+    capacity: '240ml',
+    popularity: 19,
+    image: 'banana-milk.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0012',
+    name: '파스퇴르 우유 100% 생크림 250ml',
+    sku: 'E-00000112',
+    price: 4250,
+    categoryId: 'C-MILK',
+    capacity: '250ml',
+    popularity: 18,
+    image: 'cream-250.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0013',
+    name: '서울우유 신선한 우유로 만든 생크림 500ml',
+    sku: 'E-00000113',
+    price: 7180,
+    categoryId: 'C-MILK',
+    capacity: '500ml',
+    popularity: 17,
+    image: 'seoul-cream-500.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0014',
+    name: '그릭데이 플레인 요거트 1.8L',
+    sku: 'E-00000114',
+    price: 7980,
+    categoryId: 'C-YOGURT',
+    capacity: '1.8l',
+    popularity: 16,
+    image: 'greekday-1800.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0015',
+    name: '빙그레 요플레 오리지널 딸기 85g 4입',
+    sku: 'E-00000115',
+    price: 3990,
+    categoryId: 'C-YOGURT',
+    capacity: '85g',
+    popularity: 15,
+    image: 'yoplait-strawberry.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0016',
+    name: '빙그레 요플레 복숭아 85g 4입',
+    sku: 'E-00000116',
+    price: 3990,
+    categoryId: 'C-YOGURT',
+    capacity: '85g',
+    popularity: 14,
+    image: 'yoplait-peach.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0017',
+    name: 'Dole 후룻바틀 황도 666g',
+    sku: 'E-00000117',
+    price: 7990,
+    categoryId: 'C-FRUIT',
+    capacity: '666g',
+    popularity: 13,
+    image: 'dole-peach.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0018',
+    name: '웰팜 미국산 유기농 냉동 블루베리 500g',
+    sku: 'E-00000118',
+    price: 9900,
+    categoryId: 'C-FRUIT',
+    capacity: '500g',
+    popularity: 12,
+    image: 'blueberry.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0019',
+    name: '프리미엄 Fresh 친환경 완숙토마토 1kg',
+    sku: 'E-00000119',
+    price: 8990,
+    categoryId: 'C-VEG',
+    capacity: '1kg',
+    popularity: 11,
+    image: 'tomato-1kg.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0020',
+    name: '프리미엄 Fresh 친환경 당근 500g',
+    sku: 'E-00000120',
+    price: 3990,
+    categoryId: 'C-VEG',
+    capacity: '500g',
+    popularity: 10,
+    image: 'carrot.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0021',
+    name: '친환경 양배추 1/2컷 500g 이상',
+    sku: 'E-00000121',
+    price: 2990,
+    categoryId: 'C-VEG',
+    capacity: '500g',
+    popularity: 9,
+    image: 'cabbage-half.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0022',
+    name: '디엠지 친환경 양배추 800g내외 (1통)',
+    sku: 'E-00000122',
+    price: 5290,
+    categoryId: 'C-VEG',
+    capacity: '1개',
+    popularity: 8,
+    image: 'cabbage-whole.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0023',
+    name: '무농약 표고버섯 150g',
+    sku: 'E-00000123',
+    price: 3490,
+    categoryId: 'C-VEG',
+    capacity: '150g',
+    popularity: 7,
+    image: 'shiitake.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0024',
+    name: '팜에이트 친환경 채소믹스 500g',
+    sku: 'E-00000124',
+    price: 4896,
+    categoryId: 'C-VEG',
+    capacity: '500g',
+    popularity: 6,
+    image: 'veg-mix.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0025',
+    name: '단백질과자점 고단백 누네띠네 55g',
+    sku: 'E-00000125',
+    price: 2100,
+    categoryId: 'C-CHIPS',
+    capacity: '55g',
+    popularity: 5,
+    image: 'nunettine.jpg',
+  ),
+  MockProduct(
+    productId: 'P-0026',
+    name: '진미채 오징어 튀김 80g',
+    sku: 'E-00000126',
+    price: 7990,
+    categoryId: 'C-CHIPS',
+    capacity: '80g',
+    popularity: 4,
+    image: 'squid-snack.jpg',
   ),
 ];
 
@@ -241,6 +424,10 @@ base class MockCatalogRepository implements CatalogRepository {
   /// 목 "N개 남음" 수(BR-100 R7 — 서버 임계 10 이하).
   static const lowStockQty = 3;
 
+  /// 목 사진 경로(`asset:` = providers.dart mockAssetImagePrefix — resolveImageUrl 이 그대로 두고 pmartNetworkImage 가 앱 파일로 읽는다).
+  static String mockImageUrl(MockProduct p) =>
+      'asset:assets/mock/products/${p.image}';
+
   static Map<String, Object?> displayItemJson(MockProduct p) => {
     'productId': p.productId,
     'name': p.name,
@@ -256,6 +443,7 @@ base class MockCatalogRepository implements CatalogRepository {
     'rating': ?p.rating,
     'reviewCount': ?p.reviewCount,
     'badge': p.newness > 0 ? 'NEW' : 'NONE',
+    if (p.image != null) 'imageUrl': mockImageUrl(p),
     ...?_unitPriceJson(p),
     if (p.salePrice != null) ...{
       'salePrice': p.salePrice,
@@ -1112,6 +1300,13 @@ base class MockCatalogRepository implements CatalogRepository {
   static Map<String, Object?> productJson(MockProduct p) => {
     'productId': p.productId,
     'name': p.name,
+    if (p.image != null)
+      'mainImage': {
+        'imageId': 'IMG-${p.productId}',
+        'url': mockImageUrl(p),
+        'role': 'MAIN',
+        'sortOrder': 0,
+      },
     // 1회 최대 낱개(product-content 0.11.0 BR-101) — 장바구니 목 상한과 같은 10.
     'purchaseLimitUnits': 10,
     // 영양·알레르기(product-content 0.6.0) — 둘 다 있음 / 하나만 / 둘 다 없음을 보이려고 몇 상품만.
