@@ -66,7 +66,7 @@ class InquiryFormArgs {
 
   final String? orderId;
 
-  /// 처음 고를 종류(고객이 바꿀 수 있다). 주문상세 [반품·교환]은 환불(사용자 2026-11-21, 반품 접수는 고객센터만 — claim 0.2.0).
+  /// 처음 고를 종류(고객이 바꿀 수 있다). 반품·교환 신청 화면의 문의는 환불.
   final InquiryCategory? category;
 
   /// 본문 초안(AI 상담에서 넘어올 때 고객이 한 질문 — 고칠 수 있다).

@@ -170,6 +170,13 @@ describe('반품 claim 0.3.0', () => {
     expect(screen.queryByTestId('recovery-actions')).not.toBeInTheDocument();
   });
 
+  it('고객 사유여도 주문당 한도를 채웠으면 회수비 0 — feePayment·faultCode 없이도 진행이 보인다(claim 0.22.0)', async () => {
+    claimAs({ state: 'IN_PROGRESS', feePayment: undefined, fees: { returnPickupFee: 0 } });
+    renderAt('/claims/CLM-MOCK-RF', as.cs);
+    expect(await screen.findByTestId('return-progress')).toHaveTextContent('아님 — 고객 사유');
+    expect(screen.getByTestId('return-fee')).toHaveTextContent('한도 9,000원을 이미 채움');
+  });
+
   it('접수: 전달 완료 수량 열, 전달 전이면(422 NOT_DELIVERED_YET) 안내', async () => {
     server.use(http.post(`${API_BASE}/claims`, () => problem(422, 'NOT_DELIVERED_YET')));
     renderAt('/return-intake?orderId=ORD-MOCK-1001', as.cs);

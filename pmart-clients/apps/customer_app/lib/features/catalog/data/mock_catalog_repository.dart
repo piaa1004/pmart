@@ -1351,7 +1351,8 @@ base class MockCatalogRepository implements CatalogRepository {
     ],
     'description': '${p.name} 상품 설명입니다.',
     'storageGuide': '냉장 보관하세요.',
-    'returnGuide': '신선식품은 받은 뒤 24시간 안에 반품을 신청할 수 있어요.',
+    'returnGuide':
+        '받은 날부터 7일 안에 반품을 신청할 수 있어요. 냉장·냉동 상품은 상품이나 배달에 문제가 있을 때만 돼요.',
     'notices': const ['사진은 실제와 다를 수 있어요.'],
     'categoryPath': [?_parents[p.categoryId], p.categoryId],
   };

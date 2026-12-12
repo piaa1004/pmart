@@ -724,27 +724,39 @@ void main() {
     });
 
     test('접수 거절 문구는 Problem code 로', () {
+      String reject(
+        String code, [
+        ReturnRequestType type = ReturnRequestType.exchange,
+      ]) => rrRejectText(l10n, code, type: type);
       expect(
-        rrRejectText(l10n, ClaimProblemCode.duplicateClaim),
+        reject(ClaimProblemCode.duplicateClaim),
         '이미 진행 중인 교환이 있어요. 처리 내역을 확인해 주세요.',
       );
       expect(
-        rrRejectText(l10n, ClaimProblemCode.quantityExceedsAvailable),
+        reject(ClaimProblemCode.quantityExceedsAvailable),
         '신청할 수 있는 수량이 바뀌었어요. 상품과 수량을 다시 골라 주세요.',
       );
       expect(
-        rrRejectText(l10n, ClaimProblemCode.photoInvalid),
+        reject(ClaimProblemCode.photoInvalid),
         'JPG·PNG·WEBP 사진(10MB 이하)만 붙일 수 있어요.',
       );
       expect(
-        rrRejectText(l10n, ClaimProblemCode.claimWindowExpired),
+        reject(
+          ClaimProblemCode.claimWindowExpired,
+          ReturnRequestType.returnItems,
+        ),
         '신청 기간이 지났어요. 고객센터로 문의해 주세요.',
       );
+      // 교환은 고객센터 접수도 같은 기한이라 고객센터로 보내지 않는다.
       expect(
-        rrRejectText(l10n, ClaimProblemCode.freshFaultOnly),
+        reject(ClaimProblemCode.claimWindowExpired),
+        '교환 신청 기간이 지나 교환할 수 없어요.',
+      );
+      expect(
+        reject(ClaimProblemCode.freshFaultOnly),
         '신선식품, 냉동식품은 상품이나 배달에 문제가 있을 경우에만 반품·교환할 수 있어요.',
       );
-      expect(rrRejectText(l10n, 'SOMETHING_NEW'), l10n.rrRejected);
+      expect(reject('SOMETHING_NEW'), l10n.rrRejected);
     });
 
     test('교환 불가·신청 불가 품목 문구는 서버 까닭대로', () {
@@ -765,7 +777,7 @@ void main() {
       );
       expect(
         rrExchangeNotAllowedText(l10n, ExchangeNotAllowedReason.windowExpired),
-        '모든 상품의 교환 신청 기간이 지났어요. 고객센터로 문의해 주세요.',
+        '모든 상품의 교환 신청 기간이 지나 교환할 수 없어요.',
       );
       expect(
         rrExchangeNotAllowedText(l10n, null),
@@ -778,6 +790,14 @@ void main() {
       expect(
         rrReturnNotAllowedText(l10n, ExchangeNotAllowedReason.nothingLeft),
         '반품할 수 있는 상품이 남아 있지 않아요.',
+      );
+      expect(
+        rrReturnNotAllowedText(l10n, ExchangeNotAllowedReason.windowExpired),
+        '모든 상품의 반품 신청 기간이 지났어요. 고객센터로 문의해 주세요.',
+      );
+      expect(
+        rrReturnNotAllowedText(l10n, ExchangeNotAllowedReason.notHandedOver),
+        '상품을 받은 뒤에 반품을 신청할 수 있어요.',
       );
       expect(rrUnavailableReasonText(l10n, null), isNull);
     });

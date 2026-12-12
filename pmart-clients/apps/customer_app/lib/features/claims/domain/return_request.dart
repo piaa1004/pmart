@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../checkout/domain/checkout.dart' show ShippingAddress;
 
-// 고객 앱 반품·교환 신청(레퍼런스 12, 사용자 2026-11-24 "1번 — 목으로 화면 구현 + BR 요청").
-// 고객 앱은 교환만 접수한다(claim 0.17.0, ADR-0087 — BR-95 해소). 반품은 지금처럼 고객센터만(ADR-0060 결정 2).
+// 고객 앱 반품·교환 신청(레퍼런스 12).
+// 교환(claim 0.17.0, ADR-0087)과 반품(claim 0.21.0)을 모두 앱에서 접수한다.
 
 /// 반품(돌려받고 환불) / 교환(돌려받고 같은 상품 다시 배달).
 enum ReturnRequestType { returnItems, exchange }
@@ -209,15 +209,25 @@ class ReturnEligibility {
   /// 단순 변심·실수 교환 배달팁(서버 값 — 지금 정책 9,000원). null 이면 모름(금액을 지어내지 않는다).
   final int? changeOfMindFee;
 
-  /// 단순 변심·실수 반품 배달팁(claim 0.21.0 서버 값 — 일부 4,500원·전체 9,000원). null 이면 모름.
+  /// 단순 변심·실수 반품 배달팁(서버 값 — claim 0.21.0). null 이면 모름.
+  /// claim 0.22.0 부터 한 주문의 반품 배달팁 합이 한도(9,000원)를 넘지 않게 줄여서 온다 — 앞선 일부 반품 뒤에는
+  /// 일부·전체가 같은 값일 수 있고, 한도를 채웠으면 둘 다 0(결제 없음).
   final int? returnFeePartial;
   final int? returnFeeFull;
 
+  /// 변심·실수 반품도 배달팁이 없다(서버 값이 일부·전체 모두 0 — 주문당 한도를 채움). 모르면 false.
+  bool get returnFeeNone => returnFeePartial == 0 && returnFeeFull == 0;
+
   /// 이 선택으로 반품하면 받은 상품이 하나도 남지 않나(전체 반품 배달팁) — 서버 판정 규칙(이번 반품 뒤 전달 완료 수량이
-  /// 남지 않음)을 화면 표시용으로만 따른다. 기한이 지나 고를 수 없는 품목이 있으면 남는다. 최종 금액은 접수 뒤 서버 값.
+  /// 남지 않음)을 화면 표시용으로만 따른다. 기한이 지나 고를 수 없는 품목이 있으면 남는다. 1+1·2+1 을 일부만 받아 묶음이
+  /// 안 되는 나머지가 있으면 신청할 수 있는 수량을 다 골라도 그 나머지가 남는다. 최종 금액은 접수 뒤 서버 값.
   bool fullReturn(Map<String, int> picked) =>
       lines.isNotEmpty &&
-      lines.every((l) => picked[l.orderLineId] == l.requestableQty) &&
+      lines.every(
+        (l) =>
+            picked[l.orderLineId] == l.requestableQty &&
+            l.orderedQty % l.bundleSize == 0,
+      ) &&
       unavailable.every((u) => u.reason != UnavailableReason.windowExpired);
 
   /// 단순 변심·실수 반품 배달팁(서버 값 중 고르기만). 모르면 null.

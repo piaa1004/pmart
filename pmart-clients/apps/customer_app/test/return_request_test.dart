@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -51,6 +52,63 @@ final class _FlakyRepo implements ReturnRequestRepository {
   }
 }
 
+/// 시험이 풀어 줄 때까지 접수 응답을 붙들어 둔다. 받은 키·본문을 적는다.
+final class _GateRepo implements ReturnRequestRepository {
+  _GateRepo(this.inner);
+
+  final ReturnRequestRepository inner;
+  final keys = <String>[];
+  final drafts = <ReturnRequestDraft>[];
+  Completer<void> gate = Completer<void>();
+
+  @override
+  Future<ReturnEligibility> eligibility(String orderId) =>
+      inner.eligibility(orderId);
+
+  @override
+  Future<ClaimView> submit(
+    ReturnRequestDraft draft, {
+    required IdempotencyKey key,
+  }) async {
+    keys.add(key.value);
+    drafts.add(draft);
+    await gate.future;
+    return inner.submit(draft, key: key);
+  }
+}
+
+/// 보낼 때마다 차례로 다음 결과를 낸다(null 이면 성공).
+final class _ScriptRepo implements ReturnRequestRepository {
+  _ScriptRepo(this.results);
+
+  final List<Object?> results;
+  final keys = <String>[];
+  final drafts = <ReturnRequestDraft>[];
+
+  @override
+  Future<ReturnEligibility> eligibility(String orderId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ClaimView> submit(
+    ReturnRequestDraft draft, {
+    required IdempotencyKey key,
+  }) async {
+    keys.add(key.value);
+    drafts.add(draft);
+    if (results.removeAt(0) case final Object error) throw error;
+    return const ClaimView(
+      claimId: 'c-1',
+      version: 1,
+      orderId: 'o-1',
+      type: ClaimType.returnItems,
+      state: ClaimState.inProgress,
+      lines: [],
+      refunds: [],
+    );
+  }
+}
+
 /// 반품·교환 신청(레퍼런스 12, BR-95 목).
 void main() {
   setUpAll(initPmartFormatting);
@@ -58,13 +116,18 @@ void main() {
 
   late MockReturnRequestRepository mock;
   _FlakyRepo? flaky;
+  late _GateRepo gate;
 
   Future<void> openEntry(
     WidgetTester t, {
     bool unavailable = false,
     bool flakySubmit = false,
     bool freshSeed = false,
+    bool gated = false,
     Map<String, Duration> receivedAgo = const {},
+
+    /// 이 주문(order-seed-2)에 앞서 끝낸 1개 반품이 받은 배달팁.
+    int? earlierReturnFee,
   }) async {
     t.view
       ..physicalSize = const Size(800, 2600)
@@ -81,6 +144,16 @@ void main() {
           );
           if (freshSeed) mock.freshProducts.add('P-0002');
           mock.receivedAgoByLine.addAll(receivedAgo);
+          if (earlierReturnFee != null) {
+            mock.claims.fileCustomerReturn(
+              orderId: 'order-seed-2',
+              exchange: false,
+              lines: const [(orderLineId: 'ol-3', qty: 1)],
+              reason: 'CHANGE_OF_MIND',
+              fee: earlierReturnFee,
+            );
+          }
+          if (gated) return gate = _GateRepo(mock);
           if (flakySubmit) return flaky = _FlakyRepo(mock);
           return mock;
         }),
@@ -412,6 +485,243 @@ void main() {
     expect(mock.submitted, hasLength(1));
   });
 
+  testWidgets('보내는 중에는 뒤로 가기·홈·입력·다시 누르기를 막고, 끝나면 푼다 — 다시 확인은 처음 내용 그대로', (
+    t,
+  ) async {
+    await openEntry(t, gated: true);
+    await goExchange(t);
+    await fillFault(t);
+    await t.ensureVisible(key('rr-submit'));
+    await t.pumpAndSettle();
+    await t.tap(key('rr-submit'));
+    // 진행 표시가 도는 동안은 pumpAndSettle 이 끝나지 않는다.
+    await t.pump();
+    expect(gate.drafts, hasLength(1));
+    expect(submitEnabled(t), isFalse);
+
+    Future<void> stillHere() async {
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('반품·교환 (4/4)'), findsOneWidget);
+      expect(find.text('교환 신청을 취소할까요?'), findsNothing);
+      expect(gate.drafts, hasLength(1));
+    }
+
+    await t.binding.handlePopRoute();
+    await stillHere();
+    await t.tap(find.byType(BackButton).first);
+    await stillHere();
+    await t.tap(key('rr-home'));
+    await stillHere();
+    await t.tap(key('rr-submit'), warnIfMissed: false);
+    await stillHere();
+    await t.tap(key('rr-note-pickup'), warnIfMissed: false);
+    await stillHere();
+    expect(key('rr-note-done'), findsNothing);
+
+    // 응답을 잃었다 — 풀리지만 입력은 잠긴 채 [다시 확인]만.
+    gate.gate.completeError(const UnknownResultFailure(httpStatus: 504));
+    await t.pumpAndSettle();
+    expect(find.text('다시 확인'), findsOneWidget);
+    expect(submitEnabled(t), isTrue);
+
+    gate.gate = Completer<void>()..complete();
+    await tapVisible(t, 'rr-submit');
+    expect(find.byType(ClaimScreen), findsOneWidget);
+    expect(gate.keys, hasLength(2));
+    expect(gate.keys.toSet(), hasLength(1));
+    expect(gate.drafts.last, same(gate.drafts.first));
+    expect(mock.submitted, hasLength(1));
+  });
+
+  testWidgets('거절되면 잠금이 풀려 앞 단계로 돌아가 고쳐 낼 수 있다', (t) async {
+    await openEntry(t, gated: true);
+    await goExchange(t);
+    await fillFault(t);
+    await t.ensureVisible(key('rr-submit'));
+    await t.pumpAndSettle();
+    await t.tap(key('rr-submit'));
+    await t.pump();
+    gate.gate.completeError(
+      const ProblemFailure(
+        Problem(status: 422, code: ClaimProblemCode.photoInvalid),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(key('rr-message'), findsOneWidget);
+    expect(submitEnabled(t), isTrue);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('반품·교환 (3/4)'), findsOneWidget);
+
+    gate.gate = Completer<void>()..complete();
+    await tapVisible(t, 'rr-next-3');
+    await tapVisible(t, 'rr-submit');
+    expect(find.byType(ClaimScreen), findsOneWidget);
+    expect(gate.keys.toSet(), hasLength(2)); // 거절 뒤는 새 신청 = 새 키
+  });
+
+  test('ReturnRequester: 결과를 모르면 바뀐 내용을 넘겨도 처음 내용·같은 키, 끝나면 새 키', () async {
+    ReturnRequestDraft draft(int qty) => ReturnRequestDraft(
+      orderId: 'o-1',
+      type: ReturnRequestType.returnItems,
+      lines: [(orderLineId: 'l-1', qty: qty)],
+      reason: ReturnReason.dislike,
+    );
+    final repo = _ScriptRepo([
+      const UnknownResultFailure(httpStatus: 504),
+      StateError('예상하지 못한 오류'),
+      null,
+      const ProblemFailure(
+        Problem(status: 422, code: ClaimProblemCode.quantityExceedsAvailable),
+      ),
+      null,
+    ]);
+    final requester = ReturnRequester(repo);
+    final first = draft(1);
+    expect(await requester.submit(first), isA<CommandUnknown<ClaimView>>());
+    expect(requester.pending, isTrue);
+    expect(await requester.submit(draft(2)), isA<CommandUnknown<ClaimView>>());
+    expect(await requester.submit(draft(3)), isA<CommandDone<ClaimView>>());
+    expect(requester.pending, isFalse);
+    expect(repo.drafts, everyElement(same(first)));
+    expect(repo.keys.toSet(), hasLength(1));
+
+    expect(await requester.submit(draft(4)), isA<CommandRejected<ClaimView>>());
+    expect(requester.pending, isFalse);
+    await requester.submit(draft(5));
+    expect(repo.drafts.last.lines.single.qty, 5);
+    expect(repo.keys.toSet(), hasLength(3));
+  });
+
+  testWidgets('상품 문제로 적은 상세 이유·사진은 변심 사유로 바꾸면 보내지 않는다', (t) async {
+    await openEntry(t);
+    await goExchange(t);
+    await fillFault(t);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(key('rr-photo-0'), findsOneWidget);
+    await tapVisible(t, 'rr-group-changeOfMind');
+    await tapVisible(t, 'rr-reason-dislike');
+    expect(key('rr-detail'), findsNothing);
+    await tapVisible(t, 'rr-next-3');
+    await tapVisible(t, 'rr-submit');
+    expect(find.byType(ClaimScreen), findsOneWidget);
+    final d = mock.submitted.single;
+    expect(d.reason, ReturnReason.dislike);
+    expect(d.photos, isEmpty);
+    expect(d.detail, isNull);
+  });
+
+  testWidgets('앞선 일부 반품 뒤: 남은 것을 모두 반품해도 서버가 준 값(4,500원)만', (t) async {
+    await openEntry(t, earlierReturnFee: 4500);
+    expect(t.widget<Text>(key('rr-entry-right-return')).data, '일부 4,500원');
+    expect(find.text('전체 4,500원'), findsOneWidget);
+    expect(find.text('전체 9,000원'), findsNothing);
+    await tapVisible(t, 'rr-go-return');
+    await tapVisible(t, 'rr-proceed');
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
+    await tapVisible(t, 'rr-reason-dislike');
+    await tapVisible(t, 'rr-next-3');
+    expect(t.widget<Text>(key('rr-fee')).data, '4,500원');
+    await tapVisible(t, 'rr-submit');
+    expect(find.text('반품 회수비 결제가 필요해요'), findsOneWidget);
+    expect(find.text('4,500원 결제하기'), findsOneWidget);
+  });
+
+  testWidgets('반품 배달팁 한도를 채운 주문: 0원이 아니라 무료로 보이고 결제를 예고하지 않는다', (t) async {
+    await openEntry(t, earlierReturnFee: 9000);
+    expect(t.widget<Text>(key('rr-entry-right-return')).data, '무료');
+    expect(find.textContaining(RegExp(r'(^|\s)0원')), findsNothing);
+    expect(
+      find.text('이 주문은 반품 배달팁을 더 내지 않아요. 단순 변심이나 주문 실수로 인한 교환은 배달팁 결제가 필요해요'),
+      findsOneWidget,
+    );
+    await tapVisible(t, 'rr-go-return');
+    await tapVisible(t, 'rr-proceed');
+    await tapVisible(t, 'rr-line-ol-3');
+    await tapVisible(t, 'rr-next-2');
+    await tapVisible(t, 'rr-reason-dislike');
+    await tapVisible(t, 'rr-next-3');
+    expect(t.widget<Text>(key('rr-fee')).data, '무료');
+    expect(find.text('이번 반품은 결제할 배달팁이 없어요.'), findsOneWidget);
+    expect(find.text('결제할 금액이 없어요.'), findsOneWidget);
+    expect(find.text('배달팁은 신청한 뒤 처리 내역에서 결제해요.'), findsNothing);
+    await tapVisible(t, 'rr-submit');
+    expect(find.byType(ClaimScreen), findsOneWidget);
+    expect(find.text('반품 회수비 결제가 필요해요'), findsNothing);
+    final claim = mock.claims.claims.values.last;
+    expect(claim['state'], 'IN_PROGRESS');
+    expect(claim['feePayment'], isNull);
+  });
+
+  test('반품 배달팁 고르기: 1+1 을 일부만 받아 묶음이 안 되는 나머지가 있으면 전체가 아니라 일부', () {
+    ReturnEligibility of({required int delivered, required int requestable}) =>
+        ReturnEligibility(
+          orderId: 'o-1',
+          returnAllowed: true,
+          exchangeAllowed: true,
+          returnFeePartial: 4500,
+          returnFeeFull: 9000,
+          lines: [
+            ReturnableLine(
+              orderLineId: 'l-1',
+              title: '1+1 요거트',
+              orderedQty: delivered,
+              requestableQty: requestable,
+              bundleSize: 2,
+            ),
+          ],
+          unavailable: const [],
+        );
+    // 3개를 받아 2개(한 묶음)만 신청할 수 있다 — 1개가 남으니 일부.
+    final odd = of(delivered: 3, requestable: 2);
+    expect(odd.fullReturn({'l-1': 2}), isFalse);
+    expect(odd.returnFeeFor({'l-1': 2}), 4500);
+    final even = of(delivered: 4, requestable: 4);
+    expect(even.returnFeeFor({'l-1': 4}), 9000);
+    expect(even.returnFeeFor({'l-1': 2}), 4500);
+    // 앞서 한 묶음을 반품한 줄도 남은 묶음을 모두 고르면 전체.
+    expect(of(delivered: 4, requestable: 2).returnFeeFor({'l-1': 2}), 9000);
+  });
+
+  test(
+    '목 반품(서버처럼): 줄은 접수 때 승인, 배달팁은 한 주문 합계 9,000원까지, 취소된 반품은 빼고 센다',
+    () async {
+      final m = MockReturnRequestRepository(
+        orders: MockOrdersRepository(latency: Duration.zero),
+        claims: MockClaimsRepository(latency: Duration.zero),
+        latency: Duration.zero,
+      );
+      const one = ReturnRequestDraft(
+        orderId: 'order-seed-2',
+        type: ReturnRequestType.returnItems,
+        lines: [(orderLineId: 'ol-3', qty: 1)],
+        reason: ReturnReason.dislike,
+      );
+      final before = await m.eligibility('order-seed-2');
+      expect((before.returnFeePartial, before.returnFeeFull), (4500, 9000));
+
+      final first = await m.submit(one, key: IdempotencyKey('k-1'));
+      expect(first.state, ClaimState.feePending);
+      expect(first.feePayment?.amount, 4500);
+      expect(first.lines.single.decision, LineDecision.approved);
+      expect(first.lines.single.approvedQty, 1);
+      final after = await m.eligibility('order-seed-2');
+      expect((after.returnFeePartial, after.returnFeeFull), (4500, 4500));
+
+      final last = await m.submit(one, key: IdempotencyKey('k-2'));
+      expect(last.feePayment?.amount, 4500);
+      final none = await m.eligibility('order-seed-2');
+      expect(none.returnFeeNone, isTrue);
+
+      m.claims.setReturnState(last.claimId, 'CANCELLED');
+      final again = await m.eligibility('order-seed-2');
+      expect((again.returnFeePartial, again.returnFeeFull), (4500, 4500));
+    },
+  );
+
   testWidgets('신청 창구가 없으면(목 저장소 못 고름): 교환 칸에 까닭 + 고객센터 문의로', (t) async {
     await openEntry(t, unavailable: true);
     expect(key('rr-not-allowed-exchange'), findsOneWidget);
@@ -500,7 +810,7 @@ void main() {
   ) async {
     await openEntry(t, receivedAgo: {'ol-3': const Duration(days: 8)});
     expect(key('rr-not-allowed-exchange'), findsOneWidget);
-    expect(find.text('모든 상품의 교환 신청 기간이 지났어요. 고객센터로 문의해 주세요.'), findsOneWidget);
+    expect(find.text('모든 상품의 교환 신청 기간이 지나 교환할 수 없어요.'), findsOneWidget);
   });
 
   testWidgets('진행 중인 교환이 있으면 진입 화면이 그 까닭을 보인다(EXCHANGE_IN_PROGRESS)', (

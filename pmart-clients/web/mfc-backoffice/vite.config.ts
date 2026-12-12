@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{ts,tsx}'],
       // 화면 흐름 시험(입력 여러 칸·여러 요청)이 전체를 함께 돌릴 때 5초 기본을 무작위로 넘긴다 — 실패를 숨기지 않게 시간만 넉넉히
       testTimeout: 15_000,
+      // 파일마다 jsdom 을 새로 만든다 — 코어 수만큼 함께 돌리면 노트북에서 화면 찾기(findBy)가 시간을 넘겨 실행마다 다른 시험이 실패했다
+      maxWorkers: 4,
     },
   };
 });

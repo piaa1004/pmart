@@ -1014,8 +1014,8 @@ export const opsHandlers = [
         if (!line || (line.deliveredQty ?? 0) === 0) return problem(422, 'NOT_DELIVERED_YET');
         if (l.qty > (line.deliveredQty ?? 0) - (line.returnedQty ?? 0) - taken) return problem(422, 'QUANTITY_EXCEEDS_AVAILABLE');
       }
-      const fee = !body.faultCode;
-      // claim 0.21.0: 이번 반품 뒤 전달 완료 수량이 남지 않으면 전체 9,000원, 남으면 일부 4,500원
+      // claim 0.21.0: 이번 반품 뒤 전달 완료 수량이 남지 않으면 전체 9,000원, 남으면 일부 4,500원.
+      // claim 0.22.0: 한 주문의 반품 회수비 합은 9,000원까지 — 앞선 반품(취소 빼고)이 받은 만큼 줄고, 0 이면 결제 없이 바로 회수
       const occupied = (id: string) =>
         ops.claims
           .filter((c) => (c.type === 'RETURN' || c.type === 'EXCHANGE') && c.orderId === body.orderId && !['CANCELLED', 'REJECTED'].includes(c.state ?? ''))
@@ -1025,7 +1025,11 @@ export const opsHandlers = [
       const full = order.lines.every(
         (ol) => (ol.deliveredQty ?? 0) - (ol.returnedQty ?? 0) - occupied(ol.orderLineId ?? '') - lines.filter((l) => l.orderLineId === ol.orderLineId).reduce((n, l) => n + l.qty, 0) <= 0,
       );
-      const amount = full ? 9000 : 4500;
+      const charged = ops.claims
+        .filter((c) => c.type === 'RETURN' && c.orderId === body.orderId && !['CANCELLED', 'REJECTED'].includes(c.state ?? ''))
+        .reduce((n, c) => n + (c.fees?.returnPickupFee ?? 0), 0);
+      const amount = body.faultCode ? 0 : Math.min(full ? 9000 : 4500, Math.max(0, 9000 - charged));
+      const fee = amount > 0;
       const claim: Claim = {
         claimId: `CLM-RET-${ops.claims.length + 1}`,
         orderId: body.orderId,
@@ -1038,7 +1042,7 @@ export const opsHandlers = [
         openedAt: new Date().toISOString(),
         returnDeadlineAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
         version: 1,
-        fees: { returnPickupFee: fee ? amount : 0 },
+        fees: { returnPickupFee: amount },
         ...(fee ? { feePayment: { amount, orderName: '반품 회수비', state: 'WAITING' as const, paymentAttemptId: 'PAY-RET-NEW', deadlineAt: new Date(Date.now() + 86_400_000).toISOString() } } : {}),
         pickup: { addressFixedToOrder: true, state: fee ? 'NOT_REQUIRED' : 'REQUESTED', attempts: fee ? 0 : 1, failedAttempts: 0 },
         lines: lines.map((l, i) => ({ claimLineId: `CL-RET-${i + 1}`, orderLineId: l.orderLineId, requestedQty: l.qty, decision: 'APPROVED' as const })),

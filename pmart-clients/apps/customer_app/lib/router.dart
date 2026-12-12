@@ -225,7 +225,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                           orderId: state.pathParameters['orderId']!,
                         ),
                       ),
-                      // 반품·교환 신청(레퍼런스 12 — 교환 claim 0.17.0, 반품은 고객센터). 어떤 처리 → 신청서.
+                      // 반품·교환 신청(레퍼런스 12 — claim 교환 0.17.0·반품 0.21.0). 어떤 처리 → 신청서.
                       _slide(
                         parentNavigatorKey: rootNavigatorKey,
                         path: 'return-exchange',

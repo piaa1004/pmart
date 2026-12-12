@@ -17,13 +17,13 @@ import '../../reviews/presentation/reviews_controller.dart'
     show ReviewPhotoSource, reviewPhotoPickerProvider;
 import '../../support/domain/inquiry.dart' show InquiryCategory;
 import '../../support/presentation/inquiry_screens.dart' show InquiryFormArgs;
-import '../domain/claims.dart' show ClaimProblemCode;
+import '../domain/claims.dart' show ClaimProblemCode, ClaimView;
 import '../domain/return_request.dart';
 import 'claims_controller.dart';
 import 'return_request_controller.dart';
 
-// 반품·교환 신청 — 4단계(사용자 레퍼런스 2026-12-11 "반품·교환 (1/4)·(2/4)", 3·4 단계는 같은 모양으로).
-// 실서버는 claim 교환 접수(ADR-0087, 0.20.0 기한), 반품은 고객센터만(결정). 브랜드색은 연보라.
+// 반품·교환 신청 — 4단계(레퍼런스 2026-12-11 "반품·교환 (1/4)·(2/4)", 3·4 단계는 같은 모양으로).
+// 실서버는 claim 접수(교환 ADR-0087, 반품 0.21.0 — 기한은 0.20.0). 브랜드색은 연보라.
 // 접수는 승인이 아니다 — 처리 내역이 진행을 보인다. 금액·기한은 서버 값만.
 
 String rrTypeText(AppLocalizations l10n, ReturnRequestType t) => switch (t) {
@@ -65,8 +65,13 @@ String rrGroupText(AppLocalizations l10n, ReturnReasonGroup g) => switch (g) {
   ReturnReasonGroup.delivery => l10n.rrGroupDelivery,
 };
 
-/// 교환 접수 거절 문구 — Problem code 로만 가른다(claim 0.17.0 `POST /claims`·`POST /claims/evidence-photos`).
-String rrRejectText(AppLocalizations l10n, String? code) => switch (code) {
+/// 반품·교환 접수 거절 문구 — Problem code 로만 가른다(claim `POST /claims`·`POST /claims/evidence-photos`).
+/// 기한 지남은 종류마다 다르다: 교환은 고객센터 접수도 같은 기한이라 고객센터로 보내지 않는다.
+String rrRejectText(
+  AppLocalizations l10n,
+  String? code, {
+  required ReturnRequestType type,
+}) => switch (code) {
   ClaimProblemCode.duplicateClaim => l10n.rrRejectDuplicate,
   ClaimProblemCode.quantityExceedsAvailable ||
   ClaimProblemCode.returnBundleRequired ||
@@ -75,7 +80,10 @@ String rrRejectText(AppLocalizations l10n, String? code) => switch (code) {
   ClaimProblemCode.evidenceRequired ||
   ClaimProblemCode.photoNotFound => l10n.rrRejectEvidence,
   ClaimProblemCode.photoInvalid => l10n.rrRejectPhotoInvalid,
-  ClaimProblemCode.claimWindowExpired => l10n.rrRejectWindow,
+  ClaimProblemCode.claimWindowExpired => switch (type) {
+    ReturnRequestType.returnItems => l10n.rrRejectWindow,
+    ReturnRequestType.exchange => l10n.rrRejectWindowExchange,
+  },
   ClaimProblemCode.freshFaultOnly => l10n.rrRejectFreshFaultOnly,
   _ => l10n.rrRejected,
 };
@@ -120,7 +128,7 @@ String? rrUnavailableReasonText(
 };
 
 /// 서버가 준 기한을 서울 시각으로(올해가 아니면 연도까지). 기한 자체는 계산하지 않는다.
-/// 그날 끝(23:59 — claim 0.20.0 "받은 날 + 7일 그날 끝")이면 날짜만, 아니면(냉장·냉동 24시간) 시각까지.
+/// 그날 끝(23:59 — claim 0.20.0 "받은 날 + 7일 그날 끝")이면 날짜만, 아니면 시각까지.
 String rrDeadlineText(DateTime deadline, DateTime now) {
   final d = toSeoulWallClock(deadline);
   final sameYear = d.year == toSeoulWallClock(now).year;
@@ -133,7 +141,7 @@ String rrDeadlineText(DateTime deadline, DateTime now) {
   }, 'ko').format(d);
 }
 
-/// 환불 문의로(반품은 고객센터만 — ADR-0087 결정 1).
+/// 환불 문의로 — 앱에서 신청할 수 없는 주문일 때.
 void _toInquiry(BuildContext context, String orderId) => context.push(
   '/support/inquiries/new',
   extra: InquiryFormArgs(orderId: orderId, category: InquiryCategory.refund),
@@ -359,7 +367,7 @@ class _GuideSection extends StatelessWidget {
   }
 }
 
-/// ① 어떤 처리를 원하세요?(사용자 레퍼런스 1/4). 상품 반품·상품 교환 두 칸 중 하나를 고르고 아래 버튼으로 간다.
+/// ① 어떤 처리를 원하세요?(레퍼런스 1/4). 상품 반품·상품 교환 두 칸 중 하나를 고르고 아래 버튼으로 간다.
 /// 반품(claim 0.21.0)·교환 모두 앱에서 신청한다. 안 되는 주문은 서버 까닭을 보이고 고객센터로 잇는다.
 class ReturnExchangeEntryScreen extends ConsumerStatefulWidget {
   const ReturnExchangeEntryScreen({super.key, required this.orderId});
@@ -527,16 +535,21 @@ class _ReturnExchangeEntryScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 반품 배달팁(claim 0.21.0 서버 값) — 레퍼런스처럼 "일부 4,500원 / 전체 9,000원" 두 줄. 모르면 적지 않는다.
+                    // 반품 배달팁(서버 값) — 레퍼런스처럼 "일부 / 전체" 두 줄. 둘 다 0(주문당 한도를 채움)이면 "무료" 한 줄,
+                    // 모르면 적지 않는다.
                     choice(
                       ReturnRequestType.returnItems,
                       icon: PmartLineIcons.returnBox,
                       title: l10n.rrItemReturn,
                       right: [
-                        if (e.returnFeePartial case final f?)
-                          l10n.rrReturnRight1(formatKrw(f)),
-                        if (e.returnFeeFull case final f?)
-                          l10n.rrReturnRight2(formatKrw(f)),
+                        if (e.returnFeeNone)
+                          l10n.rrFeeFree
+                        else ...[
+                          if (e.returnFeePartial case final f?)
+                            l10n.rrReturnRight1(formatKrw(f)),
+                          if (e.returnFeeFull case final f?)
+                            l10n.rrReturnRight2(formatKrw(f)),
+                        ],
                       ],
                       allowed: e.returnAllowed,
                     ),
@@ -575,8 +588,9 @@ class _ReturnExchangeEntryScreenState
           // 레퍼런스 두 줄: 편도 배달팁(반품 일부 값 — 서버), 신선·냉동은 상품·배달 문제만.
           bullets: [
             switch (e.returnFeePartial) {
-              final f? => l10n.rrGuideFee(formatKrw(f)),
-              null => l10n.rrGuideFeeNoAmount,
+              _ when e.returnFeeNone => l10n.rrGuideFeeReturnFree,
+              final f? when f > 0 => l10n.rrGuideFee(formatKrw(f)),
+              _ => l10n.rrGuideFeeNoAmount,
             },
             l10n.rrGuideFresh,
           ],
@@ -620,7 +634,7 @@ class _ReturnExchangeEntryScreenState
   }
 }
 
-/// ②~④ 교환 신청(사용자 레퍼런스 2/4 — 3/4·4/4 는 같은 모양으로): 상품 선택 → 이유 → 회수·재배달 확인·신청.
+/// ②~④ 반품·교환 신청(레퍼런스 2/4 — 3/4·4/4 는 같은 모양으로): 상품 선택 → 이유 → 회수·재배달 확인·신청.
 /// 한 화면 안에서 단계만 바꾼다(뒤로 가기는 앞 단계로). 접수되면 클레임 ID 를 돌려주며 닫힌다(진입 화면이 처리 내역으로 보낸다).
 class ReturnRequestFormScreen extends ConsumerStatefulWidget {
   const ReturnRequestFormScreen({
@@ -655,6 +669,10 @@ class _ReturnRequestFormScreenState
     ref.read(returnRequestRepositoryProvider),
   );
 
+  /// 접수를 보내는 중(사진 올리기부터 응답까지) — 뒤로 가기·홈·입력·다시 누르기를 모두 막는다. 내용이 바뀐 채 같은 키로
+  /// 나가거나 두 번 접수되지 않게.
+  bool _sending = false;
+
   /// 접수 결과를 모른다 — 입력을 잠그고 같은 키로만 다시 확인한다.
   bool _unknown = false;
   bool _done = false;
@@ -674,7 +692,7 @@ class _ReturnRequestFormScreenState
       _detail.text.isNotEmpty ||
       _photos.isNotEmpty;
 
-  bool get _locked => _unknown;
+  bool get _locked => _unknown || _sending;
 
   String get _typeText => rrTypeText(AppLocalizations.of(context), widget.type);
 
@@ -694,6 +712,7 @@ class _ReturnRequestFormScreenState
 
   /// ⌂ — 입력이 있으면 먼저 묻는다(뒤로 가기와 같은 확인).
   Future<void> _home() async {
+    if (_sending) return;
     if (!_done && _dirty && !await _confirmLeave()) return;
     if (!mounted) return;
     setState(() => _done = true);
@@ -707,7 +726,7 @@ class _ReturnRequestFormScreenState
       ReviewPhotoSource.gallery,
       room,
     );
-    if (!mounted || files.isEmpty) return;
+    if (!mounted || files.isEmpty || _locked) return;
     setState(() => _photos.addAll(files.take(room)));
   }
 
@@ -734,7 +753,7 @@ class _ReturnRequestFormScreenState
         current: current ?? options.first,
       ),
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || _locked) return;
     setState(() {
       if (pickup) {
         _pickupNote = picked;
@@ -745,29 +764,49 @@ class _ReturnRequestFormScreenState
   }
 
   Future<void> _submit(ReturnEligibility e, List<ReturnableLine> picked) async {
+    if (_sending || _done) return;
     final l10n = AppLocalizations.of(context);
     final reason = _reason;
     if (reason == null) return;
     final exchange = widget.type == ReturnRequestType.exchange;
-    setState(() => _message = null);
-    final outcome = await _requester.submit(
-      ReturnRequestDraft(
-        orderId: widget.orderId,
-        type: widget.type,
-        lines: [
-          for (final l in picked)
-            (orderLineId: l.orderLineId, qty: _picked[l.orderLineId]!),
-        ],
-        reason: reason,
-        detail: _detail.text.trim().isEmpty ? null : _detail.text.trim(),
-        photos: [for (final p in _photos) p.bytes],
-        pickupNote: _pickupNote ?? l10n.rrPickupFrontDoor,
-        redeliveryNote: exchange
-            ? (_redeliveryNote ?? l10n.rrRedeliverBell)
-            : null,
-      ),
+    // 상세 이유·사진은 상품·배달 문제에서만 받는다. 적어 둔 채 변심·실수로 바꿨으면 화면에 보이지 않으므로 보내지 않는다.
+    final fault = reason.group != ReturnReasonGroup.changeOfMind;
+    final detail = _detail.text.trim();
+    final draft = ReturnRequestDraft(
+      orderId: widget.orderId,
+      type: widget.type,
+      lines: [
+        for (final l in picked)
+          (orderLineId: l.orderLineId, qty: _picked[l.orderLineId]!),
+      ],
+      reason: reason,
+      detail: fault && detail.isNotEmpty ? detail : null,
+      photos: [
+        if (fault)
+          for (final p in _photos) p.bytes,
+      ],
+      pickupNote: _pickupNote ?? l10n.rrPickupFrontDoor,
+      redeliveryNote: exchange
+          ? (_redeliveryNote ?? l10n.rrRedeliverBell)
+          : null,
     );
-    if (!mounted) return;
+    setState(() {
+      _sending = true;
+      _message = null;
+    });
+    try {
+      // 결과를 모르는 신청이 있으면 [draft] 대신 처음 보낸 내용이 그대로 나간다.
+      final outcome = await _requester.submit(draft);
+      if (mounted) _applyOutcome(outcome);
+    } finally {
+      // 성공·거절·결과 불명·예외 어느 쪽이든 푼다.
+      _sending = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _applyOutcome(CommandOutcome<ClaimView> outcome) {
+    final l10n = AppLocalizations.of(context);
     switch (outcome) {
       case CommandDone(:final value):
         _done = true;
@@ -787,7 +826,7 @@ class _ReturnRequestFormScreenState
         }
         setState(() {
           _unknown = false;
-          _message = rrRejectText(l10n, code);
+          _message = rrRejectText(l10n, code, type: widget.type);
         });
       case CommandUnknown():
         setState(() {
@@ -801,11 +840,12 @@ class _ReturnRequestFormScreenState
   Widget build(BuildContext context) {
     final provider = returnEligibilityProvider(widget.orderId);
     // 뒤로: 3·4 단계는 앞 단계로(입력 그대로). 2 단계(또는 결과 확인 중)에서 입력이 있으면 "신청을 취소할까요?".
+    // 보내는 중에는 화면·시스템 뒤로 가기 모두 아무 일도 하지 않는다.
     final back = _step > 2 && !_unknown;
     return PopScope<Object?>(
-      canPop: !back && (_done || !_dirty),
+      canPop: !_sending && !back && (_done || !_dirty),
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        if (didPop || _sending) return;
         if (back) {
           setState(() {
             _step--;
@@ -917,6 +957,7 @@ class _ReturnRequestFormScreenState
             child: CommandButton(
               key: const ValueKey('rr-submit'),
               label: _unknown ? l10n.rrCheckAgain : l10n.rrGo(type),
+              busy: _sending,
               onPressed: problems.isEmpty || _unknown
                   ? () => _submit(e, picked)
                   : null,
@@ -1243,8 +1284,10 @@ class _ReturnRequestFormScreenState
     final changeOfMind =
         (_reason?.group ?? _group) == ReturnReasonGroup.changeOfMind;
     // 반품은 일부·전체 배달팁 중 고른 상품에 맞는 서버 값(claim 0.21.0), 교환은 교환 배달팁.
+    // 변심·실수라도 서버 값이 0 이면(반품 배달팁 주문당 한도를 채움 — claim 0.22.0) 결제를 예고하지 않는다.
     final fee = exchange ? e.changeOfMindFee : e.returnFeeFor(_picked);
-    final feeText = switch ((changeOfMind, fee)) {
+    final payable = changeOfMind && fee != 0;
+    final feeText = switch ((payable, fee)) {
       (true, final fee?) => formatKrw(fee),
       (true, null) => '',
       (false, _) => l10n.rrFeeFree,
@@ -1274,9 +1317,11 @@ class _ReturnRequestFormScreenState
           step: 4,
           label: exchange ? l10n.rrStep4Label : l10n.rrStep4LabelReturn,
           title: l10n.rrStep4Title,
-          lead: changeOfMind
-              ? l10n.rrMethodNoteFee(_typeText)
-              : l10n.rrMethodNoteFree(_typeText),
+          lead: switch ((changeOfMind, payable)) {
+            (true, true) => l10n.rrMethodNoteFee(_typeText),
+            (true, false) => l10n.rrMethodNoteNoFee(_typeText),
+            (false, _) => l10n.rrMethodNoteFree(_typeText),
+          },
         ),
         const SizedBox(height: 24),
         Padding(
@@ -1416,7 +1461,7 @@ class _ReturnRequestFormScreenState
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    changeOfMind ? l10n.rrPayFeeLater : l10n.rrPayNothing,
+                    payable ? l10n.rrPayFeeLater : l10n.rrPayNothing,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -1650,7 +1695,7 @@ class _QtyPrice extends StatelessWidget {
   }
 }
 
-/// 품목의 교환 신청 기한(claim 0.20.0 서버 값 — 서울 시각). 두 기한이 같으면 한 줄, 다르면(냉장·냉동 변심 24시간) 두 줄.
+/// 품목의 교환 신청 기한(claim 0.20.0 서버 값 — 서울 시각). 두 기한이 같으면 한 줄, 다르면 있는 것만 따로.
 /// 지난 기한은 빨갛게 "기간이 지났어요".
 class _Deadlines extends StatelessWidget {
   const _Deadlines({required this.line, required this.now});

@@ -1,6 +1,7 @@
 // 인계 뒤 반품(회수) — claim-service 0.2.0, 백엔드 요청 all/2026-11-17-request-return-recovery §2(고객센터 — CS_AGENT·OPERATOR_ADMIN).
 // - 접수: `POST /claims` {orderId, type RETURN, lines, reason, reasonDetail?, channel CS, faultCode?, identityCheck, caseRef?} → 201 Claim.
 //   회사 잘못(faultCode)이면 회수비 면제, 비우면 고객 사유 — 회수비는 서버가 정한다(화면은 안내만, 금액을 계산하지 않는다).
+//   고객 사유여도 한 주문 한도(9,000원, claim 0.22.0)를 채웠으면 회수비 0 — feePayment 없이 바로 처리 중이 된다.
 //   반품 가능 수량은 서버가 판정(422 QUANTITY_EXCEEDS_AVAILABLE·NOT_HANDED_OVER) — 화면은 인계·반품 완료 수량을 보여 주고 입력 최대만 건다.
 // - 회수 조치: `POST /claims/{id}/recovery-actions` {action RETRY_PICKUP|CANCEL, note} — RECOVERY_FAILED 에서 둘 다, FEE_PENDING 에서는 취소만(그 밖 409).
 // - 고객이 말한 번호·주소는 받지 않는다(본인 확인은 방법만).

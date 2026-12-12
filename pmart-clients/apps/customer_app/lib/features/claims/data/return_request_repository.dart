@@ -1,3 +1,5 @@
+import 'dart:math' show max, min;
+
 import 'package:dio/dio.dart';
 import 'package:pmart_api_claim/pmart_api_claim.dart' as api;
 import 'package:pmart_core/pmart_core.dart';
@@ -50,7 +52,7 @@ final class UnavailableReturnRequestRepository
 }
 
 /// 앱 이유 → 계약 ClaimReason(BR-95 요청서 R4 표 + claim 0.17.0·0.21.0 — 반품도 같은 대응).
-/// - 변심·실수(교환 9,000원, 반품 일부 4,500원·전체 9,000원): 마음에 안 듦·잘못 주문 → CHANGE_OF_MIND, 주소 잘못 → ADDRESS_ERROR.
+/// - 변심·실수(교환 9,000원, 반품 일부 4,500원·전체 9,000원 — 반품은 한 주문 합계 9,000원까지): 마음에 안 듦·잘못 주문 → CHANGE_OF_MIND, 주소 잘못 → ADDRESS_ERROR.
 /// - 상품 문제(교환비 없음, 상세 이유·사진 필수): 설명과 다름 → NOT_AS_ADVERTISED, 기능·변질·이물질·기한 지남 → DEFECT.
 /// - 배달 문제(교환비 없음, 상세 이유·사진 필수): 파손 → DAMAGED_IN_DELIVERY, 일부·모두 다른 상품 → WRONG_ITEM.
 /// - 일부 안 옴·배달완료인데 안 옴 → MISSING_ITEM: 반품·교환 사유가 아니다(서버 400 — 결정 7). 앱은 이유로 보이지 않는다.
@@ -294,7 +296,8 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
   /// 목 교환비(단순 변심) — 반품 회수비와 같은 금액(ADR-0087 결정 4, 서버 정책 값 흉내).
   int changeOfMindFee = 9000;
 
-  /// 목 반품 배달팁(claim 0.21.0 서버 값 흉내) — 일부 4,500원·전체 9,000원.
+  /// 목 반품 배달팁(서버 정책 값 흉내) — 일부 4,500원·전체 9,000원. 전체 값이 한 주문의 한도이기도 하다(claim 0.22.0):
+  /// 자격은 앞선 반품이 받은 만큼 뺀 값으로 준다.
   int returnFeePartial = 4500;
   int returnFeeFull = 9000;
 
@@ -391,6 +394,7 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
       );
     }
     final any = completed && lines.isNotEmpty;
+    final feeRoom = max(0, returnFeeFull - claims.returnFeeCharged(orderId));
     final inProgress = claims.hasOpenExchange(orderId);
     final returnWhy = switch (any) {
       true => null,
@@ -411,8 +415,8 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
       // claim 0.21.0 — 고객 앱 반품(진행 중 교환은 반품을 막지 않는다).
       returnAllowed: returnWhy == null,
       returnNotAllowedReason: returnWhy,
-      returnFeePartial: returnFeePartial,
-      returnFeeFull: returnFeeFull,
+      returnFeePartial: min(returnFeePartial, feeRoom),
+      returnFeeFull: min(returnFeeFull, feeRoom),
       exchangeAllowed: any && !inProgress,
       notAllowedReason: switch ((any, inProgress)) {
         (true, false) => null,

@@ -12,7 +12,8 @@ import 'claims_controller.dart';
 
 /// 반품 회수비 결제 — 백엔드 요청 `clients/all/2026-11-17-request-return-recovery.md` §3(claim 0.2.0).
 ///
-/// 고객센터가 고객 사유 반품을 접수하면 클레임이 FEE_PENDING 이 되고 `feePayment`(9,000원, 기한 24시간)가 생긴다.
+/// 고객 사유 반품을 접수하면(앱·고객센터) 클레임이 FEE_PENDING 이 되고 `feePayment`(서버 금액, 기한 24시간)가 생긴다.
+/// 회수비가 0 이면(회사 잘못·주문당 한도를 채움) `feePayment` 없이 바로 회수를 시작한다.
 /// 토스 결제위젯을 `orderId = feePayment.paymentAttemptId` 로 열고, 승인 요청은 기존 `POST /payment-confirmations`.
 /// 결제창 복귀·승인 요청 접수는 완료가 아니다 — 클레임의 `feePayment.state` 가 PAID 가 될 때만 "결제됐어요".
 /// 실패한 시도 뒤 다시 결제는 `POST /claims/{id}/fee-payment-attempts` 로 새 시도를 받는다.

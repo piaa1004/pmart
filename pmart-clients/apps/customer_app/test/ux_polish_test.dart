@@ -6,9 +6,11 @@ import 'package:pmart_ui/pmart_ui.dart';
 import 'package:customer_app/features/catalog/data/mock_catalog_repository.dart';
 import 'package:customer_app/features/catalog/presentation/product_detail_screen.dart';
 
+import 'package:customer_app/shared/tab_chrome.dart';
+
 import 'support/app_harness.dart';
 
-/// 사용자 요청(2026-11-20): 카테고리 화면 밀어 넣기, 홈 검색창 고정, 읽는 중 자리 표시.
+/// 카테고리 화면 밀어 넣기, 홈 검색창·머리줄의 스크롤 동작, 읽는 중 자리 표시.
 void main() {
   setUpAll(initPmartFormatting);
 
@@ -75,24 +77,44 @@ void main() {
     expect(find.byType(ProductDetailScreen), findsNothing);
   });
 
-  testWidgets('홈을 아래로 내리면 검색창은 따라오지 않고 머리줄 돋보기가 남는다', (t) async {
-    // 2026-11-26 결정: 검색창 고정을 뒤집었다 — 위 머리줄에 돋보기가 있다.
+  testWidgets('홈을 아래로 내리면 검색창은 따라오지 않고 머리줄도 접힌다 — 조금 올리면 머리줄 돋보기가 다시 보인다', (
+    t,
+  ) async {
+    // 2026-11-26 결정: 검색창은 고정하지 않는다 — 다시 찾을 때는 위 머리줄의 돋보기를 쓴다(shared/tab_chrome.dart).
     tall(t);
     await t.pumpWidget(testApp(const []));
     await t.pumpAndSettle();
     final search = find.byKey(const ValueKey('home-search'));
+    final header = find.ancestor(
+      of: find.byKey(const ValueKey('home-top-search')),
+      matching: find.byType(CollapseOnScroll),
+    );
     expect(search, findsOneWidget);
+    final opened = t.getSize(header).height;
+    expect(opened, greaterThan(40));
     await t.drag(
       find.byKey(const ValueKey('home-scroll')),
       const Offset(0, -1500),
     );
     await t.pumpAndSettle();
-    final gone =
+    bool searchGone() =>
         search.evaluate().isEmpty ||
-        t.getRect(search).bottom <=
-            t.getRect(find.byKey(const ValueKey('home-top-search'))).bottom;
-    expect(gone, isTrue, reason: '검색창은 스크롤과 함께 올라가 사라진다');
-    expect(find.byKey(const ValueKey('home-top-search')), findsOneWidget);
+        t.getRect(search).bottom <= t.getRect(header).bottom;
+    expect(searchGone(), isTrue, reason: '검색창은 스크롤과 함께 올라가 사라진다');
+    expect(t.getSize(header).height, 0, reason: '내리는 동안 머리줄은 접힌다');
+
+    // 조금만 올려도(맨 위가 아니어도) 머리줄이 원래 높이로 펴지고 돋보기를 누를 수 있다.
+    await t.drag(
+      find.byKey(const ValueKey('home-scroll')),
+      const Offset(0, 120),
+    );
+    await t.pumpAndSettle();
+    expect(searchGone(), isTrue, reason: '검색창은 아직 화면 밖이다');
+    expect(t.getSize(header).height, opened);
+    expect(
+      find.byKey(const ValueKey('home-top-search')).hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('검색 결과를 읽는 중에는 상품 격자 자리 표시', (t) async {

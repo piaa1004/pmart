@@ -205,7 +205,7 @@ class ReturnFeeView {
 
   final ReturnFeeState state;
 
-  /// 서버 금액(지금 9,000원). 앱이 계산하지 않는다.
+  /// 서버 금액. 앱이 계산하지 않는다.
   final int? amount;
 
   /// 결제위젯 주문명. 없으면 앱 문구.

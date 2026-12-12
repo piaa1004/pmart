@@ -181,7 +181,7 @@ base class MockClaimsRepository
     return id;
   }
 
-  /// 고객 사유 반품(회수비 결제 대기)을 만든다 — 고객센터가 접수한 것(앱은 반품을 접수하지 않는다).
+  /// 고객 사유 반품(회수비 결제 대기)을 만든다 — 고객센터가 접수한 것(앱 접수는 [fileCustomerReturn]).
   String seedReturnFee(
     String orderId, {
     Duration left = const Duration(hours: 24),
@@ -218,7 +218,8 @@ base class MockClaimsRepository
             'orderLineId': line['orderLineId'],
             ..._lineCopy(line),
             'requestedQty': 1,
-            'decision': 'PENDING',
+            'decision': 'APPROVED',
+            'approvedQty': 1,
           },
       ],
       'refunds': <Object?>[],
@@ -243,6 +244,20 @@ base class MockClaimsRepository
     return out;
   }
 
+  /// 이 주문의 반품들이 받은 회수비 합(취소·거절·철회된 반품은 뺀다) — 주문당 한도 흉내(claim 0.22.0).
+  int returnFeeCharged(String orderId) => claims.values
+      .where(
+        (c) =>
+            c['orderId'] == orderId &&
+            c['type'] == 'RETURN' &&
+            !const {'WITHDRAWN', 'REJECTED', 'CANCELLED'}.contains(c['state']),
+      )
+      .fold(
+        0,
+        (sum, c) =>
+            sum + ((c['fees'] as Map?)?['returnPickupFee'] as int? ?? 0),
+      );
+
   /// 이 주문에 끝나지 않은 교환이 있나(서버 자격 EXCHANGE_IN_PROGRESS·접수 DUPLICATE_CLAIM 흉내).
   bool hasOpenExchange(String orderId) => claims.values.any(
     (c) =>
@@ -256,7 +271,8 @@ base class MockClaimsRepository
         }.contains(c['state']),
   );
 
-  /// 고객 앱 반품·교환 신청(목 — BR-95). [fee] 가 있으면(단순 변심) 회수비 결제 대기, 없으면(상품·배달 문제) 접수.
+  /// 고객 앱 반품·교환 신청(목 — BR-95). [fee] 가 0 보다 크면(단순 변심) 회수비 결제 대기,
+  /// 없거나 0 이면(상품·배달 문제, 주문당 한도를 채운 반품) 결제 없이 진행.
   String fileCustomerReturn({
     required String orderId,
     required bool exchange,
@@ -270,7 +286,8 @@ base class MockClaimsRepository
     final id = 'claim-${++_seq}';
     // 교환(ADR-0087): 교환비가 있으면 결제 대기, 냉장·냉동이 있으면 상담원 검토, 상온만이면 바로 진행.
     // 반품(claim 0.21.0): 배달팁이 있으면 결제 대기, 상품·배달 문제면 바로 회수(IN_PROGRESS).
-    final state = fee != null
+    final due = fee != null && fee > 0;
+    final state = due
         ? 'FEE_PENDING'
         : !exchange
         ? 'IN_PROGRESS'
@@ -293,8 +310,8 @@ base class MockClaimsRepository
       'reason': reason,
       'openedAt': _clock.toIso8601String(),
       'returnDeadlineAt': _clock.add(const Duration(days: 7)).toIso8601String(),
-      if (fee != null || !exchange) 'fees': {'returnPickupFee': fee ?? 0},
-      if (fee != null)
+      if (due || !exchange) 'fees': {'returnPickupFee': fee ?? 0},
+      if (due)
         'feePayment': {
           'amount': fee,
           'orderName': exchange ? '교환 배달팁' : '반품 회수비',
@@ -320,8 +337,8 @@ base class MockClaimsRepository
             'orderLineId': l.orderLineId,
             ..._lineCopy(orderLines[l.orderLineId]),
             'requestedQty': l.qty,
-            // 상온·회사 잘못 교환은 바로 진행 — 신청 수량 그대로 승인.
-            if (exchange && state == 'IN_PROGRESS') ...{
+            // 반품은 접수 때 신청 수량 그대로 승인(서버와 같다 — 회수비 결제 대기여도). 교환은 바로 진행일 때만(상온·회사 잘못).
+            if (!exchange || state == 'IN_PROGRESS') ...{
               'decision': 'APPROVED',
               'approvedQty': l.qty,
             } else
