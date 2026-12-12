@@ -33,10 +33,10 @@ public final class ReturnRules {
 
   private ReturnRules() {}
 
-  /** 회수비(원) — 업무 원문 Delivery 381행, D-7(사용자 "응 그대로"). 교환비(왕복)와 전체 반품 회수비. */
+  /** 회수비(원) — 업무 원문 Delivery 381행, D-7 확정. 교환비(왕복)와 전체 반품 회수비. */
   public static final long RECOVERY_FEE = 9_000;
 
-  /** 일부 반품 회수비(편도) — 2026-12-12 사용자 "일부 4,500 · 전체 9,000"(계약 0.21.0). */
+  /** 일부 반품 회수비(편도) — 2026-12-12 결정 — 일부 4,500 · 전체 9,000(계약 0.21.0). */
   public static final long PARTIAL_RECOVERY_FEE = 4_500;
 
   /** 자동으로 내는 회수 요청 수(사용자 2026-11-17 "2번 시도 뒤 상담원 재연락"). 횟수에 드는 실패만 센다. */

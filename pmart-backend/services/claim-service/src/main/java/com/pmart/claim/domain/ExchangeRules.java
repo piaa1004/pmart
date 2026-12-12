@@ -213,8 +213,8 @@ public final class ExchangeRules {
   public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
   /**
-   * 회사 잘못(상품·배달 문제) 사유 — 냉장·냉동 품목은 이 사유로만 반품·교환한다(0.21.0, 2026-12-12 사용자 "레퍼런스대로 변심 불가"). OTHER 는
-   * 교환비는 없지만 여기 들지 않는다.
+   * 회사 잘못(상품·배달 문제) 사유 — 냉장·냉동 품목은 이 사유로만 반품·교환한다(0.21.0, 2026-12-12 결정 — 변심 불가). OTHER 는 교환비는 없지만
+   * 여기 들지 않는다.
    */
   public static final Set<String> FAULT_WINDOW_REASONS =
       Set.of("DEFECT", "WRONG_ITEM", "NOT_AS_ADVERTISED", "DAMAGED_IN_DELIVERY");

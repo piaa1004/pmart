@@ -4,7 +4,7 @@
 
 - 작업 폴더 `C:\development\pmart-project` = GitHub `piaa1004/pmart`(private) main. 커밋 안 한 것은 `pmart-clients/contracts.lock`(커밋하지 않는다)과 Git 밖 폴더(`pmart-native/colab/`·`native db/`·`pmart-study/`·`pmart-video/` — 건드리지 않는다)뿐.
 - **VM: 실행 VM `pmart-run` = TERMINATED(꺼짐), 빌드 VM 없음.** 다시 쓸 때 `ops/run-vm.sh start`(임시 IP 가 바뀌고 DuckDNS 가 따라간다).
-- 노트북 메모리가 빠듯하다(남은 3~6GB). Docker Desktop 을 켜 두면 빌드 VM 업로드 같은 긴 작업이 Claude Code 에 의해 메모리 부족으로 끊긴다 → 사용자가 Docker Desktop 을 끄면 된다.
+- 노트북 메모리가 빠듯하다(남은 3~6GB). Docker Desktop 을 켜 두면 빌드 VM 업로드 같은 긴 작업이 메모리 부족으로 끊긴다 → 사용자가 Docker Desktop 을 끄면 된다.
 
 ---
 
@@ -50,7 +50,7 @@
 
 - 표준 라이브러리만. VM 에서 `runtime/lan-seed.sh return_exchange_e2e.py`. `--create` 를 주면 실제 반품(하자 1·변심 1)을 만든다 — **이번엔 돌리지 않음**.
 - 확인 13개: 시험 고객 토큰, 주문 목록(COMPLETED·PARTIALLY_DELIVERED), 자격 조회, 0.21.0 칸, 4,500/9,000, 줄마다 changeOfMindAllowed, 냉장·냉동 변심 불가, faultCode 400, 사진 없는 하자 422 EVIDENCE_REQUIRED, 냉장 변심 422 FRESH_FAULT_ONLY, 사진 올리기 201.
-- 이번 세션에서 통과 줄에 실패 안내가 같이 찍히던 표시 버그를 고쳤다(`need()`). 이 스크립트 수정은 백엔드 고정 판(8b1c610) 뒤 커밋이지만 이미지에 들어가는 파일이 아니라 다시 빌드할 필요 없다.
+- 이번에 통과 줄에 실패 안내가 같이 찍히던 표시 버그를 고쳤다(`need()`). 이 스크립트 수정은 백엔드 고정 판(8b1c610) 뒤 커밋이지만 이미지에 들어가는 파일이 아니라 다시 빌드할 필요 없다.
 
 ## 4. APK (노트북 `pmart-native/out/apk-20261212/`, Git 밖)
 
@@ -60,7 +60,7 @@
 | `pmart-mfc-debug.apk` | 242MB | 설치 안 함 |
 | `pmart-rider-debug.apk` | 347MB | 설치 안 함 |
 
-- debug, 서버 = 도메인 게이트웨이 `https://pmart-seo.duckdns.org:8443/api/v1`(기기 Tailscale 켜야 열림). 만든 명령 `ops/app.sh <app> build`.
+- debug, 서버 = 도메인 게이트웨이 `https://<내 도메인>:8443/api/v1`(runtime/.env PMART_PUBLIC_HOST)(기기 Tailscale 켜야 열림). 만든 명령 `ops/app.sh <app> build`.
 - 이 APK 들은 목 사진 작업 **전** 고객 앱이다(실서버 모드라 상관없음).
 
 ## 5. 고객 앱 목 모드 (실서버처럼 보이게)
@@ -77,7 +77,7 @@
 - 시험: 전체 `flutter test --concurrency=1` 999 통과·11 실패. 그중 **10개는 변경 전 코드에서도 실패하는 기존 실패**(banner_auto 1·payment_screens 1·product_tile_overflow 6·terms_view 1·ux_polish 1) — 안 고침, 다음에 볼 거리. 새로 깨진 catalog_screens 1개는 고쳐 통과.
 - 목 모드 APK 는 지금 없다(녹화용으로 만들었다가 지움). 필요하면 `ops/app.sh customer build` 를 목 모드 dart-define 으로(예전 세션 기록 참고).
 
-## 6. 미룬 일 — 화면 녹화 (사용자: "촬영은 나중으로 미루자")
+## 6. 미룬 일 — 화면 녹화
 
 - 범위
   1. 바뀐 PDA 앱(MFC) 화면 다시 찍기 — 특히 입고 수령(도착 → 박스 → 낱개 → 확인·입고칸).
@@ -85,10 +85,10 @@
   3. 백오피스 — claim(반품) 화면.
   4. **새로**: DC → MFC 재고 이관 — DC 시뮬레이터·MFC 시뮬레이터, DC 백오피스·MFC 백오피스, PDA. (고객 주문 → MFC 피킹·패킹 → 배달 → 백오피스 연동 영상은 이미 있음)
 - 방법
-  - 에뮬레이터는 노트북 메모리가 모자라 안 쓴다. 사용자 폰을 USB 로 연결 → `adb shell screenrecord`(녹화 시작·끝은 Claude 가).
+  - 에뮬레이터는 노트북 메모리가 모자라 안 쓴다. 사용자 폰을 USB 로 연결 → `adb shell screenrecord`(녹화 시작·끝은 작업자가 명령으로).
   - PDA 스캔: ScanInput 의 숨은 TextField(키보드 웨지, `keyboardType: none`, `onSubmitted`)에 `adb shell input text <코드>` + `adb shell input keyevent 66`(Enter). 시험 스캔 단추는 목 모드에만 있다.
-  - 브라우저(백오피스·시뮬레이터): Playwright 또는 사용자가 로그인해 둔 Chrome(Claude in Chrome 확장 써도 됨).
-  - **로그인은 사용자가 직접**(Claude 는 비밀번호를 치지 않는다). 녹화 동안 사용자가 화면 꺼짐을 막아 줘야 한다.
+  - 브라우저(백오피스·시뮬레이터): Playwright 또는 사용자가 로그인해 둔 Chrome(브라우저 확장으로 조작해도 됨).
+  - **로그인은 사용자가 직접**(작업자가 비밀번호를 치지 않는다). 녹화 동안 사용자가 화면 꺼짐을 막아 줘야 한다.
   - 실행 VM 을 켜야 한다(`run-vm.sh start` → 3-status 확인) — 끝나면 반드시 끈다.
 
 ## 7. 커밋(이번 세션)

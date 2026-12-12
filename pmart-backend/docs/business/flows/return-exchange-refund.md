@@ -80,7 +80,7 @@ A 20,000 + B 10,000, 쿠폰 3,000(비례 안분, 원 미만 버림, 잔여 원�
 
 범위: **고객센터 접수 반품(type RETURN)**. 고객 앱 반품은 §6.1(2026-12-12), 교환은 §7.
 
-### 6.1 고객 앱 반품 (2026-12-12, claim 0.21.0·V11 — 사용자 "상품 반품도 앱에서 가능하게")
+### 6.1 고객 앱 반품 (2026-12-12, claim 0.21.0·V11)
 
 - 접수: 고객 토큰 `POST /claims` type RETURN channel CUSTOMER_APP → `ReturnService.createByCustomer`. 본인 주문(아니면 404), faultCode·identityCheck·caseRef 를 보내면 400. 사유 CHANGE_OF_MIND·ADDRESS_ERROR(회수비) 또는 DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY(면제 — reasonDetail·사진 1~3장 필수, 교환과 같은 `ExchangeRules.checkEvidence`). OTHER·MISSING_ITEM 400.
 - 면제 사유는 서버가 사유로 정한다(`ReturnRules.customerFaultCode` — DEFECT·NOT_AS_ADVERTISED → DEFECTIVE, WRONG_ITEM → MISDELIVERY, DAMAGED_IN_DELIVERY → DAMAGED_IN_DELIVERY).
