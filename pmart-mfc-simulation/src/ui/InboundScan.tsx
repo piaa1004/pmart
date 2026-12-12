@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/context';
 import { cdcName } from '../config';
-import { receiveSteps } from '../sim/receiveSteps';
+import { receiveFlow, receiveSteps } from '../sim/receiveSteps';
 import { inboundJobs, type InboundJob, type InboundJobStage, type InboundScanItem } from '../sim/inboundTrack';
 import { Barcode } from './Barcode';
 import { TrfRef } from './TrfRef';
@@ -75,7 +75,7 @@ function JobCard({ j }: { j: InboundJob }) {
         ? '가상 작업자가 하차 중 — 찍을 것 없음'
         : `PDA 입고 → 하차: 박스 ${a?.boxes.length ?? 0}개를 찍고 인계`
       : j.stage === 'RECEIVE'
-        ? `PDA 입고 → 수령: ${j.trf?.boxes?.length ? '도착(송장) → 박스 → 낱개(박스 열고 상품) → 확인(입고칸)' : '도착(송장) → 수령(상품) → 확인(입고칸)'}`
+        ? `PDA 입고 → 수령: ${receiveFlow(j.trf ? [j.trf] : [])}`
         : j.stage === 'TASKS'
           ? pdaTasks.length
             ? `PDA ${TASK_KO[pdaTasks[0].task.taskType]} 중 — ${pdaTasks[0].task.productName ?? pdaTasks[0].task.sku}`
@@ -154,12 +154,8 @@ function JobCard({ j }: { j: InboundJob }) {
         <ol className="ib-steps">
           {receiveSteps(j.trf, a.boxes.filter((b) => b.trfId === j.trfId).map((b) => b.lpn), a.tempClass).map((st) => (
             <Step key={st.n} n={st.n} title={st.title} hint={st.hint}>
-              {st.codes.length ? (
-                st.codes.map((c, i) =>
-                  c.value ? <Barcode key={`${i}:${c.value}`} value={c.value} kind={kindOf(c.value)} caption={c.caption} height={44} /> : <div key={i} className="note">{c.hint}</div>,
-                )
-              ) : (
-                <div className="note">송장 읽는 중…</div>
+              {st.codes.map((c, i) =>
+                c.value ? <Barcode key={`${i}:${c.value}`} value={c.value} kind={kindOf(c.value)} caption={c.caption} height={44} /> : <div key={i} className="note">{c.hint}</div>,
               )}
             </Step>
           ))}

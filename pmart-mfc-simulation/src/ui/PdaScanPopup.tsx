@@ -2,12 +2,12 @@
 // PDA 안의 스캔(칸·상품 하나하나)은 서버가 모른다 → 한 단계 안에서는 "다음 ›"로 넘기고,
 // 서버가 아는 단계 끝(하차 인계·수령 확정·검사·적치 끝·새 작업 받음)이 오면 팝업이 저절로 다음 일의 첫 코드로.
 // 순서: 입고 일 → 회수품 반입 → 회수품 검수(PDA 가 코드를 찍지 않아 줄마다 판정 안내만, sim/returnInspectView).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp, useTick } from '../app/context';
 import { inboundJobs, type InboundJob } from '../sim/inboundTrack';
 import { Barcode } from './Barcode';
 import { BACKEND_FACTS } from '../config';
-import { receiveSteps } from '../sim/receiveSteps';
+import { popupIndex, receiveLead, receiveSteps } from '../sim/receiveSteps';
 import type { RealBoard } from '../sim/realBoard';
 import { pendingReturnInspection } from '../sim/returnInspectView';
 import { returnInspectClaimed } from '../sim/realWorker';
@@ -24,25 +24,29 @@ interface Code {
 
 const kindOf = (v: string) => (/^\d{13}$/.test(v) ? 'ean13' : 'code128');
 
-/** 지금 일하는 입고 건 — PDA 가 받은 검사·적치 → PDA 하차 → PDA 수령 */
-function liveJob(jobs: InboundJob[]): InboundJob | null {
-  return jobs.find((j) => j.pdaBusy) ?? jobs.find((j) => j.stage === 'UNLOAD' && j.arrival?.mode !== 'VIRTUAL') ?? jobs.find((j) => j.stage === 'RECEIVE' && j.arrival?.mode !== 'VIRTUAL') ?? null;
+/** 지금 일하는 입고 건들(앞이 먼저) — PDA 가 받은 검사·적치 → PDA 하차 → PDA 수령. 앞 건을 닫으면 다음 건이 뜬다 */
+function liveJobs(jobs: InboundJob[]): InboundJob[] {
+  const of = (stage: InboundJob['stage']) => jobs.filter((j) => j.stage === stage && j.arrival?.mode !== 'VIRTUAL');
+  return [...new Set([...jobs.filter((j) => j.pdaBusy), ...of('UNLOAD'), ...of('RECEIVE')])];
 }
 
 /** 그 건의 지금 단계 코드 — PDA 화면 순서 */
-function codesOf(j: InboundJob): { title: string; key: string; codes: Code[] } {
+function codesOf(j: InboundJob): { title: string; key: string; codes: Code[]; lead?: number } {
   const a = j.arrival;
   if (j.stage === 'UNLOAD' && a)
     return {
       title: 'PDA 입고 → 하차',
-      key: `${j.key}:unload`,
+      // 하차는 정차 하나에 한 번(그 차의 송장 모두) — 송장이 여럿이어도 같은 팝업
+      key: `${a.key}:unload`,
       codes: a.boxes.map((b, i) => ({ step: `하차 박스 ${i + 1}/${a.boxes.length}`, hint: '박스를 다 찍으면 PDA 에서 인계', value: b.lpn, caption: b.lpn })),
     };
   if (j.stage === 'RECEIVE' && a)
-    // PDA 수령 화면 순서 그대로: 도착(송장) → 박스 → 낱개(박스 열기 → 상품) 또는 수령(상품) → 확인(온도대마다 입고칸)
+    // PDA 수령 화면 순서 그대로: 도착(송장 — 도착 등록 전일 때만) → 박스 → 낱개(박스 열기 → 상품) 또는 수령(상품) → 확인(온도대마다 입고칸)
     return {
       title: 'PDA 입고 → 수령',
-      key: `${j.key}:receive`,
+      // 재고 반영이 거절되면 PDA 는 박스(또는 수령)부터 다시 — 거절된 수령마다 새 키로 처음 코드부터
+      key: `${j.key}:receive:${j.trf?.rejectedReceiptId ?? ''}`,
+      lead: receiveLead(j.trf),
       codes: receiveSteps(j.trf, a.boxes.filter((b) => b.trfId === j.trfId).map((b) => b.lpn), a.tempClass).flatMap((s) =>
         s.codes.map((c) => ({ step: c.label, hint: c.hint, value: c.value, caption: c.caption, note: c.value ? undefined : c.hint, noteKind: 'none' as const })),
       ),
@@ -113,20 +117,27 @@ export function PdaScanPopup() {
   const { sim } = useApp();
   useTick();
   const jobs = inboundJobs(sim.dcArrivals, sim.inboundScan.items, sim.inboundScan.done);
-  const job = liveJob(jobs);
-  const inb = useMemo(() => (job ? codesOf(job) : null), [job]);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const live = liveJobs(jobs)
+    .map((job) => ({ job, ...codesOf(job) }))
+    .filter((x) => x.codes.length);
+  // 닫은 건은 건너뛴다 — 같은 정차에 송장이 여럿이면 다음 송장으로
+  const inb = live.find((x) => !hidden.has(x.key)) ?? live[0] ?? null;
+  const job = inb?.job ?? null;
   // 입고 일이 먼저, 없으면 회수품 반입 대기, 그것도 없으면 회수품 검수 대기
-  const rtn: { title: string; label: string; key: string; codes: Code[]; done?: string } | null = !inb?.codes.length ? (returnCodes(sim.board) ?? returnInspectCodes(sim.board)) : null;
+  const rtn: { title: string; label: string; key: string; codes: Code[]; done?: string } | null = !inb ? (returnCodes(sim.board) ?? returnInspectCodes(sim.board)) : null;
   const cur = rtn ?? inb;
   const key = cur?.key ?? '';
-  const [i, setI] = useState(0);
-  const [hide, setHide] = useState<string | null>(null);
+  // 자리는 도착 단계까지 넣어 센다 — 도착 등록으로 송장 코드가 빠져도 다음 코드를 건너뛰지 않는다
+  const [pos, setPos] = useState(0);
   const [mini, setMini] = useState(false);
   // 서버가 단계 끝을 알려 오면(키가 바뀜) 처음 코드로 — "자동으로 다음 작업"
-  useEffect(() => setI(0), [key]);
-  if (!cur || !cur.codes.length || hide === key) return null;
+  useEffect(() => setPos(0), [key]);
+  if (!cur || !cur.codes.length || hidden.has(key)) return null;
   const n = cur.codes.length;
-  const c = cur.codes[Math.min(i, n - 1)];
+  const lead = rtn ? 0 : (inb?.lead ?? 0);
+  const i = popupIndex(pos, lead, n);
+  const c = cur.codes[i];
   const trf = !rtn && job?.trfId ? sim.trfInfo(job.trfId) : null;
   return (
     <div className={`psp${mini ? ' mini' : ''}`} role="dialog" aria-label="PDA 로 찍을 코드">
@@ -136,7 +147,7 @@ export function PdaScanPopup() {
         <button onClick={() => setMini((m) => !m)} title={mini ? '펼치기' : '접기'}>
           {mini ? '▴' : '▾'}
         </button>
-        <button onClick={() => setHide(key)} title="이 일은 닫기(다음 일이 오면 다시 뜸)">
+        <button onClick={() => setHidden((h) => new Set(h).add(key))} title="이 일은 닫기(다음 송장이나 다음 일이 있으면 그것이 뜸 · 코드는 바코드 탭에)">
           ✕
         </button>
       </div>
@@ -156,13 +167,13 @@ export function PdaScanPopup() {
           </div>
           {n > 1 && (
           <div className="psp-nav">
-            <button disabled={i === 0} onClick={() => setI((x) => Math.max(0, x - 1))}>
+            <button disabled={i === 0} onClick={() => setPos(i - 1 + lead)}>
               ‹ 이전
             </button>
             <span>
-              {Math.min(i, n - 1) + 1} / {n}
+              {i + 1} / {n}
             </span>
-            <button disabled={i >= n - 1} onClick={() => setI((x) => Math.min(n - 1, x + 1))}>
+            <button disabled={i >= n - 1} onClick={() => setPos(i + 1 + lead)}>
               다음 ›
             </button>
           </div>

@@ -3,7 +3,8 @@
 // (사용자 2026-11-26 "Dc 시뮬레이션에서 mfc 도착보내기 누르면 mfc시뮬레이션에 연동돼서 입고재고 도착했다고 하차 시작 … PDA로 직접 또는 가상작업자 중에 선택")
 import { useState } from 'react';
 import { useApp, useTick, useView } from '../app/context';
-import { cdcName, TEST_INBOUND } from '../config';
+import { cdcName } from '../config';
+import { receiveFlow, receivingCodes } from '../sim/receiveSteps';
 import { TrfRef } from './TrfRef';
 
 const TEMP_KO = { AMBIENT: '상온', CHILLED: '냉장', FROZEN: '냉동' } as const;
@@ -74,13 +75,13 @@ export function DcArrivals() {
           </dl>
           {(a.trfs ?? []).filter((t) => t.rejected).map((t) => (
             <div key={t.trfId} className="dca-warn">
-              수령 거절 — {/LOCATION_NOT_REGISTERED|LOCATION_CLOSED/.test(t.rejected ?? '') ? `입고칸이 잘못 찍혔어요. PDA 수령에서 ${TEMP_KO[a.tempClass]} 입고칸을 "변경" → ${TEST_INBOUND.receivingByTemp[a.tempClass]} 를 찍고 다시 등록` : t.rejected}
+              수령 거절 — {/LOCATION_NOT_REGISTERED|LOCATION_CLOSED/.test(t.rejected ?? '') ? '입고칸이 잘못 찍혔어요' : t.rejected}. PDA 에서 [다음 작업]을 누르고, 같은 송장이 다시 안 나오면 [작업 끝내기] → 입고 → [이어서 하기]로 여세요. {t.boxes?.length ? '박스' : '수령'}부터 다시 찍고 확인 단계에서 입고칸 {receivingCodes(t.zones, a.tempClass).join('·')} 스캔 → [수령 등록](등록 전에 잘못 찍은 입고칸은 [바꾸기]).
             </div>
           ))}
           {a.stop !== 'ARRIVED' && (
             <div className="dca-next">
               <span>
-                다음 · PDA 입고 → <b>수령</b>: 도착(송장) → {(a.trfs ?? []).some((t) => t.boxes?.length) ? '박스 → 낱개(박스 열고 상품)' : '수령(상품)'} → 확인(입고칸 {TEST_INBOUND.receivingByTemp[a.tempClass]})
+                다음 · PDA 입고 → <b>수령</b>: {receiveFlow(a.trfs ?? [])} {receivingCodes((a.trfs ?? []).flatMap((t) => t.zones ?? []), a.tempClass).join('·')}
               </span>
               <button className="link" onClick={() => ctl.rightView !== 'scan' && ctl.toggleRight('scan')}>
                 바코드 ›

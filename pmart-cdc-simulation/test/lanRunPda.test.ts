@@ -36,6 +36,7 @@ function fakeServer() {
     {
       taskId: 'K1',
       state: stage === 'WAVE' ? 'IN_PROGRESS' : 'DONE',
+      pickMode: 'REGION_BATCH',
       regionCode: 'BUSAN',
       lines: lines.map((l, i) => ({ sku: l.sku, locationCode: `CDC01-A-6-01-01-1-${i + 1}`, plannedQty: 2, pickedQty: stage === 'WAVE' ? 0 : 2, shortQty: 0 })),
     },
@@ -125,7 +126,7 @@ describe('실서버 한 건 — PDA 모드 단계·팝업 코드', () => {
     expect(v('PDA 검품')).toEqual(['CDC01-A-6-91-01-0-1', 'BOX-1', 'BOX-2']);
     expect(v('PDA 상차')).toEqual(['CDC01-A-6-90-01-0-1', 'VH-1', 'BOX-1', 'BOX-2']);
     // 끝난 단계는 코드를 비워 팝업이 닫힘
-    for (const s of steps.filter((x) => x.name.startsWith('PDA') && x.name !== 'PDA 상차 — 도크 스캔 → 운행 → 박스 스캔 → 상차완료')) expect(s.scan ?? []).toEqual([]);
+    for (const s of steps.filter((x) => x.name.startsWith('PDA') && x.name !== 'PDA 상차 — 도크 스캔 → 차량 스캔 → 박스 스캔 → 상차완료')) expect(s.scan ?? []).toEqual([]);
     expect(steps.at(-1)!.detail).toContain('DEPARTED');
   });
 

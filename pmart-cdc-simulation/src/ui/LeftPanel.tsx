@@ -763,7 +763,7 @@ function LanRun() {
             시작하면 시뮬레이터가 TRF·Wave 배포 · 배차 · <b>입차</b>까지 합니다
           </li>
           <li>
-            PDA 앱 DC 업무에서 차례로: <b>피킹</b>(cdcw-fc-01) → <b>분배·패킹</b>(cdcw-dl-01) → <b>검품</b>(cdcw-qc-01) → <b>상차</b>(cdcw-ld-01, 도크 스캔)
+            PDA 앱 DC 작업에서 차례로: <b>피킹</b>(cdcw-fc-01) → <b>분배·패킹</b>(cdcw-dl-01) → <b>검품</b>(cdcw-qc-01) → <b>상차</b>(cdcw-ld-01, 도크 스캔)
           </li>
           <li>상차완료가 되면 시뮬레이터가 출차 → 출발 검증까지</li>
         </ol>

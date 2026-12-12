@@ -92,7 +92,7 @@ export function InboundTracks() {
         const a = sim.dcArrivals.find((x) => x.trfIds.includes(t.id));
         if (a) sim.setDcUnloadMode(a.key, 'PDA');
         if (ctl.rightView !== 'scan') ctl.toggleRight('scan');
-        setMsg({ key: t.key, ok: true, text: a && a.stop !== 'ARRIVED' ? 'PDA 입고 → 수령에서 송장(TRF)부터 찍어 주세요(바코드 탭)' : 'PDA 입고 → 하차에서 박스를 찍어 주세요(바코드 탭)' });
+        setMsg({ key: t.key, ok: true, text: a && a.stop !== 'ARRIVED' ? 'PDA 입고 → 수령에서 바코드 탭의 코드를 순서대로 찍어 주세요' : 'PDA 입고 → 하차에서 박스를 찍어 주세요(바코드 탭)' });
         return;
       }
       const arrival = sim.dcArrivals.find((a) => a.trfIds.includes(t.id) && a.stop === 'ARRIVED');

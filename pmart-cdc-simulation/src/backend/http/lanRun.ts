@@ -264,7 +264,7 @@ export async function runLanOne(
     let tripId = '';
     if (opt.pda) {
       // PDA 모드 — 피킹·분배/패킹·검품·상차는 PDA 앱(사람), 시뮬레이터는 TRF·Wave·배차·입차·출차만(사용자 2026-11-26 "PDA 앱에 DC 기능 추가했어").
-      // 차가 먼저 도크에 들어와 있어야 PDA 상차(도크 스캔 → 운행)가 되므로 배차·입차를 먼저 한다
+      // 차가 먼저 도크에 들어와 있어야 PDA 상차(도크 스캔 → 그 도크 운행)가 되므로 배차·입차를 먼저 한다
       const confirmed: Order = res?.order && res.order.state !== 'PLANNING' ? res.order : await dispatch();
       tripId = confirmed.orderId;
       // 이어 하기 — 이미 입차했으면 건너뜀
@@ -292,7 +292,7 @@ export async function runLanOne(
           }
         });
       const TERM = ['DONE', 'PARTIAL', 'CANCELLED', 'EXCEPTION'];
-      // 피킹 — 남은 작업의 지역 카드(지역 묶음) · 줄마다 위치·상품
+      // 피킹 — 남은 작업의 지역 카트(지역 묶음 REGION_BATCH 작업만 — PDA 도 그때만 묻는다) · 줄마다 위치·상품
       // 작업이 다 끝남(부족 보고로 끝난 PARTIAL 포함) — 집음 수가 할당보다 적어도 피킹 단계는 끝
       let pickTasksDone = false;
       const pickCodes = async () => {
@@ -301,7 +301,7 @@ export async function runLanOne(
         pickTasksDone = all.length > 0 && ts.length === 0;
         const out: { label: string; value: string }[] = [];
         for (const x of ts) {
-          if (x.regionCode) out.push({ label: `지역 카드 ${x.regionCode}`, value: x.regionCode });
+          if (x.pickMode === 'REGION_BATCH' && x.regionCode) out.push({ label: `지역 카트 ${x.regionCode}`, value: x.regionCode });
           for (const l of x.lines) if (l.pickedQty + l.shortQty < l.plannedQty) out.push({ label: `위치 — 여기서 ${l.sku} ${l.plannedQty - l.pickedQty - l.shortQty}개 집기`, value: l.locationCode }, { label: `상품 ${l.sku} — ${l.plannedQty - l.pickedQty - l.shortQty}번 찍기`, value: l.sku });
         }
         return out.filter((c, i, a) => a.findIndex((y) => y.value === c.value) === i);
@@ -331,10 +331,10 @@ export async function runLanOne(
         const stage = loc ? [{ label: '출고대기 자리(먼저)', value: stagingCodeFor(loc, mfcNo) }] : [];
         return [...stage, ...(await lpnCodes('검품할 박스', (x) => !x.inspection))];
       };
-      await waitStage('PDA 피킹', 'DC 업무 → 피킹 → 다음 작업 받기 → 지역 카드 → 위치 → 상품 스캔', (t) => (sum(t, 'allocatedQty') > 0 && sum(t, 'pickedQty') >= sum(t, 'allocatedQty')) || (pickTasksDone && t.state !== 'IN_WAVE'), (t) => `집음 ${sum(t, 'pickedQty')}/${sum(t, 'allocatedQty')}`, pickCodes);
-      await waitStage('PDA 분배·패킹', 'DC 업무 → 분배·패킹 → BOX 스캔 → 상품 스캔 → BOX 닫기', (t) => sum(t, 'pickedQty') > 0 && sum(t, 'sortedQty') >= sum(t, 'pickedQty'), (t) => `박스에 담음 ${sum(t, 'sortedQty')}/${sum(t, 'pickedQty')}`, sortCodes);
-      await waitStage('PDA 검품', 'DC 업무 → 검품 → TRF 고르기 → 출고대기 → BOX 스캔 → 판정', (t) => sum(t, 'sortedQty') > 0 && sum(t, 'inspectedQty') >= sum(t, 'sortedQty'), (t) => `합격 ${sum(t, 'inspectedQty')}/${sum(t, 'sortedQty')}`, inspectCodes);
-      await step('PDA 상차 — 도크 스캔 → 운행 → 박스 스캔 → 상차완료', async () => {
+      await waitStage('PDA 피킹', 'DC 작업 → 피킹 → 다음 작업 받기 → (지역 묶음 작업이면 지역 카트) → 위치 → 상품 스캔', (t) => (sum(t, 'allocatedQty') > 0 && sum(t, 'pickedQty') >= sum(t, 'allocatedQty')) || (pickTasksDone && t.state !== 'IN_WAVE'), (t) => `집음 ${sum(t, 'pickedQty')}/${sum(t, 'allocatedQty')}`, pickCodes);
+      await waitStage('PDA 분배·패킹', 'DC 작업 → 분배·패킹 → 묶음 고르기 → BOX 스캔 → 상품 스캔 → BOX 닫기', (t) => sum(t, 'pickedQty') > 0 && sum(t, 'sortedQty') >= sum(t, 'pickedQty'), (t) => `박스에 담음 ${sum(t, 'sortedQty')}/${sum(t, 'pickedQty')}`, sortCodes);
+      await waitStage('PDA 검품', 'DC 작업 → 검품 → TRF 고르기 → 출고대기 → BOX 스캔 → 판정', (t) => sum(t, 'sortedQty') > 0 && sum(t, 'inspectedQty') >= sum(t, 'sortedQty'), (t) => `합격 ${sum(t, 'inspectedQty')}/${sum(t, 'sortedQty')}`, inspectCodes);
+      await step('PDA 상차 — 도크 스캔 → 차량 스캔 → 박스 스캔 → 상차완료', async () => {
         for (;;) {
           const trip = (await deps.gateway.call<{ state?: string; vehicleId?: string | null; plateNo?: string | null }>('GET', `/trips/${encodeURIComponent(tripId)}`)).body;
           const t = await deps.internal.getTransferIntake(trfId);

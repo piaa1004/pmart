@@ -126,13 +126,23 @@ export interface DcArrivalTrf {
   state: string;
   /** 수령이 서버에서 거절됐으면 까닭(예 INVENTORY_REJECTED:LOCATION_NOT_REGISTERED) */
   rejected?: string | null;
+  /** 그 거절된 수령 ID — 거절이 새로 생기면 PDA 가 박스부터 다시 시작하므로 팝업도 처음 코드로 돌린다 */
+  rejectedReceiptId?: string | null;
   /** 수령 가능(출발 기록·품목 있음) — 아니면 R-49 */
   canReceipt: boolean;
   products: { sku: string; name: string; expected: number; barcodes: string[] }[];
   /** 입고 예정 packages 중 박스 LPN 이 있는 줄(mfc-inbound 0.22.0) — 있으면 PDA 수령이 박스 → 낱개 단계로 간다 */
   boxes?: { lpn: string; sku: string; qty: number }[];
-  /** 줄 온도대(중복 없이) — PDA 확인 단계가 온도대마다 입고칸을 찍게 한다 */
-  zones?: InboundTemp[];
+  /** 줄 온도대(중복 없이, 모르면 ANY) — PDA 확인 단계가 온도대마다 입고칸을 찍게 한다 */
+  zones?: ReceiveZone[];
+}
+
+/** 수령 입고칸을 고르는 온도대 — 온도대를 모르는 줄은 PDA 가 'ANY' 로 따로 묻는다(mfc_app inbound_controller zoneOf) */
+export type ReceiveZone = InboundTemp | 'ANY';
+
+/** 줄 순서대로 중복 없는 온도대 */
+export function receiveZonesOf(lines: readonly { temperatureZone?: string | null }[]): ReceiveZone[] {
+  return [...new Set(lines.map(({ temperatureZone: z }): ReceiveZone => (z === 'AMBIENT' || z === 'CHILLED' || z === 'FROZEN' ? z : 'ANY')))];
 }
 
 /** 송장 라벨 값 — 버전은 TRF 버전(없으면 입고 예정 버전) */
