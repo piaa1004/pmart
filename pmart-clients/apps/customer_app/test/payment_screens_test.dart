@@ -143,7 +143,8 @@ void main() {
     await t.tap(find.byKey(const ValueKey('go-order')));
     await t.pumpAndSettle();
 
-    expect(find.text('주문상세'), findsOneWidget);
+    // 주문 상세 화면 위 막대 제목은 "주문내역"(orderDetailAppBar) — 상세 화면 표시는 새로고침 버튼으로 본다.
+    expect(find.byKey(const ValueKey('order-detail-refresh')), findsOneWidget);
     expect(find.text('주문 확인'), findsOneWidget);
     expect(find.textContaining('서울우유 1L'), findsWidgets);
 

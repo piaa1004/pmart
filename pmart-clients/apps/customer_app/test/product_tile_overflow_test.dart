@@ -68,6 +68,8 @@ void main() {
           find.byKey(const ValueKey('tile-status-P-LONG')),
           findsOneWidget,
         );
+        // 카드가 담기 버튼 때문에 목 장바구니를 연다(0.3초 지연) — 그 타이머를 끝내고 내린다.
+        await t.pump(const Duration(seconds: 1));
       });
     }
   }

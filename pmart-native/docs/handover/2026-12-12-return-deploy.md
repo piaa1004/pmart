@@ -76,7 +76,7 @@
   - `mock_cart_repository.dart` — 장바구니 display 에 imageUrl. 주문 줄은 원래 코드가 상품 상세 대표 사진으로 채운다.
   - 카테고리 대표 사진은 그대로 빈 값(앱 카테고리 그림).
   - 글씨체: 목·실서버 둘 다 시스템 글꼴(같음). Pretendard 는 pubspec 에 등록만, 안 씀 — 바꾸지 않음.
-- 시험: 전체 `flutter test --concurrency=1` 999 통과·11 실패. 그중 **10개는 변경 전 코드에서도 실패하는 기존 실패**(banner_auto 1·payment_screens 1·product_tile_overflow 6·terms_view 1·ux_polish 1) — 안 고침, 다음에 볼 거리. 새로 깨진 catalog_screens 1개는 고쳐 통과.
+- 시험: 전체 `flutter test --concurrency=1` 999 통과·11 실패. 그중 **10개는 변경 전 코드에서도 실패하는 기존 실패**(banner_auto 1·payment_screens 1·product_tile_overflow 6·terms_view 1·ux_polish 1) — 같은 날 뒤에 고침(시험을 지금 화면에 맞춤, 작업 일지 참고). 새로 깨진 catalog_screens 1개는 고쳐 통과.
 - 목 모드 APK 는 지금 없다(녹화용으로 만들었다가 지움). 필요하면 `ops/app.sh customer build` 를 목 모드 dart-define 으로(예전 세션 기록 참고).
 
 ## 6. 미룬 일 — 화면 녹화

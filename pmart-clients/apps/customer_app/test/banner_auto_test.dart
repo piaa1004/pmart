@@ -20,7 +20,8 @@ void main() {
 
   Future<void> open(WidgetTester t, MockCatalogRepository catalog) async {
     t.view
-      ..physicalSize = const Size(800, 3000)
+      // 랭킹 영역이 목 상품 수만큼 길어(약 2,100) 그 아래 영역까지 한 화면에 그려지게 넉넉히.
+      ..physicalSize = const Size(800, 8000)
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(testApp(const [], catalog: catalog));

@@ -78,11 +78,12 @@ void main() {
     expect(key('terms-list'), findsOneWidget);
   });
 
-  testWidgets('처음 실행 환영 화면: 마케팅 수신도 > 로 본문을 연다', (t) async {
+  testWidgets('처음 실행 환영 화면: 위치기반서비스 약관 > 로 본문을 연다', (t) async {
     await big(t);
     await t.pumpWidget(testApp(const [], startGate: true));
     await t.pumpAndSettle();
-    await t.tap(key('start-agree-marketing-open'));
+    // 마케팅 줄은 > 없이 설명 한 줄이라(폰 캡처 기준) 본문 열기는 위치 약관 줄로 본다.
+    await t.tap(key('start-agree-location-open'));
     await t.pumpAndSettle();
     expect(key('consent-term-body'), findsOneWidget);
     await t.binding.handlePopRoute();

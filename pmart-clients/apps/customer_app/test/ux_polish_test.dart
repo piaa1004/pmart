@@ -75,23 +75,24 @@ void main() {
     expect(find.byType(ProductDetailScreen), findsNothing);
   });
 
-  testWidgets('홈을 아래로 내려도 검색창은 위에 붙어 남는다', (t) async {
+  testWidgets('홈을 아래로 내리면 검색창은 따라오지 않고 머리줄 돋보기가 남는다', (t) async {
+    // 2026-11-26 결정: 검색창 고정을 뒤집었다 — 위 머리줄에 돋보기가 있다.
     tall(t);
     await t.pumpWidget(testApp(const []));
     await t.pumpAndSettle();
     final search = find.byKey(const ValueKey('home-search'));
-    final before = t.getTopLeft(search).dy;
+    expect(search, findsOneWidget);
     await t.drag(
       find.byKey(const ValueKey('home-scroll')),
       const Offset(0, -1500),
     );
     await t.pumpAndSettle();
-    expect(search, findsOneWidget);
-    final after = t.getTopLeft(search).dy;
-    // 앱바(주소·알림) 바로 아래에 붙는다 — 화면 밖으로 사라지지 않는다.
-    expect(after, lessThan(before));
-    expect(after, greaterThan(0));
-    expect(after, lessThan(140));
+    final gone =
+        search.evaluate().isEmpty ||
+        t.getRect(search).bottom <=
+            t.getRect(find.byKey(const ValueKey('home-top-search'))).bottom;
+    expect(gone, isTrue, reason: '검색창은 스크롤과 함께 올라가 사라진다');
+    expect(find.byKey(const ValueKey('home-top-search')), findsOneWidget);
   });
 
   testWidgets('검색 결과를 읽는 중에는 상품 격자 자리 표시', (t) async {
