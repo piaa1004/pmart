@@ -50,9 +50,10 @@ abstract interface class DeliveryRepository {
   /// 회수지 연락처·주소(`GET /deliveries/{id}/recovery-contact`) + 좌표(배차 `recovery.pickup`).
   Future<RecoveryContactView> recoveryContact(String deliveryId);
 
-  /// 교환 배송이면 역할·상품·고객 요청사항(배차 `GET /deliveries/{id}/dispatch` 의 `exchange`, 0.20.0) — 재발송은 건넬 새 상품,
-  /// 교환 회수 배송은 회수할 기존 상품. 교환이 아니면 null. 실패는 [PmartFailure].
-  Future<ExchangeView?> exchange(String deliveryId);
+  /// 배차 조회(`GET /deliveries/{id}/dispatch`)의 안내. `exchange`(0.20.0): 교환 배송이면 역할·상품·고객 요청사항 —
+  /// 재발송은 건넬 새 상품, 교환 회수 배송은 회수할 기존 상품, 교환이 아니면 null. `pickupNote`(0.21.0): 반품·교환 회수
+  /// 요청사항. 실패는 [PmartFailure].
+  Future<DispatchNotes> dispatchNotes(String deliveryId);
 }
 
 /// 지원센터 상담 대화(도움요청 한 건 = 대화 한 줄기). delivery-execution 0.6.0
@@ -348,11 +349,14 @@ final class ApiDeliveryRepository implements DeliveryRepository {
   }
 
   @override
-  Future<ExchangeView?> exchange(String deliveryId) async {
+  Future<DispatchNotes> dispatchNotes(String deliveryId) async {
     final res = await pmartGuard(
       () => _dispatch.getDeliveryDispatch(deliveryId: deliveryId),
     );
-    return exchangeFromContract(res.data?.exchange);
+    return (
+      exchange: exchangeFromContract(res.data?.exchange),
+      pickupNote: noteFromContract(res.data?.pickupNote),
+    );
   }
 
   @override
@@ -815,14 +819,17 @@ DeliveryView deliveryFromContract(ex.DeliveryExecution d) => DeliveryView(
       ex.DeliveryExecutionFailureReturnByEnum.OTHER_RIDER,
 );
 
+/// 고객이 쓴 요청사항 — 빈 글·없는 칸(옛 서버)은 null.
+String? noteFromContract(String? s) =>
+    (s == null || s.trim().isEmpty) ? null : s.trim();
+
 /// 배차 `exchange`(0.20.0) → 화면 모델. 빈 요청사항은 없는 것으로 본다. 역할에 맞지 않는 칸은 버린다
 /// (재발송은 회수하지 않는다 — 2026-12-11).
 ExchangeView? exchangeFromContract(dp.ExchangeInfo? e) {
   if (e == null) return null;
-  String? text(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
   List<ReturnItem> items(Iterable<dp.ExchangeItem>? lines) => [
     for (final i in lines ?? const <dp.ExchangeItem>[])
-      (name: text([?i.name, ?i.optionLabel].join(' ')), qty: i.qty),
+      (name: noteFromContract([?i.name, ?i.optionLabel].join(' ')), qty: i.qty),
   ];
   final pickup = e.role == dp.ExchangeInfoRoleEnum.PICKUP;
   return ExchangeView(
@@ -830,8 +837,8 @@ ExchangeView? exchangeFromContract(dp.ExchangeInfo? e) {
     role: pickup ? ExchangeRole.pickup : ExchangeRole.reshipment,
     recoverItems: pickup ? items(e.recoverItems) : const [],
     deliverItems: pickup ? const [] : items(e.deliverItems),
-    pickupNote: pickup ? text(e.pickupNote) : null,
-    redeliveryNote: pickup ? null : text(e.redeliveryNote),
+    pickupNote: pickup ? noteFromContract(e.pickupNote) : null,
+    redeliveryNote: pickup ? null : noteFromContract(e.redeliveryNote),
   );
 }
 

@@ -25,8 +25,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 반품 회수비 9,000원 결제(CL-1·D-7 — 고객 사유, 상품 환불과 상계하지 않는 별개 거래). 오배송 다시 배송비(orchestration {@code
- * RedeliveryPaymentService}, ADR-0065)와 같은 결제 경로를 쓴다.
+ * 반품 회수비 결제(CL-1·D-7 — 고객 사유, 상품 환불과 상계하지 않는 별개 거래). 일부 4,500원·전체 9,000원, 주문당 합 9,000원까지(0원이면 이 단계가
+ * 없다). 오배송 다시 배송비(orchestration {@code RedeliveryPaymentService}, ADR-0065)와 같은 결제 경로를 쓴다.
  *
  * <ol>
  *   <li>접수 때 회수비 행(WAITING, 기한 = 접수 + {@code pmart.claim.return-fee-payment-wait}) → 커밋 뒤 payment

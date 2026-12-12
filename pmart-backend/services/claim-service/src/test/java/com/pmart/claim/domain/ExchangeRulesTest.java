@@ -263,6 +263,51 @@ class ExchangeRulesTest {
     assertThat(e.returnNotAllowedReason()).isNull();
   }
 
+  /** 0.22.0 — 수령시각이 없으면 고객 앱 반품만 주문일 + 7일. 줄 값과 교환 판정은 그대로. */
+  @Test
+  void returnWindowFallsBackToOrderDateWithoutReceipt() {
+    Instant ordered = Instant.parse("2026-12-01T01:00:00Z"); // 기한 12-08 밤 12시 KST
+    Instant lastMoment = Instant.parse("2026-12-08T14:59:59.999Z");
+    Instant after = Instant.parse("2026-12-08T15:00:00Z");
+    List<OrderLine> one = List.of(lines.get(0));
+
+    ExchangeRules.Eligibility in =
+        ExchangeRules.eligibility(one, Map.of(), Map.of(), Map.of(), ordered, false, lastMoment);
+    assertThat(in.returnNotAllowedReason()).isNull();
+
+    ExchangeRules.Eligibility late =
+        ExchangeRules.eligibility(one, Map.of(), Map.of(), Map.of(), ordered, false, after);
+    assertThat(late.returnNotAllowedReason()).isEqualTo("WINDOW_EXPIRED");
+    assertThat(late.notAllowedReason()).isNull();
+    assertThat(late.lines().get(0).unavailableReason()).isNull();
+    assertThat(late.lines().get(0).returnUnavailableReason()).isEqualTo("WINDOW_EXPIRED");
+    assertThat(late.lines().get(0).faultDeadline()).isNull();
+
+    // 실제 수령시각이 있으면 그것이 먼저
+    Instant got = Instant.parse("2026-12-05T01:00:00Z");
+    assertThat(
+            ExchangeRules.eligibility(
+                    one, Map.of(), Map.of(), Map.of("L1", got), ordered, false, after)
+                .returnNotAllowedReason())
+        .isNull();
+    // 주문 시각도 모르면 막지 않는다
+    assertThat(
+            ExchangeRules.eligibility(one, Map.of(), Map.of(), Map.of(), null, false, after)
+                .returnNotAllowedReason())
+        .isNull();
+
+    // 접수도 같은 기준 — 사유와 관계없이
+    assertThat(ExchangeRules.returnBasis(null, null)).isNull();
+    assertThat(ExchangeRules.returnBasis(got, ordered)).isEqualTo(got);
+    List<ExchangeRules.WindowLine> req =
+        List.of(
+            new ExchangeRules.WindowLine(
+                "L1", ExchangeRules.returnBasis(null, ordered), "AMBIENT"));
+    assertThat(ExchangeRules.expiredLines("CHANGE_OF_MIND", req, lastMoment)).isEmpty();
+    assertThat(ExchangeRules.expiredLines("CHANGE_OF_MIND", req, after)).hasSize(1);
+    assertThat(ExchangeRules.expiredLines("DEFECT", req, after)).hasSize(1);
+  }
+
   @Test
   void expiredLinesAndEligibilityWindow() {
     Instant got = Instant.parse("2026-12-01T01:00:00Z");

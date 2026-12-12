@@ -190,7 +190,10 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                         ),
                         // 교환 회수 배송: 수락 전부터 회수할 기존 상품·회수 요청사항
                         if (offer.exchange case final ex? when ex.pickup)
-                          ExchangeNotice(exchange: ex),
+                          ExchangeNotice(exchange: ex)
+                        // 반품 회수: 수락 전부터 고객이 쓴 회수 요청사항(배차 0.21.0)
+                        else if (offer.pickupNote case final note?)
+                          PickupNoteNotice(note: note),
                         PlaceSection(
                           key: const ValueKey('recovery-place'),
                           label: l10n.recoveryPlaceLabel,

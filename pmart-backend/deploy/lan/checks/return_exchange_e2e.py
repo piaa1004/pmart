@@ -1,19 +1,21 @@
-"""고객 앱 반품·교환 스모크(claim 0.21.0 — 실제 API·게이트웨이). 서버 반영 직후 "제대로 반영됐나"를 본다. 토큰·주소·전화는 출력하지 않는다.
+"""고객 앱 반품·교환 스모크(claim 0.22.0 — 실제 API·게이트웨이). 서버 반영 직후 "제대로 반영됐나"를 본다. 토큰·주소·전화는 출력하지 않는다.
 
 기본(아무것도 만들지 않음 — 거절되는 요청만 보낸다):
   1. 시험 고객 토큰(auth `POST /internal/dev-customer-tokens` — 허용 목록 PMART_DEV_CUSTOMER_ACCOUNTS 의 기존 고객)
-  2. 배달 완료 주문을 찾아 자격 조회 — 0.21.0 칸(returnAllowed·returnFeePartial 4,500·returnFeeFull 9,000·줄 changeOfMindAllowed)이 있는지
-  3. 고객이 faultCode 를 보내면 400, 하자 사유에 사진 없으면 422 EVIDENCE_REQUIRED
-  4. 냉장·냉동 품목이 있으면 변심 반품 422 FRESH_FAULT_ONLY(없으면 건너뜀)
+  2. 배달 완료 주문 중 앱 반품을 받을 수 있는 것(returnAllowed)을 찾아 자격 조회 — 회수비 일부·전체가 주문당 한도(합 9,000)를 적용한 값인지,
+     줄 changeOfMindAllowed 가 있는지. 받을 수 있는 주문이 없으면 접수 검사를 못 했다고 알리고 실패(종료 코드 1)로 끝낸다
+  3. 빈 lines 400(0.22.0), 고객이 faultCode 를 보내면 400, 하자 사유에 사진 없으면 422 EVIDENCE_REQUIRED
+  4. 냉장·냉동 품목이 있으면 변심 반품 422 FRESH_FAULT_ONLY(없으면 SKIP)
   5. 증빙 사진 올리기 201(claim 사진 버킷 `pmart-claim` 설정 확인 — 안 붙은 사진은 24시간 뒤 서버가 지운다)
 --create 를 주면 실제 반품을 만든다(그 주문의 수량을 쓴다):
   6. 하자 반품 1개(사진·회수 요청사항) → IN_PROGRESS·faultCode DEFECTIVE·회수비 0·회수 요청됨
-  7. 변심 반품 1개 → FEE_PENDING·회수비 = 남는 수량이 없으면 9,000 아니면 4,500(결제하지 않으면 24시간 뒤 서버가 취소)
+  7. 변심 반품 1개 → 회수비 = 남는 수량이 없으면 자격 조회의 전체 값, 아니면 일부 값. 0 보다 크면 FEE_PENDING(결제하지 않으면 24시간 뒤 서버가
+     취소), 한도를 채워 0 이면 결제 없이 IN_PROGRESS·회수 요청
 
 실행(VM): runtime/lan-seed.sh return_exchange_e2e.py [--account 고객ID] [--order 주문ID] [--create]
   계정은 --account 또는 PMART_DEV_CUSTOMER_ACCOUNTS 의 첫 값(auth-service 허용 목록과 같아야 한다).
   주소: PMART_GATEWAY(게이트웨이, lan-seed.sh 가 넣음), PMART_AUTH(auth-service 직접 — 기본 netns localhost:8501).
-표준 라이브러리만 쓴다. 2026-12-12 처음 작성(claim 0.21.0 고객 앱 반품 반영 확인용).
+표준 라이브러리만 쓴다. 2026-12-12 처음 작성(claim 0.21.0 고객 앱 반품 반영 확인용), 같은 날 0.22.0(주문당 회수비 한도·빈 행 400)에 맞춤.
 """
 import base64
 import json
@@ -30,7 +32,9 @@ SRC = "return-exchange-e2e"
 DEVICE = "return-exchange-e2e"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 FRESH = {"CHILLED", "FROZEN"}
+PARTIAL_FEE, ORDER_FEE_CAP = 4500, 9000
 results = []
+skipped = []
 sys.stdout.reconfigure(encoding="utf-8")
 
 
@@ -45,12 +49,14 @@ def check(name, ok, detail=""):
 
 
 def skip(name, why):
+    skipped.append(name)
     print(f"  SKIP {name} — {why}", flush=True)
 
 
 def summary():
     bad = [n for n, ok in results if not ok]
-    print(f"\n결과: {len(results) - len(bad)}/{len(results)} 통과" + (" — 실패: " + ", ".join(bad) if bad else ""))
+    print(f"\n결과: {len(results) - len(bad)}/{len(results)} 통과" + (" — 실패: " + ", ".join(bad) if bad else "")
+          + (f" — 건너뜀 {len(skipped)}: " + ", ".join(skipped) if skipped else ""))
     return not bad
 
 
@@ -100,7 +106,7 @@ def customer_token(account):
 
 
 def find_order(token, order_id):
-    """배달 완료 주문 중 앱 반품을 받을 수 있는 것(자격 조회 returnAllowed)."""
+    """배달 완료 주문 중 앱 반품을 받을 수 있는 것(자격 조회 returnAllowed). 없으면 자격 조회가 된 첫 주문."""
     if order_id:
         ids = [order_id]
     else:
@@ -116,6 +122,8 @@ def find_order(token, order_id):
         if s != 200:
             continue
         first = first or (oid, e)
+        if not e.get("returnAllowed"):
+            print(f"  (주문 {oid} 앱 반품 불가 — {e.get('returnNotAllowedReason')})", flush=True)
         if e.get("returnAllowed") and e.get("lines"):
             return oid, e
     return first or (None, None)
@@ -126,6 +134,22 @@ def return_body(order_id, line, reason, **extra):
          "lines": [{"orderLineId": line["orderLineId"], "qty": line.get("bundleSize") or 1}]}
     b.update(extra)
     return b
+
+
+def expected_fees(e, qty):
+    """이 주문에서 qty 개를 변심 반품할 때 나올 수 있는 회수비들(자격 조회 값 — 주문당 한도 적용됨).
+
+    전체 = 이 접수 뒤 전달 완료 수량이 하나도 남지 않을 때. 기한이 지난 품목처럼 신청할 수 없는 수량도 남는 것으로 센다.
+    묶음 배수로 내려 조회에 보이지 않는 나머지가 있을 수 있는 줄이 있으면 어느 쪽인지 알 수 없어 둘 다 받는다.
+    """
+    lines, unavailable = e.get("lines") or [], e.get("unavailable") or []
+    partial, full = e["returnFeePartial"], e["returnFeeFull"]
+    left = sum(l.get("requestableQty") or 0 for l in lines) - qty
+    if left > 0 or any(u.get("reason") == "WINDOW_EXPIRED" for u in unavailable):
+        return {partial}
+    hidden = any((l.get("bundleSize") or 1) > 1 and (l.get("requestableQty") or 0) < (l.get("handedOverQty") or 0)
+                 for l in lines) or any(u.get("reason") == "ALREADY_CLAIMED" for u in unavailable)
+    return {partial, full} if hidden else {full}
 
 
 def upload_photo(token):
@@ -148,17 +172,35 @@ def main():
     order_id, e = find_order(token, arg("--order"))
     need("배달 완료 주문의 자격 조회", order_id is not None, "배달 완료 주문이 없다 — 앱으로 주문해 배달까지 끝내거나 --order")
     print(f"  주문 {order_id}")
-    need("claim 0.21.0 반영(returnFeePartial·returnFeeFull 칸)", "returnFeePartial" in e and "returnFeeFull" in e,
+    need("회수비 칸(returnFeePartial·returnFeeFull — claim 0.21.0 부터)", "returnFeePartial" in e and "returnFeeFull" in e,
          "칸이 없다 — claim 이미지가 0.21.0 전 판")
-    check("반품 배달팁 일부 4,500원", e.get("returnFeePartial") == 4500, str(e.get("returnFeePartial")))
-    check("반품 배달팁 전체 9,000원", e.get("returnFeeFull") == 9000, str(e.get("returnFeeFull")))
+    partial, full = e["returnFeePartial"], e["returnFeeFull"]
+    check("반품 회수비 일부·전체가 주문당 한도 안(전체 0~9,000, 일부 = 4,500 과 전체 중 작은 값)",
+          isinstance(full, int) and 0 <= full <= ORDER_FEE_CAP and partial == min(PARTIAL_FEE, full),
+          f"일부 {partial}, 전체 {full}" + (" — 앞선 반품이 한도를 쓴 주문" if full != ORDER_FEE_CAP else ""))
     lines = e.get("lines") or []
-    check("줄마다 changeOfMindAllowed", all("changeOfMindAllowed" in l for l in lines), f"{len(lines)}줄")
-    check("냉장·냉동 줄은 변심 불가(changeOfMindAllowed false·기한 null)",
-          all((not l.get("changeOfMindAllowed") and l.get("changeOfMindDeadlineAt") is None)
-              for l in lines if l.get("storageType") in FRESH))
-    if not e.get("returnAllowed"):
-        print(f"  (이 주문은 앱 반품 불가 — {e.get('returnNotAllowedReason')}. 아래 접수 검사는 건너뜀)")
+    if lines:
+        check("줄마다 changeOfMindAllowed", all("changeOfMindAllowed" in l for l in lines), f"{len(lines)}줄")
+    else:
+        skip("줄마다 changeOfMindAllowed", "신청할 수 있는 줄이 없다")
+    fresh_lines = [l for l in lines if l.get("storageType") in FRESH]
+    if fresh_lines:
+        check("냉장·냉동 줄은 변심 불가(changeOfMindAllowed false·기한 null)",
+              all(not l.get("changeOfMindAllowed") and l.get("changeOfMindDeadlineAt") is None for l in fresh_lines),
+              f"{len(fresh_lines)}줄")
+    else:
+        skip("냉장·냉동 줄은 변심 불가", "이 주문에 냉장·냉동 품목이 없다")
+
+    # 없는 주문 번호로 보낸다 — 0.22.0 은 주문 조회 전에 400, 그 전 판은 404(빈 클레임이 만들어지지 않게)
+    s, b = api("POST", "/claims", token, body={"orderId": "E2E-NO-SUCH-ORDER", "type": "RETURN",
+                                               "channel": "CUSTOMER_APP", "reason": "CHANGE_OF_MIND", "lines": []})
+    check("빈 lines 반품 400 VALIDATION_FAILED(claim 0.22.0)", s == 400 and b.get("code") == "VALIDATION_FAILED",
+          f"HTTP {s} {b.get('code', '')}" + (" — claim 이미지가 0.22.0 전 판" if s == 404 else ""))
+
+    if not (e.get("returnAllowed") and lines):
+        skip("접수·사진·반품 만들기 검사 전부", "앱 반품을 받을 수 있는 주문이 없다")
+        check("앱 반품을 받을 수 있는 주문", False,
+              f"주문 {order_id}: {e.get('returnNotAllowedReason')} — 받은 지 7일 안인 주문을 만들거나 --order 로 준다")
         return summary()
 
     ambient = [l for l in lines if l.get("changeOfMindAllowed")]
@@ -210,14 +252,21 @@ def main():
         return summary()
     line = left[0]
     qty = line.get("bundleSize") or 1
-    remaining = sum(l.get("requestableQty") or 0 for l in e2.get("lines") or [])
-    expect = 9000 if remaining - qty == 0 else 4500
+    expect = expected_fees(e2, qty)
     s, c = api("POST", "/claims", token, body=return_body(order_id, line, "CHANGE_OF_MIND", pickupNote="e2e"))
     if check("변심 반품 접수 201", s == 201, f"HTTP {s} {c.get('code', '')} {c.get('detail', '')}"[:200]):
-        print(f"  변심 반품 {c.get('claimId')} — 결제하지 않으면 24시간 뒤 서버가 취소")
-        check("상태 FEE_PENDING(회수비 결제 대기)", c.get("state") == "FEE_PENDING", str(c.get("state")))
-        check(f"회수비 {expect:,}원({'전체' if expect == 9000 else '일부'})",
-              (c.get("fees") or {}).get("returnPickupFee") == expect, str((c.get("fees") or {}).get("returnPickupFee")))
+        fee = (c.get("fees") or {}).get("returnPickupFee")
+        print(f"  변심 반품 {c.get('claimId')}" + (" — 결제하지 않으면 24시간 뒤 서버가 취소" if fee else ""))
+        check("회수비 " + " 또는 ".join(f"{x:,}원" for x in sorted(expect)), fee in expect, str(fee))
+        if fee:
+            check("상태 FEE_PENDING(회수비 결제 대기)", c.get("state") == "FEE_PENDING", str(c.get("state")))
+        else:
+            check("한도를 채워 결제 없이 IN_PROGRESS", c.get("state") == "IN_PROGRESS" and not c.get("feePayment"),
+                  str(c.get("state")))
+            check("면제 사유는 비어 있음", c.get("faultCode") is None, str(c.get("faultCode")))
+            s, d = api("GET", f"/claims/{c['claimId']}", token)
+            check("회수 요청됨(pickup 상태 있음)", s == 200 and bool((d.get("pickup") or {}).get("state")),
+                  str((d.get("pickup") or {}).get("state")))
     return summary()
 
 

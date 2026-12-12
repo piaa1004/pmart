@@ -124,10 +124,18 @@ base class MockDeliveryRepository
   /// 목 교환 표시(배송 ID → 교환 — 재발송·교환 회수 배송). 시험이 채운다 — 없으면 교환 아님.
   final Map<String, ExchangeView> exchanges = {};
 
+  /// 목 회수 요청사항(배송 ID → 고객이 쓴 글) — 목 제안 offer-return-1 과 같은 값.
+  final Map<String, String> pickupNotes = {'dlv-r1': mockReturnPickupNote};
+
+  static const mockReturnPickupNote = '문 앞에 둘게요';
+
   @override
-  Future<ExchangeView?> exchange(String deliveryId) async {
+  Future<DispatchNotes> dispatchNotes(String deliveryId) async {
     await _wait();
-    return exchanges[deliveryId];
+    return (
+      exchange: exchanges[deliveryId],
+      pickupNote: pickupNotes[deliveryId],
+    );
   }
 
   final Duration latency;

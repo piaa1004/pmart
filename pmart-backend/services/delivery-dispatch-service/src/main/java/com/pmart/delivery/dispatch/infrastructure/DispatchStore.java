@@ -121,6 +121,11 @@ public class DispatchStore {
       return claimReturn() && "EXCHANGE".equals(claimType);
     }
 
+    /** 고객이 쓴 회수 요청사항(계약 0.21.0) — 반품·교환 회수 배송에만, 그 밖은 null. 로그에 남기지 않는다. */
+    public @Nullable String claimPickupNote() {
+      return claimReturn() ? pickupNote : null;
+    }
+
     /**
      * 교환 재발송(ADR-0087 결정 2, 2026-12-11) — 오배송 재발송과 같은 길(purpose MISDELIVERY_RESHIPMENT)이고 case_id 가
      * {@code EX-<claimId>}. 라이더는 새 상품만 건넨다 — 기존 상품은 따로 만든 회수 배송({@link #exchangePickup})이 받는다.
@@ -376,7 +381,8 @@ public class DispatchStore {
 
   /**
    * 고객 반품 회수 배송(CL-1, 2026-11-17) — 바로 배차 대기. 같은 회수 요청 사건(shipment 'CLR-<eventId>')이면 넣지 않고 false.
-   * 호출자가 클레임 잠금({@link #lockClaim})을 먼저 잡는다. claimType·pickupNote(V19) 는 교환 기존 상품 회수 표시용.
+   * 호출자가 클레임 잠금({@link #lockClaim})을 먼저 잡는다. claimType(V19)은 교환 기존 상품 회수 표시용, pickupNote 는 반품·교환 회수
+   * 요청사항.
    */
   public boolean insertClaimReturn(
       String deliveryId,

@@ -168,8 +168,8 @@ void main() {
       claimId: 'CLM-1',
       role: ExchangeRole.pickup,
     );
-    expect((await repo.exchange('dlv-1'))?.pickup, isTrue);
-    expect(await repo.exchange('dlv-2'), isNull);
+    expect((await repo.dispatchNotes('dlv-1')).exchange?.pickup, isTrue);
+    expect((await repo.dispatchNotes('dlv-2')).exchange, isNull);
   });
 
   testWidgets('재발송 안내: "교환 상품 배달"·건넬 새 상품·재배달 요청사항 — 회수 문구 없음', (tester) async {

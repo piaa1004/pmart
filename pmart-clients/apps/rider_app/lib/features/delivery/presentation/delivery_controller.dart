@@ -163,11 +163,12 @@ final recoveryContactProvider = FutureProvider.autoDispose
       (ref, id) => ref.watch(deliveryRepositoryProvider).recoveryContact(id),
     );
 
-/// 교환 표시(배차 `exchange`, ADR-0087·0.20.0). 재발송 배송·반품 회수 배송(CLAIM_RETURN)에서만 부른다 — 교환이 아니면 null.
+/// 교환 표시(배차 `exchange`, ADR-0087·0.20.0)·회수 요청사항(배차 `pickupNote`, 0.21.0). 재발송 배송·반품 회수
+/// 배송(CLAIM_RETURN)에서만 부른다.
 /// 고객 요청사항이 들어 있어 autoDispose.
-final exchangeProvider = FutureProvider.autoDispose
-    .family<ExchangeView?, String>(
-      (ref, id) => ref.watch(deliveryRepositoryProvider).exchange(id),
+final dispatchNotesProvider = FutureProvider.autoDispose
+    .family<DispatchNotes, String>(
+      (ref, id) => ref.watch(deliveryRepositoryProvider).dispatchNotes(id),
     );
 
 /// 전달지(개인정보). autoDispose — 화면을 나가면 메모리에서 지운다.

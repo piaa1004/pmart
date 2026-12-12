@@ -30,12 +30,13 @@ public class ClaimEvents {
     this.codec = codec;
   }
 
+  /** 반품 밖(취소·교환)의 접수 — 반품은 회수비를 함께 넘긴다. */
   public void claimOpened(ClaimRow c, List<LineRow> lines) {
-    claimOpened(c, lines, ReturnRules.fee(c.faultCode()));
+    claimOpened(c, lines, 0);
   }
 
   /**
-   * @param returnFee 반품 회수비(0.21.0 — 일부 4,500·전체 9,000·면제 0). 반품 밖은 쓰지 않는다.
+   * @param returnFee 반품 회수비(일부 4,500·전체 9,000·면제 0, 0.22.0 주문당 한도까지). 반품 밖은 쓰지 않는다.
    */
   public void claimOpened(ClaimRow c, List<LineRow> lines, long returnFee) {
     Map<String, Object> p = new LinkedHashMap<>();

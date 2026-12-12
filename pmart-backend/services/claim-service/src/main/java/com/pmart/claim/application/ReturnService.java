@@ -40,12 +40,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 반품 — 라이더 인계 뒤 회수(CL-1, D-7·ADR-0060 결정 2, 사용자 결정 2026-11-17 "추천대로"). 흐름 정본
+ * 반품 — 라이더 인계 뒤 회수(CL-1, D-7·ADR-0060 결정 2, 2026-11-17), 고객 앱 반품(2026-12-12). 흐름 정본
  * docs/business/flows/return-exchange-refund.md §6.
  *
  * <ol>
- *   <li>접수: 고객센터(CS_AGENT·OPERATOR_ADMIN)만. order 원장으로 인계 수량 − 진행·완료 반품 수량 심사. 회사 잘못 사유가 있으면 회수비 면제
- *       → 바로 회수 요청, 없으면 회수비 9,000원 결제 대기({@link ReturnFeeService}).
+ *   <li>접수: 고객 앱(본인 주문)·고객센터(CS_AGENT·OPERATOR_ADMIN). order 원장으로 전달 완료 수량 − 진행·완료 반품·교환 수량 심사. 회사
+ *       잘못 사유가 있으면 회수비 면제 → 바로 회수 요청, 없으면 회수비(일부 4,500원·전체 9,000원, 주문당 합 9,000원까지) 결제 대기({@link
+ *       ReturnFeeService}). 한도를 채워 0원이면 면제처럼 바로 회수 요청(0.22.0).
  *   <li>회수: {@code ReturnPickupRequested} → delivery 회수 배송. {@code ReturnPickedUp}·{@code
  *       ReturnDelivered}· {@code DeliveryFailed}(delivery.delivery.v1)로 진행. 첫 실패는 자동 재요청, 그다음 실패는
  *       RECOVERY_FAILED(상담원 재연락).
@@ -150,6 +151,9 @@ public class ReturnService {
 
   public ClaimView create(
       String idempotencyKey, String sourceSystem, PmartPrincipal who, CreateReturn in) {
+    if (in.lines().isEmpty()) {
+      throw new PmartException(ErrorCode.VALIDATION_FAILED, "반품할 행(lines)이 필요합니다.");
+    }
     if (who.type() == PmartPrincipal.PrincipalType.CUSTOMER) {
       return createByCustomer(idempotencyKey, sourceSystem, who, in);
     }
@@ -168,10 +172,6 @@ public class ReturnService {
     if (SYSTEM_REASONS.contains(in.reason())) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, "시스템 전용 사유입니다: " + in.reason());
     }
-    Duration wait = props.returnFeePaymentWait();
-    if (in.faultCode() == null && wait == null) {
-      throw PmartException.configRequired("pmart.claim.return-fee-payment-wait");
-    }
     Duration deadline = props.returnDeadline();
     if (deadline == null) {
       throw PmartException.configRequired("pmart.claim.return-deadline");
@@ -187,15 +187,15 @@ public class ReturnService {
                 new RequestKey(sourceSystem, idempotencyKey, "createReturnClaim", who.subject()),
                 in,
                 String.class,
-                () -> open(who.subject(), in, in.faultCode(), order, lines, wait, deadline, null))
+                () -> open(who.subject(), in, in.faultCode(), order, lines, deadline, null))
             .value();
     return ClaimView.of(store, claimId);
   }
 
   /**
    * 고객 앱 반품(0.21.0, 2026-12-12) — 본인 주문(아니면 404), 사유 CHANGE_OF_MIND·ADDRESS_ERROR(회수비) 또는 상품·배달
-   * 문제(면제 — reasonDetail·사진 1~3장 필수), 교환과 같은 기한(받은 날 + 7일)·냉장·냉동은 상품·배달 문제만. 회수비 면제 사유는 서버가 사유로
-   * 정한다.
+   * 문제(면제 — reasonDetail·사진 1~3장 필수), 기한은 받은 날 + 7일(수령시각 기록이 없으면 주문일 + 7일 — 0.22.0), 냉장·냉동은 상품·배달
+   * 문제만. 회수비 면제 사유는 서버가 사유로 정한다.
    */
   private ClaimView createByCustomer(
       String idempotencyKey, String sourceSystem, PmartPrincipal who, CreateReturn in) {
@@ -226,10 +226,6 @@ public class ReturnService {
           r.code(), HttpStatus.UNPROCESSABLE_CONTENT, r.getMessage(), false, List.of());
     }
     String faultCode = ReturnRules.customerFaultCode(in.reason());
-    Duration wait = props.returnFeePaymentWait();
-    if (faultCode == null && wait == null) {
-      throw PmartException.configRequired("pmart.claim.return-fee-payment-wait");
-    }
     Duration deadline = props.returnDeadline();
     if (deadline == null) {
       throw PmartException.configRequired("pmart.claim.return-deadline");
@@ -255,6 +251,7 @@ public class ReturnService {
             .distinct()
             .toList();
     Map<String, String> storage = skus.isEmpty() ? Map.of() : upstreams.storageTypes(skus);
+    Instant orderedAt = ExchangeService.orderedAt(order);
     String claimId =
         idempotency
             .execute(
@@ -266,6 +263,7 @@ public class ReturnService {
                   Map<String, Instant> received = exchangeStore.receivedAt(in.orderId());
                   ExchangeService.checkWindow(
                       "반품",
+                      "받으신 날부터 7일, 받은 기록이 없으면 주문하신 날부터 7일",
                       in.reason(),
                       in.lines().stream()
                           .filter(r -> skuOf.containsKey(r.orderLineId()))
@@ -273,11 +271,12 @@ public class ReturnService {
                               r ->
                                   new ExchangeRules.WindowLine(
                                       r.orderLineId(),
-                                      received.get(r.orderLineId()),
+                                      ExchangeRules.returnBasis(
+                                          received.get(r.orderLineId()), orderedAt),
                                       storage.get(skuOf.get(r.orderLineId()))))
                           .toList(),
                       clock.instant());
-                  String id = open(who.subject(), in, faultCode, order, lines, wait, deadline, who);
+                  String id = open(who.subject(), in, faultCode, order, lines, deadline, who);
                   photos.attach(id, who.subject(), in.evidenceRefs());
                   return id;
                 })
@@ -314,7 +313,6 @@ public class ReturnService {
       @Nullable String faultCode,
       JsonNode order,
       List<ReturnRules.OrderLine> orderLines,
-      @Nullable Duration wait,
       Duration deadline,
       @Nullable PmartPrincipal customer) {
     store.lockOrderForReturn(in.orderId());
@@ -327,8 +325,14 @@ public class ReturnService {
       throw new PmartException(
           r.code(), HttpStatus.UNPROCESSABLE_CONTENT, r.getMessage(), false, List.of());
     }
-    // 0.21.0 — 일부 4,500 / 전체 9,000(잠금 뒤 점유로 판정)
-    long fee = ReturnRules.returnFee(faultCode, orderLines, requested, occupied);
+    // 일부 4,500 / 전체 9,000, 주문당 합 9,000 까지(0.22.0) — 잠금 뒤 점유·이미 물린 회수비로 판정
+    long fee =
+        ReturnRules.returnFee(
+            faultCode, orderLines, requested, occupied, store.returnFeesCharged(in.orderId()));
+    Duration wait = props.returnFeePaymentWait();
+    if (fee > 0 && wait == null) {
+      throw PmartException.configRequired("pmart.claim.return-fee-payment-wait");
+    }
     Map<String, ReturnRules.OrderLine> byLine = new HashMap<>();
     orderLines.forEach(l -> byLine.put(l.orderLineId(), l));
     Map<String, JsonNode> orderLineNodes = new HashMap<>(); // BR-92 — 품목 상품 사본
@@ -403,7 +407,11 @@ public class ReturnService {
       log.info("반품 {} 주문 {} 접수 — 회수비 {}원 결제 대기", claimId, in.orderId(), fee);
     } else {
       pickups.request(c, "SYSTEM", now);
-      log.info("반품 {} 주문 {} 접수 — 회수비 면제({}), 회수 요청", claimId, in.orderId(), faultCode);
+      log.info(
+          "반품 {} 주문 {} 접수 — 회수비 없음({}), 회수 요청",
+          claimId,
+          in.orderId(),
+          faultCode == null ? "주문당 한도를 채움" : faultCode);
     }
     return claimId;
   }
@@ -784,7 +792,8 @@ public class ReturnService {
       refundFee =
           ReturnRules.refundFee(ReturnRules.feeRefundRule(failureKinds(c.claimId())), csFeeRefund);
     } else if (Boolean.TRUE.equals(csFeeRefund)) {
-      throw new ClaimRules.Rejection("FEE_REFUND_NOT_ALLOWED", "돌려줄 회수비가 없습니다(면제이거나 아직 결제되지 않음).");
+      throw new ClaimRules.Rejection(
+          "FEE_REFUND_NOT_ALLOWED", "돌려줄 회수비가 없습니다(회수비가 없는 반품이거나 아직 결제되지 않음).");
     }
     fees.stopWaiting(c.claimId(), now);
     if (paid) {

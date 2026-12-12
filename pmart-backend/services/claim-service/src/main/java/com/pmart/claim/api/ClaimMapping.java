@@ -123,11 +123,8 @@ final class ClaimMapping {
       if (c.faultCode() != null) {
         out.faultCode(ReturnFaultCode.fromValue(c.faultCode()));
       }
-      // 0.21.0 — 일부 4,500·전체 9,000: 접수 때 정한 금액(회수비 표), 면제면 0
-      long fee =
-          v.fee() != null
-              ? v.fee().amount()
-              : ReturnRules.feeWaived(c.faultCode()) ? 0 : ReturnRules.fee(null);
+      // 접수 때 정한 금액(회수비 표). 행이 없으면 낼 회수비가 없다 — 면제 또는 주문당 한도로 0원(0.22.0)
+      long fee = v.fee() != null ? v.fee().amount() : 0;
       out.fees(new ClaimFees().returnPickupFee(Math.toIntExact(fee)));
       out.pickup(pickup(v, c));
       out.evidenceRefs(new java.util.ArrayList<>(v.evidenceRefs())); // 0.21.0 고객 앱 반품 사진

@@ -758,6 +758,60 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
         .isEqualTo("CANCELLED");
   }
 
+  /** 0.22.0 주문당 회수비 한도(고객센터 접수) — 미결제로 끝난 반품과 회수비를 돌려주기로 한 반품은 세지 않는다. */
+  @Test
+  void unpaidCancelledReturnFeeIsNotCounted() throws Exception {
+    String account = "CU-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    String orderId = "ORD-" + UUID.randomUUID();
+    order(orderId, account, 10);
+
+    // 빈 행은 고객센터 접수도 400
+    Map<String, Object> empty = new LinkedHashMap<>(returnBody(orderId, 1, null));
+    empty.put("lines", List.of());
+    assertThat(post(cs, "/claims", empty).status()).isEqualTo(400);
+
+    // 첫 반품 4,500 → 결제 기한 지남 → 미결제 취소
+    String unpaid = openWithFee(customer, orderId, 1, 4_500);
+    jdbc.update(
+        "UPDATE return_fee SET deadline_at = now() - interval '1 minute' WHERE claim_id = ?",
+        unpaid);
+    fees.advance(unpaid);
+    assertThat(get(customer, "/claims/" + unpaid).body().path("state").asString())
+        .isEqualTo("CANCELLED");
+
+    // 미결제 반품은 세지 않는다 — 일부 4,500 뒤 나머지도 4,500(세었으면 0)
+    String refunded = openWithFee(customer, orderId, 1, 4_500);
+    openWithFee(customer, orderId, 9, 4_500);
+
+    // 결제한 회수비를 돌려주기로 하고 취소된 반품도 빠진다 — 전체 9,000 중 남은 한도 4,500
+    jdbc.update(
+        "UPDATE return_fee SET state = 'PAID', refund_decision = 'REFUND' WHERE claim_id = ?",
+        refunded);
+    jdbc.update("UPDATE claim SET state = 'CANCELLED' WHERE claim_id = ?", refunded);
+    openWithFee(customer, orderId, 1, 4_500);
+  }
+
+  /** 고객센터 변심 반품 접수 → 회수비 확인 → 결제 시도가 붙을 때까지(시도 ID 는 클레임마다 다르게). */
+  String openWithFee(String customer, String orderId, int qty, int fee) throws Exception {
+    String attempt = "pay-cap-" + UUID.randomUUID().toString().substring(0, 8);
+    paymentStarts("x", 1, attempt);
+    paymentState(attempt, "CREATED");
+    Res r = post(cs, "/claims", returnBody(orderId, qty, null));
+    assertThat(r.status()).as(r.body().toString()).isEqualTo(201);
+    assertThat(r.body().path("state").asString()).isEqualTo("FEE_PENDING");
+    assertThat(r.body().path("fees").path("returnPickupFee").asInt()).isEqualTo(fee);
+    String claimId = r.body().path("claimId").asString();
+    Res bound =
+        await(
+            customer,
+            "/claims/" + claimId,
+            b -> attempt.equals(b.path("feePayment").path("paymentAttemptId").asString(null)));
+    assertThat(bound.body().path("feePayment").path("paymentAttemptId").asString())
+        .isEqualTo(attempt);
+    return claimId;
+  }
+
   // ---------- 추가 결정(2026-11-17 사용자 "추천대로" 1~9) ----------
 
   /** 회수 실패 사건(ReturnPickupFailed) — 사유·고객 사유 여부를 고른다. 배송 번호는 새 것(클레임의 마지막 회수 요청으로 찾는다). */

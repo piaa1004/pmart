@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.pmart.local/events/ReturnFeePaymentRequested.v1.json",
   "title": "ReturnFeePaymentRequested",
-  "description": "반품(인계 뒤 회수) 회수비를 고객이 앱에서 결제해야 함(2026-11-17, CL-1·D-7 — 고객 사유, 9,000원, 상품 환불과 별개 거래). 첫 결제 시도를 만든 뒤 한 번. 발행 claim-service. 구독 notification(\"결제 필요\" 알림 — 연결 전), 고객 앱은 GET /claims/{id} 의 feePayment 로 결제. 기한(deadlineAt) 안에 결제하지 않으면 클레임 CANCELLED(ClaimClosed outcome RETURN_FEE_UNPAID). 토픽 order.claim.v1, 집계 Claim. 주소·결제 비밀 없음.",
+  "description": "반품(인계 뒤 회수) 회수비를 고객이 앱에서 결제해야 함(2026-11-17, CL-1·D-7 — 고객 사유, 일부 4,500원·전체 9,000원, 상품 환불과 별개 거래. 2026-12-12 claim 0.22.0 — 한 주문의 반품 회수비 합은 9,000원까지, 0원이면 이 사건을 내지 않는다). 첫 결제 시도를 만든 뒤 한 번. 발행 claim-service. 구독 notification(\"결제 필요\" 알림 — 연결 전), 고객 앱은 GET /claims/{id} 의 feePayment 로 결제. 기한(deadlineAt) 안에 결제하지 않으면 클레임 CANCELLED(ClaimClosed outcome RETURN_FEE_UNPAID). 토픽 order.claim.v1, 집계 Claim. 주소·결제 비밀 없음.",
   "allOf": [
     {
       "$ref": "_envelope.v1.json"
@@ -39,7 +39,7 @@
             },
             "amount": {
               "$ref": "_defs.v1.json#/$defs/Money",
-              "description": "회수비(원) — 9,000"
+              "description": "회수비(원) — 반품 일부 4,500·전체 9,000(주문당 반품 회수비 합 9,000 까지로 줄 수 있음), 교환비(claimType EXCHANGE)는 9,000"
             },
             "paymentAttemptId": {
               "$ref": "_defs.v1.json#/$defs/Ref",

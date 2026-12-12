@@ -91,6 +91,104 @@ void main() {
     expect(offers.offers.last.recovery, isNull);
   });
 
+  test('회수 요청사항(배차 0.21.0): 반품 회수 제안에 싣고, 칸이 없거나 비면 null', () {
+    Map<String, Object?> offer(String id, Map<String, Object?> summary) => {
+      'offerId': id,
+      'deliveryType': 'RETURN',
+      'purpose': 'CLAIM_RETURN',
+      'summary': summary,
+    };
+    final offers = offerListFromContract(
+      dp.ListMyOffers200Response.fromJson({
+        'items': [
+          offer('o1', {'pickupNote': ' 문 앞에 둘게요 ', 'exchange': null}),
+          offer('o2', {'pickupNote': null}),
+          offer('o3', {'pickupNote': ' '}),
+          offer('o4', {}),
+        ],
+      }),
+    ).offers;
+    expect(offers.map((o) => o.pickupNote), ['문 앞에 둘게요', null, null, null]);
+    expect(offers.first.exchange, isNull);
+    expect(
+      noteFromContract(
+        dp.Delivery.fromJson({'pickupNote': '문 앞에 둘게요'}).pickupNote,
+      ),
+      '문 앞에 둘게요',
+    );
+    expect(dp.Delivery.fromJson(<String, Object?>{}).pickupNote, isNull);
+  });
+
+  Future<MockDeliveryRepository> openReturn(
+    WidgetTester t,
+    void Function(MockDeliveryRepository repo) setUpRepo,
+  ) async {
+    t.view
+      ..physicalSize = const Size(800, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final repo = MockDeliveryRepository(
+      latency: Duration.zero,
+      demoBundle: true,
+      visible: (id) => id == 'dlv-r1',
+    );
+    setUpRepo(repo);
+    final offers = MockOfferRepository(latency: Duration.zero);
+    await t.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          envProvider.overrideWithValue(PmartEnv.mock),
+          secureStoreProvider.overrideWithValue(MemoryKeyValueStore()),
+          initialSessionProvider.overrideWithValue(
+            const RiderSession(riderId: 'rider-mock-1'),
+          ),
+          deliveryRepositoryProvider.overrideWithValue(repo),
+          handoverRepositoryProvider.overrideWithValue(repo),
+          evidenceUploaderProvider.overrideWithValue(repo),
+          supportThreadRepositoryProvider.overrideWithValue(repo),
+          mockOfferRepositoryProvider.overrideWithValue(offers),
+          offerRepositoryProvider.overrideWithValue(offers),
+          dutyRepositoryProvider.overrideWithValue(offers),
+        ],
+        child: const RiderApp(),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 25));
+      }
+    }
+
+    await settle();
+    await t.tap(find.byKey(const ValueKey('delivery-dlv-r1')));
+    await settle();
+    await t.tap(find.byKey(const ValueKey('sheet-handle')));
+    await settle();
+    return repo;
+  }
+
+  testWidgets('반품 회수: 요청사항이 없으면 요청사항 칸도 없다', (t) async {
+    await openReturn(t, (repo) => repo.pickupNotes.clear());
+    expect(find.text('그릭요거트 플레인 400g × 1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pickup-note-notice')), findsNothing);
+    expect(find.text('회수 요청사항'), findsNothing);
+  });
+
+  testWidgets('교환 회수: 두 칸에 같은 요청사항이 와도 교환 안내에 한 번만 보인다', (t) async {
+    await openReturn(
+      t,
+      (repo) => repo.exchanges['dlv-r1'] = const ExchangeView(
+        claimId: 'clm-mock-1',
+        role: ExchangeRole.pickup,
+        pickupNote: MockDeliveryRepository.mockReturnPickupNote,
+      ),
+    );
+    expect(find.byKey(const ValueKey('exchange-notice')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pickup-note-notice')), findsNothing);
+    expect(find.text('문 앞에 둘게요'), findsOneWidget);
+  });
+
   testWidgets('반품 회수: 사진 → 회수했어요 → MFC 반납 → 반납완료, 일반 단계 버튼은 없다', (t) async {
     t.view
       ..physicalSize = const Size(800, 2400)
@@ -153,6 +251,10 @@ void main() {
     await settle();
     expect(find.text('그릭요거트 플레인 400g × 1'), findsOneWidget);
     expect(find.text('바나나 1송이 × 2'), findsOneWidget);
+    // 고객이 쓴 회수 요청사항(배차 0.21.0) — 교환 안내는 없다.
+    expect(find.text('회수 요청사항'), findsOneWidget);
+    expect(find.text('문 앞에 둘게요'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exchange-notice')), findsNothing);
 
     // 사진을 올려야 "회수했어요".
     final pickup = find.byKey(const ValueKey('return-pickup'));

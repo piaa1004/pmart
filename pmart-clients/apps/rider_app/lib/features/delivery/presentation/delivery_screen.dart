@@ -871,9 +871,10 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     final trip = ref.watch(tripInfoProvider(_id)).value;
     // 교환(ADR-0087, 배차 0.20.0): 재발송 = 새 상품만 건넴, 교환 회수 배송 = 기존 상품 회수 — 재발송·반품 회수 배송만 배차 조회로
     // 묻는다. 못 읽으면 표시만 빠진다.
-    final exchange = d.mayBeExchange
-        ? ref.watch(exchangeProvider(_id)).value
+    final notes = d.mayBeExchange
+        ? ref.watch(dispatchNotesProvider(_id)).value
         : null;
+    final exchange = notes?.exchange;
     // 회수 배송(반품·오배송 회수 한 벌): 회수지에서 받음(사진) → MFC 반납. 일반 단계는 쓰지 않는다.
     final rec = d.recovery;
     final isRec = rec != null;
@@ -1292,7 +1293,10 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       // 교환(단계와 상관없이 — 픽업 전에도 미리 본다): 재발송은 건넬 새 상품·재배달 요청사항, 교환 회수 배송은 회수 요청사항
       // (받을 품목은 위 회수 칸이 이미 보인다).
       if (exchange != null)
-        ExchangeNotice(exchange: exchange, showItems: !exchange.pickup),
+        ExchangeNotice(exchange: exchange, showItems: !exchange.pickup)
+      // 반품 회수: 고객이 쓴 회수 요청사항(배차 0.21.0). 교환이면 위 안내에 이미 있다.
+      else if (notes?.pickupNote case final note?)
+        PickupNoteNotice(note: note),
       if (!isRec) ...[
         // 위 회색 띠 바로 밑이면(픽업 단계) 띠를 겹쳐 두껍게 하지 않는다.
         if (dropStage || help.last != null)

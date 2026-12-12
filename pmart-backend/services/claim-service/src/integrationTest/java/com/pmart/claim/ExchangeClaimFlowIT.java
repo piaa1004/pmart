@@ -130,8 +130,13 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
         .withBody(mapper.writeValueAsString(body));
   }
 
-  /** order 원장: 한 줄 1,900원 × 3개, 모두 전달 완료. */
+  /** order 원장: 한 줄 1,900원 × 3개, 모두 전달 완료, 방금 주문. */
   void order(String orderId, String accountId, String sku) {
+    order(orderId, accountId, sku, Instant.now());
+  }
+
+  /** confirmedAt = 주문 시각(수령시각이 없는 앱 반품의 기한 기준 — 0.22.0). */
+  void order(String orderId, String accountId, String sku, Instant confirmedAt) {
     Map<String, Object> o = new LinkedHashMap<>();
     o.put("orderId", orderId);
     o.put("accountId", accountId);
@@ -144,7 +149,7 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
     o.put("deliveryTip", 0);
     o.put("bagFee", 100);
     o.put("totalAmount", 5_800);
-    o.put("confirmedAt", "2026-12-10T01:00:00Z");
+    o.put("confirmedAt", confirmedAt.toString());
     Map<String, Object> line = new LinkedHashMap<>();
     line.put("orderLineId", orderId + "-L1");
     line.put("sku", sku);
@@ -188,6 +193,12 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
 
   Res get(String token, String path) {
     return call("GET", token, path, Map.of(), "-");
+  }
+
+  static Map<String, Object> customerReturnBody(String orderId, int qty) {
+    Map<String, Object> b = exchangeBody(orderId, qty, "CHANGE_OF_MIND");
+    b.put("type", "RETURN");
+    return b;
   }
 
   static Map<String, Object> exchangeBody(String orderId, int qty, String reason) {
@@ -489,6 +500,100 @@ class ExchangeClaimFlowIT extends PostgresKafkaContainerSupport {
             .path(0);
     assertThat(chilledLine.path("changeOfMindAllowed").asBoolean()).isFalse();
     assertThat(chilledLine.path("changeOfMindDeadlineAt").isNull()).isTrue();
+  }
+
+  /** 0.22.0 — 빈 행 반품은 400(주문 조회 전, 클레임을 만들지 않음). */
+  @Test
+  void returnWithoutLinesIsRejected() {
+    String account = "CU-EXN-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    String orderId = "ORD-EXN-" + UUID.randomUUID();
+    order(orderId, account, AMBIENT_SKU);
+    Map<String, Object> empty = customerReturnBody(orderId, 1);
+    empty.put("lines", List.of());
+    Map<String, Object> missing = customerReturnBody(orderId, 1);
+    missing.remove("lines");
+    for (Map<String, Object> body : List.of(empty, missing)) {
+      Res r = post(customer, "/claims", body);
+      assertThat(r.status()).as(r.body().toString()).isEqualTo(400);
+      assertThat(r.body().path("code").asString()).isEqualTo("VALIDATION_FAILED");
+    }
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM claim WHERE order_id = ?", Integer.class, orderId))
+        .isZero();
+  }
+
+  /** 0.22.0 — 한 주문의 반품 회수비 합 9,000원까지: 4,500 → 4,500 → 0(결제 없이 바로 회수). 자격 조회도 같은 값. */
+  @Test
+  void returnFeesOfOneOrderStopAtCap() {
+    String account = "CU-EXF-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    String orderId = "ORD-EXF-" + UUID.randomUUID();
+    order(orderId, account, AMBIENT_SKU);
+
+    assertReturnFees(customer, orderId, 4_500, 9_000);
+    Res first = post(customer, "/claims", customerReturnBody(orderId, 1));
+    assertThat(first.status()).as(first.body().toString()).isEqualTo(201);
+    assertThat(first.body().path("state").asString()).isEqualTo("FEE_PENDING");
+    assertThat(first.body().path("fees").path("returnPickupFee").asInt()).isEqualTo(4_500);
+
+    assertReturnFees(customer, orderId, 4_500, 4_500);
+    Res second = post(customer, "/claims", customerReturnBody(orderId, 1));
+    assertThat(second.status()).as(second.body().toString()).isEqualTo(201);
+    assertThat(second.body().path("state").asString()).isEqualTo("FEE_PENDING");
+    assertThat(second.body().path("fees").path("returnPickupFee").asInt()).isEqualTo(4_500);
+
+    assertReturnFees(customer, orderId, 0, 0);
+    Res third = post(customer, "/claims", customerReturnBody(orderId, 1));
+    assertThat(third.status()).as(third.body().toString()).isEqualTo(201);
+    String claimId = third.body().path("claimId").asString();
+    assertThat(third.body().path("state").asString()).isEqualTo("IN_PROGRESS");
+    assertThat(third.body().path("fees").path("returnPickupFee").asInt(-1)).isZero();
+    assertThat(third.body().path("feePayment").path("state").asString(null)).isNull();
+    assertThat(third.body().path("faultCode").asString(null)).isNull(); // 면제 사유를 지어내지 않는다
+    assertThat(pickupRequests(claimId)).isEqualTo(1);
+    assertThat(outbox("ReturnFeePaymentRequested", claimId)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM return_fee WHERE claim_id = ?", Integer.class, claimId))
+        .isZero();
+    assertThat(outboxPayloads("ClaimOpened", claimId).get(0).path("returnFee").asInt(-1)).isZero();
+    // 낼 회수비가 없으니 결제 시도도 409
+    assertThat(post(customer, "/claims/" + claimId + "/fee-payment-attempts", Map.of()).status())
+        .isEqualTo(409);
+  }
+
+  void assertReturnFees(String customer, String orderId, int partial, int full) {
+    JsonNode e = get(customer, "/claims/exchange-eligibility?orderId=" + orderId).body();
+    assertThat(e.path("returnAllowed").asBoolean()).as(e.toString()).isTrue();
+    assertThat(e.path("returnFeePartial").asInt(-1)).isEqualTo(partial);
+    assertThat(e.path("returnFeeFull").asInt(-1)).isEqualTo(full);
+  }
+
+  /** 0.22.0 — 수령시각 기록이 없는 주문: 앱 반품은 주문일 + 7일, 교환은 그대로 기한 없이. */
+  @Test
+  void customerReturnWithoutReceiptUsesOrderDate() {
+    String account = "CU-EXO-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    String orderId = "ORD-EXO-" + UUID.randomUUID();
+    order(orderId, account, AMBIENT_SKU, Instant.now().minus(10, ChronoUnit.DAYS));
+
+    JsonNode e = get(customer, "/claims/exchange-eligibility?orderId=" + orderId).body();
+    assertThat(e.path("returnAllowed").asBoolean()).isFalse();
+    assertThat(e.path("returnNotAllowedReason").asString()).isEqualTo("WINDOW_EXPIRED");
+    assertThat(e.path("exchangeAllowed").asBoolean()).isTrue();
+    assertThat(e.path("lines")).hasSize(1);
+
+    Res rejected = post(customer, "/claims", customerReturnBody(orderId, 1));
+    assertThat(rejected.status()).as(rejected.body().toString()).isEqualTo(422);
+    assertThat(rejected.body().path("code").asString()).isEqualTo("CLAIM_WINDOW_EXPIRED");
+    Res exchange = post(customer, "/claims", exchangeBody(orderId, 1, "CHANGE_OF_MIND"));
+    assertThat(exchange.status()).as(exchange.body().toString()).isEqualTo(201);
+
+    String recent = "ORD-EXO2-" + UUID.randomUUID();
+    order(recent, account, AMBIENT_SKU, Instant.now().minus(6, ChronoUnit.DAYS));
+    assertThat(post(customer, "/claims", customerReturnBody(recent, 1)).status()).isEqualTo(201);
   }
 
   @Test

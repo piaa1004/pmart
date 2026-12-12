@@ -912,6 +912,21 @@ public class ClaimStore {
         .findFirst();
   }
 
+  /**
+   * 이 주문의 반품이 이미 물린 회수비 합(0.22.0 주문당 한도) — 결제된 것(돌려주기로 한 것은 빼고)과 결제 대기. 미결제로 끝난 반품, 늦은 승인을 되돌리는 것,
+   * 회수비 행이 없는 반품(면제·한도로 0원), 교환비는 세지 않는다. 금액을 정할 때는 주문 잠금({@link #lockOrderForReturn}) 아래에서 읽는다.
+   */
+  public long returnFeesCharged(String orderId) {
+    return jdbc.queryForObject(
+        "SELECT COALESCE(SUM(f.amount), 0) FROM return_fee f"
+            + " JOIN claim c ON c.claim_id = f.claim_id"
+            + " WHERE c.order_id = ? AND c.type = 'RETURN'"
+            + " AND ((f.state = 'PAID' AND f.refund_decision IS DISTINCT FROM 'REFUND')"
+            + " OR (f.state = 'WAITING' AND c.state = 'FEE_PENDING'))",
+        Long.class,
+        orderId);
+  }
+
   /** 결제 시도 → 클레임(지금 시도·지난 시도 모두). */
   public Optional<String> claimByFeeAttempt(String paymentAttemptId) {
     return jdbc

@@ -112,7 +112,8 @@ class DispatchViews {
                         ? null
                         : OfferSummary.DeliveryModeEnum.fromValue(d.deliveryMode()))
                 .estimatedFee(o.fee())
-                .exchange(exchange(d)));
+                .exchange(exchange(d))
+                .pickupNote(d.claimPickupNote())); // 반품·교환 회수 요청사항(0.21.0)
   }
 
   /**
@@ -343,7 +344,8 @@ class DispatchViews {
             .updatedAt(time(d.updatedAt()))
             .purpose(purpose(d))
             .recovery(recovery(d, showAssignment, staff))
-            .exchange(exchange(d)); // 교환 재발송·교환 회수(0.19.0·0.20.0, ADR-0087)
+            .exchange(exchange(d)) // 교환 재발송·교환 회수(0.19.0·0.20.0, ADR-0087)
+            .pickupNote(d.claimPickupNote()); // 반품·교환 회수 요청사항(0.21.0)
     if (staff && out.getRecovery() != null) {
       out.getRecovery().originRiderId(originRiderId);
     }

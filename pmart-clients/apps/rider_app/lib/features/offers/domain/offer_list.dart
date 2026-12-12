@@ -42,7 +42,11 @@ class OfferItem {
     this.stopSequence,
     this.recovery,
     this.exchange,
+    this.pickupNote,
   });
+
+  /// 고객이 쓴 회수 요청사항(배차 0.21.0 `summary.pickupNote`) — 반품·교환 회수 제안. 교환이면 [exchange] 에도 있다.
+  final String? pickupNote;
 
   /// 교환 제안이면(배차 0.20.0 `summary.exchange`, ADR-0087) — 재발송은 건넬 새 상품·재배달 요청사항, 교환 회수 배송은
   /// 회수할 기존 상품·회수 요청사항. 아니면 null.

@@ -32,6 +32,9 @@ import tools.jackson.databind.ObjectMapper;
  * <p>교환 기존 상품 회수(2026-12-11, ADR-0087 보탬): 같은 사건에 claimType EXCHANGE·pickupNote 가 실려 오면 같은 회수
  * 배송(purpose CLAIM_RETURN — 반납·검수 길 같음)에 claim_type·pickup_note 를 함께 적는다. 라이더 조회({@code
  * DispatchViews.exchange})가 "교환 — 기존 상품 회수"·요청사항을 붙인다. 요청사항은 고객이 쓴 글이라 로그에 남기지 않는다.
+ *
+ * <p>반품 회수 요청사항(2026-12-12, 계약 0.21.0): 반품(RETURN)도 pickupNote 를 같은 열에 적는다. 교환인지는 claim_type 으로만
+ * 가린다.
  */
 @Component
 public class ClaimReturnHandler {
@@ -119,7 +122,7 @@ public class ClaimReturnHandler {
         requestKey,
         pickupRequestId.isBlank() ? null : pickupRequestId,
         claimType,
-        "EXCHANGE".equals(claimType) ? ExchangeReshipmentHandler.note(p.path("pickupNote")) : null,
+        ExchangeReshipmentHandler.note(p.path("pickupNote")),
         now)) {
       log.info("반품 회수 요청 {} — 회수 배송 {} 이미 있음", requestKey, deliveryId);
       return;

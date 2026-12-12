@@ -242,7 +242,7 @@ class _Stop extends ConsumerWidget {
     // 교환(ADR-0087, 배차 0.20.0) — 재발송 "교환 상품 배달", 교환 회수 배송 "교환 — 기존 상품 회수"를 붙인다(재발송·반품 회수
     // 배송만 배차 조회로 묻는다).
     final exchange = d != null && d.mayBeExchange
-        ? ref.watch(exchangeProvider(deliveryId)).value
+        ? ref.watch(dispatchNotesProvider(deliveryId)).value?.exchange
         : null;
     // 알뜰 여러 건이 모두 같은 점포로 보여 구분이 안 됐다(2026-11-20 S23) — 주문번호를 함께.
     final orderNo = rec

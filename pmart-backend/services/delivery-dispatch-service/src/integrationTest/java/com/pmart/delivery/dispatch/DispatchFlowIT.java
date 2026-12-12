@@ -2625,7 +2625,15 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     locations(Map.of(r1, new double[] {37.5008, 127.0362}));
 
     String claimId = "CLM-" + UUID.randomUUID();
-    String request = claimReturnRequested(claimId, order, origin, mfc, claimId + "-P1", 1);
+    String request =
+        claimReturnRequested(
+            claimId,
+            order,
+            origin,
+            mfc,
+            claimId + "-P1",
+            1,
+            Map.of("claimType", "RETURN", "pickupNote", " 문 앞에 둘게요 "));
     kafka.send("order.claim.v1", claimId, request).join();
     kafka.send("order.claim.v1", claimId, request).join(); // 같은 사건을 다시 받아도 하나
     awaitSql("SELECT count(*) FROM delivery WHERE claim_id = '" + claimId + "'");
@@ -2667,6 +2675,18 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
                 + " 'SENT'",
             pickup);
     assertThat(o.get("rider_id")).isEqualTo(r1); // 원래 기사도 받을 수 있다
+    // 고객이 쓴 회수 요청사항(0.21.0)은 수락 전 제안부터 — 반품은 교환 표시 없음
+    JsonNode offerSummary =
+        body(http.get()
+                .uri("/offers/{id}", o.get("offer_id"))
+                .header("Authorization", "Bearer " + TestJwt.rider(r1))
+                .retrieve()
+                .toEntity(String.class))
+            .path("summary");
+    assertThat(offerSummary.path("pickupNote").asString("")).isEqualTo("문 앞에 둘게요");
+    assertThat(
+            offerSummary.path("exchange").isMissingNode() || offerSummary.path("exchange").isNull())
+        .isTrue();
     assertThat(o.get("fee"))
         .isEqualTo(com.pmart.delivery.dispatch.domain.FeeTable.estimate("MOTORCYCLE", 2400));
     assertThat(
@@ -2679,8 +2699,14 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     assertThat(view.path("recovery").path("claimId").asString()).isEqualTo(claimId);
     assertThat(view.path("recovery").path("pickup").path("source").asString())
         .isEqualTo("DROP_ADDRESS");
-    JsonNode notExchange = view.path("exchange"); // 반품 회수(claimType 없음 = RETURN)는 교환 표시 없음
+    JsonNode notExchange = view.path("exchange"); // 반품 회수(claimType RETURN)는 교환 표시 없음
     assertThat(notExchange.isMissingNode() || notExchange.isNull()).isTrue();
+    assertThat(view.path("pickupNote").asString("")).isEqualTo("문 앞에 둘게요");
+    Map<String, Object> saved =
+        jdbc.queryForMap(
+            "SELECT claim_type, pickup_note FROM delivery WHERE delivery_id = ?", pickup);
+    assertThat(saved.get("claim_type")).isEqualTo("RETURN"); // 요청사항이 있어도 교환이 되지 않는다
+    assertThat(saved.get("pickup_note")).isEqualTo("문 앞에 둘게요");
 
     // 회수 실패 확정(execution) → 배차 끝. 다시 보낼지는 반품 쪽 — 새 요청이면 새 회수 배송
     executionEvent(
@@ -2709,6 +2735,17 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
             + "' AND pickup_request_id = '"
             + claimId
             + "-P2'");
+    // 요청사항 없는 회수 요청(claimType 도 없음 = RETURN)은 null
+    String second =
+        jdbc.queryForObject(
+            "SELECT delivery_id FROM delivery WHERE pickup_request_id = ?",
+            String.class,
+            claimId + "-P2");
+    JsonNode noNote =
+        dispatchView(TestJwt.operator("OP-RO", List.of("RIDER_OPS"), List.of()), second);
+    assertThat(noNote.path("purpose").asString()).isEqualTo("CLAIM_RETURN");
+    assertThat(noNote.path("pickupNote").isMissingNode() || noNote.path("pickupNote").isNull())
+        .isTrue();
 
     // 원래 배송이 전달 완료 전(배차 중)이면 반품 불가(사용자 2026-11-17) — 처리는 하되 만들지 않는다
     String inTransit =
@@ -3271,7 +3308,9 @@ class DispatchFlowIT extends PostgresKafkaContainerSupport {
     assertThat(created.path("claimId").asString()).isEqualTo(claimId);
 
     String ro = TestJwt.operator("OP-RO", List.of("RIDER_OPS"), List.of());
-    JsonNode ex = dispatchView(ro, pickup).path("exchange");
+    JsonNode pickupView = dispatchView(ro, pickup);
+    assertThat(pickupView.path("pickupNote").asString("")).isEqualTo("문 앞에 내놓을게요"); // 0.21.0
+    JsonNode ex = pickupView.path("exchange");
     assertThat(ex.path("claimId").asString()).isEqualTo(claimId);
     assertThat(ex.path("role").asString()).isEqualTo("PICKUP");
     assertThat(ex.path("recoverItems").size()).isEqualTo(1);

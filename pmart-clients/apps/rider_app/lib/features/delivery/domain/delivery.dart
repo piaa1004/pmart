@@ -100,7 +100,7 @@ class DeliveryView {
   bool get isRecovery => recovery != null;
 
   /// 교환 배송일 수 있는가 — 재발송(새 상품 배달) 또는 반품 회수 배송(교환이면 기존 상품 회수, 배차 0.20.0).
-  /// 이때만 배차 조회 `exchange` 를 묻는다.
+  /// 이때만 배차 조회(`exchange`·반품 회수 요청사항 `pickupNote`)를 묻는다.
   bool get mayBeExchange =>
       reshipment || recovery == RecoveryPurpose.claimReturn;
 
@@ -186,6 +186,10 @@ class ExchangeView {
   /// 재배달 요청사항(새 상품 건넬 때) — 재발송에만.
   final String? redeliveryNote;
 }
+
+/// 배차 조회에서 읽는 안내. [pickupNote] 는 고객이 쓴 회수 요청사항(배차 0.21.0 — 반품·교환 회수 배송, 옛 서버면 null).
+/// 교환이면 [exchange] 의 요청사항과 같은 글이라 화면은 교환이 아닐 때만 따로 보인다. 로그에 남기지 않는다.
+typedef DispatchNotes = ({ExchangeView? exchange, String? pickupNote});
 
 /// 회수할 품목 한 줄(이름은 주문 요약과 맞을 때만).
 typedef ReturnItem = ({String? name, int qty});

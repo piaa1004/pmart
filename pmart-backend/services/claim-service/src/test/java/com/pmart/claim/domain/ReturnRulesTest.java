@@ -79,15 +79,17 @@ class ReturnRulesTest {
   @Test
   void returnFeeIsPartialUnlessNothingDeliveredIsLeft() {
     // lines: L1 전달 10, L2 전달 0 — 0.21.0 일부 4,500 / 전체 9,000
-    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 3)), Map.of()))
+    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 3)), Map.of(), 0))
         .isEqualTo(4_500);
-    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 10)), Map.of()))
+    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 10)), Map.of(), 0))
         .isEqualTo(9_000);
     // 앞서 반품·교환한 수량까지 치면 남는 것이 없으면 전체
-    assertThat(ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 4)), Map.of("L1", 6)))
+    assertThat(
+            ReturnRules.returnFee(null, lines, List.of(new Requested("L1", 4)), Map.of("L1", 6), 0))
         .isEqualTo(9_000);
     // 면제면 0
-    assertThat(ReturnRules.returnFee("DEFECTIVE", lines, List.of(new Requested("L1", 1)), Map.of()))
+    assertThat(
+            ReturnRules.returnFee("DEFECTIVE", lines, List.of(new Requested("L1", 1)), Map.of(), 0))
         .isZero();
     assertThat(ReturnRules.customerFaultCode("CHANGE_OF_MIND")).isNull();
     assertThat(ReturnRules.customerFaultCode("WRONG_ITEM")).isEqualTo("MISDELIVERY");
@@ -96,11 +98,33 @@ class ReturnRulesTest {
     assertThat(ReturnRules.customerFaultCode("NOT_AS_ADVERTISED")).isEqualTo("DEFECTIVE");
   }
 
+  /** 0.22.0 — 한 주문의 반품 회수비 합은 9,000원까지. charged = 다른 반품이 이미 물린 회수비 합. */
+  @Test
+  void orderFeeCapAcrossReturns() {
+    List<Requested> some = List.of(new Requested("L1", 3));
+    List<Requested> rest = List.of(new Requested("L1", 7));
+    // 일부 4,500 → 나머지 모두 4,500
+    assertThat(ReturnRules.returnFee(null, lines, some, Map.of(), 0)).isEqualTo(4_500);
+    assertThat(ReturnRules.returnFee(null, lines, rest, Map.of("L1", 3), 4_500)).isEqualTo(4_500);
+    // 일부 4,500 → 일부 4,500 → 나머지 0
+    assertThat(ReturnRules.returnFee(null, lines, some, Map.of("L1", 3), 4_500)).isEqualTo(4_500);
+    assertThat(
+            ReturnRules.returnFee(
+                null, lines, List.of(new Requested("L1", 4)), Map.of("L1", 6), 9_000))
+        .isZero();
+    // 앞선 반품이 세지 않는 것(면제·미결제 종료)뿐이면 줄지 않는다
+    assertThat(ReturnRules.returnFee(null, lines, rest, Map.of("L1", 3), 0)).isEqualTo(9_000);
+    // 한도 전 판에서 이미 넘게 물린 주문도 0 아래로 가지 않는다
+    assertThat(ReturnRules.cappedFee(4_500, 13_500)).isZero();
+    assertThat(ReturnRules.cappedFee(ReturnRules.RECOVERY_FEE, 0)).isEqualTo(9_000);
+  }
+
   @Test
   void feeIsWaivedOnlyForCompanyFault() {
-    assertThat(ReturnRules.fee(null)).isEqualTo(9_000);
+    assertThat(ReturnRules.feeWaived(null)).isFalse();
     for (String fault : ReturnRules.FAULT_CODES) {
-      assertThat(ReturnRules.fee(fault)).isZero();
+      assertThat(ReturnRules.returnFee(fault, lines, List.of(new Requested("L1", 10)), Map.of(), 0))
+          .isZero();
       assertThat(ReturnRules.feeWaived(fault)).isTrue();
     }
     assertThat(ReturnRules.FAULT_CODES)

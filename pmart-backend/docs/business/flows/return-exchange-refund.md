@@ -7,9 +7,9 @@
 | 항목 | 규칙 |
 |---|---|
 | 접수 기한 | **반품·교환(2026-12-12, claim 0.21.0)**: 받은 날 + **7일 그날 밤 12시**까지 — 사유와 관계없이(하자·오배송도). **냉장·냉동은 상품·배달 문제 사유만**(단순 변심·주소 오류·기타 422 FRESH_FAULT_ONLY — 레퍼런스 "신선식품, 냉동식품은 상품이나 배달에 문제가 있을 경우에만", 24시간 규칙 없앰). 3개월·안 날부터 30일 특례 없음. 고객센터 반품은 기한·신선 사유를 서버가 검사하지 않는다(상담원 판단) |
-| 기한 계산 | Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능. 교환 7일은 받은 한국 날짜 + 7일 그날 23:59:59.999. 분할배송은 신청 품목의 실제 수령시각 |
+| 기한 계산 | Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능. 7일은 받은 한국 날짜 + 7일 그날 23:59:59.999. 분할배송은 신청 품목의 실제 수령시각. 수령시각 기록이 없으면 고객 앱 반품은 주문일(order `confirmedAt` 의 한국 날짜) + 7일 그날 끝(0.22.0), 교환은 기한으로 막지 않는다 |
 | 주소 | 회수·재배달 주소는 원주문 주소 고정 |
-| 비용 | 단순 변심 교환 왕복 9,000원 합계. 단순 변심 반품 회수비(2026-12-12) **일부 4,500원(편도)·전체 9,000원** — 전체 = 이 접수 뒤 그 주문에 반품·교환되지 않은 전달 완료 수량이 남지 않음(`ReturnRules.returnFee`, 고객 앱·고객센터 모두). 상품/배달 문제는 0원. 환불 개시점·거절품 처분 `[팀 확인 필요]` |
+| 비용 | 단순 변심 교환 왕복 9,000원 합계. 단순 변심 반품 회수비(2026-12-12) **일부 4,500원(편도)·전체 9,000원** — 전체 = 이 접수 뒤 그 주문에 반품·교환되지 않은 전달 완료 수량이 남지 않음(`ReturnRules.returnFee`, 고객 앱·고객센터 모두). **한 주문의 반품 회수비 합은 9,000원까지**(2026-12-12, claim 0.22.0 — 교환비는 따로). 상품/배달 문제는 0원. 환불 개시점·거절품 처분 `[팀 확인 필요]` |
 | 환불 금액 | 원주문 가격 스냅샷·품목별 할인 안분. 현재 가격 재계산 금지. `추가 환불 가능 한도 = 승인액 − 성공 누적 − 불명 점유` |
 | PG | 부분 반품은 원결제 부분취소(토스페이먼츠). 전체 취소 후 재결제 방식 아님 |
 | 재고 | 환불·회수 요청만으로 재고 복구 없음. 상온 미개봉 적격품만 검수 후 재판매. 신선·냉장·냉동 회수품 재판매 금지 |
@@ -76,7 +76,7 @@ A 20,000 + B 10,000, 쿠폰 3,000(비례 안분, 원 미만 버림, 잔여 원�
 
 ## 6. 구현 (2026-11-17, CL-1 — 라이더 인계 뒤 회수 반품)
 
-근거: D-7(인계 뒤 고객 취소 = 고객센터 경유 회수, 회수비 9,000원 고객 부담·회사 잘못이면 면제, 회수비는 환불과 따로, 상품 환불은 검수 뒤), ADR-0060 결정 2, 사용자 결정 2026-11-17 "추천대로"(① 1차 감액 없음 ② 면제 사유 다섯 ③ 회수 실패 2번 뒤 상담원 재연락·회수비 한 번), 같은 날 추가 결정 1~9("추천대로" — 회수비 기한 24시간, 취소 때 회수비 규칙, 회수 전체 3번, 우리 잘못 안 셈, 반품 기한 7일, 받은 만큼만 끝내기, 반품 가능 기간은 상담원 판단, 검수 줄 orderLineId, order 반품 수량 — claim 0.3.0·order 0.11.2). 조정자 claim-service(회수비 결제는 오배송 다시 배송비 — ADR-0065, `misdelivery-recovery-reshipment.md` §2.2 — 와 같은 payment 경로). 요청서 `service-requests/claim-service.md` CL-1.
+근거: D-7(인계 뒤 고객 취소 = 고객센터 경유 회수, 회수비 고객 부담·회사 잘못이면 면제 — 금액은 2026-12-12 부터 일부 4,500원·전체 9,000원·주문당 합 9,000원까지, 회수비는 환불과 따로, 상품 환불은 검수 뒤), ADR-0060 결정 2, 2026-11-17 결정(① 1차 감액 없음 ② 면제 사유 다섯 ③ 회수 실패 2번 뒤 상담원 재연락·회수비 한 번), 같은 날 추가 결정 1~9(회수비 기한 24시간, 취소 때 회수비 규칙, 회수 전체 3번, 우리 잘못 안 셈, 반품 기한 7일, 받은 만큼만 끝내기, 반품 가능 기간은 상담원 판단, 검수 줄 orderLineId, order 반품 수량 — claim 0.3.0·order 0.11.2). 조정자 claim-service(회수비 결제는 오배송 다시 배송비 — ADR-0065, `misdelivery-recovery-reshipment.md` §2.2 — 와 같은 payment 경로). 요청서 `service-requests/claim-service.md` CL-1.
 
 범위: **고객센터 접수 반품(type RETURN)**. 고객 앱 반품은 §6.1(2026-12-12), 교환은 §7.
 
@@ -84,17 +84,28 @@ A 20,000 + B 10,000, 쿠폰 3,000(비례 안분, 원 미만 버림, 잔여 원�
 
 - 접수: 고객 토큰 `POST /claims` type RETURN channel CUSTOMER_APP → `ReturnService.createByCustomer`. 본인 주문(아니면 404), faultCode·identityCheck·caseRef 를 보내면 400. 사유 CHANGE_OF_MIND·ADDRESS_ERROR(회수비) 또는 DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY(면제 — reasonDetail·사진 1~3장 필수, 교환과 같은 `ExchangeRules.checkEvidence`). OTHER·MISSING_ITEM 400.
 - 면제 사유는 서버가 사유로 정한다(`ReturnRules.customerFaultCode` — DEFECT·NOT_AS_ADVERTISED → DEFECTIVE, WRONG_ITEM → MISDELIVERY, DAMAGED_IN_DELIVERY → DAMAGED_IN_DELIVERY).
-- 기한·온도대: 교환과 같은 `ExchangeService.checkWindow`(받은 날 + 7일, 냉장·냉동 고객 사유 422 FRESH_FAULT_ONLY). 수령시각 모르면 기한으로 막지 않는다.
+- 기한·온도대: 교환과 같은 `ExchangeService.checkWindow`(받은 날 + 7일, 냉장·냉동 고객 사유 422 FRESH_FAULT_ONLY). 수령시각 기록이 없으면 주문일 + 7일 그날 끝으로 본다(0.22.0 — `ExchangeRules.returnBasis`, 주문 시각도 없으면 막지 않음). 교환·고객센터 반품은 이 기준을 쓰지 않는다.
+- `lines` 가 없거나 비면 400 VALIDATION_FAILED(0.22.0 — 주문 조회·멱등 기록 전, 고객센터 접수와 같음).
 - 그 뒤는 고객센터 반품과 같다(회수비 결제 → 회수 → 반입·검수 → 환불, 반품 기한 7일 자동 취소). 사진은 `claim_evidence_photo` 에 붙고, 회수 요청사항(pickupNote 50자)은 `claim_return`(V11) → `ReturnPickupRequested.pickupNote`.
-- 자격 조회 `GET /claims/exchange-eligibility` 를 같이 쓴다: `returnAllowed`·`returnNotAllowedReason`(진행 중 교환은 반품을 막지 않음)·`returnFeePartial`(4,500)·`returnFeeFull`(9,000), 줄 `changeOfMindAllowed`(냉장·냉동 false).
+- 자격 조회 `GET /claims/exchange-eligibility` 를 같이 쓴다: `returnAllowed`·`returnNotAllowedReason`(진행 중 교환은 반품을 막지 않음)·`returnFeePartial`·`returnFeeFull`(0.22.0 — 아래 한도를 적용한 이 주문의 지금 값, 0 가능), 줄 `changeOfMindAllowed`(냉장·냉동 false).
+  - 줄 값(lines·unavailable 나누기, 기한 칸)은 교환과 반품이 같이 쓰므로 실제 수령시각만 본다. 주문일 기준 반품 기한은 주문 단위 `returnAllowed`·`returnNotAllowedReason`(WINDOW_EXPIRED)에만 반영한다 — 교환 자격은 바뀌지 않는다.
+    수령시각이 있는 품목과 없는 품목이 섞인 주문에서는 줄에 나온 품목이라도 반품 접수가 422 CLAIM_WINDOW_EXPIRED(details 에 품목)로 거절될 수 있다.
+
+#### 주문당 회수비 한도 (2026-12-12, claim 0.22.0 — 고객 앱·고객센터 반품 모두)
+
+- 회수비 = min(일부 4,500·전체 9,000, 9,000 − 이 주문의 다른 반품이 이미 물린 회수비 합). 접수의 주문 잠금 아래에서 정한다(`ClaimStore.returnFeesCharged`, `ReturnRules.cappedFee`).
+- 세는 것: 결제된 회수비(반품이 취소됐어도 돌려주지 않았으면 포함), 결제 대기 회수비. 세지 않는 것: 미결제로 끝난(기한·상담원 취소) 반품, 회수비를 돌려주기로 한 반품, 늦은 승인을 되돌리는 것, 면제 반품, 교환비.
+- 예: 일부 4,500 → 나머지 모두 4,500(합 9,000). 일부 4,500 → 일부 4,500 → 나머지 0원.
+- 0원이면 결제 단계가 없다: `return_fee` 행·결제 시도·ReturnFeePaymentRequested 없이 면제 반품처럼 바로 IN_PROGRESS + ReturnPickupRequested. 면제 사유(faultCode)는 비워 두고, 사건의 `feeWaived` 는 회사 잘못 면제만 뜻하므로 false. 취소할 때 돌려줄 회수비도 없다.
+- 앞 반품이 결제 대기일 때 정해진 금액은 그 반품이 뒤에 미결제로 끝나도 다시 계산하지 않는다.
 
 ```
 상담원(CS_AGENT·OPERATOR_ADMIN) ─ POST /claims {type RETURN, lines, reason, faultCode?, identityCheck, channel CS}
   claim: order GET /internal/orders/{id} — 행마다 요청 ≤ 전달 완료(deliveredQty) − 이 주문의 진행·완료 반품(취소 제외), 같은 주문은 advisory lock 으로 줄 세움
     · 반품 전체 기한 returnDeadlineAt = 접수 + pmart.claim.return-deadline(7일 — 없으면 422 CONFIG_REQUIRED)
     · faultCode 있음(MISDELIVERY·DEFECTIVE·DAMAGED_IN_DELIVERY·SEVERE_DELAY·WRONG_SUBSTITUTE) → 회수비 면제 → IN_PROGRESS + ReturnPickupRequested(attempt 1)
-    · 없음(고객 사유) → FEE_PENDING, 회수비 행(기한 = 접수 + pmart.claim.return-fee-payment-wait 24시간 — 없으면 422 CONFIG_REQUIRED)
-        → 커밋 뒤 payment POST /internal/payments(주문 참조 RTF-<claimId>, 9,000원, customerRef = 주문 accountId, 만료 = 기한, 키 <claimId>:FEE:<n>)
+    · 없음(고객 사유) → 회수비 일부 4,500·전체 9,000, 주문당 합 9,000 까지(§6.1) — 0원이면 면제처럼 바로 회수 요청, 아니면 FEE_PENDING, 회수비 행(기한 = 접수 + pmart.claim.return-fee-payment-wait 24시간 — 없으면 422 CONFIG_REQUIRED)
+        → 커밋 뒤 payment POST /internal/payments(주문 참조 RTF-<claimId>, 정한 회수비, customerRef = 주문 accountId, 만료 = 기한, 키 <claimId>:FEE:<n>)
         → ReturnFeePaymentRequested(첫 시도만) → 고객 앱 결제(토스 위젯 orderId = paymentAttemptId → POST /payment-confirmations)
         → PaymentApproved(order.payment.v1) 또는 재조회 APPROVED → 회수비 PAID + IN_PROGRESS + ReturnPickupRequested(attempt 1)
         → 기한까지 승인 없음(진행 중 PENDING·UNKNOWN·MISMATCH 는 기다림) → UNPAID + CANCELLED + ClaimClosed(RETURN_FEE_UNPAID)
@@ -172,7 +183,7 @@ claim-service 쪽만. 재발송(회수 + 새 배송)은 order-orchestration 재�
 | 부분 승인 | CS_AGENT·OPERATOR_ADMIN | 줄마다 APPROVED(approvedQty, 묶음 배수) 또는 REJECTED(rejectReason). 승인 줄이 하나라도 있으면 진행 — 재발송·회수 모두 승인 수량만, 거절 수량은 점유하지 않음. 전부 거절이면 REJECTED |
 | 결과 단계 | orchestration | `stage` WORK_REQUESTED(기본)·PICKING_SHORTAGE, (사가·단계)마다 한 번. 취소 품목은 쌓이고, 승인 수량을 모두 취소하면 CANCELLED 로 본다. CANCELLED 면 낸 교환비를 한 번 돌려줌. 회수가 먼저 끝나 이미 CLOSED 인 교환의 피킹 중 품절은 기록·교환비 돌려주기만(CLOSED 그대로, ClaimClosed 다시 안 냄) |
 
-- **수령시각을 모르면**(이 판 전에 전달된 주문·사건 유실): 지어내지 않는다 — 기한 칸 null, 기한으로 막지 않는다(order 원장 deliveredQty 로 전달은 확인됨). 상담원·백오피스는 빈 receivedAt 으로 안다. order 계약의 `/internal/order-lines/{id}/delivery-facts` 는 order 에 아직 구현이 없어 쓰지 않았다.
+- **수령시각을 모르면**(이 판 전에 전달된 주문·사건 유실 — 교환 기준, 고객 앱 반품은 0.22.0 부터 주문일 + 7일 §6.1): 지어내지 않는다 — 기한 칸 null, 기한으로 막지 않는다(order 원장 deliveredQty 로 전달은 확인됨). 상담원·백오피스는 빈 receivedAt 으로 안다. order 계약의 `/internal/order-lines/{id}/delivery-facts` 는 order 에 아직 구현이 없어 쓰지 않았다.
 - 온도대 모름은 신선으로 보지 않는다(변심 받음 — 계약은 CHILLED·FROZEN 만 상품·배달 문제 한정, 모름은 교환이면 어차피 상담원 승인).
 - **반품 기한과의 관계**: 교환은 `returnDeadlineAt` 이 없고 반품 기한 자동 취소(`expireOverdue` — RETURN 만)를 받지 않는다. 재발송이 이미 나갔을 수 있어 교환을 자동으로 취소하지 않는다. 회수가 계속 안 되면 상담원이 다시 회수(RETRY_PICKUP — 전체 3번) 또는 회수 종료(CLOSE_AS_RECEIVED). 교환에 CANCEL 조치는 없다(422).
 - 회수품 반입·검수(`ReturnItemReceived`·`ReturnInspected`)는 교환이면 수량만 기록한다(환불 없음 — 재고 없어 취소된 품목의 상품 금액은 사가가 shortage-refunds 로).

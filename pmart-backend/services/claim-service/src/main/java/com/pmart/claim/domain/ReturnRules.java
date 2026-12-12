@@ -10,11 +10,12 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 반품(인계 뒤 회수) 규칙 — CL-1, D-7·ADR-0060 결정 2, 사용자 결정 2026-11-17 "추천대로". 프레임워크 없음.
+ * 반품(인계 뒤 회수) 규칙 — CL-1, D-7·ADR-0060 결정 2(2026-11-17), 고객 앱 반품(2026-12-12). 프레임워크 없음.
  *
  * <ul>
- *   <li>접수는 고객센터(CS_AGENT·OPERATOR_ADMIN)만. 반품 가능 수량 = 인계 수량(라이더 픽업·전달) − 이 주문의 진행·완료 반품 수량.
- *   <li>회수비 9,000원(Delivery 381행) — 회사 잘못 사유 다섯 가지면 면제. 회수비는 상품 환불과 상계하지 않고 따로 결제.
+ *   <li>접수는 고객 앱(본인 주문)과 고객센터(CS_AGENT·OPERATOR_ADMIN). 반품 가능 수량 = 전달 완료 수량 − 이 주문의 진행·완료 반품·교환 수량.
+ *   <li>회수비 일부 4,500원·전체 9,000원 — 회사 잘못 사유 다섯 가지면 면제. 한 주문의 반품 회수비 합은 9,000원까지(0.22.0 — 앞선 반품이 채운
+ *       만큼 줄고, 한도를 채웠으면 0원이라 결제 없이 바로 회수). 회수비는 상품 환불과 상계하지 않고 따로 결제.
  *   <li>1차 감액 없음: 검수 수량(RESALE·DISPOSE 모두) × 원단가 − 할인 안분 전액 환불(봉투값·배달팁 없음).
  *   <li>회수 실패: 첫 실패는 자동으로 한 번 더, 두 번째 시도부터 실패하면 상담원 재연락(RECOVERY_FAILED). 회수비는 한 번만.
  * </ul>
@@ -38,6 +39,9 @@ public final class ReturnRules {
 
   /** 일부 반품 회수비(편도) — 2026-12-12 결정 — 일부 4,500 · 전체 9,000(계약 0.21.0). */
   public static final long PARTIAL_RECOVERY_FEE = 4_500;
+
+  /** 한 주문의 반품 회수비 합 한도(0.22.0) — 나눠서 반품해도 전체 반품 회수비를 넘지 않는다. 교환비는 세지 않는다. */
+  public static final long ORDER_RETURN_FEE_CAP = RECOVERY_FEE;
 
   /** 자동으로 내는 회수 요청 수(사용자 2026-11-17 "2번 시도 뒤 상담원 재연락"). 횟수에 드는 실패만 센다. */
   public static final int AUTO_PICKUP_ATTEMPTS = 2;
@@ -240,25 +244,29 @@ public final class ReturnRules {
     return null;
   }
 
-  /** 회수비 — 회사 잘못 사유가 있으면 0(면제). 일부·전체를 모를 때(옛 호출) 전체 값. */
-  public static long fee(@Nullable String faultCode) {
-    return faultCode == null ? RECOVERY_FEE : 0;
-  }
-
   /**
-   * 반품 회수비(0.21.0) — 면제면 0, 아니면 이 접수로 그 주문의 남은 전달 완료 수량을 모두 반품하면 전체(9,000), 하나라도 남으면 일부(4,500).
+   * 반품 회수비 — 면제면 0, 아니면 이 접수로 그 주문의 남은 전달 완료 수량을 모두 반품하면 전체(9,000), 하나라도 남으면 일부(4,500). 0.22.0 부터
+   * 주문당 한도({@link #cappedFee})까지만 — 0 이면 면제 사유가 없어도 결제 없이 바로 회수한다.
    *
    * @param occupied 이 주문의 진행·완료 반품·교환 수량(행별, 이번 접수 전)
+   * @param charged 이 주문의 다른 반품이 이미 낸(돌려주지 않은) 회수비와 결제 대기 회수비의 합
    */
   public static long returnFee(
       @Nullable String faultCode,
       List<OrderLine> lines,
       List<Requested> requested,
-      Map<String, Integer> occupied) {
-    if (faultCode != null) {
+      Map<String, Integer> occupied,
+      long charged) {
+    if (feeWaived(faultCode)) {
       return 0;
     }
-    return fullReturn(lines, requested, occupied) ? RECOVERY_FEE : PARTIAL_RECOVERY_FEE;
+    return cappedFee(
+        fullReturn(lines, requested, occupied) ? RECOVERY_FEE : PARTIAL_RECOVERY_FEE, charged);
+  }
+
+  /** 주문당 한도를 적용한 회수비 = min(기본 회수비, 한도 − 이미 물린 합), 0 아래로 내려가지 않는다. */
+  public static long cappedFee(long base, long charged) {
+    return Math.max(0, Math.min(base, ORDER_RETURN_FEE_CAP - charged));
   }
 
   /** 이번 반품 뒤 그 주문에 반품·교환되지 않은 전달 완료 수량이 남지 않는가. */
@@ -298,6 +306,7 @@ public final class ReturnRules {
           "NOT_AS_ADVERTISED",
           "DAMAGED_IN_DELIVERY");
 
+  /** 회사 잘못 면제인가. 회수비가 0 인지와는 다르다(0.22.0 — 주문당 한도로 0 인 반품은 면제 사유가 없다). */
   public static boolean feeWaived(@Nullable String faultCode) {
     return faultCode != null;
   }

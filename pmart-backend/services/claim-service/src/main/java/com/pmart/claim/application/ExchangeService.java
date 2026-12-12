@@ -22,6 +22,8 @@ import com.pmart.common.web.PmartException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -96,7 +98,7 @@ public class ExchangeService {
       @Nullable Instant changeOfMindDeadlineAt,
       @Nullable Instant faultDeadlineAt) {}
 
-  /** 자격 조회 결과 — 0.21.0 반품(returnNotAllowedReason null 이면 가능, 회수비 일부·전체). */
+  /** 자격 조회 결과 — 반품은 returnNotAllowedReason null 이면 가능, 회수비 일부·전체는 주문당 한도를 적용한 값(0.22.0). */
   public record Eligibility(
       String orderId,
       boolean exchangeAllowed,
@@ -185,8 +187,10 @@ public class ExchangeService {
             store.returnOccupied(orderId),
             storage,
             exchanges.receivedAt(orderId),
+            orderedAt(order),
             store.activeExchange(orderId).isPresent(),
             clock.instant());
+    long charged = store.returnFeesCharged(orderId); // 0.22.0 주문당 한도 — 접수와 같은 계산
     Map<String, JsonNode> nodes = lineNodes(order);
     List<EligibilityLine> out = new ArrayList<>();
     for (ExchangeRules.EligibleLine l : e.lines()) {
@@ -219,8 +223,8 @@ public class ExchangeService {
         e.notAllowedReason(),
         ExchangeRules.fee("CHANGE_OF_MIND"),
         e.returnNotAllowedReason(),
-        ReturnRules.PARTIAL_RECOVERY_FEE,
-        ReturnRules.RECOVERY_FEE,
+        ReturnRules.cappedFee(ReturnRules.PARTIAL_RECOVERY_FEE, charged),
+        ReturnRules.cappedFee(ReturnRules.RECOVERY_FEE, charged),
         out);
   }
 
@@ -328,6 +332,7 @@ public class ExchangeService {
     Map<String, Instant> received = exchanges.receivedAt(in.orderId());
     checkWindow(
         "교환",
+        "받으신 날부터 7일",
         in.reason(),
         in.lines().stream()
             .map(
@@ -696,7 +701,7 @@ public class ExchangeService {
     Instant deliveredAt;
     try {
       deliveredAt = Instant.parse(at);
-    } catch (java.time.format.DateTimeParseException ex) {
+    } catch (DateTimeParseException ex) {
       log.warn("배송 {} 전달 시각을 읽지 못함({}) — 수령시각 기록 안 함", deliveryId, at);
       return;
     }
@@ -746,6 +751,20 @@ public class ExchangeService {
               l.path("freeQuantity").asInt(0)));
     }
     return lines;
+  }
+
+  /** 주문 시각(order 원장 confirmedAt — 내부 주문 원장에는 만든 시각이 따로 없다). 없거나 읽지 못하면 null. */
+  static @Nullable Instant orderedAt(JsonNode order) {
+    String at = order.path("confirmedAt").asString(null);
+    if (at == null || at.isBlank()) {
+      return null;
+    }
+    try {
+      return OffsetDateTime.parse(at).toInstant();
+    } catch (DateTimeParseException ex) {
+      log.warn("주문 {} 확정 시각을 읽지 못함({})", order.path("orderId").asString(""), at);
+      return null;
+    }
   }
 
   private static Map<String, JsonNode> lineNodes(JsonNode order) {
@@ -801,9 +820,15 @@ public class ExchangeService {
   /**
    * 접수 기한·온도대 검사(교환·고객 반품 같이 — 0.21.0). 냉장·냉동 품목을 상품·배달 문제 아닌 사유로 신청하면 422 FRESH_FAULT_ONLY, 기한이 지난
    * 품목이 있으면 422 CLAIM_WINDOW_EXPIRED(details 에 품목).
+   *
+   * @param window 안내 문구에 넣을 기한 설명
    */
   static void checkWindow(
-      String what, String reason, List<ExchangeRules.WindowLine> lines, Instant now) {
+      String what,
+      String window,
+      String reason,
+      List<ExchangeRules.WindowLine> lines,
+      Instant now) {
     List<String> fresh = ExchangeRules.freshFaultOnlyLines(reason, lines);
     if (!fresh.isEmpty()) {
       throw new PmartException(
@@ -822,14 +847,14 @@ public class ExchangeService {
       throw new PmartException(
           "CLAIM_WINDOW_EXPIRED",
           HttpStatus.UNPROCESSABLE_CONTENT,
-          what + " 신청 기한이 지난 상품이 있습니다(받으신 날부터 7일).",
+          what + " 신청 기한이 지난 상품이 있습니다(" + window + ").",
           false,
           expired.stream()
               .map(
                   x ->
                       new PmartException.Detail(
                           "lines[" + x.orderLineId() + "]",
-                          x.rule() + " — 받은 시각 " + x.receivedAt() + ", 기한 " + x.deadline()))
+                          x.rule() + " — 기준 시각 " + x.receivedAt() + ", 기한 " + x.deadline()))
               .toList());
     }
   }

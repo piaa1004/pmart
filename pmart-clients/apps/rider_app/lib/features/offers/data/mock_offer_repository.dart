@@ -5,6 +5,8 @@ import 'package:pmart_api_rider/pmart_api_rider.dart' as rd;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/demo.dart';
+import '../../delivery/data/mock_delivery_repository.dart'
+    show MockDeliveryRepository;
 import '../domain/offer_list.dart';
 import 'offer_repository.dart';
 
@@ -56,6 +58,7 @@ base class MockOfferRepository implements OfferRepository, DutyRepository {
               as Map<String, Object?>,
           'dropAreaLabel': '부산진구 가야동',
           'distanceKm': 2.4,
+          'pickupNote': MockDeliveryRepository.mockReturnPickupNote,
           'estimatedFee': 3500,
           'bagCount': null,
           'deliveryMode': 'SINGLE',
