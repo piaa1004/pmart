@@ -56,6 +56,12 @@ public final class ReturnRules {
   /** 라이더·우리 잘못 회수 실패 — 횟수에서 빼고 바로 다시 요청(추가 결정 4), 취소되면 회수비 돌려줌(추가 결정 2). */
   public static final String RIDER_INCIDENT = "RIDER_INCIDENT";
 
+  /** 반품·교환 회수 배송의 배송 목적(delivery DeliveryCreated·ReturnPickedUp 등의 purpose). */
+  public static final String CLAIM_RETURN_PURPOSE = "CLAIM_RETURN";
+
+  /** 회수 요청이 아직 진행 중(배송 결과 대기) — return_pickup.state. */
+  public static final String PICKUP_REQUESTED = "REQUESTED";
+
   // 회수 실패 종류(return_pickup.failure_kind)
   public static final String FAIL_CUSTOMER = "CUSTOMER";
   public static final String FAIL_OURS = "OURS";
@@ -363,6 +369,32 @@ public final class ReturnRules {
       return FAIL_CUSTOMER;
     }
     return FAIL_OTHER;
+  }
+
+  /**
+   * 회수 배송의 픽업 전 취소(delivery-dispatch {@code DeliveryCancelledBeforePickup} — 재배차 없는 배차 취소,
+   * 2026-12-13)를 회수 실패로 받나. 재배차하는 취소는 다른 사건(DeliveryAssignmentChanged)이라 이 사건이 오면 그 배송은 끝났다. 반품·교환
+   * 회수 배송(purpose 없거나 CLAIM_RETURN)이고, 그 배송에 이은 회수 요청이 클레임의 마지막 회수 요청이며 아직 진행 중(REQUESTED)일 때만 — 옛
+   * 배송 번호의 늦은 사건, 이미 끝난 회수(수거·반납·실패), 같은 취소가 다시 온 것은 받지 않는다.
+   *
+   * @param lastPickupRequestId 그 클레임의 마지막 회수 요청(없으면 null)
+   */
+  public static boolean cancelledPickupCounts(
+      @Nullable String purpose,
+      String pickupRequestId,
+      String pickupState,
+      @Nullable String lastPickupRequestId) {
+    return (purpose == null || CLAIM_RETURN_PURPOSE.equals(purpose))
+        && pickupRequestId.equals(lastPickupRequestId)
+        && PICKUP_REQUESTED.equals(pickupState);
+  }
+
+  /**
+   * 픽업 전 취소를 회수 실패 사유로 남기는 값 — dispatch 가 재배차 취소에 쓰는 사유와 같은 모양 {@code CANCELLED_<사유>}. 실패 종류는 원래
+   * 사유로 {@link #failureKind} 가 정한다(지금 dispatch 취소 사유는 모두 OTHER).
+   */
+  public static String cancelledPickupReason(@Nullable String reason) {
+    return "CANCELLED_" + (reason == null || reason.isBlank() ? "UNKNOWN" : reason);
   }
 
   /** 이 실패가 회수 시도 횟수에 드나(우리 잘못은 빼고). 종류를 모르면(null) 센다. */

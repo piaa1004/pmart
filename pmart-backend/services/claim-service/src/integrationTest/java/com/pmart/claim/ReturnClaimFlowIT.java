@@ -812,6 +812,101 @@ class ReturnClaimFlowIT extends PostgresKafkaContainerSupport {
     return claimId;
   }
 
+  /** delivery-dispatch 재배차 없는 배차 취소(reassign=false) — claimId 없이 배송 번호·목적만. */
+  void deliveryCancelled(String deliveryId, String purpose, String reason) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("deliveryId", deliveryId);
+    p.put("assignmentVersion", 1);
+    p.put("reason", reason);
+    if (purpose != null) {
+      p.put("purpose", purpose);
+    }
+    p.put("cancelledAt", "2026-12-13T05:00:00Z");
+    send("delivery.delivery.v1", "DeliveryCancelledBeforePickup", "Delivery", deliveryId, p);
+  }
+
+  void linked(String claimId, int attempt, String deliveryId) throws InterruptedException {
+    until(
+        () ->
+            deliveryId.equals(
+                jdbc.queryForObject(
+                    "SELECT COALESCE(delivery_id, '') FROM return_pickup"
+                        + " WHERE pickup_request_id = ?",
+                    String.class,
+                    claimId + "-P" + attempt)));
+  }
+
+  /**
+   * 회수 배송이 픽업 전에 재배차 없이 취소되면(DeliveryCancelledBeforePickup) 회수 실패와 같은 길: 첫 취소는 자동 재요청, 두 번째는
+   * RECOVERY_FAILED + ReturnRecoveryFailed. 같은 취소가 다시 오거나 옛 배송 번호의 취소·다른 목적 배송의 취소는 무시. 진행 중 회수가 남지
+   * 않아 상담원이 닫을 수 있다.
+   */
+  @Test
+  void cancelledReturnPickupDeliveryIsTreatedAsFailedPickup() throws Exception {
+    String account = "CU-" + UUID.randomUUID();
+    String customer = TestJwt.customer(account);
+    String orderId = "ORD-" + UUID.randomUUID();
+    order(orderId, account, 10);
+    String claimId =
+        post(admin, "/claims", returnBody(orderId, 1, "DEFECTIVE"))
+            .body()
+            .path("claimId")
+            .asString();
+    assertThat(pickupRequests(claimId)).isEqualTo(1);
+
+    String d1 = "DLV-RC1-" + UUID.randomUUID();
+    deliveryCreated(d1, claimId, orderId, claimId + "-P1");
+    linked(claimId, 1, d1);
+    // 다른 목적(오배송 회수) 배송의 취소·모르는 배송의 취소는 지나간다
+    deliveryCancelled(d1, "MISDELIVERY_RECOVERY", "STORE_REQUEST");
+    deliveryCancelled("DLV-UNKNOWN-" + UUID.randomUUID(), "CLAIM_RETURN", "STORE_REQUEST");
+    Thread.sleep(1_000);
+    assertThat(pickupRequests(claimId)).isEqualTo(1);
+
+    deliveryCancelled(d1, "CLAIM_RETURN", "STORE_REQUEST");
+    until(() -> pickupRequests(claimId) == 2);
+    assertThat(pickupRequests(claimId)).isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state || ' ' || failure_reason FROM return_pickup"
+                    + " WHERE pickup_request_id = ?",
+                String.class,
+                claimId + "-P1"))
+        .isEqualTo("FAILED CANCELLED_STORE_REQUEST");
+    // 같은 취소가 다시 와도(사건 ID 다름) 더 요청하지 않는다
+    deliveryCancelled(d1, "CLAIM_RETURN", "STORE_REQUEST");
+    Thread.sleep(1_000);
+    assertThat(pickupRequests(claimId)).isEqualTo(2);
+
+    String d2 = "DLV-RC2-" + UUID.randomUUID();
+    deliveryCreated(d2, claimId, orderId, claimId + "-P2");
+    linked(claimId, 2, d2);
+    deliveryCancelled(d2, null, "OPERATOR"); // 목적이 없는 옛 사건 모양도 받는다
+    Res failed =
+        await(
+            customer,
+            "/claims/" + claimId,
+            b -> "RECOVERY_FAILED".equals(b.path("state").asString()));
+    assertThat(failed.body().path("state").asString()).isEqualTo("RECOVERY_FAILED");
+    JsonNode rf = outboxPayloads("ReturnRecoveryFailed", claimId).get(0);
+    assertThat(rf.path("lastFailureReason").asString()).isEqualTo("CANCELLED_OPERATOR");
+    assertThat(rf.path("lastDeliveryId").asString()).isEqualTo(d2);
+    // 옛 배송 번호의 늦은 취소는 무시
+    deliveryCancelled(d1, "CLAIM_RETURN", "STORE_REQUEST");
+    Thread.sleep(1_000);
+    assertThat(outbox("ReturnRecoveryFailed", claimId)).isEqualTo(1);
+    assertThat(pickupRequests(claimId)).isEqualTo(2);
+
+    // 진행 중 회수 요청이 남지 않았다 — 상담원이 닫는다
+    Res closed =
+        post(
+            cs,
+            "/claims/" + claimId + "/recovery-actions",
+            Map.of("action", "CANCEL", "note", "배차 취소 뒤 고객 반품 철회"));
+    assertThat(closed.status()).as(closed.body().toString()).isEqualTo(200);
+    assertThat(closed.body().path("state").asString()).isEqualTo("CANCELLED");
+  }
+
   // ---------- 추가 결정(2026-11-17 사용자 "추천대로" 1~9) ----------
 
   /** 회수 실패 사건(ReturnPickupFailed) — 사유·고객 사유 여부를 고른다. 배송 번호는 새 것(클레임의 마지막 회수 요청으로 찾는다). */

@@ -14,6 +14,7 @@ import com.pmart.mfc.inventory.domain.StockUnit.Change;
 import com.pmart.mfc.inventory.domain.StockUnit.Key;
 import com.pmart.mfc.inventory.domain.StockUnit.Quality;
 import com.pmart.mfc.inventory.domain.StockUnit.Work;
+import com.pmart.mfc.inventory.infrastructure.SkuProjectionStore;
 import com.pmart.mfc.inventory.infrastructure.StockStore;
 import com.pmart.mfc.inventory.infrastructure.StockStore.ReceiptLineRow;
 import com.pmart.mfc.inventory.infrastructure.StockStore.ReceiptRow;
@@ -72,6 +73,7 @@ public class ReceiptService {
   private final StockStore stock;
   private final Ledger ledger;
   private final Locations locations;
+  private final SkuProjectionStore skus;
   private final RequestIdempotency idempotency;
   private final Clock clock;
   private final EventPublisher events;
@@ -81,6 +83,7 @@ public class ReceiptService {
       StockStore stock,
       Ledger ledger,
       Locations locations,
+      SkuProjectionStore skus,
       RequestIdempotency idempotency,
       Clock clock,
       EventPublisher events,
@@ -88,6 +91,7 @@ public class ReceiptService {
     this.stock = stock;
     this.ledger = ledger;
     this.locations = locations;
+    this.skus = skus;
     this.idempotency = idempotency;
     this.clock = clock;
     this.events = events;
@@ -114,6 +118,14 @@ public class ReceiptService {
                   .map(ReceiptLine::locationCode)
                   .distinct()
                   .forEach(loc -> locations.requireReceiving(cmd.mfcId(), loc));
+              cmd.lines().stream()
+                  .filter(l -> l.quarantinedQty() > 0)
+                  .forEach(
+                      l ->
+                          locations.requireReturnTemperature(
+                              cmd.mfcId(),
+                              l.locationCode(),
+                              skus.find(l.sku()).map(s -> s.storageType()).orElse(null)));
               String commitId = Ledger.newCommitId();
               if (!stock.claimReceipt(
                   cmd.receiptId(), cmd.mfcId(), fingerprint, commitId, total, at)) {

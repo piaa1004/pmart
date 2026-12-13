@@ -57,7 +57,8 @@ public class ReturnReceiptsController implements ReturnReceiptsApi {
                                     l.getExpiryDate(),
                                     l.getConditionNote(),
                                     l.getEvidenceRef(),
-                                    null))
+                                    null,
+                                    l.getToLocationCode()))
                         .toList(),
                 b.getArrivalId()));
     var out = new RecordArrival202Response();
@@ -143,6 +144,7 @@ public class ReturnReceiptsController implements ReturnReceiptsApi {
                   i.setSku(l.sku());
                   i.setQty(l.qty());
                   i.setLotId(l.lotId());
+                  i.setLocationCode(r.locationOf(l));
                   i.setConditionNote(l.conditionNote());
                   var label = com.pmart.mfc.inbound.application.SkuLabels.get(names, l.sku());
                   i.setProductName(label.productName());

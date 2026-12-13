@@ -424,9 +424,23 @@ class InboundPromiseIT extends PostgresKafkaContainerSupport {
 
     JsonNode tasks =
         get(w, "/inbound-tasks?mfcId=" + mfc + "&receiptId=" + rid).body().path("items");
-    assertThat(tasks).hasSize(1);
-    JsonNode inspect = tasks.path(0);
-    assertThat(inspect.path("taskType").asString()).isEqualTo("INSPECT");
+    assertThat(tasks).hasSize(2);
+    JsonNode inspect = null;
+    JsonNode qrt = null;
+    for (JsonNode t : tasks) {
+      if ("INSPECT".equals(t.path("taskType").asString())) {
+        inspect = t;
+      } else if ("QUARANTINE_MOVE".equals(t.path("taskType").asString())) {
+        qrt = t;
+      }
+    }
+    assertThat(inspect).as("품질검사 작업").isNotNull();
+    // 수령 때 격리한 2개 → 수령한 사람에게 격리 이동 작업(수령칸에 격리품이 남지 않게)
+    assertThat(qrt).as("격리 이동 작업").isNotNull();
+    assertThat(qrt.path("plannedQty").asInt()).isEqualTo(2);
+    assertThat(qrt.path("lotId").asString()).isEqualTo("LOT-INV-1");
+    assertThat(qrt.path("origin").asString()).isEqualTo("INSPECTION");
+    assertThat(qrt.path("assigneeId").asString()).isEqualTo("wrk-ip");
     assertThat(inspect.path("plannedQty").asInt()).isEqualTo(8);
     assertThat(inspect.path("lotId").asString()).isEqualTo("LOT-INV-1");
 
@@ -553,6 +567,117 @@ class InboundPromiseIT extends PostgresKafkaContainerSupport {
                     null)
                 .status())
         .isEqualTo(409);
+  }
+
+  @Autowired com.pmart.mfc.inbound.application.OpenReceiptResender resender;
+
+  /** 재고 응답을 모른 채 남은 수령은 작업자가 다시 보내지 않아도 주기 작업이 같은 receiptId 로 다시 보내 반영한다. */
+  @Test
+  void unknownReceiptIsResentBySchedule() throws Exception {
+    String mfc = "MFC-IP-7";
+    String w = wrk(mfc);
+    String trf = "TRF-U-" + UUID.randomUUID().toString().substring(0, 8);
+    send("scm.replenishment.v1", trf, approved(trf, mfc, 1, 5));
+    send(
+        "cdc.inventory.v1",
+        trf,
+        EventEnvelopeFixtures.envelope("TransferDeparted")
+            .from("cdc-inventory-service")
+            .aggregate("Transit", trf, 1)
+            .payload(
+                Map.of(
+                    "trfId",
+                    trf,
+                    "departureId",
+                    "DEP-" + trf,
+                    "departureLineIds",
+                    List.of("DL-1"),
+                    "lines",
+                    List.of(Map.of("sku", SKU, "qty", 5)),
+                    "departedQty",
+                    5,
+                    "departedAt",
+                    "2026-11-20T22:00:00Z",
+                    "commitId",
+                    "TOUT-U"))
+            .build());
+    await(w, trf, n -> n.has("departureId") && !n.path("departureId").isNull());
+    assertThat(
+            post(
+                    w,
+                    "/inbound-promises/" + trf + "/arrivals",
+                    UUID.randomUUID().toString(),
+                    Map.of("arrivedAt", "2026-11-21T00:30:00Z"),
+                    null)
+                .status())
+        .isEqualTo(202);
+    inv.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/receipts"))
+            .withRequestBody(matchingJsonPath("$.trfId", equalTo(trf)))
+            .willReturn(json(503, "{\"code\":\"DEPENDENCY_UNAVAILABLE\"}")));
+    Map<String, Object> line = new LinkedHashMap<>();
+    line.put("sku", SKU);
+    line.put("normalQty", 5);
+    line.put("quarantinedQty", 0);
+    line.put("pendingQty", 0);
+    line.put("toLocationCode", "RCV-A-01");
+    String rpath = "/inbound-promises/" + trf + "/receipts";
+    Res rec = post(w, rpath, UUID.randomUUID().toString(), Map.of("lines", List.of(line)), null);
+    assertThat(rec.status()).as(rec.body().toString()).isEqualTo(202);
+    assertThat(rec.body().path("status").asString()).isEqualTo("UNKNOWN_RESULT");
+    String rid = rec.body().path("resultId").asString();
+    // 새 키로 다시 수령하면 막힌다(열린 수령) — 작업자가 화면을 나가 같은 키를 잃은 경우
+    assertThat(
+            post(w, rpath, UUID.randomUUID().toString(), Map.of("lines", List.of(line)), null)
+                .status())
+        .isEqualTo(409);
+
+    // 막 보낸 수령은 건드리지 않는다
+    inv.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/receipts"))
+            .withRequestBody(matchingJsonPath("$.trfId", equalTo(trf)))
+            .willReturn(
+                json(201, "{\"status\":\"APPLIED\",\"resultId\":\"CMT-U1\",\"appliedQty\":5}")));
+    inv.stubFor(
+        WireMock.get(WireMock.urlPathEqualTo("/api/v1/internal/receipts/" + rid))
+            .willReturn(
+                json(
+                    200,
+                    "{\"receiptId\":\""
+                        + rid
+                        + "\",\"commitId\":\"CMT-U1\",\"lines\":[{\"lineNo\":1,\"sku\":\""
+                        + SKU
+                        + "\",\"lotId\":\"LOT-U1\",\"locationCode\":\"RCV-A-01\",\"normalQty\":5,"
+                        + "\"quarantinedQty\":0,\"pendingQty\":0}]}")));
+    resender.resendDue();
+    assertThat(get(w, rpath + "/" + rid).body().path("inventoryApplyStatus").asString())
+        .isEqualTo("UNKNOWN_RESULT");
+
+    // 1분이 지나면 같은 receiptId 로 다시 → 반영·품질검사 작업·예정 TIN_POSTED
+    jdbc.update(
+        "UPDATE promise_receipt SET updated_at = now() - interval '5 minutes' WHERE receipt_id = ?",
+        rid);
+    resender.resendDue();
+    assertThat(get(w, rpath + "/" + rid).body().path("inventoryApplyStatus").asString())
+        .isEqualTo("APPLIED");
+    assertThat(get(w, "/inbound-promises/" + trf).body().path("state").asString())
+        .isEqualTo("TIN_POSTED");
+    inv.verify(
+        2,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
+            .withHeader("Idempotency-Key", equalTo(rid)));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM inbound_task WHERE receipt_id = ? AND task_type = 'INSPECT'",
+                Integer.class,
+                rid))
+        .isEqualTo(1);
+    // 다시 돌아도 바뀌지 않는다
+    resender.resendDue();
+    inv.verify(
+        2,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
+            .withHeader("Idempotency-Key", equalTo(rid)));
   }
 
   @Test

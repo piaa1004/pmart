@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: mfc-inventory-service
-  version: 0.55.0
+  version: 0.56.0
   description: |
+    0.56.0(2026-12-13, 온도대별 반품 칸): 수령(`/internal/receipts`)에서 반품 칸(구역 RETURN)은 상품 보관 유형과 온도대가 같아야 한다 — 다르면 409 `TEMPERATURE_ZONE_MISMATCH`. 센터에 그 온도대의 ACTIVE 반품 칸이 없거나 보관 유형을 모르면 검사하지 않는다(입고 칸은 그대로).
     0.55.0(2026-12-01, 지시서 1011 §4.2 C-3): `GET /internal/availability-current-exports` — 판매 가능 값을 **지금 다시 계산한 값**(발행기와 같은 계산, 발행·사건 없음)과 취급 설정 행 유무(ON·OFF·NONE). 대조 도구가 지금 원천 → 마지막 발행(availability-exports) → ES 3단계로 비교한다.
     0.54.0(2026-11-30, 상품 검색 최신성 — 지시서 §7.4): 사건 `SkuAvailabilityCheckpoint` — 판매 가능 발행기가 주기마다 센터별 확인 신호(값이 안 바뀌어도). API 변화 없음.
     0.53.0(2026-11-30, IV-11 — 상품 검색 ES First, 사용자 "PC 3한테 요청하지말고 너가 바로 해"·"추천대로"): 사건 `SkuAvailabilityChanged`(센터×SKU 판매 가능 수량 — 30초마다 계산해 바뀐 것만)와 내보내기 `GET /internal/availability-exports?mfcId=&after=&size=`(마지막으로 낸 값, 백필용).
@@ -815,7 +816,8 @@ paths:
         같은 receiptId·같은 내용은 처음 commitId 를 그대로 돌려주고(이중 계상 없음, Idempotency-Key 가 달라도), 다른 내용이면 409
         RECEIPT_ALREADY_POSTED. 수량 합이 0 이면 400. MfcReceiptPosted 는 아직 발행하지 않는다(TRF 경로 구현 시).
         수령 위치는 mfc-location 투영(MfcLocationStateChanged)으로 검사한다: 미등록 422 LOCATION_NOT_REGISTERED(전파 지연이면 재시도),
-        ACTIVE 아님 409 LOCATION_CLOSED, 수령·회수 구역(RECEIVING·RETURN) 아님 409 LOCATION_ZONE_MISMATCH.
+        ACTIVE 아님 409 LOCATION_CLOSED, 수령·회수 구역(RECEIVING·RETURN) 아님 409 LOCATION_ZONE_MISMATCH,
+        (0.56.0) 반품 칸 온도대 ≠ 상품 보관 유형이면 409 TEMPERATURE_ZONE_MISMATCH(그 온도대 반품 칸이 있는 센터만).
       operationId: confirmReceipt
       parameters:
         - $ref: '_common.yaml#/components/parameters/IdempotencyKey'

@@ -47,7 +47,9 @@ import tools.jackson.databind.ObjectMapper;
  *       가 판정). DISPOSE 분은 quality 폐기 승인으로.
  * </ol>
  *
- * 환불(claim)은 여기서 하지 않는다 — claim 이 ReturnItemReceived·ReturnInspected 를 받아 처리(반품 클레임 구현 때).
+ * 냉장·냉동 회수품은 그 온도대 반품 칸에 둔다 — 줄마다 칸이 다를 수 있다(0.28.0). 온도대 판정은 inventory 가 한다.
+ *
+ * <p>환불(claim)은 여기서 하지 않는다 — claim 이 ReturnItemReceived·ReturnInspected 를 받아 처리(반품 클레임 구현 때).
  */
 @Service
 public class ReturnReceiptService {
@@ -64,11 +66,20 @@ public class ReturnReceiptService {
       @Nullable LocalDate expiryDate,
       @Nullable String conditionNote,
       @Nullable String evidenceRef,
-      @Nullable String lotId) {
+      @Nullable String lotId,
+      @Nullable String toLocation) {
 
     Line with(@Nullable String orderLine, int q) {
       return new Line(
-          orderLine, sku, q, sourceLotRef, expiryDate, conditionNote, evidenceRef, lotId);
+          orderLine,
+          sku,
+          q,
+          sourceLotRef,
+          expiryDate,
+          conditionNote,
+          evidenceRef,
+          lotId,
+          toLocation);
     }
   }
 
@@ -99,7 +110,22 @@ public class ReturnReceiptService {
       String purpose,
       @Nullable String caseId,
       @Nullable String originDeliveryId,
-      @Nullable String arrivalId) {}
+      @Nullable String arrivalId) {
+
+    /** 줄을 둔 반품 칸(0.28.0) — 줄에 없으면 반입의 칸. */
+    public String locationOf(Line l) {
+      return l.toLocation() == null ? toLocation : l.toLocation();
+    }
+
+    /** 그 상품을 둔 반품 칸 — 검수 결과 줄에는 칸이 없어 상품으로 찾는다(같은 상품은 한 칸에만 받는다). */
+    public String locationOfSku(String sku) {
+      return lines.stream()
+          .filter(l -> l.sku().equals(sku))
+          .findFirst()
+          .map(this::locationOf)
+          .orElse(toLocation);
+    }
+  }
 
   private final JdbcTemplate jdbc;
   private final InventoryReceiptClient inventory;
@@ -146,6 +172,7 @@ public class ReturnReceiptService {
     if (c.lines().stream().anyMatch(l -> l.qty() < 1)) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, "줄마다 수량은 1 이상입니다.");
     }
+    requireOneLocationPerSku(c.toLocationCode(), c.lines());
     if (c.arrivalId() == null
         && (blank(c.claimId()) || blank(c.returnPickupId()) || c.lines().isEmpty())) {
       throw new PmartException(
@@ -181,16 +208,16 @@ public class ReturnReceiptService {
                       v.purpose(),
                       v.caseId(),
                       v.originDeliveryId(),
-                      c.arrivalId());
-                  if (c.arrivalId() != null) {
-                    java.util.Objects.requireNonNull(arrivals).link(c.arrivalId(), rid);
+                      v.arrivalId());
+                  if (v.arrivalId() != null) {
+                    java.util.Objects.requireNonNull(arrivals).link(v.arrivalId(), rid);
                   }
                   log.info(
                       "회수품 반입 {} 기록 — {} 클레임 {} 반납 {} {}줄 by {}",
                       rid,
                       v.purpose(),
                       v.claimId(),
-                      c.arrivalId(),
+                      v.arrivalId(),
                       v.lines().size(),
                       me);
                   return rid;
@@ -228,7 +255,7 @@ public class ReturnReceiptService {
       m.put("normalQty", 0);
       m.put("quarantinedQty", l.qty());
       m.put("pendingQty", 0);
-      m.put("toLocationCode", r.toLocation());
+      m.put("toLocationCode", r.locationOf(l));
       m.put("sourceLotRef", l.sourceLotRef() == null ? "RET-" + refOf(r) : l.sourceLotRef());
       if (l.expiryDate() != null) {
         m.put("expiryDate", l.expiryDate().toString());
@@ -246,7 +273,10 @@ public class ReturnReceiptService {
             lotBySku.putIfAbsent(rl.sku(), rl.lotId());
           }
         } catch (RuntimeException e) {
-          log.warn("회수품 반입 {} lot 조회 실패(반영은 됨): {}", id, e.getMessage());
+          // 재고는 반영됐지만 LOT 을 모르면 검수·적치·폐기를 할 수 없다 — 다음에 같은 ID 로 다시(inventory 는 같은 commitId)
+          log.warn("회수품 반입 {} lot 조회 실패 — 다시 확인한다: {}", id, e.getMessage());
+          markUnknown(id, now);
+          return;
         }
         List<Line> withLots =
             r.lines().stream()
@@ -260,7 +290,8 @@ public class ReturnReceiptService {
                             l.expiryDate(),
                             l.conditionNote(),
                             l.evidenceRef(),
-                            lotBySku.get(l.sku())))
+                            lotBySku.get(l.sku()),
+                            l.toLocation()))
                 .toList();
         tx.executeWithoutResult(
             s -> {
@@ -281,15 +312,37 @@ public class ReturnReceiptService {
       case InventoryReceiptClient.Result.Rejected rj ->
           jdbc.update(
               "UPDATE return_receipt SET state = 'REJECTED', reject_reason = ?, updated_at = ?"
-                  + " WHERE return_receipt_id = ?",
+                  + " WHERE return_receipt_id = ? AND state IN ('SUBMITTED', 'UNKNOWN_RESULT')",
               rj.reason(),
               Timestamp.from(now),
               id);
-      default ->
-          jdbc.update(
-              "UPDATE return_receipt SET state = 'UNKNOWN_RESULT', updated_at = ? WHERE return_receipt_id = ?",
-              Timestamp.from(now),
-              id);
+      default -> markUnknown(id, now);
+    }
+  }
+
+  private void markUnknown(String id, Instant now) {
+    jdbc.update(
+        "UPDATE return_receipt SET state = 'UNKNOWN_RESULT', updated_at = ?"
+            + " WHERE return_receipt_id = ? AND state IN ('SUBMITTED', 'UNKNOWN_RESULT')",
+        Timestamp.from(now),
+        id);
+  }
+
+  /** 결과를 모른 채 남은 반입을 같은 반입 ID 로 다시 보낸다(작업자가 화면을 나가 같은 키로 다시 보낼 수 없을 때). */
+  void resendOpen(Instant before, int limit) {
+    List<String> ids =
+        jdbc.queryForList(
+            "SELECT return_receipt_id FROM return_receipt WHERE state IN ('SUBMITTED', 'UNKNOWN_RESULT')"
+                + " AND updated_at < ? ORDER BY updated_at LIMIT ?",
+            String.class,
+            Timestamp.from(before),
+            limit);
+    for (String id : ids) {
+      try {
+        post(id);
+      } catch (RuntimeException e) {
+        log.warn("회수품 반입 {} 다시 보내기 실패 — 다음 주기에: {}", id, e.getMessage());
+      }
     }
   }
 
@@ -325,7 +378,7 @@ public class ReturnReceiptService {
                     m.put("lot", l.lotId());
                   }
                   m.put("qty", l.qty());
-                  m.put("locationCode", r.toLocation());
+                  m.put("locationCode", r.locationOf(l));
                   if (l.orderLineId() != null) {
                     m.put("orderLineId", l.orderLineId());
                   }
@@ -389,7 +442,7 @@ public class ReturnReceiptService {
                   null,
                   l.path("sku").asString(),
                   lot,
-                  r.toLocation(),
+                  r.locationOfSku(l.path("sku").asString()),
                   l.path("qty").asInt(),
                   "RETURN",
                   "RETURN:"
@@ -428,7 +481,7 @@ public class ReturnReceiptService {
               null,
               l.path("sku").asString(),
               lot,
-              r.toLocation(),
+              r.locationOfSku(l.path("sku").asString()),
               l.path("qty").asInt(),
               now));
     }
@@ -507,11 +560,22 @@ public class ReturnReceiptService {
       String purpose,
       @Nullable String caseId,
       @Nullable String originDeliveryId,
+      @Nullable String arrivalId,
       List<Line> lines) {}
 
-  /** 반납 도착 건이 있으면 그 값으로(본문 값은 같아야 한다), 없으면 본문 그대로(고객 반품). 기록 트랜잭션 안. */
+  /**
+   * 반납 도착 건이 있으면 그 값으로(본문 값은 같아야 한다), 없으면 본문 그대로(고객 반품). 기록 트랜잭션 안. arrivalId 없이 회수 ID 만 왔어도 그 센터에
+   * 같은 회수의 도착 건이 있으면 잇는다 — 대기 목록에 남아 같은 물건을 두 번 받지 않게.
+   */
   private Resolved resolve(Command c) {
-    if (c.arrivalId() == null) {
+    String arrivalId = c.arrivalId();
+    if (arrivalId == null
+        && arrivals != null
+        && c.returnPickupId() != null
+        && arrivals.exists(c.mfcId(), c.returnPickupId())) {
+      arrivalId = c.returnPickupId();
+    }
+    if (arrivalId == null) {
       return new Resolved(
           c.claimId(),
           java.util.Objects.requireNonNull(c.returnPickupId()),
@@ -519,10 +583,11 @@ public class ReturnReceiptService {
           "CLAIM_RETURN",
           null,
           null,
+          null,
           c.lines());
     }
     ReturnArrivals.Arrival a =
-        java.util.Objects.requireNonNull(arrivals).lockWaiting(c.mfcId(), c.arrivalId());
+        java.util.Objects.requireNonNull(arrivals).lockWaiting(c.mfcId(), arrivalId);
     same("claimId", c.claimId(), a.claimId());
     same("returnPickupId", c.returnPickupId(), a.arrivalId());
     same("orderId", c.orderId(), a.orderId());
@@ -537,6 +602,7 @@ public class ReturnReceiptService {
         a.purpose(),
         a.caseId(),
         a.originDeliveryId(),
+        a.arrivalId(),
         lines);
   }
 
@@ -556,6 +622,23 @@ public class ReturnReceiptService {
       return r.caseId();
     }
     return r.originDeliveryId() != null ? r.originDeliveryId() : r.returnPickupId();
+  }
+
+  /** 같은 상품을 두 칸에 나눠 받으면 검수 뒤 적치·격리 이동의 출발 칸을 정할 수 없다 — 온도대가 같으니 한 칸에 둔다. */
+  static void requireOneLocationPerSku(String toLocation, List<Line> lines) {
+    Map<String, String> bySku = new LinkedHashMap<>();
+    for (Line l : lines) {
+      if (l.toLocation() != null && l.toLocation().isBlank()) {
+        throw new PmartException(ErrorCode.VALIDATION_FAILED, "줄의 반품 칸이 비어 있습니다.");
+      }
+      String at = l.toLocation() == null ? toLocation : l.toLocation();
+      String other = bySku.putIfAbsent(l.sku(), at);
+      if (other != null && !other.equals(at)) {
+        throw new PmartException(
+            ErrorCode.VALIDATION_FAILED,
+            "같은 상품은 한 반품 칸에 둡니다: " + l.sku() + " (" + other + ", " + at + ").");
+      }
+    }
   }
 
   private static boolean blank(@Nullable String s) {

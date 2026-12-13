@@ -279,6 +279,16 @@ public class InboundPromiseStore {
     return n != null && n > 0;
   }
 
+  /** 마지막으로 보낸 지 오래된 반영 전 수령(오래된 순) — 주기 재전송 대상. */
+  public List<String> staleOpenReceipts(Instant before, int limit) {
+    return jdbc.queryForList(
+        "SELECT receipt_id FROM promise_receipt WHERE state IN ('CAPTURED', 'UNKNOWN_RESULT')"
+            + " AND updated_at < ? ORDER BY updated_at LIMIT ?",
+        String.class,
+        Timestamp.from(before),
+        limit);
+  }
+
   /** 반영 전인 수령만 APPLIED 로. 바뀐 행 수(동시 재시도는 한 번만 1). */
   public int markApplied(String receiptId, String commitId, Instant at) {
     return jdbc.update(

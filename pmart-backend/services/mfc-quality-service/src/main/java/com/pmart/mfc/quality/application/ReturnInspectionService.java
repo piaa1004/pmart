@@ -9,6 +9,7 @@ import com.pmart.common.web.CommandResponse;
 import com.pmart.common.web.CommandStatus;
 import com.pmart.common.web.PmartException;
 import com.pmart.mfc.quality.domain.QualityRules;
+import com.pmart.mfc.quality.domain.ReturnInspectionRules;
 import com.pmart.mfc.quality.infrastructure.InventoryClient;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -26,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -44,6 +46,9 @@ import tools.jackson.databind.ObjectMapper;
  *       그대로 UNSTOWED). 재배치는 mfc-inbound 가 `ReturnInspected` 를 받아 적치 작업으로(진열 규칙).
  *   <li>DISPOSE 는 폐기 승인 요청(disposal-approvals REQUEST, sourceRef = 검수 ID) → 승인·실행은 기존 폐기 흐름.
  *   <li>재고 반영(RESALE)이 끝나면(없으면 바로) `ReturnInspected` — claim 환불·inbound 적치의 근거.
+ *   <li>2026-12-13: 재고가 거절(REJECTED)한 검수만 있는 반입은 다시 검수한다. 결과 모름·보내다 멈춘 검수는 주기 작업({@link #sweep()})이
+ *       같은 키로 다시 보낸다(재고는 검수 ID 로 한 번, 폐기 요청은 검수 ID 키로 한 번, ReturnInspected 는 조건부 갱신으로 한 번). LOT·위치를
+ *       모르는 폐기 줄은 422 LOT_NOT_IN_RECEIPT. claimId 를 빼거나 빈 값으로 보내면 비교하지 않는다(클레임 없는 회수품).
  * </ul>
  */
 @Service
@@ -217,16 +222,18 @@ public class ReturnInspectionService {
     if (pr == null || !c.mfcId().equals(pr.get("mfc_id"))) {
       throw PmartException.invalidState("반입이 등록되지 않은 회수품입니다: " + c.returnReceiptId());
     }
-    String claimId = (String) pr.get("claim_id");
-    if (c.claimId() != null && !c.claimId().equals(claimId)) {
+    // 오배송 회수·전달 실패 반납은 클레임이 없다 — 요청이 claimId 를 빼거나 빈 값이면 비교하지 않는다(검수의 claimId 는 반입에서)
+    String claimId = ReturnInspectionRules.blankToNull((String) pr.get("claim_id"));
+    if (ReturnInspectionRules.claimMismatch(c.claimId(), claimId)) {
       throw QualityDecisionService.invalid("claimId 가 반입과 다릅니다(반입 " + claimId + ").");
     }
-    Integer done =
-        jdbc.queryForObject(
-            "SELECT COUNT(*) FROM return_inspection WHERE return_receipt_id = ?",
-            Integer.class,
+    // 재고가 거절(REJECTED)한 검수만 있으면 다시 검수한다(V9 — 거절이 아닌 검수는 반입당 하나)
+    List<String> done =
+        jdbc.queryForList(
+            "SELECT apply_status FROM return_inspection WHERE return_receipt_id = ?",
+            String.class,
             c.returnReceiptId());
-    if (done != null && done > 0) {
+    if (!ReturnInspectionRules.acceptsNewInspection(done)) {
       throw PmartException.invalidState("이미 검수한 회수품입니다: " + c.returnReceiptId());
     }
     if (me.equals(pr.get("received_by"))) {
@@ -284,14 +291,31 @@ public class ReturnInspectionService {
           false,
           List.of());
     }
+    // 재고 폐기는 LOT·위치로만 한다 — 반입 기록에서 못 찾은 폐기 줄은 등록 전에 업무 오류로(전에는 등록 뒤 폐기 요청에서 NPE)
+    String noLot =
+        ReturnInspectionRules.disposeLineWithoutLot(
+            resolved.stream()
+                .map(
+                    l ->
+                        new ReturnInspectionRules.LineRef(
+                            l.sku(), l.verdict(), l.lotId(), l.locationCode()))
+                .toList());
+    if (noLot != null) {
+      throw new PmartException(
+          ReturnInspectionRules.LOT_NOT_IN_RECEIPT,
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          "폐기할 줄의 LOT·위치를 반입 기록에서 찾지 못했습니다 — 반입 줄의 LOT 으로 검수하거나 반입 기록을 확인하세요: " + noLot,
+          false,
+          List.of());
+    }
     resolved = byOrderLine(resolved, received);
     String id = "RIN-" + UUID.randomUUID();
     Instant now = clock.instant();
     jdbc.update(
         "INSERT INTO return_inspection (return_inspection_id, mfc_id, claim_id, return_receipt_id,"
             + " inspected_by, lines, resale_qty, dispose_qty, apply_status, version, inspected_at,"
-            + " purpose, case_id, origin_delivery_id)"
-            + " VALUES (?,?,?,?,?,?::jsonb,?,?,'SUBMITTED',1,?,?,?,?)",
+            + " purpose, case_id, origin_delivery_id, updated_at)"
+            + " VALUES (?,?,?,?,?,?::jsonb,?,?,'SUBMITTED',1,?,?,?,?,?)",
         id,
         c.mfcId(),
         claimId,
@@ -303,12 +327,16 @@ public class ReturnInspectionService {
         Timestamp.from(now),
         pr.get("purpose"),
         pr.get("case_id"),
-        pr.get("origin_delivery_id"));
+        pr.get("origin_delivery_id"),
+        Timestamp.from(now));
     log.info("회수품 검수 {} — 반입 {} by {}", id, c.returnReceiptId(), me);
     return id;
   }
 
-  /** 재판매분 격리 해제(재고) → 폐기 요청 → ReturnInspected. 결과 모름은 같은 키로 다시(재고는 검수 ID 로 한 번). */
+  /**
+   * 재판매분 격리 해제(재고) → 폐기 요청 → ReturnInspected. 결과 모름은 같은 키로 다시(재고는 검수 ID 로 한 번, 폐기 요청은 검수 ID 키로 한
+   * 번). 같은 검수를 동시에 두 번 처리해도 상태 바꾸기는 끝나지 않은 검수에만(조건부 갱신)이라 결과·발행은 한 번.
+   */
   private void post(String id) {
     Row r = find(id);
     if (!"SUBMITTED".equals(r.applyStatus()) && !"UNKNOWN_RESULT".equals(r.applyStatus())) {
@@ -316,6 +344,21 @@ public class ReturnInspectionService {
     }
     List<ILine> resale = r.lines().stream().filter(l -> "RESALE".equals(l.verdict())).toList();
     List<ILine> dispose = r.lines().stream().filter(l -> "DISPOSE".equals(l.verdict())).toList();
+    String noLot =
+        ReturnInspectionRules.disposeLineWithoutLot(
+            dispose.stream()
+                .map(
+                    l ->
+                        new ReturnInspectionRules.LineRef(
+                            l.sku(), l.verdict(), l.lotId(), l.locationCode()))
+                .toList());
+    if (noLot != null && r.disposalApprovalId() == null) {
+      // 등록 검사 전에 들어온 옛 검수 — 폐기 요청을 만들 수 없다. 거절로 끝내 다시 검수하게 한다(재판매가 이미 반영됐으면 사람이 맞춘다)
+      finish(id, "REJECTED", ReturnInspectionRules.LOT_NOT_IN_RECEIPT + ": " + noLot);
+      log.error(
+          "회수품 검수 {} — 폐기 줄 {} 의 LOT·위치를 몰라 거절로 끝냄(재판매 반영 {})", id, noLot, r.inventoryCommitId());
+      return;
+    }
     String commitId = r.inventoryCommitId();
     if (!resale.isEmpty() && commitId == null) {
       Map<String, Object> body = new LinkedHashMap<>();
@@ -341,26 +384,28 @@ public class ReturnInspectionService {
       InventoryClient.Posted p = inventory.post(id, body);
       if (!"APPLIED".equals(p.outcome())) {
         String st = "REJECTED".equals(p.outcome()) ? "REJECTED" : "UNKNOWN_RESULT";
-        jdbc.update(
-            "UPDATE return_inspection SET apply_status = ?, reject_reason = ? WHERE return_inspection_id = ?",
-            st,
-            p.reason(),
-            id);
+        // 끝나지 않은 검수만 — 함께 돈 다른 처리가 이미 APPLIED 로 끝냈으면 되돌리지 않는다(다시 발행 막기)
+        finish(id, st, p.reason());
         log.warn("회수품 검수 {} 재판매 격리 해제 {} — {}", id, st, p.reason());
         return;
       }
       commitId = p.commitId();
       jdbc.update(
-          "UPDATE return_inspection SET inventory_commit_id = ? WHERE return_inspection_id = ?",
+          "UPDATE return_inspection SET inventory_commit_id = ?, updated_at = ?"
+              + " WHERE return_inspection_id = ?"
+              + " AND apply_status IN ('SUBMITTED', 'UNKNOWN_RESULT')",
           commitId,
+          Timestamp.from(clock.instant()),
           id);
     }
     String disposalId = r.disposalApprovalId();
     if (!dispose.isEmpty() && disposalId == null) {
+      // 검수자 이름으로 — 토큰 없는 주기 작업에서도 같은 키·같은 행위자라 폐기 요청은 하나
       CommandResponse d =
-          disposals.decide(
+          disposals.requestForInspection(
               id + ":DSP",
               InventoryClient.SOURCE,
+              r.inspectedBy(),
               new DisposalService.DecideCommand(
                   "REQUEST",
                   r.mfcId(),
@@ -374,7 +419,7 @@ public class ReturnInspectionService {
                           l ->
                               new QualityRules.Line(
                                   l.sku(),
-                                  Objects.requireNonNull(l.lotId()),
+                                  Objects.requireNonNull(l.lotId()), // 위에서 LOT·위치 확인
                                   Objects.requireNonNull(l.locationCode()),
                                   l.qty(),
                                   "UNSTOWED"))
@@ -388,15 +433,52 @@ public class ReturnInspectionService {
           int n =
               jdbc.update(
                   "UPDATE return_inspection SET apply_status = 'APPLIED', inventory_commit_id = ?,"
-                      + " disposal_approval_id = ?, reject_reason = NULL, version = version + 1"
+                      + " disposal_approval_id = ?, reject_reason = NULL, version = version + 1,"
+                      + " updated_at = ?"
                       + " WHERE return_inspection_id = ? AND apply_status IN ('SUBMITTED', 'UNKNOWN_RESULT')",
                   finalCommit,
                   finalDisposal,
+                  Timestamp.from(clock.instant()),
                   id);
           if (n == 1) {
             publishInspected(find(id));
           }
         });
+  }
+
+  /** 끝나지 않은 검수의 상태만 바꾼다(REJECTED·UNKNOWN_RESULT). */
+  private void finish(String id, String status, @Nullable String reason) {
+    jdbc.update(
+        "UPDATE return_inspection SET apply_status = ?, reject_reason = ?, updated_at = ?"
+            + " WHERE return_inspection_id = ? AND apply_status IN ('SUBMITTED', 'UNKNOWN_RESULT')",
+        status,
+        reason,
+        Timestamp.from(clock.instant()),
+        id);
+  }
+
+  /**
+   * 결과 모름(UNKNOWN_RESULT)·보내다 멈춘(SUBMITTED) 검수를 같은 키로 다시 보낸다 — 화면을 나가도 끝나게(품질 판정·폐기 실행 재시도와 같은 주기
+   * {@code pmart.quality.sweep-interval}, 10초 넘게 그대로인 것부터 50개).
+   */
+  @Scheduled(
+      fixedDelayString = "${pmart.quality.sweep-interval:PT30S}",
+      initialDelayString = "PT50S")
+  public void sweep() {
+    List<String> open =
+        jdbc.queryForList(
+            "SELECT return_inspection_id FROM return_inspection"
+                + " WHERE apply_status IN ('SUBMITTED', 'UNKNOWN_RESULT') AND updated_at < ?"
+                + " ORDER BY updated_at LIMIT 50",
+            String.class,
+            Timestamp.from(clock.instant().minusSeconds(10)));
+    for (String id : open) {
+      try {
+        post(id);
+      } catch (RuntimeException e) {
+        log.warn("회수품 검수 {} 재고 반영 재시도 실패: {}", id, e.getMessage());
+      }
+    }
   }
 
   private void publishInspected(Row r) {

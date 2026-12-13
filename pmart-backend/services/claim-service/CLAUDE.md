@@ -89,3 +89,6 @@
   - 빈 `lines` 400: `ReturnService.create` 입구(고객·직원 같이, 직원은 `ClaimService.create` 에서도).
   - 시험 `ReturnRulesTest.orderFeeCapAcrossReturns`, `ExchangeRulesTest.returnWindowFallsBackToOrderDateWithoutReceipt`, `ExchangeClaimFlowIT.returnFeesOfOneOrderStopAtCap`·`customerReturnWithoutReceiptUsesOrderDate`·`returnWithoutLinesIsRejected`, `ReturnClaimFlowIT.unpaidCancelledReturnFeeIsNotCounted`.
 - 고객센터 반품은 기한·신선 사유를 검사하지 않는다(상담원 판단 — 그대로). 시험 `ExchangeClaimFlowIT.customerAppReturnFollowsReasonFreshnessAndFeeTier`, `ReturnRulesTest.returnFeeIsPartialUnlessNothingDeliveredIsLeft`.
+
+## 회수 배송 픽업 전 취소 (2026-12-13, 계약 0.22.1 — 설명만)
+- `deliveryEvents-in-0`(delivery.delivery.v1) `DeliveryCancelledBeforePickup`(dispatch 재배차 없는 배차 취소 — 재배차는 `DeliveryAssignmentChanged` 라 해당 없음) → `ReturnService.pickupCancelled`. 사건에 claimId 가 없어 배송 번호(`return_pickup.delivery_id`)로 찾고, `ReturnRules.cancelledPickupCounts`(purpose 없거나 CLAIM_RETURN · 클레임의 마지막 회수 요청 · REQUESTED)일 때만 회수 실패와 같은 `recordPickupFailure`(사유 `CANCELLED_<사유>`, 종류는 원래 사유로 `failureKind` — 지금 dispatch 사유는 모두 OTHER). 옛 배송 번호·이미 끝난 회수·재전송은 무시. 구독 바인딩은 이미 있음(설정 변경 없음). 시험 `ReturnRulesTest.cancelledBeforePickupCountsOnlyForLastRequestedPickup`, `ReturnClaimFlowIT.cancelledReturnPickupDeliveryIsTreatedAsFailedPickup`.

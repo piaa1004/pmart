@@ -32,6 +32,7 @@ if has mfc-cells; then
     set -- $x; E=$d/layout-$3/export
     PMART_TARGET_MFC=$1 PMART_TARGET_SUP=$2 PMART_POSITIONS=$E/location-positions.json PMART_RESERVE_RACKS=$E/reserve-rack-cells.json PMART_BULK_PALLETS=$E/bulk-pallet-cells.json $L mfc_clone_center.py layout --apply
   done
+  $L return_cells.py --apply   # 온도대별 반품 칸(위치 파일에 없음, 2026-12-13)
   # 넓은 칸 랙(재고 전 — LAN 인수인계·시뮬레이터 회신의 자리 그대로)
   PMART_TARGET_MFC=MFC-CHC-01 PMART_TARGET_SUP=claude-mfc-sup-cc PMART_POSITIONS=$d/layout-chuncheon/export/location-positions.json \
     PMART_WIDE_RACKS="A-H1-06=A-H3-02,A-H2-07=A-H3-03" $L mfc_clone_center.py wide --apply

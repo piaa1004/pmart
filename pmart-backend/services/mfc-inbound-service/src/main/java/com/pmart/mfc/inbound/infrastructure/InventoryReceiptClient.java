@@ -45,8 +45,9 @@ public class InventoryReceiptClient {
       String toLocationCode,
       Map<String, Integer> normalQtyBySku) {}
 
-  /** 수령 결과 줄(inventory lotId). */
-  public record ReceiptLine(String sku, String lotId, String locationCode, int normalQty) {}
+  /** 수령 결과 줄(inventory lotId). quarantinedQty = 수령 때 격리한 양(격리 이동 작업). */
+  public record ReceiptLine(
+      String sku, String lotId, String locationCode, int normalQty, int quarantinedQty) {}
 
   /** 원장 기록 한 줄(작업 반영 결과에서 나뉜 LOT 을 읽는다). */
   public record Entry(
@@ -182,7 +183,8 @@ public class InventoryReceiptClient {
               l.path("sku").asString(),
               l.path("lotId").asString(),
               l.path("locationCode").asString(),
-              l.path("normalQty").asInt() + (withPending ? l.path("pendingQty").asInt() : 0)));
+              l.path("normalQty").asInt() + (withPending ? l.path("pendingQty").asInt() : 0),
+              l.path("quarantinedQty").asInt()));
     }
     return out;
   }

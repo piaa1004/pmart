@@ -1,8 +1,14 @@
 openapi: 3.1.0
 info:
   title: mfc-inbound-service
-  version: 0.27.0
+  version: 0.28.0
   description: |
+    0.28.0(2026-12-13, 온도대별 반품 칸): 회수품 반입 줄마다 반품 칸 — 요청 `lines[].toLocationCode`(생략하면 `toLocationCode`), 조회 `lines[].locationCode`. 냉장·냉동 회수품은 그 온도대 반품 칸(`RTN-C-01`·`RTN-F-01`)으로 받는다.
+      센터에 그 온도대 반품 칸이 있는데 다른 온도대 칸이면 재고가 거절한다(`TEMPERATURE_ZONE_MISMATCH`, mfc-inventory 0.56.0). 적치·격리 이동 작업의 출발 칸도 줄의 칸이다. 예전 요청은 그대로 된다.
+      같은 0.28.0(모양 변화 없음): ① 재고 반영 결과를 모른 채(UNKNOWN_RESULT) 남은 입고 수령·회수품 반입은 1분 뒤부터 서버가 같은 receiptId 로 다시 보낸다 —
+      작업자가 화면을 나가 같은 키를 잃어도 풀린다. 재고는 반영됐는데 LOT 조회만 실패한 반입은 APPLIED 로 넘기지 않고 다시 확인한다.
+      ② `arrivalId` 없이 온 반입도 그 센터에 같은 회수 ID(`returnPickupId`)의 반납 도착 건이 있으면 그 건과 잇는다(대기에서 빠짐, 이미 반입됐으면 409 `ARRIVAL_ALREADY_RECEIVED`).
+      ③ 입고 수령 때 격리한 양은 수령한 사람에게 격리 이동 작업(`origin: INSPECTION`) — 수령칸에 격리품이 남지 않게.
     0.27.0(2026-11-27, 요청 CO-3 ① — cdc-outbound 0.35.0): DC 에 인수된 공급 요청 TRF(출발 전)의 관리자 종결은 DC 미출발 취소가 먼저 — 취소되면 CLOSED, 피킹 시작 등 DC 거절은 409(DC 코드), 결과 불명 503.
     0.26.0(2026-11-27, mfc 시뮬 R-54): CDC 출발(TOUT)을 받지 못한 예정도 센터 관리자 종결(`closures`) — CDC 에는 알리지 않는다(`closure.cdcNotifyRequired` false).
     0.24.1(2026-11-27): 보급 DC 이관 호출(cdc-outbound transfer-intakes)의 읽기 시간 제한 15초(기본 5초 — 인수·할당이 길면 UNKNOWN_RESULT 로 재시도 1분 늦던 것). API 모양은 그대로.
@@ -578,6 +584,7 @@ paths:
                       orderLineId: { type: string }
                       sku: { $ref: '_common.yaml#/components/schemas/Sku' }
                       qty: { $ref: '_common.yaml#/components/schemas/Quantity' }
+                      toLocationCode: { type: string, maxLength: 32, description: '(0.28.0) 이 줄을 둔 반품 칸 — 생략하면 위 toLocationCode. 같은 상품은 한 칸에만(다르면 400)' }
                       sourceLotRef: { type: string, maxLength: 64, description: '상품 표기 LOT(없으면 RET-<claimId>)' }
                       expiryDate: { type: string, format: date, description: 소비기한(재판매 때 출하 기준 판정에 쓴다) }
                       conditionNote: { type: string, maxLength: 200 }
@@ -1364,7 +1371,7 @@ components:
         inspectionState: { type: string, enum: [PENDING, INSPECTED] }
         receivedAt: { type: string, format: date-time }
         orderId: { type: [string, 'null'] }
-        toLocationCode: { type: string }
+        toLocationCode: { type: string, description: '반품 칸 — 줄마다 다르면 줄의 locationCode 를 본다(0.28.0)' }
         receivedBy: { type: string }
         rejectReason: { type: [string, 'null'] }
         lines:
@@ -1376,6 +1383,7 @@ components:
               sku: { type: string }
               qty: { type: integer }
               lotId: { type: [string, 'null'], description: inventory lotId(반영 뒤) }
+              locationCode: { type: string, description: '(0.28.0) 이 줄을 둔 반품 칸(검수할 곳). 온도대마다 다를 수 있다' }
               conditionNote: { type: [string, 'null'] }
               productName: { type: [string, 'null'], description: '(0.15.0) 표시용 사본(상품 관리용 명칭). 모르면 null' }
               temperatureZone: { type: [string, 'null'], description: '(0.15.0, PDA BR-52 R12·R18-3) 상품 보관 온도대 AMBIENT·CHILLED·FROZEN — mfc-inventory SKU 사본(상품 보관 유형), 조회 때 읽는다. 모르면 null. 회수품 검수 `temperatureZone` 에 그대로' }

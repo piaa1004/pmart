@@ -12,13 +12,13 @@ cd "$(dirname "$0")"
 . ../scripts/common.sh
 SEED_DIR="${PMART_SEED_DIR:-$(cd "$W/.." && pwd)/pmart-seed}"
 S="$W/out/lan-seed/w"
-if [ ! -f "$S/.ready" ] || [ "$SEED_DIR" -nt "$S/.ready" ] || [ lan-seed.sh -nt "$S/.ready" ] || [ lan-seed-local_clone.py -nt "$S/.ready" ] || [ lan-seed-e2e_worker.py -nt "$S/.ready" ] || [ lan-seed-sim_accounts.py -nt "$S/.ready" ] || [ lan-seed-dev_all_centers.py -nt "$S/.ready" ] || [ lan-seed-mfc_sup_all_duties.py -nt "$S/.ready" ] || [ lan-seed-staff_auth.py -nt "$S/.ready" ]; then
+if [ ! -f "$S/.ready" ] || [ "$SEED_DIR" -nt "$S/.ready" ] || [ lan-seed.sh -nt "$S/.ready" ] || [ lan-seed-local_clone.py -nt "$S/.ready" ] || [ lan-seed-e2e_worker.py -nt "$S/.ready" ] || [ lan-seed-sim_accounts.py -nt "$S/.ready" ] || [ lan-seed-dev_all_centers.py -nt "$S/.ready" ] || [ lan-seed-mfc_sup_all_duties.py -nt "$S/.ready" ] || [ lan-seed-return_cells.py -nt "$S/.ready" ] || [ lan-seed-staff_auth.py -nt "$S/.ready" ]; then
   rm -rf "$W/out/lan-seed"; mkdir -p "$S/deploy/lan/seed" "$S/deploy/lan/checks" "$S/docs/simulator/mfc" "$S/docs/simulator/cdc"
   cp "$SEED_DIR"/mfc/scripts/*.py "$SEED_DIR"/cdc/scripts/*.py "$SEED_DIR"/tms/scripts/*.py "$SEED_DIR"/reviews/*.py "$S/deploy/lan/seed/"
   cp "$SEED_DIR/mfc/busanjin/wide-cells-2026-11-18.json" "$S/deploy/lan/seed/"
   cp -r "$SEED_DIR/mfc/busanjin/labels" "$S/deploy/lan/seed/labels"
   mkdir -p "$S/deploy/lan/.secrets"; for f in keycloak-mfc-test-workers-password keycloak-cdc-test-workers-password; do printf pmart-local > "$S/deploy/lan/.secrets/$f"; done   # 시험 직원 공용 비밀번호 = 로컬 공개 시험값
-  cp lan-seed-staff_auth.py "$S/deploy/lan/checks/staff_auth.py"; cp lan-seed-local_clone.py "$S/deploy/lan/seed/local_clone.py"; cp lan-seed-e2e_worker.py "$S/deploy/lan/seed/e2e_worker.py"; cp lan-seed-sim_accounts.py "$S/deploy/lan/seed/sim_accounts.py"; cp lan-seed-dev_all_centers.py "$S/deploy/lan/seed/dev_all_centers.py"; cp lan-seed-mfc_sup_all_duties.py "$S/deploy/lan/seed/mfc_sup_all_duties.py"
+  cp lan-seed-staff_auth.py "$S/deploy/lan/checks/staff_auth.py"; cp lan-seed-local_clone.py "$S/deploy/lan/seed/local_clone.py"; cp lan-seed-e2e_worker.py "$S/deploy/lan/seed/e2e_worker.py"; cp lan-seed-sim_accounts.py "$S/deploy/lan/seed/sim_accounts.py"; cp lan-seed-dev_all_centers.py "$S/deploy/lan/seed/dev_all_centers.py"; cp lan-seed-mfc_sup_all_duties.py "$S/deploy/lan/seed/mfc_sup_all_duties.py"; cp lan-seed-return_cells.py "$S/deploy/lan/seed/return_cells.py"
   cp -r "$SEED_DIR/mfc/busanjin/layout" "$S/docs/simulator/mfc/layout"
   cp -r "$SEED_DIR/mfc/busanjin/layout-r45" "$S/docs/simulator/mfc/layout-busanjin-r45"
   for c in busan-namgu mokpo sejong changwon chuncheon; do cp -r "$SEED_DIR/mfc/centers/$c" "$S/docs/simulator/mfc/layout-$c"; done

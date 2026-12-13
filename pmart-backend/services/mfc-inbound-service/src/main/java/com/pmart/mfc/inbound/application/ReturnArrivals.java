@@ -150,6 +150,17 @@ public class ReturnArrivals {
         Math.max(1, Math.min(size, 200)));
   }
 
+  /** 그 센터에 이 회수의 도착 건이 있는지. */
+  boolean exists(String mfcId, String arrivalId) {
+    Integer n =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM return_arrival WHERE arrival_id = ? AND mfc_id = ?",
+            Integer.class,
+            arrivalId,
+            mfcId);
+    return n != null && n > 0;
+  }
+
   /** 반입이 가져간다(반입 기록 트랜잭션 안) — 그 센터의 대기 건을 잠그고, 이미 반입된(재고 거절이 아닌) 건이면 409. 연결은 {@link #link}. */
   Arrival lockWaiting(String mfcId, String arrivalId) {
     Arrival a =
@@ -239,7 +250,7 @@ public class ReturnArrivals {
       }
       out.add(
           new ReturnReceiptService.Line(
-              l.orderLineId(), l.sku(), l.qty(), null, null, null, null, null));
+              l.orderLineId(), l.sku(), l.qty(), null, null, null, null, null, null));
     }
     if (out.isEmpty()) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, "반납 사건에 줄이 없습니다 — 반입 줄을 보내 주세요.");

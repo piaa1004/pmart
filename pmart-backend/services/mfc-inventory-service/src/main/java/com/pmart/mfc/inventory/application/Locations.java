@@ -139,6 +139,24 @@ public class Locations {
     }
   }
 
+  /**
+   * 반품 칸 온도대(0.56.0) — 냉장·냉동 회수품은 그 온도대 반품 칸에. 입고 칸은 보지 않는다. 보관 유형을 모르거나 이 센터에 그 온도대 반품 칸이 아직 없으면
+   * 통과시킨다(칸을 등록하기 전 센터에서 반입이 막히지 않게).
+   */
+  public void requireReturnTemperature(
+      String mfcId, String locationCode, @Nullable String storageType) {
+    LocationRow r = active(mfcId, locationCode);
+    if (!"RETURN".equals(r.zone())
+        || storageType == null
+        || storageType.equals(r.temperatureZone())
+        || !store.hasReturnLocation(mfcId, storageType)) {
+      return;
+    }
+    throw mismatch(
+        TEMPERATURE_ZONE_MISMATCH,
+        locationCode + " 의 온도대 " + r.temperatureZone() + " ≠ 상품 보관 유형 " + storageType + ".");
+  }
+
   public void requireStorage(String mfcId, String locationCode, @Nullable String storageType) {
     LocationRow r = active(mfcId, locationCode);
     if (!STORE_ZONES.contains(r.zone())) {

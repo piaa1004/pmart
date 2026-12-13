@@ -92,6 +92,131 @@ class ReturnArrivalIT extends PostgresKafkaContainerSupport {
         .toEntity(String.class);
   }
 
+  @Autowired com.pmart.mfc.inbound.application.OpenReceiptResender resender;
+
+  JsonNode awaitArrival(String id) throws Exception {
+    long until = System.currentTimeMillis() + 30_000;
+    while (System.currentTimeMillis() < until) {
+      for (JsonNode a : get(WRK, "/return-arrivals?mfcId=" + MFC).path("items")) {
+        if (id.equals(a.path("arrivalId").asString())) {
+          return a;
+        }
+      }
+      Thread.sleep(200);
+    }
+    throw new AssertionError("반납 도착 " + id + " 기다림 끝");
+  }
+
+  /**
+   * 백오피스처럼 arrivalId 없이 회수 ID 로 반입해도 그 반납 도착 건과 이어 대기에서 빠진다(같은 물건을 PDA 가 또 받지 않게). 재고는 반영됐는데 LOT
+   * 조회만 실패하면 반영됨으로 넘기지 않고, 주기 작업이 같은 반입 ID 로 다시 확인해 LOT 과 함께 ReturnItemReceived 를 낸다.
+   */
+  @Test
+  void receiptWithoutArrivalIdIsLinkedAndLotLookupIsRetried() throws Exception {
+    String dlv = "DLV-RET-" + UUID.randomUUID().toString().substring(0, 8);
+    kafka
+        .send(
+            "delivery.delivery.v1",
+            dlv,
+            EventEnvelopeFixtures.envelope("ReturnDelivered")
+                .from("delivery-execution-service")
+                .aggregate("Delivery", dlv, 3)
+                .payload(
+                    Map.of(
+                        "returnPickupId",
+                        dlv,
+                        "deliveryId",
+                        dlv,
+                        "orderId",
+                        "ORD-RA2",
+                        "mfcId",
+                        MFC,
+                        "purpose",
+                        "CLAIM_RETURN",
+                        "claimId",
+                        "CLM-RA2",
+                        "lines",
+                        List.of(Map.of("orderLineId", "OL-1", "sku", "E-00000033", "qty", 1)),
+                        "deliveredAt",
+                        "2026-11-19T05:00:00Z"))
+                .buildJson())
+        .join();
+    awaitArrival(dlv);
+    inv.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/receipts"))
+            .willReturn(
+                aResponse()
+                    .withStatus(201)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"status\":\"APPLIED\",\"resultId\":\"CMT-RA2\",\"appliedQty\":1}")));
+    inv.stubFor(
+        WireMock.get(urlPathMatching("/api/v1/internal/receipts/.*"))
+            .willReturn(aResponse().withStatus(503)));
+    var e =
+        receive(
+            Map.of(
+                "mfcId",
+                MFC,
+                "toLocationCode",
+                "RTN-A-01",
+                "claimId",
+                "CLM-RA2",
+                "returnPickupId",
+                dlv,
+                "lines",
+                List.of(Map.of("sku", "E-00000033", "qty", 1))));
+    assertThat(e.getStatusCode().value()).as(e.getBody()).isEqualTo(202);
+    JsonNode res = mapper.readTree(e.getBody());
+    assertThat(res.path("status").asString()).isEqualTo("UNKNOWN_RESULT");
+    String id = res.path("resultId").asString();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT return_receipt_id FROM return_arrival WHERE arrival_id = ?",
+                String.class,
+                dlv))
+        .isEqualTo(id);
+    // 같은 반납을 PDA 가 도착 건으로 또 받으면 409
+    var again = receive(Map.of("mfcId", MFC, "toLocationCode", "RTN-A-01", "arrivalId", dlv));
+    assertThat(again.getStatusCode().value()).as(again.getBody()).isEqualTo(409);
+    assertThat(mapper.readTree(again.getBody()).path("code").asString())
+        .isEqualTo("ARRIVAL_ALREADY_RECEIVED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM outbox_event WHERE type = 'ReturnItemReceived' AND aggregateid = ?",
+                Integer.class,
+                id))
+        .isZero();
+
+    inv.stubFor(
+        WireMock.get(urlPathMatching("/api/v1/internal/receipts/.*"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"lines\":[{\"sku\":\"E-00000033\",\"lotId\":\"LOT-RA2\",\"locationCode\":\"RTN-A-01\",\"normalQty\":0}]}")));
+    jdbc.update(
+        "UPDATE return_receipt SET updated_at = now() - interval '5 minutes' WHERE return_receipt_id = ?",
+        id);
+    resender.resendDue();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM return_receipt WHERE return_receipt_id = ?", String.class, id))
+        .isEqualTo("APPLIED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE type = 'ReturnItemReceived' AND aggregateid = ?",
+                String.class,
+                id))
+        .contains("LOT-RA2")
+        .contains("CLM-RA2");
+    inv.verify(
+        2,
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
+            .withRequestBody(matchingJsonPath("$.receiptId", WireMock.equalTo(id))));
+  }
+
   @Test
   void deliveredReturnWaitsThenReceiptFillsFromArrival() throws Exception {
     inv.stubFor(
@@ -167,13 +292,15 @@ class ReturnArrivalIT extends PostgresKafkaContainerSupport {
             "arrivalId",
             dlv,
             "lines",
-            List.of(Map.of("sku", "E-00000032", "qty", 3)));
+            List.of(Map.of("sku", "E-00000032", "qty", 3, "toLocationCode", "RTN-C-01")));
     var e = receive(body);
     assertThat(e.getStatusCode().value()).as(e.getBody()).isEqualTo(202);
     String id = mapper.readTree(e.getBody()).path("resultId").asString();
     inv.verify(
         postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
             .withRequestBody(matchingJsonPath("$.receiptId", WireMock.equalTo(id)))
+            .withRequestBody(
+                matchingJsonPath("$.lines[0].toLocationCode", WireMock.equalTo("RTN-C-01")))
             .withRequestBody(matchingJsonPath("$.trfId", WireMock.equalTo("CASE-RA1")))
             .withRequestBody(matchingJsonPath("$.departureId", WireMock.equalTo(dlv))));
     JsonNode p =
@@ -192,6 +319,7 @@ class ReturnArrivalIT extends PostgresKafkaContainerSupport {
     assertThat(p.path("arrivalId").asString()).isEqualTo(dlv);
     assertThat(p.path("lines").findValuesAsString("orderLineId")).containsExactly("OL-1", "OL-2");
     assertThat(p.path("lines").path(1).path("qty").asInt()).isEqualTo(2);
+    assertThat(p.path("lines").path(1).path("locationCode").asString()).isEqualTo("RTN-C-01");
 
     JsonNode view = get(WRK, "/return-receipts/" + id);
     assertThat(view.path("purpose").asString()).isEqualTo("MISDELIVERY_RECOVERY");

@@ -583,6 +583,54 @@ public class InboundPromises {
     return rid;
   }
 
+  /**
+   * 수령 때 격리한 양(파손·온도 이탈)은 품질검사 없이 격리 구역으로 — 수령한 사람에게 격리 이동 작업(origin INSPECTION, 줄마다 한 번). 수령칸에
+   * 격리품이 남지 않게 한다.
+   */
+  private void quarantineMoves(
+      String rid, ReceiptRow r, List<InventoryReceiptClient.ReceiptLine> got, Instant now) {
+    int no = 0;
+    for (InventoryReceiptClient.ReceiptLine l : got) {
+      no++;
+      if (l.quarantinedQty() <= 0 || l.lotId() == null || l.lotId().isBlank()) {
+        continue;
+      }
+      String id =
+          tasks.insert(
+              "QUARANTINE_MOVE",
+              r.mfcId(),
+              rid,
+              null,
+              l.sku(),
+              l.lotId(),
+              l.locationCode(),
+              l.quarantinedQty(),
+              "INSPECTION",
+              "RECEIPT:" + rid + ":" + no,
+              r.receivedBy(),
+              now);
+      log.info(
+          "수령 {} 격리 {}×{} @{} → 격리 이동 작업 {}",
+          rid,
+          l.sku(),
+          l.quarantinedQty(),
+          l.locationCode(),
+          id);
+    }
+  }
+
+  /** 결과를 모른 채 남은 수령을 같은 receiptId 로 다시 보낸다(작업자가 화면을 나가 같은 키로 다시 보낼 수 없을 때). */
+  void resendOpen(Instant before, int limit) {
+    for (String rid : store.staleOpenReceipts(before, limit)) {
+      try {
+        post(rid);
+        store.findReceipt(rid).ifPresent(r -> closures.send(r.trfId()));
+      } catch (RuntimeException e) {
+        log.warn("수령 {} 다시 보내기 실패 — 다음 주기에: {}", rid, e.getMessage());
+      }
+    }
+  }
+
   /** 재고 반영 — 반영 전(CAPTURED·UNKNOWN_RESULT) 수령만. inventory 는 receiptId 로 한 번만 계상한다. */
   private void post(String rid) {
     ReceiptRow r = store.findReceipt(rid).orElseThrow();
@@ -627,6 +675,7 @@ public class InboundPromises {
                 return;
               }
               tasks.inspectionsFor(rid, r.mfcId(), got, now);
+              quarantineMoves(rid, r, got, now);
               Promise x = store.lock(r.trfId()).orElseThrow();
               x.state = "TIN_POSTED";
               touch(x, null);

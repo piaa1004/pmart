@@ -131,6 +131,19 @@ public class LocationProjectionStore {
         limit);
   }
 
+  /** 이 센터에 그 온도대의 열린 반품 칸이 있는가(0.56.0). */
+  public boolean hasReturnLocation(String mfcId, String temperatureZone) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM (SELECT DISTINCT ON (location_code) zone, temperature_zone,"
+                + " state FROM location_projection WHERE mfc_id = ?"
+                + " ORDER BY location_code, location_version DESC) x"
+                + " WHERE zone = 'RETURN' AND state = 'ACTIVE' AND temperature_zone = ?)",
+            Boolean.class,
+            mfcId,
+            temperatureZone));
+  }
+
   /** 보충재고 칸(0.44.0, R-30): 보관 구역·ACTIVE·그 온도대, 위치 코드 순(칸마다 최신 버전). */
   /**
    * 고회전 구역 칸(2026-11-23 R-40): 선반·피킹 구역, ACTIVE, 그 온도대, 위치 고회전(highTurnover), 위치 코드 둘째 마디가 {@code

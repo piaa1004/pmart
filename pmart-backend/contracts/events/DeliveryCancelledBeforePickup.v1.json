@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.pmart.local/events/DeliveryCancelledBeforePickup.v1.json",
   "title": "DeliveryCancelledBeforePickup",
-  "description": "픽업 전 취소(상품은 점포 보관). 발행 delivery-dispatch. 구독 delivery-execution, mfc-fulfillment, order. 토픽 delivery.delivery.v1. 단계 ①",
+  "description": "픽업 전 취소(상품은 점포 보관). 발행 delivery-dispatch. 구독 delivery-execution, mfc-fulfillment, order, claim(반품 회수 배송 — 회수 실패로). 토픽 delivery.delivery.v1. 단계 ①",
   "allOf": [
     {
       "$ref": "_envelope.v1.json"

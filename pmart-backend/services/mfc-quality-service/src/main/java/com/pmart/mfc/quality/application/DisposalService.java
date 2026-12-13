@@ -41,6 +41,7 @@ public class DisposalService {
   private static final Logger log = LoggerFactory.getLogger(DisposalService.class);
   private static final TypeReference<List<DisposalLine>> DLINES = new TypeReference<>() {};
   private static final TypeReference<List<Line>> LINES = new TypeReference<>() {};
+  private static final String REQUEST_OP = "requestDisposal";
 
   public record DecideCommand(
       String action,
@@ -93,6 +94,24 @@ public class DisposalService {
 
   private CommandResponse request(String requestId, String sourceSystem, DecideCommand cmd) {
     String me = Actors.worker(cmd.mfcId(), cmd.actorId());
+    return insertRequest(Actors.key(sourceSystem, requestId, REQUEST_OP), requestId, me, cmd);
+  }
+
+  /**
+   * 회수품 검수의 폐기 요청(키 = 검수 ID, 2026-12-13) — 검수 요청 안에서도, 토큰이 없는 결과 모름 재시도 주기 작업에서도 같은 키·같은 행위자(검수자)로
+   * 부른다. 권한은 검수를 등록할 때 이미 봤다. 같은 키는 같은 폐기 요청(동시에 와도 뒤 요청이 앞 결과를 재생).
+   */
+  CommandResponse requestForInspection(
+      String requestId, String sourceSystem, String requesterId, DecideCommand cmd) {
+    return insertRequest(
+        new RequestIdempotency.RequestKey(sourceSystem, requestId, REQUEST_OP, requesterId),
+        requestId,
+        requesterId,
+        cmd);
+  }
+
+  private CommandResponse insertRequest(
+      RequestIdempotency.RequestKey key, String requestId, String me, DecideCommand cmd) {
     List<Line> lines = cmd.lines() == null ? List.of() : cmd.lines();
     String bad = QualityRules.invalid(lines);
     if (bad != null) {
@@ -100,7 +119,7 @@ public class DisposalService {
     }
     return idempotency
         .execute(
-            Actors.key(sourceSystem, requestId, "requestDisposal"),
+            key,
             cmd,
             CommandResponse.class,
             () -> {

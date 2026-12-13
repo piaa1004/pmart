@@ -12,10 +12,12 @@ import com.pmart.common.test.EventEnvelopeFixtures;
 import com.pmart.common.test.PostgresKafkaContainerSupport;
 import com.pmart.common.test.TestJwt;
 import com.pmart.common.test.TestJwtConfiguration;
+import com.pmart.mfc.quality.application.ReturnInspectionService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -62,6 +64,7 @@ class ReturnInspectionIT extends PostgresKafkaContainerSupport {
   @Autowired ObjectMapper mapper;
   @Autowired JdbcTemplate jdbc;
   @Autowired KafkaTemplate<String, String> kafka;
+  @Autowired ReturnInspectionService inspections;
 
   @InjectWireMock("inv")
   WireMockServer inv;
@@ -351,5 +354,154 @@ class ReturnInspectionIT extends PostgresKafkaContainerSupport {
     JsonNode view = get(S1, "/return-inspections/" + id).body();
     assertThat(view.path("purpose").asString()).isEqualTo("MISDELIVERY_RECOVERY");
     assertThat(view.path("claimId").isNull() || view.path("claimId").isMissingNode()).isTrue();
+  }
+
+  /** 반입 사본 만들기(ReturnItemReceived) — claimId 가 null 이면 클레임 없는 오배송 회수. */
+  void receive(String rrc, String claimId, List<Map<String, Object>> lines) throws Exception {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("returnReceiptId", rrc);
+    if (claimId != null) {
+      p.put("claimId", claimId);
+    } else {
+      p.put("purpose", "MISDELIVERY_RECOVERY");
+      p.put("caseId", "CASE-" + rrc);
+    }
+    p.put("returnPickupId", "RPU-" + rrc);
+    p.put("mfcId", MFC);
+    p.put("lines", lines);
+    p.put("receivedBy", "rcv");
+    p.put("receivedAt", "2026-12-13T09:00:00Z");
+    kafka
+        .send(
+            "mfc.inbound.v1",
+            rrc,
+            EventEnvelopeFixtures.envelope("ReturnItemReceived")
+                .from("mfc-inbound-service")
+                .aggregate("ReturnReceipt", rrc, 1)
+                .payload(p)
+                .buildJson())
+        .join();
+    long until = System.currentTimeMillis() + 30_000;
+    Integer n = 0;
+    while (System.currentTimeMillis() < until && (n == null || n == 0)) {
+      Thread.sleep(200);
+      n =
+          jdbc.queryForObject(
+              "SELECT COUNT(*) FROM return_receipt_projection WHERE return_receipt_id = ?",
+              Integer.class,
+              rrc);
+    }
+    assertThat(n).isEqualTo(1);
+  }
+
+  static Map<String, Object> received(String lot, int qty) {
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("sku", "E-00000041");
+    if (lot != null) {
+      m.put("lot", lot);
+    }
+    m.put("qty", qty);
+    m.put("locationCode", "RTN-A-01");
+    return m;
+  }
+
+  void inventoryAnswers(int status, String body) {
+    inv.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/quality-postings"))
+            .willReturn(
+                aResponse()
+                    .withStatus(status)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(body)));
+  }
+
+  int inspected(String inspectionId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM outbox_event WHERE type = 'ReturnInspected' AND aggregateid = ?",
+        Integer.class,
+        inspectionId);
+  }
+
+  /**
+   * 2026-12-13: 재고가 거절(REJECTED)한 검수만 있는 반입은 다시 검수한다. 결과 모름 검수는 주기 작업이 같은 키로 다시 보내고, 두 처리가 동시에 돌아도
+   * 반영·ReturnInspected 는 한 번. 끝나지 않은 검수가 있으면 새 검수는 409.
+   */
+  @Test
+  void rejectedInspectionCanBeRedoneAndUnknownResultIsRetriedOnce() throws Exception {
+    String rrc = "RRC-" + UUID.randomUUID().toString().substring(0, 8);
+    receive(rrc, "CLM-RI2", List.of(received("LOT-R2", 2)));
+
+    inventoryAnswers(422, "{\"code\":\"INSUFFICIENT_QUARANTINE\",\"detail\":\"격리 수량 부족\"}");
+    Res rejected = inspect(S1, "s1", rrc, List.of(line(2, "RESALE", "AMBIENT", false)), "CLM-RI2");
+    assertThat(rejected.status()).as(rejected.body().toString()).isEqualTo(202);
+    assertThat(rejected.body().path("status").asString()).isEqualTo("REJECTED");
+
+    // 거절만 있으니 다시 검수 — 이번에는 재고 결과 모름
+    inventoryAnswers(500, "{}");
+    Res unknown = inspect(S1, "s1", rrc, List.of(line(2, "RESALE", "AMBIENT", false)), "CLM-RI2");
+    assertThat(unknown.status()).as(unknown.body().toString()).isEqualTo(202);
+    assertThat(unknown.body().path("status").asString()).isEqualTo("UNKNOWN_RESULT");
+    String id = unknown.body().path("resultId").asString();
+    assertThat(id).isNotEqualTo(rejected.body().path("resultId").asString());
+    // 결과 모름이 남아 있으면 새 검수는 409
+    assertThat(
+            inspect(S1, "s1", rrc, List.of(line(2, "RESALE", "AMBIENT", false)), "CLM-RI2")
+                .status())
+        .isEqualTo(409);
+
+    // 화면을 나가도 주기 작업이 같은 키로 다시 — 두 처리가 동시에 돌아도 반영·발행은 한 번
+    inventoryAnswers(201, "{\"status\":\"APPLIED\",\"resultId\":\"CMT-RTY\",\"appliedQty\":2}");
+    jdbc.update(
+        "UPDATE return_inspection SET updated_at = now() - interval '1 minute'"
+            + " WHERE return_inspection_id = ?",
+        id);
+    CompletableFuture<Void> a = CompletableFuture.runAsync(inspections::sweep);
+    CompletableFuture<Void> b = CompletableFuture.runAsync(inspections::sweep);
+    CompletableFuture.allOf(a, b).join();
+    inspections.sweep();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT apply_status || ' ' || inventory_commit_id FROM return_inspection"
+                    + " WHERE return_inspection_id = ?",
+                String.class,
+                id))
+        .isEqualTo("APPLIED CMT-RTY");
+    assertThat(inspected(id)).isEqualTo(1);
+    inv.verify(
+        postRequestedFor(urlPathEqualTo("/api/v1/internal/quality-postings"))
+            .withHeader("Idempotency-Key", WireMock.equalTo(id)));
+    // 반영된 검수가 있으니 다시 검수 안 함
+    assertThat(
+            inspect(S1, "s1", rrc, List.of(line(2, "RESALE", "AMBIENT", false)), "CLM-RI2")
+                .status())
+        .isEqualTo(409);
+  }
+
+  /**
+   * 2026-12-13: 클레임 없는 회수품에 claimId 를 빈 값으로 보내도 "없음"으로 받는다. LOT 을 모르는 반입 줄을 폐기로 판정하면 등록 전에 422
+   * LOT_NOT_IN_RECEIPT(전에는 등록 뒤 NPE 로 검수가 SUBMITTED 에 멈춤).
+   */
+  @Test
+  void blankClaimIdMeansNoneAndDisposeWithoutLotIsBusinessError() throws Exception {
+    String noLot = "RRC-" + UUID.randomUUID().toString().substring(0, 8);
+    receive(noLot, null, List.of(received(null, 1)));
+    Res bad = inspect(W1, "w1", noLot, List.of(line(1, "DISPOSE", "AMBIENT", true)), "");
+    assertThat(bad.status()).as(bad.body().toString()).isEqualTo(422);
+    assertThat(bad.body().path("code").asString()).isEqualTo("LOT_NOT_IN_RECEIPT");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM return_inspection WHERE return_receipt_id = ?",
+                Integer.class,
+                noLot))
+        .isZero();
+
+    String rrc = "RRC-" + UUID.randomUUID().toString().substring(0, 8);
+    receive(rrc, null, List.of(received("LOT-R3", 1)));
+    Res ok = inspect(W1, "w1", rrc, List.of(line(1, "DISPOSE", "AMBIENT", true)), "");
+    assertThat(ok.status()).as(ok.body().toString()).isEqualTo(202);
+    assertThat(ok.body().path("status").asString()).isEqualTo("APPLIED");
+    JsonNode view = get(S1, "/return-inspections/" + ok.body().path("resultId").asString()).body();
+    assertThat(view.path("claimId").isNull() || view.path("claimId").isMissingNode()).isTrue();
+    assertThat(view.path("disposalApprovalId").asString()).startsWith("DSP-");
   }
 }

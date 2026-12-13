@@ -46,10 +46,12 @@ class NextTaskDetailsTest {
         NextTaskDetails.fromReturnReceipt(
             mapper.readTree(
                 """
-                {"returnReceiptId":"RR-1","toLocationCode":"RTN-A-01","lines":[{"sku":"E-1","qty":2,"lotId":"L-R","conditionNote":"개봉"}]}
+                {"returnReceiptId":"RR-1","toLocationCode":"RTN-A-01","lines":[{"sku":"E-1","qty":2,"lotId":"L-R","conditionNote":"개봉"},
+                 {"sku":"E-2","qty":1,"lotId":"L-C","locationCode":"RTN-C-01"}]}
                 """));
     assertThat(receipt.lines().get(0).fromLocation()).isEqualTo("RTN-A-01");
     assertThat(receipt.lines().get(0).lotId()).isEqualTo("L-R");
+    assertThat(receipt.lines().get(1).fromLocation()).isEqualTo("RTN-C-01");
     assertThat(receipt.lines().get(0).notice()).isEqualTo("개봉");
     var count = NextTaskDetails.fromCountWork(java.util.List.of("A-1"));
     assertThat(count.available()).isTrue();

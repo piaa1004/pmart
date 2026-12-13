@@ -555,6 +555,8 @@ public class ReturnService {
       // claimId·reason·contactAttempts).
       // DeliveryFailed 는 claimId 가 실린 경우만 받는다(같은 처리, 두 번 와도 회수 줄 상태로 한 번만)
       case "ReturnPickupFailed", "DeliveryFailed" -> pickupFailed(p);
+      // 재배차 없는 배차 취소(dispatch reassign=false) — 그 회수 배송은 끝났다. 회수 실패와 같은 길(2026-12-13)
+      case "DeliveryCancelledBeforePickup" -> pickupCancelled(p);
       default -> {}
     }
   }
@@ -684,7 +686,6 @@ public class ReturnService {
     Boolean customerReason =
         p.hasNonNull("customerReason") ? p.path("customerReason").asBoolean() : null;
     String kind = ReturnRules.failureKind(reason, customerReason);
-    Instant now = clock.instant();
     if (!"REQUESTED".equals(pickup.state())) {
       // 이미 받은 뒤의 실패(반납 전 사고 등)는 회수 실패가 아니다 — 기록만, 사람이 본다
       log.warn(
@@ -695,6 +696,69 @@ public class ReturnService {
           reason);
       return;
     }
+    recordPickupFailure(c, pickup, deliveryId, reason, kind);
+  }
+
+  /**
+   * delivery-dispatch {@code DeliveryCancelledBeforePickup}(2026-12-13): 회수 배송이 픽업 전에 재배차 없이
+   * 취소됐다(재배차하는 취소는 {@code DeliveryAssignmentChanged} 라 여기 오지 않는다). 사건에 claimId 가 없어 회수 배송 번호로 회수
+   * 요청을 찾고, 그것이 클레임의 마지막 회수 요청이며 아직 진행 중일 때만 회수 실패와 같은 길(자동 재요청·RECOVERY_FAILED·기한 뒤 자동 취소)로 넘긴다 —
+   * 그래야 진행 중 회수 요청(REQUESTED)이 남아 받은 만큼만 끝내기(409)·기한 자동 취소(건너뜀)를 막지 않는다. 고객 배송·오배송 회수 등 다른 목적, 이
+   * 서비스가 모르는 배송, 옛 배송 번호의 늦은 사건, 이미 끝난 회수, 같은 취소가 다시 온 것은 무시한다({@link
+   * ReturnRules#cancelledPickupCounts}).
+   */
+  private void pickupCancelled(JsonNode p) {
+    String purpose = p.path("purpose").asString(null);
+    String deliveryId = p.path("deliveryId").asString(null);
+    if (deliveryId == null
+        || (purpose != null && !ReturnRules.CLAIM_RETURN_PURPOSE.equals(purpose))) {
+      return;
+    }
+    PickupRow pickup = store.pickupByDelivery(deliveryId).orElse(null);
+    if (pickup == null) {
+      return; // 이 서비스가 이은 회수 배송이 아니다(고객 배송 등)
+    }
+    ClaimRow c = store.lock(pickup.claimId()).orElse(null);
+    if (c == null || !returnOrExchange(c)) {
+      return;
+    }
+    String reason = p.path("reason").asString(null);
+    String last = store.lastPickup(c.claimId()).map(PickupRow::pickupRequestId).orElse(null);
+    if (!ReturnRules.cancelledPickupCounts(
+        purpose, pickup.pickupRequestId(), pickup.state(), last)) {
+      log.info(
+          "{} {} 회수 배송 {} 픽업 전 취소({}) — 회수 요청 {} 이 {}(마지막 {}), 그대로 둔다",
+          c.type(),
+          c.claimId(),
+          deliveryId,
+          reason,
+          pickup.pickupRequestId(),
+          pickup.state(),
+          last);
+      return;
+    }
+    log.info(
+        "{} {} 회수 배송 {} 이 픽업 전에 취소됨({}) — 회수 실패로 처리", c.type(), c.claimId(), deliveryId, reason);
+    recordPickupFailure(
+        c,
+        pickup,
+        deliveryId,
+        ReturnRules.cancelledPickupReason(reason),
+        ReturnRules.failureKind(reason, null));
+  }
+
+  /**
+   * 진행 중(REQUESTED) 회수 요청 하나의 실패를 기록하고 다음을 정한다(호출자 트랜잭션·클레임 잠금 아래): 기한이 지났으면 자동 취소, 우리 잘못이면 횟수에 넣지
+   * 않고 다시, 첫 실패면 자동 재요청, 그 밖은 RECOVERY_FAILED + {@code ReturnRecoveryFailed}. 클레임이 진행 중이 아니면 요청 줄만
+   * 실패로 남긴다.
+   */
+  private void recordPickupFailure(
+      ClaimRow c,
+      PickupRow pickup,
+      @Nullable String deliveryId,
+      @Nullable String reason,
+      String kind) {
+    Instant now = clock.instant();
     store.failPickup(
         pickup.pickupRequestId(), deliveryId, reason == null ? null : trim(reason), kind, now);
     if (!ReturnRules.IN_PROGRESS.equals(c.state())) {

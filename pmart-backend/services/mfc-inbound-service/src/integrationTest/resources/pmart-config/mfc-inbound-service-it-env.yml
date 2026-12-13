@@ -14,6 +14,9 @@ spring:
 pmart:
   inbound:
     mfc-inventory-base-url: ${PMART_MFC_INVENTORY_BASE_URL:http://mfc-inventory-service:8301}
+    # 결과 모름 수령·반입 주기 재전송은 시험에서 끈다 — 시험이 OpenReceiptResender.resendDue 를 직접 부른다
+    # (켜 두면 다른 시험이 남긴 열린 수령을 다시 보내 WireMock 호출 수가 바뀐다)
+    open-receipt-resend-initial-delay: PT24H
 management:
   tracing:
     export:

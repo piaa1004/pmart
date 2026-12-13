@@ -186,6 +186,43 @@ class ReturnRulesTest {
     assertThat(ReturnRules.csRetryAllowed(3)).isFalse(); // 다 씀 — 취소만
   }
 
+  /** 회수 배송 픽업 전 취소(재배차 없음)는 마지막·진행 중 회수 요청일 때만 회수 실패로 — 사유는 CANCELLED_, 종류는 원래 사유로. */
+  @Test
+  void cancelledBeforePickupCountsOnlyForLastRequestedPickup() {
+    assertThat(ReturnRules.cancelledPickupCounts("CLAIM_RETURN", "C-P2", "REQUESTED", "C-P2"))
+        .isTrue();
+    assertThat(ReturnRules.cancelledPickupCounts(null, "C-P2", "REQUESTED", "C-P2")).isTrue();
+    // 다른 목적의 배송
+    String misdelivery = "MISDELIVERY_RECOVERY";
+    assertThat(ReturnRules.cancelledPickupCounts(misdelivery, "C-P2", "REQUESTED", "C-P2"))
+        .isFalse();
+    // 옛 배송 번호의 늦은 사건
+    assertThat(ReturnRules.cancelledPickupCounts("CLAIM_RETURN", "C-P1", "REQUESTED", "C-P2"))
+        .isFalse();
+    // 이미 끝난 회수·같은 취소가 다시 옴
+    assertThat(ReturnRules.cancelledPickupCounts("CLAIM_RETURN", "C-P2", "FAILED", "C-P2"))
+        .isFalse();
+    assertThat(ReturnRules.cancelledPickupCounts("CLAIM_RETURN", "C-P2", "PICKED_UP", "C-P2"))
+        .isFalse();
+    assertThat(ReturnRules.cancelledPickupCounts("CLAIM_RETURN", "C-P2", "REQUESTED", null))
+        .isFalse();
+
+    assertThat(ReturnRules.cancelledPickupReason("STORE_REQUEST"))
+        .isEqualTo("CANCELLED_STORE_REQUEST");
+    assertThat(ReturnRules.cancelledPickupReason(null)).isEqualTo("CANCELLED_UNKNOWN");
+    assertThat(ReturnRules.cancelledPickupReason(" ")).isEqualTo("CANCELLED_UNKNOWN");
+    // dispatch 배차 취소 사유는 모두 OTHER — 횟수에 들어 첫 취소는 자동 재요청, 두 번째는 상담원
+    List<String> dispatchReasons =
+        List.of("RIDER_UNABLE", "STORE_REQUEST", "ORDER_CANCELLED", "NO_SHOW", "OPERATOR");
+    for (String r : dispatchReasons) {
+      assertThat(ReturnRules.failureKind(r, null)).isEqualTo("OTHER");
+    }
+    int once = ReturnRules.countedFailures(List.of("OTHER"));
+    int twice = ReturnRules.countedFailures(List.of("OTHER", "OTHER"));
+    assertThat(ReturnRules.autoRetryAfterFailure(once)).isTrue();
+    assertThat(ReturnRules.autoRetryAfterFailure(twice)).isFalse();
+  }
+
   /** 추가 결정 2: 취소 때 낸 회수비 — 고객 사유 그대로, 우리 잘못 돌려줌, 파손·기타 상담원(기본 그대로). */
   @Test
   void feeRefundOnCancelFollowsFailureKinds() {

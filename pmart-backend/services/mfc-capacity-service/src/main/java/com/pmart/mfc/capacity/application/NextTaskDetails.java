@@ -104,7 +104,8 @@ public final class NextTaskDetails {
               text(l, "lotId"),
               null,
               l.path("qty").asInt(0),
-              at,
+              // (mfc-inbound 0.28.0) 냉장·냉동 회수품은 줄마다 그 온도대 반품 칸
+              text(l, "locationCode") == null ? at : text(l, "locationCode"),
               null,
               text(l, "conditionNote")));
     }
