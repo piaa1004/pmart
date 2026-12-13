@@ -203,6 +203,10 @@ base class MockOrdersRepository implements OrdersRepository {
       'orderNumber': '73015562',
       'version': 9,
       'status': 'COMPLETED',
+      'shippingAddress': {
+        ...mockShippingAddressJson,
+        'capturedAt': '2026-10-22T08:09:00Z',
+      },
       'deliveryMode': 'BUNDLED',
       'quote': {
         ..._quoteSeed,
@@ -226,9 +230,6 @@ base class MockOrdersRepository implements OrdersRepository {
           'discountShare': 3980,
           'originalQty': 2,
           'deliveredQty': 2,
-          // 수량 행사(1+1, ADR-0090 — order 0.26.0 흉내): 2개 중 1개 무료. 금액은 그대로(화면 확인용).
-          'paidQuantity': 1,
-          'freeQuantity': 1,
         },
       ],
       'shipments': [
@@ -252,6 +253,77 @@ base class MockOrdersRepository implements OrdersRepository {
         {
           'system': 'order-service',
           'asOf': {'asOf': '2026-10-22T09:00:00Z', 'freshness': 'CURRENT'},
+        },
+      ],
+    },
+    // 수량 행사 주문(2+1, ADR-0090 — order 0.26.0 흉내): 감자칩 두 세트(6개 중 2개 무료) + 우유 3개.
+    'order-seed-5': {
+      'orderId': 'order-seed-5',
+      'orderNumber': '61840275',
+      'version': 9,
+      'status': 'COMPLETED',
+      'shippingAddress': {
+        ...mockShippingAddressJson,
+        'capturedAt': '2026-10-21T08:09:00Z',
+      },
+      'deliveryMode': 'BUNDLED',
+      'quote': {
+        ..._quoteSeed,
+        'baseItemAmount': 20820,
+        'promotionDiscount': 3960,
+        'itemAmount': 16860,
+        'deliveryTip': 3000,
+        'deliveryTipReason': 'STANDARD',
+        'totalAmount': 19960,
+        'plannedShipments': 1,
+      },
+      'lines': [
+        {
+          'orderLineId': 'ol-21',
+          'productId': 'P-0005',
+          'sku': 'E-00000005',
+          'productName': '감자칩 오리지널 110g',
+          'unitPrice': 1980,
+          'lineAmount': 11880,
+          'discountShare': 3960,
+          'originalQty': 6,
+          'deliveredQty': 6,
+          'paidQuantity': 4,
+          'freeQuantity': 2,
+        },
+        {
+          'orderLineId': 'ol-22',
+          'productId': 'P-0001',
+          'sku': 'E-00000001',
+          'productName': '서울우유 1L',
+          'unitPrice': 2980,
+          'lineAmount': 8940,
+          'originalQty': 3,
+          'deliveredQty': 3,
+        },
+      ],
+      'shipments': [
+        {
+          'shipmentId': 'sh-5',
+          'deliveryId': 'dlv-s5',
+          'lines': [
+            {'orderLineId': 'ol-21', 'qty': 6},
+            {'orderLineId': 'ol-22', 'qty': 3},
+          ],
+          'state': 'DELIVERED',
+        },
+      ],
+      'outOfStockPreference': 'CANCEL_ALL',
+      'confirmedAt': '2026-10-21T08:30:00Z',
+      'payment': {
+        'paymentAttemptId': 'pa-5',
+        'state': 'APPROVED',
+        'refundedAmount': 0,
+      },
+      'sources': [
+        {
+          'system': 'order-service',
+          'asOf': {'asOf': '2026-10-21T09:00:00Z', 'freshness': 'CURRENT'},
         },
       ],
     },
@@ -301,6 +373,7 @@ base class MockOrdersRepository implements OrdersRepository {
     'order-seed-4': '2026-10-24T01:00:00Z',
     'order-seed-1': '2026-10-24T02:30:00Z',
     'order-seed-2': '2026-10-22T08:10:00Z',
+    'order-seed-5': '2026-10-21T08:10:00Z',
     'order-seed-3': '2026-10-20T06:00:00Z',
   };
 
@@ -315,13 +388,13 @@ base class MockOrdersRepository implements OrdersRepository {
           'sku': l.sku,
           // 확정 때 초안의 상품명 사본을 그대로 옮긴다(BR-35).
           'productName': MockCheckoutRepository.nameOf(l.sku),
-          'unitPrice': MockCheckoutRepository.priceOf(l.sku),
-          'originalQty': l.quantity,
+          ...MockCheckoutRepository.lineAmounts(l.sku, l.quantity),
+          'originalQty': MockCheckoutRepository.totalOf(l.sku, l.quantity),
           'handedOverQty': 0,
           'deliveredQty': 0,
           'cancelledBeforeShipQty': 0,
           'returnedQty': 0,
-          'unfulfilledQty': l.quantity,
+          'unfulfilledQty': MockCheckoutRepository.totalOf(l.sku, l.quantity),
         },
     ];
     return {

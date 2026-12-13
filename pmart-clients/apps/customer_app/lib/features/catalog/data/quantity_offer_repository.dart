@@ -111,3 +111,10 @@ QuantityOfferIndex indexOf(
     byProduct,
   );
 }
+
+/// 목 장바구니·주문이 같이 쓰는 행사([MockQuantityOfferRepository] 와 같은 SKU).
+QuantityOffer? mockQuantityOffer(String sku) => switch (sku) {
+  'E-00000003' => const QuantityOffer(buyQuantity: 1, freeQuantity: 1),
+  'E-00000005' => const QuantityOffer(buyQuantity: 2, freeQuantity: 1),
+  _ => null,
+};

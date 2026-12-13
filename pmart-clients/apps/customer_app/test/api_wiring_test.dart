@@ -42,7 +42,7 @@ void main() {
 
     expect(cart.cartId, 'cart-mock-1');
     expect(cart.lines, hasLength(2));
-    expect(cart.selectedItemAmount, 7940);
+    expect(cart.selectedItemAmount, 9920);
     final req = adapter.requests.single;
     expect(req.uri.toString(), 'http://test.invalid/api/v1/carts/cart-mock-1');
     expect(req.headers['Authorization'], 'Bearer a-1');

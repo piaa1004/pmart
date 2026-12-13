@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../shared/order_status.dart';
 import '../../address/domain/address.dart' show EntranceMethod;
+import '../../catalog/domain/catalog.dart' show QuantityOffer;
 import '../../payment/domain/payment.dart' show PaymentEntry;
 
 /// 한집(SINGLE) / 알뜰(BUNDLED) / 예약(SCHEDULED). 이름은 잠정("한집/알뜰/예약" 유지).
@@ -440,6 +441,12 @@ class DraftLineView {
       free: f,
     ),
     _ => null,
+  };
+
+  /// 무료 수량이 있는 줄의 행사(1+1·2+1). 없으면 null.
+  QuantityOffer? get offer => switch (offerSplit) {
+    final o? => QuantityOffer.ofSplit(paid: o.paid, free: o.free),
+    null => null,
   };
 
   /// 화면 제목: 상품명(+ 옵션). 이름 사본이 없으면 null(호출 쪽이 장바구니 이름 → sku 순으로 대신한다).

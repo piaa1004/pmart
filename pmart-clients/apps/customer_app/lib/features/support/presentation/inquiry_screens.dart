@@ -22,8 +22,10 @@ import '../../../shared/account_restriction.dart';
 import '../../../shared/choice_sheet.dart';
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage;
+import '../../reviews/domain/reviews.dart' show ReviewPhotoFile;
+import '../../reviews/presentation/photo_source_sheet.dart';
 import '../../reviews/presentation/reviews_controller.dart'
-    show ReviewPhotoSource, reviewPhotoPickerProvider;
+    show reviewPhotoPickerProvider;
 import '../../profile/presentation/profile_controller.dart'
     show profileProvider;
 import '../domain/inquiry.dart';
@@ -1887,10 +1889,17 @@ class _InquiryFormScreenState extends ConsumerState<InquiryFormScreen> {
   Future<void> _addPhotos() async {
     final room = inquiryPhotosMax - _photos.length;
     if (room <= 0) return;
-    final files = await ref.read(reviewPhotoPickerProvider)(
-      ReviewPhotoSource.gallery,
-      room,
-    );
+    final l10n = AppLocalizations.of(context);
+    final source = await showPhotoSourceSheet(context);
+    if (source == null || !mounted) return;
+    final List<ReviewPhotoFile> files;
+    try {
+      files = await ref.read(reviewPhotoPickerProvider)(source, room);
+    } on Object {
+      // 권한 거절 등. 파일 내용·경로는 남기지 않는다.
+      if (mounted) setState(() => _photoMessage = l10n.reviewPhotoPickFailed);
+      return;
+    }
     if (!mounted || files.isEmpty) return;
     final slots = [
       for (final f in files.take(room))

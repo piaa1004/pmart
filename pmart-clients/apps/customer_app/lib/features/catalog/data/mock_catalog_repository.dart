@@ -352,6 +352,9 @@ base class MockCatalogRepository implements CatalogRepository {
   /// 자리별 배너(storefront 0.9.0 — POPUP 등). 기본은 없음(목 앱에 팝업이 뜨지 않게). 시험·캡처가 넣는다.
   final placementBannersJson = <String, List<Map<String, Object?>>>{};
 
+  /// 홈 배너를 통째로 바꾼다(목 앱의 실서버 편성 배너 — mock_display_banners.dart). null 이면 예시 배너 3개.
+  List<Map<String, Object?>>? homeBannersJson;
+
   /// 타이머 테마(storefront 0.9.0 showTimer): 영역 ID → 끝 시각. 기본은 없음. 시험·캡처가 넣는다.
   final timedSections = <String, DateTime>{};
 
@@ -490,36 +493,38 @@ base class MockCatalogRepository implements CatalogRepository {
     _ => mockProducts.where((p) => p.categoryId != 'C-CHIPS').toList(),
   };
 
+  static const _exampleBannersJson = <Map<String, Object?>>[
+    {
+      'bannerId': 'BN-1',
+      'placement': 'HOME_TOP',
+      'altText': '신선식품 30분 배달',
+      'linkType': 'NONE',
+      'sortOrder': 1,
+    },
+    // storefront 0.7.0: 누르면 영역·상품·카테고리로(백엔드 요청 2026-11-20 home-banners-themes)
+    {
+      'bannerId': 'BN-2',
+      'placement': 'HOME_TOP',
+      'altText': '새로 들어왔어요',
+      'linkType': 'SECTION',
+      'linkRef': 'S-NEW',
+      'sortOrder': 2,
+    },
+    {
+      'bannerId': 'BN-3',
+      'placement': 'HOME_MIDDLE',
+      'altText': '과일·채소 모아 보기',
+      'linkType': 'CATEGORY',
+      'linkRef': 'C-FV',
+      'sortOrder': 1,
+    },
+  ];
+
   Map<String, Object?> homeJson() => {
     'layoutVersion': 7,
     'tab': 'HOME',
     'tabs': ['HOME', 'RANKING', 'NEW'],
-    'banners': [
-      {
-        'bannerId': 'BN-1',
-        'placement': 'HOME_TOP',
-        'altText': '신선식품 30분 배달',
-        'linkType': 'NONE',
-        'sortOrder': 1,
-      },
-      // storefront 0.7.0: 누르면 영역·상품·카테고리로(백엔드 요청 2026-11-20 home-banners-themes)
-      {
-        'bannerId': 'BN-2',
-        'placement': 'HOME_TOP',
-        'altText': '새로 들어왔어요',
-        'linkType': 'SECTION',
-        'linkRef': 'S-NEW',
-        'sortOrder': 2,
-      },
-      {
-        'bannerId': 'BN-3',
-        'placement': 'HOME_MIDDLE',
-        'altText': '과일·채소 모아 보기',
-        'linkType': 'CATEGORY',
-        'linkRef': 'C-FV',
-        'sortOrder': 1,
-      },
-    ],
+    'banners': homeBannersJson ?? _exampleBannersJson,
     'customTabs': [
       for (final e in customTabs.entries)
         {
@@ -640,9 +645,7 @@ base class MockCatalogRepository implements CatalogRepository {
       cursor = page.nextCursor;
     } while (cursor != null);
     final byId = {for (final t in all) t.productId: t};
-    return [
-      for (final id in productIds) ?byId[id],
-    ];
+    return [for (final id in productIds) ?byId[id]];
   }
 
   @override

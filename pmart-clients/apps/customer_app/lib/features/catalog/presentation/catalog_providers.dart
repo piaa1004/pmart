@@ -44,6 +44,15 @@ QuantityOffer? quantityOfferOf(
       data: (i) => i.of(sku: sku, productId: productId),
     );
 
+/// 담기 직전에 한 번 묻는 [sku] 의 수량 행사. 목록을 못 읽으면 null — 담기는 그대로 하고 장바구니 서버 값이 행사를 보인다.
+Future<QuantityOffer?> readQuantityOffer(WidgetRef ref, String sku) async {
+  try {
+    return (await ref.read(quantityOffersProvider.future)).of(sku: sku);
+  } on PmartFailure {
+    return null;
+  }
+}
+
 /// 홈 할인 탭 "+1 하나더" 카드(수량 행사 상품 앞 30개 — 순위는 화면이 정한다, promotion 계약 설명).
 final quantityOfferTilesProvider = FutureProvider<List<ProductTile>>((
   ref,

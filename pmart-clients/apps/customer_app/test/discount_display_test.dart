@@ -115,7 +115,9 @@ void main() {
     });
   });
 
-  testWidgets('장바구니 줄: "33% 7,980원 11,960원(취소선)" — 수량만큼, 서버 할인가', (t) async {
+  testWidgets('장바구니 줄: 합계 7,980원, 한 개 "33% 3,990원 5,980원(취소선)" — 서버 할인가', (
+    t,
+  ) async {
     final cart = MockCartRepository(
       latency: Duration.zero,
       seeded: false,
@@ -125,13 +127,18 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('장바구니').last);
     await t.pumpAndSettle();
-    final line = find.byKey(const ValueKey('cart-amount-ci-1'));
+    // 위 오른쪽은 담은 수량만큼의 합계, 아래는 한 개 값.
+    expect(
+      t.widget<Text>(find.byKey(const ValueKey('cart-amount-ci-1'))).data,
+      '7,980원',
+    );
+    final line = find.byKey(const ValueKey('cart-price-ci-1'));
     expect(line, findsOneWidget);
     final text = t
         .widget<Text>(find.descendant(of: line, matching: find.byType(Text)))
         .textSpan!
         .toPlainText();
-    expect(text, '33% 7,980원 11,960원');
+    expect(text, '33% 3,990원 5,980원');
     expect(
       t.widget<Text>(find.byKey(const ValueKey('cart-total'))).data,
       '7,980원',
@@ -192,20 +199,29 @@ void main() {
     await t.pumpWidget(testApp(const []));
     await t.pumpAndSettle();
     final router = GoRouter.of(t.element(find.byType(Scaffold).first));
-    // order-seed-2 의 ol-3: 2개 중 1개 무료(목). 금액은 서버 값 그대로.
-    unawaited(router.push('/orders/order-seed-2'));
+    // order-seed-5 의 ol-21: 감자칩 2+1 두 세트(6개 중 2개 무료).
+    unawaited(router.push('/orders/order-seed-5'));
     await t.pumpAndSettle();
-    final amount = find.byKey(const ValueKey('line-amount-ol-3'));
+    final amount = find.byKey(const ValueKey('line-amount-ol-21'));
     await t.scrollUntilVisible(
       amount,
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    // 금액은 굵은 줄, 수량(유상·무료)은 그 위 회색 줄 "· 옵션 N개 (단가)"(사용자 레퍼런스 2026-12-11).
-    expect(t.widget<Text>(amount).textSpan!.toPlainText(), '11,960원');
+    // 금액은 낸 금액과 세트 정가, 수량은 그 위 회색 줄 "· 2+1 2개 (한 세트 값)" — 장바구니와 같이 세트로 센다.
     expect(
-      t.widget<Text>(find.byKey(const ValueKey('line-detail-ol-3'))).data,
-      contains('1개 + 무료 1개'),
+      t
+          .widget<Text>(
+            find.descendant(of: amount, matching: find.byType(Text)),
+          )
+          .textSpan!
+          .toPlainText(),
+      '33% 7,920원 11,880원',
+    );
+    expect(find.text('[2+1] 감자칩 오리지널 110g'), findsOneWidget);
+    expect(
+      t.widget<Text>(find.byKey(const ValueKey('line-detail-ol-21'))).data,
+      '· 2+1 2개 (3,960원)',
     );
 
     // 무료 수량이 없는 줄은 예전처럼 "N개".

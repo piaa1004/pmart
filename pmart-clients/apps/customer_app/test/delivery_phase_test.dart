@@ -276,13 +276,15 @@ void main() {
 
     testWidgets('다른 곳으로 배달 → 배송지·라이더 사진·놓은 곳, [문의 남기기]는 그 신고로', (t) async {
       final orders = MockOrdersRepository(latency: Duration.zero);
+      // 배송지 사본이 없는 주문(배포 전) — 현재 주소로 대신하지 않는다.
+      orders.overrides['order-seed-2'] = {...orders.orderJson('order-seed-2')!}
+        ..remove('shippingAddress');
       await openHelp(t, orders);
       expect(key('delivery-proof'), findsOneWidget);
       expect(find.text('입력한 주소로\n배달이 오지 않았나요?'), findsOneWidget);
       expect(
         find.descendant(
           of: key('proof-address'),
-          // order-seed-2 는 배송지 사본이 없는 주문(배포 전) — 현재 주소로 대신하지 않는다.
           matching: find.text('배송지 정보 없음'),
         ),
         findsOneWidget,

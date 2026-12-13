@@ -9,6 +9,7 @@ class CommandButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
+    this.secondary = false,
   });
 
   final String label;
@@ -16,6 +17,9 @@ class CommandButton extends StatefulWidget {
 
   /// 바깥 상태가 진행 중임을 알 때(예: 컨트롤러가 요청 중).
   final bool busy;
+
+  /// 보조 단추 — 같은 화면에 먼저 할 일이 따로 있을 때(테두리만).
+  final bool secondary;
 
   @override
   State<CommandButton> createState() => _CommandButtonState();
@@ -39,14 +43,15 @@ class _CommandButtonState extends State<CommandButton> {
   @override
   Widget build(BuildContext context) {
     final showSpinner = widget.busy || _running;
-    return FilledButton(
-      onPressed: _disabled ? null : _run,
-      child: showSpinner
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Text(widget.label),
-    );
+    final onPressed = _disabled ? null : _run;
+    final child = showSpinner
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Text(widget.label);
+    return widget.secondary
+        ? OutlinedButton(onPressed: onPressed, child: child)
+        : FilledButton(onPressed: onPressed, child: child);
   }
 }

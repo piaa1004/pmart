@@ -12,7 +12,8 @@ import '../../../shared/notice.dart';
 import '../../../shared/ui_state_of.dart';
 import '../../../shared/cart_recommendations.dart'
     show cartRecommendationsProvider;
-import '../../catalog/domain/catalog.dart' show ProductTile, SaleState;
+import '../../catalog/domain/catalog.dart'
+    show ProductDetail, ProductTile, SaleState;
 import '../../catalog/presentation/widgets/discount_price.dart';
 import '../../catalog/presentation/widgets/quantity_offer_tag.dart';
 import '../../catalog/presentation/catalog_providers.dart'
@@ -150,7 +151,7 @@ class _CartBody extends ConsumerWidget {
                           children: [
                             _CartHeader(state: state),
                             for (final line in lines) ...[
-                              const Divider(),
+                              _lineDivider,
                               _CartLineTile(
                                 line: line,
                                 enabled: state.canChange,
@@ -162,7 +163,7 @@ class _CartBody extends ConsumerWidget {
                                 stockUnavailable: cart.inventoryUnavailable,
                               ),
                             ],
-                            const Divider(),
+                            _lineDivider,
                             const _AddMoreButton(),
                           ],
                         ),
@@ -618,38 +619,24 @@ class _CartHeader extends ConsumerWidget {
         visible.every((l) => l.definitelyUnavailable);
     final controller = ref.read(cartControllerProvider.notifier);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 14, 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
       child: Row(
         children: [
           // 레퍼런스 5: "☐ 전체 선택" — 품목별 선택을 하나씩 서버에 보낸다(일괄 경로 없음)
-          Checkbox(
-            key: const ValueKey('cart-select-all'),
+          _CartCheckbox(
+            checkboxKey: const ValueKey('cart-select-all'),
             value: allSelected,
-            fillColor: _unavailableFill(context, allUnavailable),
-            side: _unavailableSide(context, allUnavailable),
+            greyed: allUnavailable,
             // 다른 변경이 처리 중이어도 누를 수 있다 — 끝나면 이어서 보낸다(결과 불명일 때만 막음).
             onChanged: (state.sync != CartSync.unknown && selectable.isNotEmpty)
                 ? (_) => controller.setAllSelectedWhenReady(!allSelected)
                 : null,
           ),
+          const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.cartSelectAll,
-                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 14),
-                ),
-                if (state.cart.expiresAt case final at?)
-                  Text(
-                    l10n.cartExpiresAt(seoulDate(at)),
-                    key: const ValueKey('cart-expires'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
+            child: Text(
+              l10n.cartSelectAll,
+              style: theme.textTheme.bodyLarge?.copyWith(fontSize: 14),
             ),
           ),
           TextButton(
@@ -657,8 +644,9 @@ class _CartHeader extends ConsumerWidget {
             style: TextButton.styleFrom(
               foregroundColor: theme.colorScheme.onSurface,
               side: BorderSide(color: theme.colorScheme.outlineVariant),
-              minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(60, 24),
+              fixedSize: const Size.fromHeight(24),
+              padding: const EdgeInsets.symmetric(horizontal: 9),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(4),
@@ -717,12 +705,6 @@ BorderSide? _unavailableSide(BuildContext context, bool on) => on
     ? BorderSide(color: Theme.of(context).colorScheme.outlineVariant, width: 2)
     : null;
 
-/// 서버 시각 → 서울 날짜 `YYYY-MM-DD`(표시 전용. 기한 판정에 쓰지 않는다).
-String seoulDate(DateTime instant) {
-  final d = toSeoulWallClock(instant);
-  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-}
-
 /// "+ 더 담으러 가기"(레퍼런스 — 가운데 브랜드색) — 쇼핑(홈)으로 돌아간다. 장바구니는 그대로.
 class _AddMoreButton extends StatelessWidget {
   const _AddMoreButton();
@@ -741,6 +723,49 @@ class _AddMoreButton extends StatelessWidget {
     onPressed: () => context.go('/'),
   );
 }
+
+/// 장바구니 체크칸(레퍼런스 20×20dp, 둥근 모서리 3.3). 보이는 칸만 자리를 차지하고 누르는 범위는 40dp.
+class _CartCheckbox extends StatelessWidget {
+  const _CartCheckbox({
+    super.key,
+    required this.checkboxKey,
+    required this.value,
+    required this.greyed,
+    required this.onChanged,
+  });
+
+  final Key checkboxKey;
+  final bool value;
+  final bool greyed;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 20,
+    child: OverflowBox(
+      maxWidth: 40,
+      maxHeight: 40,
+      child: Transform.scale(
+        scale: 20 / 18,
+        child: Checkbox(
+          key: checkboxKey,
+          value: value,
+          fillColor: _unavailableFill(context, greyed),
+          side: _unavailableSide(context, greyed),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+          visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+          onChanged: switch (onChanged) {
+            final f? => (v) => f(v ?? false),
+            null => null,
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+/// 장바구니 줄 사이 옅은 선(레퍼런스 #F4F5F7).
+const _lineDivider = Divider(height: 1, thickness: 1, color: Color(0xFFF4F5F7));
 
 class _CartLineTile extends ConsumerStatefulWidget {
   const _CartLineTile({
@@ -825,14 +850,23 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
   }
 
   /// 이 줄로 담을 수 있는 최대 수량(1회 최대 — 상품 정보 `purchaseLimitUnits`·`unitsPerSku`, 같은 상품 다른 옵션 줄 포함).
+  /// 남은 수량을 아는 옵션(서버가 10개 이하일 때만 준다)은 그 수까지. 1+1·2+1 은 무료분까지 세고, 값은 유상 수량으로 준다.
   /// 상품 정보를 아직 모르면 null(앱이 막지 않음 — 서버가 판정). 사용자 2026-12-02: + 가 막히지 않고 올라갔다가
   /// 서버 거절(QUANTITY_LIMIT_EXCEEDED)로 되돌아갔다(들기름 곤드레나물밥 4개입·낱개 10).
   int? _maxQuantity() {
     final productId = line.productId;
     if (productId == null) return null;
     final detail = ref.watch(productDetailProvider(productId)).value;
-    final limit = detail?.purchaseLimitUnits;
-    if (detail == null || limit == null) return null;
+    if (detail == null) return null;
+    final offer = line.quantityOffer;
+    final set = offer?.setQuantity ?? 1;
+    final buy = offer?.buyQuantity ?? 1;
+    final stock = switch (_lowStockQty(detail)) {
+      final n? => n ~/ set * buy,
+      null => null,
+    };
+    final limit = detail.purchaseLimitUnits;
+    if (limit == null) return stock;
     int per(String sku) =>
         detail.options.where((o) => o.sku == sku).firstOrNull?.unitsPerSku ?? 1;
     final others =
@@ -842,19 +876,32 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
             ?.cart
             .lines
             .where((l) => l.productId == productId && l.sku != line.sku)
-            .fold<int>(0, (a, l) => a + l.quantity * per(l.sku)) ??
+            .fold<int>(0, (a, l) => a + _totalUnits(l) * per(l.sku)) ??
         0;
-    return addableQuantity(
-      wanted: 1 << 30,
-      limitUnits: limit,
-      cartUnits: others,
-      unitsPerSku: per(line.sku),
-    );
+    final byLimit =
+        addableQuantity(
+          wanted: 1 << 30,
+          limitUnits: limit,
+          cartUnits: others,
+          unitsPerSku: per(line.sku) * set,
+        ) *
+        buy;
+    return stock == null || byLimit < stock ? byLimit : stock;
   }
 
+  /// 서버가 준 남은 수량(낱개, 10개 이하일 때만). 모르면 null.
+  int? _lowStockQty(ProductDetail? detail) =>
+      detail?.options.where((o) => o.sku == line.sku).firstOrNull?.lowStockQty;
+
+  /// 유상 + 무료.
+  static int _totalUnits(CartLine l) =>
+      l.quantity + (l.quantityOffer?.freeFor(l.quantity) ?? 0);
+
   /// ± 한 번. 잠깐 기다렸다가 최종 수량 한 번만 보낸다(탭마다 왕복 2번 하지 않게). 1 아래로는 삭제 확인.
+  /// 1+1·2+1 은 한 세트씩 옮긴다(서버에는 유상 수량).
   void _bump(int delta) {
-    final next = (_pending ?? line.quantity) + delta;
+    final now = _pending ?? line.quantity;
+    final next = line.quantityOffer?.shiftSets(now, delta) ?? now + delta;
     if (next < 1) {
       _timer?.cancel();
       setState(() => _pending = null);
@@ -924,8 +971,17 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
     final theme = Theme.of(context);
     // 주문하기가 422 INSUFFICIENT_STOCK 으로 막혔을 때 서버가 짚은 상품(order 0.8.0). 수량을 맞추면 사라진다.
     final shortage = switch (ref.watch(stockShortageProvider)[line.sku]) {
-      final s? when s.stillShortAt(line.quantity) => s,
+      final s? when s.stillShortAt(_totalUnits(line)) => s,
       _ => null,
+    };
+    final offer = line.quantityOffer;
+    // 남은 낱개 수 → 안내 문구. 1+1·2+1 은 만들 수 있는 세트 수로, 한 세트도 안 되면 수 없이.
+    String availableText(int units) => switch (offer) {
+      null => l10n.cartLineAvailableQty(units),
+      final o when units >= o.setQuantity => l10n.cartLineAvailableQty(
+        units ~/ o.setQuantity,
+      ),
+      _ => l10n.cartLineLowStock,
     };
     final reason = switch ((line.saleState, line.availability)) {
       (SaleState.saleStopped, _) => l10n.cartLineSaleStopped,
@@ -934,9 +990,7 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
       // 취급 안 함(NOT_HANDLED)은 목록에서 숨기므로 여기 오지 않는다.
       _ when shortage != null => switch (shortage) {
         StockShortage(availableQty: 0) => l10n.cartLineSoldOut,
-        StockShortage(availableQty: final int a) => l10n.cartLineAvailableQty(
-          a,
-        ),
+        StockShortage(availableQty: final int a) => availableText(a),
         _ => l10n.cartLineLowStock,
       },
       (_, LineAvailability.notCarried) => l10n.cartLineNotCarried,
@@ -947,228 +1001,327 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
         l10n.cartLineStockUnavailable,
       (_, LineAvailability.unknown) => l10n.cartLineUnknown,
       (_, LineAvailability.low) => switch (line.availableQty) {
-        final int n => l10n.cartLineAvailableQty(n),
+        final int n => availableText(n),
         null => l10n.cartLineLowStock,
       },
       _ => null,
     };
     final id = line.cartItemId;
-    final shown = _pending ?? line.quantity;
-    // 1회 최대에 닿으면 + 를 막는다(올렸다가 서버 거절로 되돌아가지 않게).
+    final paid = _pending ?? line.quantity;
+    // 1+1·2+1 은 한 세트를 1개로 센다(레퍼런스). 세트로 나누어지지 않는 예전 수량(2+1 을 1개만 담아 둔 것)은
+    // 행사 이름 없이 낱개 그대로 보이고, 무엇을 더 담으면 되는지 적는다.
+    final sets = offer?.setsOf(paid);
+    final asSet = sets != null ? offer : null;
+    final shown = sets ?? paid;
+    // 1회 최대·남은 수량에 닿으면 + 를 막는다(올렸다가 서버 거절로 되돌아가지 않게).
     final max = _maxQuantity();
+    final next = offer?.shiftSets(paid, 1) ?? paid + 1;
     final canIncrease =
-        !widget.unknown && line.purchasable && (max == null || shown < max);
+        !widget.unknown && line.purchasable && (max == null || next <= max);
+    final canDecrease = !widget.unknown && shown > 1;
     // 품절·판매 불가가 확정된 줄만 회색. 결과 확인 중이라 잠깐 잠긴 것은 칠하지 않는다.
     final greyed =
         line.definitelyUnavailable && !(_selectTarget ?? line.selected);
-    final scheme = theme.colorScheme;
-    // 레퍼런스 5: [☐ 굵은 이름] / [사진 | 회색 이름·옵션, 빨간 재고 문구, 굵은 금액] / 오른쪽 [− N +] 상자 하나
-    final stepIcon = scheme.onSurface;
     final VoidCallback? openProduct = switch (line.productId) {
       final p? => () => context.push('/products/${Uri.encodeComponent(p)}'),
       null => null,
     };
+    // 담은 수량만큼의 금액(유상 수량 × 단가 — 서버 합계와 같은 식, 표시용). 주문 금액은 견적·주문서의 서버 값으로만 확정한다.
+    // 금액은 서버가 확정한 수량([line.quantity])으로만 계산한다(누르는 중인 수량은 입력값일 뿐).
+    final unit = line.discount?.salePrice ?? line.unitPrice;
+    final total = unit == null ? null : unit * line.quantity;
+    // 아래 줄은 1개(행사면 한 세트) 값: 할인율 · 값 · 취소선 정가.
+    final each = unit == null ? null : unit * (asSet?.buyQuantity ?? 1);
+    final eachBase = switch ((line.unitPrice, asSet, line.discount)) {
+      (final p?, final o?, _) => p * o.setQuantity,
+      (final p?, null, _?) => p,
+      _ => null,
+    };
+    final rate = asSet?.ratePercent ?? line.discount?.ratePercent;
+    // 남은 수량 안내(서버가 10개 이하일 때만 준다). 막힌 까닭([reason])이 있으면 그쪽만 보인다.
+    final left = line.productId == null
+        ? null
+        : _lowStockQty(ref.watch(productDetailProvider(line.productId!)).value);
+    final hurry = switch (left) {
+      null || 0 => null,
+      final n => switch (offer == null ? n : n ~/ offer.setQuantity) {
+        <= 2 => l10n.cartLineHurry,
+        final k => l10n.cartLineHurryLeft(k),
+      },
+    };
+    // 레퍼런스(장바구니 캡처 1080px ÷ 3): 굵은 이름 ··· 굵은 합계 / [체크 20] [사진 64, 왼쪽 위 빨간 할인율]
+    // [옵션 줄 ··· ✕ / 할인율 · 값 · 취소선 정가 / 주황 상자 + 남은 수량] / 오른쪽 아래 [− 1 +] 90×32.7.
+    const ink = Color(0xFF18191B);
+    const titleStyle = TextStyle(
+      fontSize: 15.5,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      color: ink,
+    );
+    Widget step(
+      String key,
+      PmartLineIcons icon,
+      String tooltip,
+      VoidCallback? onPressed,
+    ) => IconButton(
+      key: ValueKey('$key-$id'),
+      style: IconButton.styleFrom(
+        fixedSize: const Size(30, 30.7),
+        minimumSize: Size.zero,
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      tooltip: tooltip,
+      icon: PmartLineIcon(
+        icon,
+        size: 19,
+        strokeWidth: 1.8,
+        color: onPressed == null ? const Color(0xFFD5D6D8) : ink,
+      ),
+      onPressed: onPressed,
+    );
     return Padding(
       key: ValueKey('cart-line-$id'),
-      padding: const EdgeInsets.fromLTRB(4, 10, 14, 14),
+      padding: const EdgeInsets.fromLTRB(16, 19.5, 14, 19),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // 이름·사진을 누르면 그 상품 상세. 상품 ID 가 없으면 누를 수 없다.
+          GestureDetector(
+            key: ValueKey('cart-open-product-$id'),
+            behavior: HitTestBehavior.opaque,
+            onTap: openProduct,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    asSet?.named(line.name ?? line.sku) ??
+                        line.name ??
+                        line.sku,
+                    key: ValueKey('cart-name-$id'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  switch (total) {
+                    final int v => l10n.cartLineAmount(formatKrw(v)),
+                    null => l10n.priceUnavailable,
+                  },
+                  key: ValueKey('cart-amount-$id'),
+                  maxLines: 1,
+                  style: titleStyle,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Checkbox(
-                key: ValueKey('cart-select-$id'),
+              _CartCheckbox(
+                key: ValueKey('cart-select-box-$id'),
+                checkboxKey: ValueKey('cart-select-$id'),
                 value: _selectTarget ?? line.selected,
-                fillColor: _unavailableFill(context, greyed),
-                side: _unavailableSide(context, greyed),
+                greyed: greyed,
                 // 구매 불가 품목은 새로 고르는 것만 막는다. 이미 선택된 채 품절·미취급이 됐으면
                 // 해제는 할 수 있어야 한다(선택 합계에서 빼려면). 삭제는 언제나 가능.
                 // 다른 변경이 처리 중이어도 누를 수 있다(차례로 보냄). 결과 불명일 때만 막는다.
                 onChanged:
                     (!widget.unknown && (line.purchasable || line.selected))
-                    ? (v) => unawaited(_toggleSelect(v ?? false))
+                    ? (v) => unawaited(_toggleSelect(v))
                     : null,
               ),
-              Expanded(
-                // 이름·사진을 누르면 그 상품 상세(사용자 2026-11-21). 상품 ID 가 없으면 누를 수 없다.
-                child: GestureDetector(
-                  key: ValueKey('cart-open-product-$id'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: openProduct,
-                  child: Text(
-                    line.name ?? line.sku,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(width: 10.7),
+              GestureDetector(
+                key: ValueKey('cart-open-product-image-$id'),
+                onTap: openProduct,
+                child: Stack(
+                  children: [
+                    DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFF2F2F2)),
+                      ),
+                      child: ProductImage(
+                        url: line.imageUrl,
+                        size: 64,
+                        radius: 8,
+                      ),
                     ),
-                  ),
+                    if (rate case final r? when r > 0)
+                      Positioned(
+                        left: 4.3,
+                        top: 4.3,
+                        child: DiscountRateBadge(
+                          r,
+                          key: ValueKey('cart-rate-$id'),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            asSet?.label ??
+                                line.optionLabel ??
+                                line.name ??
+                                line.sku,
+                            key: ValueKey('cart-option-$id'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.3,
+                              height: 1.35,
+                              color: ink,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 22,
+                          height: 18,
+                          child: OverflowBox(
+                            maxWidth: 40,
+                            maxHeight: 40,
+                            child: IconButton(
+                              key: ValueKey('cart-remove-$id'),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 40,
+                                height: 40,
+                              ),
+                              padding: EdgeInsets.zero,
+                              tooltip: l10n.cartRemove,
+                              icon: const PmartLineIcon(
+                                PmartLineIcons.close,
+                                size: 23,
+                                strokeWidth: 1.9,
+                                color: ink,
+                              ),
+                              onPressed: widget.unknown
+                                  ? null
+                                  : () =>
+                                        unawaited(_confirmRemove(context, ref)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    if (each case final v?)
+                      DiscountPriceText(
+                        key: ValueKey('cart-price-$id'),
+                        price: v,
+                        ratePercent: rate,
+                        base: eachBase,
+                        rateColor: DiscountRateBadge.color,
+                        rateWeight: FontWeight.w700,
+                        baseScale: 1,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.3,
+                          color: ink,
+                        ),
+                      ),
+                    // 세트가 안 맞는 예전 수량 — 무엇을 더 담으면 되는지.
+                    if (offer != null && asSet == null)
+                      Text(
+                        '${offer.label} · ${l10n.quantityOfferRule(offer.buyQuantity, offer.freeQuantity)}',
+                        key: ValueKey('cart-offer-$id'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: DiscountRateBadge.color,
+                        ),
+                      ),
+                    if (reason ?? hurry case final text?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2.5),
+                        child: Row(
+                          children: [
+                            PmartLineIcon(
+                              reason == null
+                                  ? PmartLineIcons.box
+                                  : PmartLineIcons.alert,
+                              size: 12.5,
+                              strokeWidth: 2.2,
+                              color: reason == null
+                                  ? _hurryColor
+                                  : theme.colorScheme.error,
+                            ),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                text,
+                                key: ValueKey(
+                                  reason == null
+                                      ? 'cart-hurry-$id'
+                                      : 'cart-reason-$id',
+                                ),
+                                maxLines: 2,
+                                style: TextStyle(
+                                  fontSize: 11.3,
+                                  height: 1.35,
+                                  color: reason == null
+                                      ? _hurryColor
+                                      : theme.colorScheme.error,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(left: 48),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GestureDetector(
-                  key: ValueKey('cart-open-product-image-$id'),
-                  onTap: openProduct,
-                  child: ProductImage(url: line.imageUrl, size: 62, radius: 8),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        line.optionLabel ?? line.name ?? line.sku,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 14,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (reason != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Row(
-                            children: [
-                              PmartLineIcon(
-                                PmartLineIcons.alert,
-                                size: 14,
-                                color: scheme.error,
-                              ),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  reason,
-                                  key: ValueKey('cart-reason-$id'),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontSize: 13,
-                                    color: scheme.error,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      // 수량 행사(ADR-0090): 서버가 준 무료 수량이 있으면 "무료 N개 함께 와요", 아직 모자라면 행사 조건.
-                      if (line.quantityOffer case final o?)
-                        Padding(
-                          key: ValueKey('cart-offer-$id'),
-                          padding: const EdgeInsets.only(top: 3),
-                          child: QuantityOfferLine(
-                            offer: o,
-                            text: line.freeQuantity > 0
-                                ? l10n.quantityOfferFreeAdded(line.freeQuantity)
-                                : l10n.quantityOfferRule(
-                                    o.buyQuantity,
-                                    o.freeQuantity,
-                                  ),
-                          ),
-                        ),
-                      const SizedBox(height: 3),
-                      // 담은 수량만큼의 금액(단가 × 수량). 서버 합계(selectedItemAmount)와 같은 식이며 표시용이다.
-                      // 주문 금액은 견적·주문서의 서버 값으로만 확정한다(사용자 요청 2026-11-03: "개당" 대신 수량 금액).
-                      // 기간 할인(cart 0.4.0, 레퍼런스 5-1 "33% 5,990원 8,990원"): 할인가·정가 모두 수량만큼.
-                      if (line.discount case final d?)
-                        DiscountPriceText(
-                          key: ValueKey('cart-amount-$id'),
-                          price: d.salePrice * line.quantity,
-                          ratePercent: d.ratePercent,
-                          base: switch (line.unitPrice) {
-                            final int p => p * line.quantity,
-                            null => null,
-                          },
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      else
-                        Text(
-                          switch (line.unitPrice) {
-                            final int p => l10n.cartLineAmount(
-                              formatKrw(p * line.quantity),
-                            ),
-                            null => l10n.priceUnavailable,
-                          },
-                          key: ValueKey('cart-amount-$id'),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14.7),
           Align(
             alignment: Alignment.centerRight,
             child: Container(
-              height: 34,
+              width: 90,
+              height: 32.7,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(3.3),
+                border: Border.all(color: const Color(0xFFE5E7E6)),
               ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 1개에서는 − 대신 휴지통(누르면 같은 삭제 확인).
-                  IconButton(
-                    key: ValueKey('cart-dec-$id'),
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                    tooltip: shown <= 1 ? l10n.cartRemove : l10n.cartDecrease,
-                    icon: PmartLineIcon(
-                      shown <= 1 ? PmartLineIcons.trash : PmartLineIcons.minus,
-                      key: ValueKey(
-                        shown <= 1
-                            ? 'cart-dec-trash-$id'
-                            : 'cart-dec-minus-$id',
-                      ),
-                      size: 18,
-                      color: stepIcon,
-                    ),
-                    onPressed: widget.unknown ? null : () => _bump(-1),
+                  // 1개에서는 − 가 흐리고(레퍼런스), 지우기는 위 ✕.
+                  step(
+                    'cart-dec',
+                    PmartLineIcons.minus,
+                    l10n.cartDecrease,
+                    canDecrease ? () => _bump(-1) : null,
                   ),
-                  // 누른 수량은 바로 보통 글씨로 보인다(사용자 2026-11-21 "바로 반영이 아니라 로딩시간이 있어" — 흐린
-                  // 글씨가 로딩처럼 보였다). 수량은 고객이 고른 입력값이고, 금액·합계는 서버가 확정한 값만 바뀐다.
-                  SizedBox(
-                    width: 28,
+                  // 누른 수량은 바로 보통 글씨로 보인다(흐린 글씨는 로딩처럼 보인다). 수량은 고객이 고른 입력값이고,
+                  // 금액·합계는 서버가 확정한 값만 바뀐다.
+                  Expanded(
                     child: Center(
                       child: Text(
-                        l10n.cartStepperQuantity(_pending ?? line.quantity),
+                        l10n.cartStepperQuantity(shown),
                         key: ValueKey('cart-qty-$id'),
-                        style: const TextStyle(fontSize: 14),
+                        style: const TextStyle(fontSize: 13.3),
                       ),
                     ),
                   ),
-                  IconButton(
-                    key: ValueKey('cart-inc-$id'),
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                    tooltip: l10n.cartIncrease,
-                    icon: PmartLineIcon(
-                      PmartLineIcons.plus,
-                      size: 18,
-                      color: canIncrease ? stepIcon : scheme.outlineVariant,
-                    ),
-                    onPressed: canIncrease ? () => _bump(1) : null,
+                  step(
+                    'cart-inc',
+                    PmartLineIcons.plus,
+                    l10n.cartIncrease,
+                    canIncrease ? () => _bump(1) : null,
                   ),
                 ],
               ),
@@ -1179,6 +1332,9 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
     );
   }
 }
+
+/// 남은 수량 안내 주황(레퍼런스 실측).
+const _hurryColor = Color(0xFFFE8503);
 
 class _CartSummaryBar extends ConsumerWidget {
   const _CartSummaryBar({required this.cart, required this.state});

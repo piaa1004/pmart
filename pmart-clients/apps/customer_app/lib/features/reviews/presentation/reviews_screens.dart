@@ -27,6 +27,7 @@ import '../../claims/presentation/claims_controller.dart'
 import '../domain/reviews.dart';
 import '../../checkout/presentation/checkout_controller.dart'
     show clockProvider;
+import 'photo_source_sheet.dart';
 import 'product_reviews_screen.dart'
     show ReviewRepurchasedTag, reviewRelativeDate;
 import 'reviews_controller.dart';
@@ -1450,27 +1451,7 @@ mixin _ReviewPhotoSlots<W extends ConsumerStatefulWidget> on ConsumerState<W> {
       _photos.every((p) => p.status == ReviewPhotoStatus.uploaded);
 
   Future<void> _addPhotos() async {
-    final l10n = AppLocalizations.of(context);
-    final source = await showModalBottomSheet<ReviewPhotoSource>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              key: const ValueKey('review-photo-gallery'),
-              title: Text(l10n.reviewPhotoFromGallery),
-              onTap: () => Navigator.pop(context, ReviewPhotoSource.gallery),
-            ),
-            ListTile(
-              key: const ValueKey('review-photo-camera'),
-              title: Text(l10n.reviewPhotoFromCamera),
-              onTap: () => Navigator.pop(context, ReviewPhotoSource.camera),
-            ),
-          ],
-        ),
-      ),
-    );
+    final source = await showPhotoSourceSheet(context);
     if (source == null || !mounted) return;
     final room = reviewPhotoMax - _photos.length;
     if (room <= 0) return;

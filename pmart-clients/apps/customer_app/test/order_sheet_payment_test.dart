@@ -169,7 +169,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('checkout-items-toggle')));
     await t.pumpAndSettle();
     expect(find.text('서울우유 1L · 5개'), findsOneWidget);
-    expect(find.text('감자칩 오리지널 110g · 1개'), findsOneWidget);
+    expect(find.text('[2+1] 감자칩 오리지널 110g · 1개'), findsOneWidget);
     expect(find.textContaining('E-0000'), findsNothing);
   });
 

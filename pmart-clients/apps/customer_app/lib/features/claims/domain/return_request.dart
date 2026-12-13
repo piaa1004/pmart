@@ -95,6 +95,20 @@ class ReturnableLine {
   /// 상품·배달 문제(회사 잘못) 교환 기한(claim 0.20.0 — 받은 날 + 7일 그날 끝, 신선도 같음). 서버 값만.
   final DateTime? faultDeadlineAt;
 
+  /// 화면에 보일 수량 — 1+1·2+1 줄은 묶음 수(2+1 한 묶음 = 1개), 아니면 낱개 수 그대로.
+  int shownQty(int units) =>
+      bundleSize > 1 && units % bundleSize == 0 ? units ~/ bundleSize : units;
+
+  /// 지금 신청할 수 있는 수량의 금액(표시만 — 환불액은 서버가 정한다). 일부를 이미 신청했으면 남은 수량만큼만.
+  int? get requestableAmount => switch (unitPrice) {
+    _ when requestableQty == orderedQty && lineAmount != null => lineAmount,
+    // 1+1·2+1 은 무료분이 있어 단가 × 수량이 아니라 줄 순액을 나눈다.
+    _ when bundleSize > 1 && lineAmount != null && orderedQty > 0 =>
+      lineAmount! * requestableQty ~/ orderedQty,
+    final u? => u * requestableQty,
+    null => null,
+  };
+
   /// 두 기한이 같은 시각인가(상온 품목은 0.20.0 부터 늘 같다) — 화면은 한 줄로만 보인다. 비교만 하고 계산하지 않는다.
   bool get deadlinesSame =>
       changeOfMindDeadlineAt != null &&

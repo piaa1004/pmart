@@ -32,9 +32,7 @@ Future<void> _fonts() async {
   // 앱은 폰 기본 글꼴을 쓴다(app.dart). 안드로이드 기본 한글 글꼴(Noto Sans KR)로 대신 그린다 —
   // 맑은 고딕은 글자가 넓고 커서 레퍼런스와 위치·폭을 잴 수 없었다(2026-12-12).
   final loader = FontLoader('Roboto');
-  for (final p in [
-    'C:/Windows/Fonts/NotoSansKR-VF.ttf',
-  ]) {
+  for (final p in ['C:/Windows/Fonts/NotoSansKR-VF.ttf']) {
     loader.addFont(
       Future.value(ByteData.sublistView(File(p).readAsBytesSync())),
     );
@@ -186,6 +184,8 @@ void main() {
     await t.enterText(key('rr-detail'), '상해 있었어요');
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
+    await t.tap(key('review-photo-gallery'));
+    await t.pumpAndSettle();
     await t.ensureVisible(key('rr-reason-spoiled'));
     await t.pumpAndSettle();
   }
@@ -211,6 +211,10 @@ void main() {
     await shot(t, 'ex3b_step3_fault_filled');
     await tapVisible(t, 'rr-next-3');
     await shot(t, 'ex4_step4');
+    await tapVisible(t, 'rr-note-redeliver');
+    await shot(t, 'ex4b_note_sheet');
+    await t.tap(key('rr-note-done'));
+    await t.pumpAndSettle();
     await tapVisible(t, 'rr-submit');
     await shot(t, 'ex5_claim_detail');
   });

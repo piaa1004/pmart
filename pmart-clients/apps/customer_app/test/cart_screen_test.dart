@@ -59,7 +59,7 @@ void main() {
     expect(find.byKey(const ValueKey('cart-line-ci-2')), findsOneWidget);
     expect(
       t.widget<Text>(find.byKey(const ValueKey('cart-total'))).data,
-      '7,940원',
+      '9,920원',
     );
     // 품목 줄은 "개당 단가"가 아니라 담은 수량만큼의 금액(단가 2,980 × 2개).
     expect(
@@ -160,7 +160,7 @@ void main() {
     );
     expect(
       t.widget<Text>(find.byKey(const ValueKey('cart-total'))).data,
-      '10,920원',
+      '12,900원',
     );
   });
 
@@ -223,7 +223,7 @@ void main() {
     );
     expect(
       t.widget<Text>(find.byKey(const ValueKey('cart-total'))).data,
-      '10,920원',
+      '12,900원',
     );
     await t.pumpAndSettle();
     expect(cart.gets, gets);
@@ -265,7 +265,7 @@ void main() {
     await t.pumpAndSettle();
     expect(
       t.widget<Text>(find.byKey(const ValueKey('cart-total'))).data,
-      '10,920원',
+      '12,900원',
     );
     expect(cart.gets, gets + 1);
   });
@@ -329,14 +329,14 @@ void main() {
     expect(find.byKey(const ValueKey('cart-notice')), findsNothing);
   });
 
-  testWidgets('1개에서 -는 삭제를 확인한다', (t) async {
+  testWidgets('✕ 는 삭제를 확인한다', (t) async {
     await t.pumpWidget(testApp(const [], cart: cart));
     await _openCartTab(t);
 
     // 둘째 줄의 버튼은 낮은 시험 화면(600)에서 합계 영역에 가릴 수 있어 먼저 보이게 한다.
-    await t.ensureVisible(find.byKey(const ValueKey('cart-dec-ci-2')));
+    await t.ensureVisible(find.byKey(const ValueKey('cart-remove-ci-2')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('cart-dec-ci-2')));
+    await t.tap(find.byKey(const ValueKey('cart-remove-ci-2')));
     await t.pumpAndSettle();
     expect(find.text('상품을 뺄까요?'), findsOneWidget);
 
@@ -344,7 +344,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('cart-line-ci-2')), findsOneWidget);
 
-    await t.tap(find.byKey(const ValueKey('cart-dec-ci-2')));
+    await t.tap(find.byKey(const ValueKey('cart-remove-ci-2')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('cart-remove-confirm')));
     await t.pumpAndSettle();
@@ -507,22 +507,101 @@ void main() {
     );
   });
 
+  group('1+1·2+1 줄(레퍼런스): 한 세트를 1개로 센다', () {
+    String text(WidgetTester t, String key) {
+      final w = t.widget<Text>(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(Text),
+          matchRoot: true,
+        ),
+      );
+      return w.data ?? w.textSpan!.toPlainText();
+    }
+
+    testWidgets(
+      '[2+1] 이름 · 합계, 빨간 33%, "2+1", 세트 값과 취소선 정가, 수량 1 — + 는 유상 2개씩',
+      (t) async {
+        await t.pumpWidget(testApp(const [], cart: cart));
+        await _openCartTab(t);
+        // 시드 ci-2 = 감자칩 2+1 유상 2개(한 세트), 단가 1,980.
+        expect(text(t, 'cart-name-ci-2'), '[2+1] 감자칩 오리지널 110g');
+        expect(text(t, 'cart-amount-ci-2'), '3,960원');
+        expect(text(t, 'cart-rate-ci-2'), '33%');
+        expect(text(t, 'cart-option-ci-2'), '2+1');
+        expect(text(t, 'cart-price-ci-2'), '33% 3,960원 5,940원');
+        expect(text(t, 'cart-qty-ci-2'), '1');
+        expect(find.textContaining('무료 1개'), findsNothing);
+
+        final inc = find.byKey(const ValueKey('cart-inc-ci-2'));
+        await t.ensureVisible(inc);
+        await t.pumpAndSettle();
+        await t.tap(inc);
+        await t.pumpAndSettle();
+        expect(cart.changes.whereType<SetQuantity>().last.quantity, 4);
+        expect(text(t, 'cart-qty-ci-2'), '2');
+        // 합계만 늘고, 아래 줄은 한 세트 값 그대로.
+        expect(text(t, 'cart-amount-ci-2'), '7,920원');
+        expect(text(t, 'cart-price-ci-2'), '33% 3,960원 5,940원');
+      },
+    );
+
+    testWidgets('남은 3개면 1+1 은 한 세트뿐 — 품절 임박, + 막힘', (t) async {
+      final few = MockCartRepository(
+        latency: Duration.zero,
+        minOrderAmount: 0,
+        seeded: false,
+      )..seedLine('E-00000003', 1);
+      await t.pumpWidget(testApp(const [], cart: few));
+      await _openCartTab(t);
+      expect(text(t, 'cart-name-ci-1'), startsWith('[1+1] '));
+      expect(text(t, 'cart-rate-ci-1'), '50%');
+      expect(text(t, 'cart-hurry-ci-1'), '품절 임박! 얼른 구매해주세요.');
+      expect(
+        t
+            .widget<IconButton>(find.byKey(const ValueKey('cart-inc-ci-1')))
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('세트가 안 맞는 예전 수량(2+1 을 1개)은 낱개로 보이고 + 로 한 세트가 된다', (t) async {
+      final old = MockCartRepository(
+        latency: Duration.zero,
+        minOrderAmount: 0,
+        seeded: false,
+      )..seedLine('E-00000005', 1);
+      await t.pumpWidget(testApp(const [], cart: old));
+      await _openCartTab(t);
+      expect(text(t, 'cart-name-ci-1'), '감자칩 오리지널 110g');
+      expect(text(t, 'cart-amount-ci-1'), '1,980원');
+      expect(text(t, 'cart-offer-ci-1'), '2+1 · 2개 사면 1개 더');
+      await t.tap(find.byKey(const ValueKey('cart-inc-ci-1')));
+      await t.pumpAndSettle();
+      expect(old.changes.whereType<SetQuantity>().last.quantity, 2);
+      expect(text(t, 'cart-name-ci-1'), '[2+1] 감자칩 오리지널 110g');
+      expect(text(t, 'cart-qty-ci-1'), '1');
+    });
+  });
+
   group('장바구니 구성 보강(레퍼런스 반영 A)', () {
-    testWidgets('수량 1이면 - 대신 휴지통, 2 이상이면 - 이다(누르면 같은 삭제 확인)', (t) async {
+    testWidgets('수량 1이면 - 가 흐리고(막힘) ✕ 로 지운다, 2 이상이면 - 가 눌린다', (t) async {
       await t.pumpWidget(testApp(const [], cart: cart));
       await _openCartTab(t);
 
-      expect(find.byKey(const ValueKey('cart-dec-trash-ci-2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('cart-dec-minus-ci-1')), findsOneWidget);
+      VoidCallback? dec(String id) =>
+          t.widget<IconButton>(find.byKey(ValueKey('cart-dec-$id'))).onPressed;
+      expect(dec('ci-2'), isNull);
+      expect(dec('ci-1'), isNotNull);
 
-      await t.ensureVisible(find.byKey(const ValueKey('cart-dec-ci-2')));
+      await t.ensureVisible(find.byKey(const ValueKey('cart-remove-ci-2')));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('cart-dec-ci-2')));
+      await t.tap(find.byKey(const ValueKey('cart-remove-ci-2')));
       await t.pumpAndSettle();
       expect(find.text('상품을 뺄까요?'), findsOneWidget);
     });
 
-    testWidgets('주문 버튼 안에 고를 수 있는 선택 품목 수와 서버 합계, 머리에 서버 보관 기한', (t) async {
+    testWidgets('주문 버튼 안에 고를 수 있는 선택 품목 수와 서버 합계', (t) async {
       await t.pumpWidget(testApp(const [], cart: cart));
       await _openCartTab(t);
 
@@ -532,14 +611,11 @@ void main() {
       );
       expect(
         t.widget<Text>(find.byKey(const ValueKey('cart-total'))).data,
-        '7,940원',
+        '9,920원',
       );
       expect(find.byKey(const ValueKey('cart-order-count')), findsOneWidget);
-      // expiresAt 2026-11-23T06:00Z → 서울 2026-11-23.
-      expect(
-        t.widget<Text>(find.byKey(const ValueKey('cart-expires'))).data,
-        '2026-11-23까지 보관돼요',
-      );
+      // 머리에는 "전체 선택"만(보관 기한은 적지 않는다 — 레퍼런스).
+      expect(find.textContaining('보관돼요'), findsNothing);
     });
 
     testWidgets('선택 삭제는 선택 품목을 하나씩 서버에 지운다', (t) async {

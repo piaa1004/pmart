@@ -28,13 +28,13 @@ base class MockClaimsRepository
 
   DateTime get _clock => (now ?? orders?.now ?? DateTime.now)().toUtc();
 
-  /// 목 결제 서비스가 회수비 결제를 승인할 때의 결과: true 승인, false 실패(이번 시도만), null 결과 없음(확인 중).
+  /// 목 결제 서비스가 배달팁 결제를 승인할 때의 결과: true 승인, false 실패(이번 시도만), null 결과 없음(확인 중).
   bool? feeApproval = true;
 
-  /// 상세를 이만큼 더 읽어야 회수비 결제 시도(paymentAttemptId)가 생긴다(준비 중 시연).
+  /// 상세를 이만큼 더 읽어야 배달팁 결제 시도(paymentAttemptId)가 생긴다(준비 중 시연).
   int feeAttemptReadyAfter = 0;
 
-  /// 받은 회수비 명령(시험용): (claimId, key).
+  /// 받은 배달팁 명령(시험용): (claimId, key).
   final feeRetries = <(String, String)>[];
   final _feeKeys = <String, Map<String, Object?>>{};
   final _failedFeeAttempts = <String>{};
@@ -133,7 +133,9 @@ base class MockClaimsRepository
             ..._lineCopy(orderLines[l.orderLineId]),
             'requestedQty': l.qty,
             'decision': 'PENDING',
-            'refundAmount': (priceByLine[l.orderLineId] ?? 0) * l.qty,
+            'refundAmount':
+                (priceByLine[l.orderLineId] ?? 0) *
+                paidUnitsOf(orderLines[l.orderLineId], l.qty),
           },
       ],
       'refunds': <Object?>[],
@@ -181,7 +183,7 @@ base class MockClaimsRepository
     return id;
   }
 
-  /// 고객 사유 반품(회수비 결제 대기)을 만든다 — 고객센터가 접수한 것(앱 접수는 [fileCustomerReturn]).
+  /// 고객 사유 반품(배달팁 결제 대기)을 만든다 — 고객센터가 접수한 것(앱 접수는 [fileCustomerReturn]).
   String seedReturnFee(
     String orderId, {
     Duration left = const Duration(hours: 24),
@@ -206,7 +208,7 @@ base class MockClaimsRepository
       'fees': {'returnPickupFee': 9000},
       'feePayment': {
         'amount': 9000,
-        'orderName': '반품 회수비',
+        'orderName': '반품 배달팁',
         'paymentAttemptId': 'PAY-RET-$id-1',
         'state': feeState,
         'deadlineAt': _clock.add(left).toIso8601String(),
@@ -244,7 +246,7 @@ base class MockClaimsRepository
     return out;
   }
 
-  /// 이 주문의 반품들이 받은 회수비 합(취소·거절·철회된 반품은 뺀다) — 주문당 한도 흉내(claim 0.22.0).
+  /// 이 주문의 반품들이 받은 배달팁 합(취소·거절·철회된 반품은 뺀다) — 주문당 한도 흉내(claim 0.22.0).
   int returnFeeCharged(String orderId) => claims.values
       .where(
         (c) =>
@@ -271,7 +273,7 @@ base class MockClaimsRepository
         }.contains(c['state']),
   );
 
-  /// 고객 앱 반품·교환 신청(목 — BR-95). [fee] 가 0 보다 크면(단순 변심) 회수비 결제 대기,
+  /// 고객 앱 반품·교환 신청(목 — BR-95). [fee] 가 0 보다 크면(단순 변심) 배달팁 결제 대기,
   /// 없거나 0 이면(상품·배달 문제, 주문당 한도를 채운 반품) 결제 없이 진행.
   String fileCustomerReturn({
     required String orderId,
@@ -314,7 +316,7 @@ base class MockClaimsRepository
       if (due)
         'feePayment': {
           'amount': fee,
-          'orderName': exchange ? '교환 배달팁' : '반품 회수비',
+          'orderName': exchange ? '교환 배달팁' : '반품 배달팁',
           'paymentAttemptId': 'PAY-RET-$id-1',
           'state': 'WAITING',
           'deadlineAt': _clock.add(const Duration(hours: 24)).toIso8601String(),
@@ -337,16 +339,17 @@ base class MockClaimsRepository
             'orderLineId': l.orderLineId,
             ..._lineCopy(orderLines[l.orderLineId]),
             'requestedQty': l.qty,
-            // 반품은 접수 때 신청 수량 그대로 승인(서버와 같다 — 회수비 결제 대기여도). 교환은 바로 진행일 때만(상온·회사 잘못).
+            // 반품은 접수 때 신청 수량 그대로 승인(서버와 같다 — 배달팁 결제 대기여도). 교환은 바로 진행일 때만(상온·회사 잘못).
             if (!exchange || state == 'IN_PROGRESS') ...{
               'decision': 'APPROVED',
               'approvedQty': l.qty,
             } else
               'decision': 'PENDING',
             if (!exchange)
+              // 1+1·2+1 줄은 무료분 값이 없다(낸 금액만 돌려준다).
               'refundAmount':
                   ((orderLines[l.orderLineId]?['unitPrice'] as int?) ?? 0) *
-                  l.qty,
+                  paidUnitsOf(orderLines[l.orderLineId], l.qty),
           },
       ],
       'refunds': <Object?>[],
@@ -684,7 +687,7 @@ base class MockClaimsRepository
   /// 다음 [listMine] 을 한 번 실패시킨다.
   bool failNextMine = false;
 
-  /// 서버처럼 상품 환불 의도들의 합으로 요약한다(회수비 돌려주기는 뺀다).
+  /// 서버처럼 상품 환불 의도들의 합으로 요약한다(배달팁 돌려주기는 뺀다).
   static Map<String, Object?> _refundSummary(Map<String, Object?> c) {
     final refunds = (c['refunds'] as List? ?? const [])
         .cast<Map<String, Object?>>()
@@ -790,3 +793,10 @@ Map<String, Object?> _lineCopy(Map<String, Object?>? orderLine) => {
   'optionLabel': ?orderLine?['optionLabel'],
   'imageUrl': ?orderLine?['imageUrl'],
 };
+
+/// 낱개 [units] 중 돈을 낸 수(목 — 주문 줄의 유상·무료 비율대로).
+int paidUnitsOf(Map<String, Object?>? line, int units) {
+  final total = line?['originalQty'] as int? ?? 0;
+  final paid = line?['paidQuantity'] as int?;
+  return total == 0 || paid == null ? units : units * paid ~/ total;
+}

@@ -196,7 +196,7 @@ void main() {
       ],
       'shipments': <Object?>[],
     };
-    // 반품 회수비 결제(고객센터가 접수한 고객 사유 반품 — order-seed-1).
+    // 반품 배달팁 결제(고객센터가 접수한 고객 사유 반품 — order-seed-1).
     final claims = MockClaimsRepository(
       orders: orders,
       latency: Duration.zero,

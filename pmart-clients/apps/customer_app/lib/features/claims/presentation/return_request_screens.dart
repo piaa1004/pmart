@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/notice.dart';
 import '../../../shared/ui_state_of.dart';
+import '../../catalog/presentation/widgets/product_image_by_id.dart';
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage;
 import '../../checkout/presentation/checkout_controller.dart'
     show clockProvider;
 import '../../orders/presentation/orders_providers.dart';
 import '../../reviews/domain/reviews.dart' show ReviewPhotoFile;
+import '../../reviews/presentation/photo_source_sheet.dart';
 import '../../reviews/presentation/reviews_controller.dart'
-    show ReviewPhotoSource, reviewPhotoPickerProvider;
+    show reviewPhotoPickerProvider;
 import '../../support/domain/inquiry.dart' show InquiryCategory;
 import '../../support/presentation/inquiry_screens.dart' show InquiryFormArgs;
 import '../domain/claims.dart' show ClaimProblemCode, ClaimView;
@@ -126,20 +127,6 @@ String? rrUnavailableReasonText(
   UnavailableReason.windowExpired => l10n.rrUnavailableWindowExpired,
   UnavailableReason.unknown || null => null,
 };
-
-/// 서버가 준 기한을 서울 시각으로(올해가 아니면 연도까지). 기한 자체는 계산하지 않는다.
-/// 그날 끝(23:59 — claim 0.20.0 "받은 날 + 7일 그날 끝")이면 날짜만, 아니면 시각까지.
-String rrDeadlineText(DateTime deadline, DateTime now) {
-  final d = toSeoulWallClock(deadline);
-  final sameYear = d.year == toSeoulWallClock(now).year;
-  final endOfDay = d.hour == 23 && d.minute == 59;
-  return DateFormat(switch ((sameYear, endOfDay)) {
-    (true, true) => 'M.d(E)',
-    (true, false) => 'M.d(E) HH:mm',
-    (false, true) => 'y.M.d(E)',
-    (false, false) => 'y.M.d(E) HH:mm',
-  }, 'ko').format(d);
-}
 
 /// 환불 문의로 — 앱에서 신청할 수 없는 주문일 때.
 void _toInquiry(BuildContext context, String orderId) => context.push(
@@ -662,6 +649,10 @@ class _ReturnRequestFormScreenState
   ReturnReason? _reason;
   late final _detail = TextEditingController()..addListener(_changed);
   final _photos = <ReviewPhotoFile>[];
+  bool _photoFailed = false;
+
+  /// "상세 이유 • 사진" 칸을 펼쳤는지(레퍼런스: 처음부터 펼쳐져 있고 ⌃ 로 접는다).
+  bool _detailOpen = true;
   String? _pickupNote;
   String? _redeliveryNote;
 
@@ -722,12 +713,21 @@ class _ReturnRequestFormScreenState
   Future<void> _addPhotos() async {
     final room = returnPhotosMax - _photos.length;
     if (room <= 0 || _locked) return;
-    final files = await ref.read(reviewPhotoPickerProvider)(
-      ReviewPhotoSource.gallery,
-      room,
-    );
+    final source = await showPhotoSourceSheet(context);
+    if (source == null || !mounted || _locked) return;
+    final List<ReviewPhotoFile> files;
+    try {
+      files = await ref.read(reviewPhotoPickerProvider)(source, room);
+    } on Object {
+      // 권한 거절 등. 파일 내용·경로는 남기지 않는다.
+      if (mounted) setState(() => _photoFailed = true);
+      return;
+    }
     if (!mounted || files.isEmpty || _locked) return;
-    setState(() => _photos.addAll(files.take(room)));
+    setState(() {
+      _photoFailed = false;
+      _photos.addAll(files.take(room));
+    });
   }
 
   Future<void> _pickNote({required bool pickup}) async {
@@ -769,8 +769,7 @@ class _ReturnRequestFormScreenState
     final reason = _reason;
     if (reason == null) return;
     final exchange = widget.type == ReturnRequestType.exchange;
-    // 상세 이유·사진은 상품·배달 문제에서만 받는다. 적어 둔 채 변심·실수로 바꿨으면 화면에 보이지 않으므로 보내지 않는다.
-    final fault = reason.group != ReturnReasonGroup.changeOfMind;
+    // 상세 이유·사진은 상품·배달 문제에서 필수, 변심·실수에서는 선택(화면에 보이는 그대로 보낸다 — 서버도 받는다).
     final detail = _detail.text.trim();
     final draft = ReturnRequestDraft(
       orderId: widget.orderId,
@@ -780,11 +779,8 @@ class _ReturnRequestFormScreenState
           (orderLineId: l.orderLineId, qty: _picked[l.orderLineId]!),
       ],
       reason: reason,
-      detail: fault && detail.isNotEmpty ? detail : null,
-      photos: [
-        if (fault)
-          for (final p in _photos) p.bytes,
-      ],
+      detail: detail.isEmpty ? null : detail,
+      photos: [for (final p in _photos) p.bytes],
       pickupNote: _pickupNote ?? l10n.rrPickupFrontDoor,
       redeliveryNote: exchange
           ? (_redeliveryNote ?? l10n.rrRedeliverBell)
@@ -914,11 +910,15 @@ class _ReturnRequestFormScreenState
         Expanded(
           child: AbsorbPointer(
             absorbing: _locked,
-            child: switch (_step) {
-              2 => _stepItems(context, e, now),
-              3 => _stepReason(context, picked, problems, now),
-              _ => _stepConfirm(context, e, picked),
-            },
+            // 단계마다 새 목록 — 앞 단계에서 내린 만큼 내려간 채로 열리지 않게.
+            child: KeyedSubtree(
+              key: ValueKey('rr-body-$_step'),
+              child: switch (_step) {
+                2 => _stepItems(context, e, now),
+                3 => _stepReason(context, problems),
+                _ => _stepConfirm(context, e, picked),
+              },
+            ),
           ),
         ),
         switch (_step) {
@@ -956,7 +956,7 @@ class _ReturnRequestFormScreenState
             },
             child: CommandButton(
               key: const ValueKey('rr-submit'),
-              label: _unknown ? l10n.rrCheckAgain : l10n.rrGo(type),
+              label: _unknown ? l10n.rrCheckAgain : l10n.rrSubmit(type),
               busy: _sending,
               onPressed: problems.isEmpty || _unknown
                   ? () => _submit(e, picked)
@@ -1130,14 +1130,8 @@ class _ReturnRequestFormScreenState
     );
   }
 
-  /// ③ 이유 선택(레퍼런스와 같은 모양으로): [변심·실수][상품문제][배달문제] 라디오, 문제 사유면 상세 이유·사진(필수),
-  /// 고른 품목의 교환 신청 기한(서버 값).
-  Widget _stepReason(
-    BuildContext context,
-    List<ReturnableLine> picked,
-    List<ReturnDraftProblem> problems,
-    DateTime now,
-  ) {
+  /// ③ 이유 선택(레퍼런스 "교환 이유 선택"): 한 카드 안에 [변심·실수][상품문제][배달문제] 라디오, 옅은 선, 상세 이유·사진.
+  Widget _stepReason(BuildContext context, List<ReturnDraftProblem> problems) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1171,40 +1165,24 @@ class _ReturnRequestFormScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 9),
                   child: _GroupTabs(
                     selected: _group,
                     onChanged: (g) => setState(() => _group = g),
                   ),
                 ),
-                RadioGroup<ReturnReason>(
-                  groupValue: _reason,
-                  onChanged: (r) => setState(() => _reason = r),
-                  child: Column(
-                    children: [
-                      for (final r in ReturnReason.values)
-                        // 일부 안 옴·배달완료인데 안 옴은 반품·교환 사유가 아니다(오배송·누락 문의로).
-                        if (r.group == _group && r.exchangeable)
-                          RadioListTile<ReturnReason>(
-                            key: ValueKey('rr-reason-${r.name}'),
-                            value: r,
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                            ),
-                            title: Text(
-                              rrReasonText(l10n, r),
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
+                for (final r in ReturnReason.values)
+                  // 일부 안 옴·배달완료인데 안 옴은 반품·교환 사유가 아니다(오배송·누락 문의로).
+                  if (r.group == _group && r.exchangeable)
+                    _RadioRow(
+                      key: ValueKey('rr-reason-${r.name}'),
+                      label: rrReasonText(l10n, r),
+                      selected: r == _reason,
+                      onTap: () => setState(() => _reason = r),
+                    ),
                 if (problemText != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
                     child: Text(
                       problemText,
                       key: const ValueKey('rr-problem'),
@@ -1213,56 +1191,13 @@ class _ReturnRequestFormScreenState
                       ),
                     ),
                   ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        ),
-        // 상품·배달 문제는 상세 이유·사진이 필수(claim EVIDENCE_REQUIRED).
-        if (group != ReturnReasonGroup.changeOfMind) ...[
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14.5),
-            child: _card(theme, _detailBlock(context, group)),
-          ),
-        ],
-        // 고른 품목의 교환 신청 기한(claim 0.20.0 서버 값 — 두 기한이 같으면 한 줄).
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14.5, 28, 14.5, 10),
-          child: Text(
-            l10n.rrDeadlineTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14.5),
-          child: _card(
-            theme,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, l) in picked.indexed) ...[
-                  if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l.title,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        _Deadlines(line: l, now: now),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 9),
+                Divider(
+                  height: 1,
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+                // 상품·배달 문제는 필수(claim EVIDENCE_REQUIRED), 변심·실수는 선택.
+                _detailBlock(context, group),
               ],
             ),
           ),
@@ -1271,7 +1206,7 @@ class _ReturnRequestFormScreenState
     );
   }
 
-  /// ④ 회수·재배달 확인(같은 모양으로): 방법·배달팁(서버 값), 회수지(원주문 주소), 라이더 요청사항, 신청 내용 요약.
+  /// ④ 방법 선택(레퍼런스 "교환 방법 선택"): 방법·배달팁(서버 값), 회수지(원주문 주소), 라이더 요청사항, 결제 금액 정보.
   Widget _stepConfirm(
     BuildContext context,
     ReturnEligibility e,
@@ -1292,90 +1227,72 @@ class _ReturnRequestFormScreenState
       (true, null) => '',
       (false, _) => l10n.rrFeeFree,
     };
-    final label = theme.textTheme.bodyMedium?.copyWith(
-      color: scheme.onSurfaceVariant,
-    );
-    Widget row(String name, Widget value) => Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 108, child: Text(name, style: label)),
-          Expanded(child: value),
-        ],
-      ),
-    );
-    final title = theme.textTheme.titleMedium?.copyWith(
-      fontSize: 16,
-      fontWeight: FontWeight.w700,
-    );
+    final body = theme.textTheme.bodyMedium?.copyWith(fontSize: 14);
+    final label = body?.copyWith(color: scheme.onSurfaceVariant);
+    final sub = body?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w700);
     return ListView(
       key: const ValueKey('rr-form'),
-      padding: const EdgeInsets.only(bottom: 28),
       children: [
         _StepHead(
           step: 4,
           label: exchange ? l10n.rrStep4Label : l10n.rrStep4LabelReturn,
-          title: l10n.rrStep4Title,
+          title: l10n.rrStep4Title(_typeText),
           lead: switch ((changeOfMind, payable)) {
             (true, true) => l10n.rrMethodNoteFee(_typeText),
             (true, false) => l10n.rrMethodNoteNoFee(_typeText),
             (false, _) => l10n.rrMethodNoteFree(_typeText),
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14.5),
           child: _card(
             theme,
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      PmartLineIcon(
-                        PmartLineIcons.scooter,
-                        size: 20,
-                        color: scheme.onSurface,
-                      ),
-                      const SizedBox(width: 10),
+                      const _RadioDot(selected: true),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           exchange
                               ? l10n.rrMethodPickupRedeliver
                               : l10n.rrMethodPickup,
-                          style: title,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                          ),
                         ),
+                      ),
+                      Text(
+                        payable && feeText.isNotEmpty
+                            ? l10n.rrFee(feeText)
+                            : feeText,
+                        key: const ValueKey('rr-method-fee'),
+                        style: body?.copyWith(fontSize: 13),
                       ),
                     ],
                   ),
                   if (e.pickupAddress case final a?) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.rrPickupInfo,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 18),
+                    Text(l10n.rrPickupInfo, style: sub),
+                    const SizedBox(height: 7),
                     Text(
                       '${a.roadAddress} ${a.detailAddress}'.trim(),
-                      style: theme.textTheme.bodyMedium,
+                      style: body,
                     ),
                     if ([a.receiverName, a.receiverPhone].nonNulls
-                        case final who when who.isNotEmpty)
-                      Text(who.join(' · '), style: label),
+                        case final who when who.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(who.join(' · '), style: body),
+                    ],
                   ],
                   const SizedBox(height: 18),
-                  Text(
-                    l10n.rrRiderNote,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                  Text(l10n.rrRiderNote, style: sub),
+                  const SizedBox(height: 15),
                   _NoteField(
                     key: const ValueKey('rr-note-pickup'),
                     label: l10n.rrWhenPickup,
@@ -1383,7 +1300,7 @@ class _ReturnRequestFormScreenState
                     onTap: () => _pickNote(pickup: true),
                   ),
                   if (exchange) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     _NoteField(
                       key: const ValueKey('rr-note-redeliver'),
                       label: l10n.rrWhenRedeliver,
@@ -1397,81 +1314,58 @@ class _ReturnRequestFormScreenState
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14.5, 28, 14.5, 10),
-          child: Text(l10n.rrSummaryTitle, style: title),
+          padding: const EdgeInsets.fromLTRB(14.5, 36, 14.5, 0),
+          child: Text(
+            l10n.rrPayTitle,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 18,
+              letterSpacing: -0.4,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14.5),
-          child: _card(
-            theme,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(14.5, 6, 14.5, 0),
+          child: Text(
+            payable ? l10n.rrPayFeeLater : l10n.rrPayNothing,
+            style: label?.copyWith(fontSize: 12),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14.5, 14, 14.5, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 무엇을 보내는지 마지막에 한 번 더 보인다.
+              for (final l in picked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    l10n.rrLineSubNoPrice(
+                      l.title,
+                      l.shownQty(_picked[l.orderLineId]!),
+                    ),
+                    style: label,
+                  ),
+                ),
+              Row(
                 children: [
-                  row(
-                    l10n.rrSummaryItems(_typeText),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final l in picked)
-                          Text(
-                            l10n.rrLineSubNoPrice(
-                              l.title,
-                              _picked[l.orderLineId]!,
-                            ),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                      ],
-                    ),
+                  Expanded(
+                    child: Text(l10n.rrSummaryFee(_typeText), style: body),
                   ),
-                  if (_reason case final r?)
-                    row(
-                      l10n.rrSummaryReason(_typeText),
-                      Text(
-                        rrReasonText(l10n, r),
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ),
-                  if (_reason != null &&
-                      _reason!.group != ReturnReasonGroup.changeOfMind)
-                    row(
-                      l10n.rrDetailTitle,
-                      Text(
-                        '${_detail.text.trim()} · ${l10n.rrPhotoAdd(_photos.length, returnPhotosMax)}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ),
-                  const SizedBox(height: 14),
-                  Divider(height: 1, color: scheme.outlineVariant),
-                  const SizedBox(height: 4),
-                  row(
-                    l10n.rrSummaryFee(_typeText),
-                    Text(
-                      feeText,
-                      key: const ValueKey('rr-fee'),
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
                   Text(
-                    payable ? l10n.rrPayFeeLater : l10n.rrPayNothing,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    feeText,
+                    key: const ValueKey('rr-fee'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         ),
-        const SizedBox(height: 28),
         _GuideSection(
           title: l10n.rrFooterTitle,
           bullets: [
@@ -1484,150 +1378,311 @@ class _ReturnRequestFormScreenState
     );
   }
 
+  /// "상세 이유 • 사진" 칸(레퍼런스): 꼬리표 [선택]/[필수], ⌃ 로 접기, 글 칸 안 오른쪽 아래 "0 / 200", 채운 카메라 칸.
   Widget _detailBlock(BuildContext context, ReturnReasonGroup group) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+    final scheme = theme.colorScheme;
+    final required = group != ReturnReasonGroup.changeOfMind;
+    final note = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
+      letterSpacing: -0.3,
+      color: scheme.onSurfaceVariant,
+    );
+    final inputStyle = theme.textTheme.bodyLarge?.copyWith(
+      fontSize: 15,
+      height: 1.38,
+    );
+    const inputRadius = BorderRadius.all(Radius.circular(4));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          key: const ValueKey('rr-detail-fold'),
+          onTap: () => setState(() => _detailOpen = !_detailOpen),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
             child: Row(
               children: [
                 Text(
                   l10n.rrDetailTitle,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
+                    fontSize: 15.5,
+                    letterSpacing: -0.3,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
+                    horizontal: 5,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+                    color: required
+                        ? scheme.primaryContainer
+                        : scheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    l10n.rrRequired,
+                    required ? l10n.rrRequired : l10n.rrOptional,
                     key: const ValueKey('rr-detail-badge'),
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.primary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: required
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
                     ),
+                  ),
+                ),
+                const Spacer(),
+                RotatedBox(
+                  quarterTurns: _detailOpen ? 2 : 0,
+                  child: const PmartLineIcon(
+                    PmartLineIcons.chevronDown,
+                    size: 20,
                   ),
                 ),
               ],
             ),
           ),
+        ),
+        if (required)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
             child: Text(
               group == ReturnReasonGroup.product
                   ? l10n.rrDetailNeedProduct
                   : l10n.rrDetailNeedDelivery,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: note,
             ),
           ),
-          TextField(
-            key: const ValueKey('rr-detail'),
-            controller: _detail,
-            maxLength: returnDetailMax,
-            minLines: 4,
-            maxLines: 8,
-            decoration: InputDecoration(
-              hintText: l10n.rrDetailHint,
-              counterText: l10n.rrDetailCount(
-                _detail.text.characters.length,
-                returnDetailMax,
-              ),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (_photos.length < returnPhotosMax)
-                InkWell(
-                  key: const ValueKey('rr-photo-add'),
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: _addPhotos,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const PmartLineIcon(PmartLineIcons.camera, size: 22),
-                        const SizedBox(height: 4),
-                        Text(
-                          l10n.rrPhotoAdd(_photos.length, returnPhotosMax),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              for (final (i, p) in _photos.indexed)
+        if (!_detailOpen)
+          const SizedBox(height: 18)
+        else
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 레퍼런스: 글 칸 높이 187dp, 모서리 4dp, 글자 수는 칸 안에.
                 Stack(
-                  key: ValueKey('rr-photo-$i'),
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.memory(
-                        p.bytes,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          width: 72,
-                          height: 72,
-                          color: theme.colorScheme.surfaceContainer,
+                    TextField(
+                      key: const ValueKey('rr-detail'),
+                      controller: _detail,
+                      maxLength: returnDetailMax,
+                      minLines: 7,
+                      maxLines: 7,
+                      style: inputStyle,
+                      decoration: InputDecoration(
+                        hintText: l10n.rrDetailHint,
+                        hintMaxLines: 3,
+                        hintStyle: inputStyle?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        counterText: '',
+                        isDense: true,
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: inputRadius,
+                          borderSide: BorderSide(
+                            color: scheme.onSurface,
+                            width: 1.6,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.fromLTRB(
+                          11,
+                          11,
+                          11,
+                          30,
+                        ),
+                        border: const OutlineInputBorder(
+                          borderRadius: inputRadius,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: inputRadius,
+                          borderSide: BorderSide(color: scheme.outlineVariant),
                         ),
                       ),
                     ),
                     Positioned(
-                      right: 0,
-                      top: 0,
-                      child: IconButton(
-                        tooltip: l10n.rrPhotoRemove,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => setState(() => _photos.removeAt(i)),
-                        icon: const PmartLineIcon(
-                          PmartLineIcons.clearCircle,
-                          size: 20,
+                      right: 11,
+                      bottom: 11,
+                      child: Text(
+                        l10n.rrDetailCount(
+                          _detail.text.characters.length,
+                          returnDetailMax,
                         ),
+                        style: note?.copyWith(fontSize: 13),
                       ),
                     ),
                   ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.rrPhotoNote,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_photos.length < returnPhotosMax)
+                      InkWell(
+                        key: const ValueKey('rr-photo-add'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: _addPhotos,
+                        child: Container(
+                          width: 75,
+                          height: 75,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const PmartLineIcon(
+                                PmartLineIcons.cameraFilled,
+                                size: 28,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                l10n.rrPhotoAdd(
+                                  _photos.length,
+                                  returnPhotosMax,
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    for (final (i, p) in _photos.indexed)
+                      Stack(
+                        key: ValueKey('rr-photo-$i'),
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.memory(
+                              p.bytes,
+                              width: 75,
+                              height: 75,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 75,
+                                height: 75,
+                                color: scheme.surfaceContainer,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: IconButton(
+                              tooltip: l10n.rrPhotoRemove,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () =>
+                                  setState(() => _photos.removeAt(i)),
+                              icon: const PmartLineIcon(
+                                PmartLineIcons.clearCircle,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+                if (_photoFailed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      l10n.reviewPhotoPickFailed,
+                      key: const ValueKey('rr-photo-failed'),
+                      style: note?.copyWith(color: scheme.error),
+                    ),
+                  ),
+                const SizedBox(height: 9),
+                Text(l10n.rrPhotoNote, style: note),
+              ],
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
+}
+
+/// 동그라미(레퍼런스 — 22dp 옅은 테두리, 고르면 검은 바탕에 흰 점).
+class _RadioDot extends StatelessWidget {
+  const _RadioDot({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? scheme.onSurface : scheme.surface,
+        border: selected
+            ? null
+            : Border.all(color: scheme.outlineVariant, width: 1.6),
+      ),
+      child: selected
+          ? Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.surface,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+/// 라디오 한 줄(레퍼런스 — 줄 간격 41dp, 글 15dp). 이유·라이더 요청사항이 같이 쓴다.
+class _RadioRow extends StatelessWidget {
+  const _RadioRow({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    inMutuallyExclusiveGroup: true,
+    checked: selected,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9.5),
+        child: Row(
+          children: [
+            _RadioDot(selected: selected),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(fontSize: 15, height: 1.4, letterSpacing: -0.3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// 네모 체크(레퍼런스 2/4 — 22dp, 옅은 테두리, 고르면 브랜드색 채움 + 흰 ✓).
@@ -1664,7 +1719,7 @@ class _Check extends StatelessWidget {
 
 /// "1개 | 2,990원"(레퍼런스 2/4 — 가운데 옅은 세로줄).
 class _QtyPrice extends StatelessWidget {
-  const _QtyPrice({required this.qty, this.amount, this.color});
+  const _QtyPrice({super.key, required this.qty, this.amount, this.color});
 
   final int qty;
   final int? amount;
@@ -1689,66 +1744,6 @@ class _QtyPrice extends StatelessWidget {
             color: theme.colorScheme.outlineVariant,
           ),
           Text(formatKrw(a), style: style),
-        ],
-      ],
-    );
-  }
-}
-
-/// 품목의 교환 신청 기한(claim 0.20.0 서버 값 — 서울 시각). 두 기한이 같으면 한 줄, 다르면 있는 것만 따로.
-/// 지난 기한은 빨갛게 "기간이 지났어요".
-class _Deadlines extends StatelessWidget {
-  const _Deadlines({required this.line, required this.now});
-
-  final ReturnableLine line;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final l = line;
-    TextStyle? style(bool expired) => theme.textTheme.bodySmall?.copyWith(
-      fontSize: 13,
-      color: expired
-          ? theme.colorScheme.error
-          : theme.colorScheme.onSurfaceVariant,
-    );
-    final comExpired = l.changeOfMindExpiredAt(now);
-    final faultExpired = l.faultExpiredAt(now);
-    return Column(
-      key: ValueKey('rr-deadlines-${l.orderLineId}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (l.deadlinesSame)
-          Text(
-            faultExpired
-                ? l10n.rrUnavailableWindowExpired
-                : l10n.rrDeadlineBoth(rrDeadlineText(l.faultDeadlineAt!, now)),
-            key: ValueKey('rr-deadline-${l.orderLineId}'),
-            style: style(faultExpired),
-          )
-        else ...[
-          if (l.changeOfMindDeadlineAt case final d?)
-            comExpired
-                ? Text(
-                    l10n.rrChangeOfMindExpired,
-                    key: ValueKey('rr-com-expired-${l.orderLineId}'),
-                    style: style(true),
-                  )
-                : Text(
-                    l10n.rrDeadlineChangeOfMind(rrDeadlineText(d, now)),
-                    key: ValueKey('rr-com-deadline-${l.orderLineId}'),
-                    style: style(false),
-                  ),
-          if (l.faultDeadlineAt case final d?)
-            Text(
-              faultExpired
-                  ? l10n.rrFaultExpired
-                  : l10n.rrDeadlineFault(rrDeadlineText(d, now)),
-              key: ValueKey('rr-fault-deadline-${l.orderLineId}'),
-              style: style(faultExpired),
-            ),
         ],
       ],
     );
@@ -1818,7 +1813,7 @@ class _LineRow extends StatelessWidget {
           children: [
             _Check(value: checked),
             const SizedBox(width: 16),
-            ProductImage(url: l.imageUrl, size: 50),
+            ProductImageById(productId: l.productId, url: l.imageUrl, size: 50),
             const SizedBox(width: 16.3),
             Expanded(
               child: Column(
@@ -1835,8 +1830,10 @@ class _LineRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 11.4),
                   _QtyPrice(
-                    qty: l.orderedQty,
-                    amount: l.lineAmount ?? l.unitPrice,
+                    // 이미 신청한 수량을 뺀, 지금 신청할 수 있는 수량과 그 금액.
+                    key: ValueKey('rr-left-${l.orderLineId}'),
+                    qty: l.shownQty(l.requestableQty),
+                    amount: l.requestableAmount,
                   ),
                   // 단순 변심 기한(서버 값)이 이미 지난 품목 — 상품·배달 문제로만 신청할 수 있다(이유 단계에서 막는다).
                   if (l.changeOfMindExpiredAt(now) && !l.faultExpiredAt(now))
@@ -1976,7 +1973,7 @@ class _Stepper extends StatelessWidget {
   final int value;
   final int max;
 
-  /// 한 번에 늘리고 줄이는 수(1+1·2+1 줄은 묶음 수 — 서버 `bundleSize`).
+  /// 한 번에 늘리고 줄이는 수(1+1·2+1 줄은 묶음 수 — 서버 `bundleSize`). 화면에는 묶음을 1개로 센다.
   final int step;
   final bool enabled;
   final ValueChanged<int> onChanged;
@@ -2010,7 +2007,7 @@ class _Stepper extends StatelessWidget {
           SizedBox(
             width: 24,
             child: Text(
-              '$value',
+              '${value ~/ step}',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: enabled ? null : faint,
@@ -2111,8 +2108,19 @@ class _NoteField extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           floatingLabelBehavior: FloatingLabelBehavior.always,
-          border: const OutlineInputBorder(),
-          suffixIcon: const PmartLineIcon(PmartLineIcons.chevronDown, size: 18),
+          contentPadding: const EdgeInsets.fromLTRB(11, 13, 0, 13),
+          border: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(4)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(4)),
+            borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          suffixIcon: const Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: PmartLineIcon(PmartLineIcons.chevronDown, size: 20),
+          ),
           suffixIconConstraints: const BoxConstraints(
             minWidth: 44,
             minHeight: 24,
@@ -2122,7 +2130,7 @@ class _NoteField extends StatelessWidget {
           value,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyLarge,
+          style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15),
         ),
       ),
     );
@@ -2196,28 +2204,16 @@ class _RiderNoteSheetState extends State<_RiderNoteSheet> {
                   ],
                 ),
               ),
-              RadioGroup<String>(
-                groupValue: _value,
-                onChanged: (v) => setState(() => _value = v ?? _value),
-                child: Column(
-                  children: [
-                    for (final (i, o) in widget.options.indexed)
-                      RadioListTile<String>(
-                        key: ValueKey('rr-note-option-$i'),
-                        value: o,
-                        title: Text(o, style: theme.textTheme.bodyLarge),
-                      ),
-                    RadioListTile<String>(
-                      key: const ValueKey('rr-note-option-custom'),
-                      value: _custom,
-                      title: Text(
-                        l10n.rrNoteCustom,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    ),
-                  ],
+              for (final (k, o, text) in [
+                for (final (i, o) in widget.options.indexed) ('$i', o, o),
+                ('custom', _custom, l10n.rrNoteCustom),
+              ])
+                _RadioRow(
+                  key: ValueKey('rr-note-option-$k'),
+                  label: text,
+                  selected: _value == o,
+                  onTap: () => setState(() => _value = o),
                 ),
-              ),
               if (custom)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -2239,6 +2235,14 @@ class _RiderNoteSheetState extends State<_RiderNoteSheet> {
                   height: 52,
                   child: FilledButton(
                     key: const ValueKey('rr-note-done'),
+                    // 레퍼런스: 검은 버튼, 모서리 4.
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.colorScheme.onSurface,
+                      foregroundColor: theme.colorScheme.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                     onPressed: result.isEmpty
                         ? null
                         : () => Navigator.of(context).pop(result),

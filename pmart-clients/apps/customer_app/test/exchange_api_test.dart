@@ -17,7 +17,6 @@ import 'package:customer_app/features/claims/presentation/claims_screens.dart'
     show claimStateText, exchangeNoteText, pickupStageText;
 import 'package:customer_app/features/claims/presentation/return_request_screens.dart'
     show
-        rrDeadlineText,
         rrExchangeNotAllowedText,
         rrRejectText,
         rrReturnNotAllowedText,
@@ -800,29 +799,6 @@ void main() {
         '상품을 받은 뒤에 반품을 신청할 수 있어요.',
       );
       expect(rrUnavailableReasonText(l10n, null), isNull);
-    });
-
-    test('기한 표시는 서버 값을 서울 시각으로(올해가 아니면 연도까지)', () {
-      final now = DateTime.utc(2026, 12, 11, 3);
-      // 2026-12-17T05:00Z = 서울 12.17(목) 14:00
-      expect(
-        rrDeadlineText(DateTime.utc(2026, 12, 17, 5), now),
-        '12.17(목) 14:00',
-      );
-      expect(
-        rrDeadlineText(DateTime.utc(2027, 3, 10, 5), now),
-        '2027.3.10(수) 14:00',
-      );
-      expect(
-        l10n.rrDeadlineChangeOfMind('12.17(목) 14:00'),
-        '단순 변심 12.17(목) 14:00까지',
-      );
-      // 그날 끝(claim 0.20.0 "받은 날 + 7일 23:59:59.999")은 날짜만.
-      expect(
-        rrDeadlineText(DateTime.utc(2026, 12, 18, 14, 59, 59, 999), now),
-        '12.18(금)',
-      );
-      expect(l10n.rrDeadlineBoth('12.18(금)'), '신청 기한 12.18(금)까지');
     });
   });
 }

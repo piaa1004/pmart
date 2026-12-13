@@ -67,3 +67,37 @@ class QuantityOfferLine extends StatelessWidget {
     );
   }
 }
+
+/// 사진 왼쪽 위 빨간 할인율 꼬리표(레퍼런스 장바구니 — 26×14.7dp, #FF403F, 굵은 흰 글씨).
+class DiscountRateBadge extends StatelessWidget {
+  const DiscountRateBadge(this.ratePercent, {super.key, this.scale = 1});
+
+  final int ratePercent;
+
+  /// 장바구니 사진(64dp) 기준 1. 상품 카드처럼 큰 사진은 키운다.
+  final double scale;
+
+  static const color = Color(0xFFFF403F);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 14.7 * scale,
+    constraints: BoxConstraints(minWidth: 26 * scale),
+    padding: EdgeInsets.symmetric(horizontal: 2 * scale),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(3.3 * scale),
+    ),
+    child: Text(
+      '$ratePercent%',
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 9.6 * scale,
+        fontWeight: FontWeight.w700,
+        height: 1.1,
+      ),
+    ),
+  );
+}

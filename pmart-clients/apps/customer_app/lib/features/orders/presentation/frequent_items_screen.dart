@@ -14,7 +14,7 @@ import '../../cart/presentation/cart_controller.dart';
 import '../../cart/presentation/cart_messages.dart';
 import '../../../shared/shopping_context.dart' show currentMfcIdProvider;
 import '../../catalog/presentation/catalog_providers.dart'
-    show productDetailProvider;
+    show productDetailProvider, readQuantityOffer;
 import '../../checkout/presentation/checkout_controller.dart'
     show checkoutRepositoryProvider, checkoutSetupProvider;
 import '../../catalog/presentation/widgets/product_tile_card.dart'
@@ -89,7 +89,14 @@ class _BoughtItemsScreenState extends ConsumerState<BoughtItemsScreen> {
         final cart = await ref.read(cartControllerProvider.future);
         final outcome = await ref
             .read(cartControllerProvider.notifier)
-            .submitWhenReady(reorderChange(cart.cart, f.sku, 1));
+            .submitWhenReady(
+              reorderChange(
+                cart.cart,
+                f.sku,
+                1,
+                offer: await readQuantityOffer(ref, f.sku),
+              ),
+            );
         switch (outcome) {
           case null:
             stop = l10n.reorderBusy;

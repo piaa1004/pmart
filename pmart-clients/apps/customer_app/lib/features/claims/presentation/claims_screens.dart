@@ -12,8 +12,7 @@ import '../../../shared/order_status.dart';
 import '../../../shared/ui_state_of.dart';
 import '../../checkout/domain/checkout.dart';
 import '../../checkout/presentation/checkout_controller.dart';
-import '../../catalog/presentation/widgets/product_tile_card.dart'
-    show ProductImage;
+import '../../catalog/presentation/widgets/product_image_by_id.dart';
 import '../../checkout/presentation/delivery_select_screen.dart'
     show seoulDate, slotDayLabel, windowText;
 import '../../orders/domain/orders.dart';
@@ -253,7 +252,7 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
                               ),
                             ),
                             Text(
-                              l10n.cancelLineQty(q),
+                              l10n.cancelLineQty(l.shownQty(q)),
                               style: theme.textTheme.bodyMedium,
                             ),
                           ],
@@ -361,6 +360,14 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
   }
 }
 
+/// 종류 이름(취소·반품·교환).
+String claimTypeName(AppLocalizations l10n, ClaimType type) => switch (type) {
+  ClaimType.cancel => l10n.claimChipCancel,
+  ClaimType.returnItems => l10n.claimChipReturn,
+  ClaimType.exchange => l10n.claimChipExchange,
+  ClaimType.unknown => l10n.claimTitle,
+};
+
 /// 종류 칩(초안 08): 취소 회색 / 반품 연보라 / 그 밖 회색.
 class ClaimTypeChip extends StatelessWidget {
   const ClaimTypeChip({super.key, required this.type});
@@ -380,12 +387,7 @@ class ClaimTypeChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        switch (type) {
-          ClaimType.cancel => l10n.claimChipCancel,
-          ClaimType.returnItems => l10n.claimChipReturn,
-          ClaimType.exchange => l10n.claimChipExchange,
-          ClaimType.unknown => l10n.claimTitle,
-        },
+        claimTypeName(l10n, type),
         style: theme.textTheme.labelSmall?.copyWith(
           fontSize: 12,
           fontWeight: FontWeight.w700,
@@ -490,16 +492,11 @@ class _StepBar extends StatelessWidget {
                       ),
                       Container(
                         key: ValueKey('$keyPrefix-$i'),
-                        width: 16,
-                        height: 16,
+                        width: i == current ? 14 : 9,
+                        height: i == current ? 14 : 9,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: i < current
-                              ? on
-                              : (i == current ? scheme.surface : off),
-                          border: i == current
-                              ? Border.all(color: on, width: 3.5)
-                              : null,
+                          color: i <= current ? on : off,
                         ),
                       ),
                       Expanded(
@@ -531,7 +528,7 @@ class _StepBar extends StatelessWidget {
                         ? FontWeight.w700
                         : FontWeight.w400,
                     color: i == current
-                        ? on
+                        ? scheme.onSurface
                         : (i < current
                               ? scheme.onSurfaceVariant
                               : scheme.outline),
@@ -545,22 +542,77 @@ class _StepBar extends StatelessWidget {
   }
 }
 
-/// 상세의 흰 카드(회색 바탕 위, 모서리 16).
-class _ClaimBox extends StatelessWidget {
-  const _ClaimBox({required this.child});
+/// 상세의 한 구획 — 주문내역(주문 상세)과 같게 테두리·바탕색 없이 흰 바탕, 구획 사이는 회색 띠.
+class ClaimSection extends StatelessWidget {
+  const ClaimSection({super.key, required this.child, this.band = true});
 
   final Widget child;
 
+  /// 위에 회색 띠를 둔다.
+  final bool band;
+
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: child,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (band) const PmartSectionGap(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14.5, 24, 14.5, 24),
+        child: child,
+      ),
+    ],
   );
+}
+
+/// 구획 제목(반품·교환 4/4 "결제 금액 정보"와 같은 크기). [count] 는 제목 옆 보통 굵기.
+class ClaimSectionTitle extends StatelessWidget {
+  const ClaimSectionTitle(this.text, {super.key, this.count});
+
+  final String text;
+  final String? count;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: text),
+        if (count case final n?)
+          TextSpan(
+            text: ' $n',
+            style: const TextStyle(fontWeight: FontWeight.w400),
+          ),
+      ],
+    ),
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      fontSize: 18,
+      letterSpacing: -0.4,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+}
+
+/// 알아야 할 일(회수 실패·거절 사유) 회색 안내 상자.
+class _NoteBox extends StatelessWidget {
+  const _NoteBox(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13.5),
+      ),
+    );
+  }
 }
 
 /// 작은 칩(승인·확인 중·거절·요청 수, 환불 상태).
@@ -585,8 +637,8 @@ Widget _chip(
   ),
 );
 
-/// SCR-CLAIM-DETAIL-001 — 초안 08 상세 B(상태 카드 + 단계 막대 · 상품 카드 · 환불 카드), C(회수비 대기 분홍 카드 +
-/// 아래 고정 결제), D(끝남·일부 거절). 품목별 승인·거절, 환불은 PG 성공 전 "완료" 없음.
+/// SCR-CLAIM-DETAIL-001 — 주문내역(주문 상세)과 같은 짜임: 흰 바탕, 왼쪽 굵은 제목, 회색 띠로 나눈 구획
+/// (요약 · 회수비 결제 · 회수 진행 · 상품 · 환불), 결제는 아래 고정. 품목별 승인·거절, 환불은 PG 성공 전 "완료" 없음.
 class ClaimScreen extends ConsumerStatefulWidget {
   const ClaimScreen({super.key, required this.claimId});
 
@@ -663,7 +715,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
               foregroundColor: scheme.primary,
               side: BorderSide(color: scheme.outlineVariant),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
             onPressed: _withdrawing ? null : () => _withdraw(c),
@@ -674,8 +726,34 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       _ => null,
     };
     return Scaffold(
-      backgroundColor: scheme.surfaceContainer,
-      appBar: AppBar(title: Text(l10n.claimTitle)),
+      // 주문내역과 같은 머리줄: 왼쪽 굵은 제목, 오른쪽 ⌂ ⟳.
+      appBar: AppBar(
+        titleTextStyle: theme.appBarTheme.titleTextStyle?.copyWith(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+        centerTitle: false,
+        titleSpacing: pmartLeftTitleSpacing,
+        title: Text(l10n.claimTitle),
+        actions: [
+          IconButton(
+            key: const ValueKey('claim-home'),
+            visualDensity: VisualDensity.compact,
+            tooltip: l10n.navHome,
+            icon: const PmartLineIcon(PmartLineIcons.home, size: 23),
+            onPressed: () => context.go('/'),
+          ),
+          IconButton(
+            key: const ValueKey('claim-refresh'),
+            visualDensity: VisualDensity.compact,
+            tooltip: MaterialLocalizations.of(context)
+                .refreshIndicatorSemanticLabel,
+            icon: const PmartLineIcon(PmartLineIcons.refresh, size: 23),
+            onPressed: () => ref.invalidate(provider),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       bottomNavigationBar: bottom,
       body: UiStateView<ClaimView>(
         state: uiStateOf(value),
@@ -718,47 +796,22 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
           return RefreshIndicator(
             onRefresh: () => ref.refresh(provider.future),
             child: ListView(
-              padding: const EdgeInsets.only(top: 12, bottom: 16),
               children: [
-                // ① 상태 카드
-                _ClaimBox(
+                // ① 요약
+                ClaimSection(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          ClaimTypeChip(type: c.type),
-                          const SizedBox(width: 8),
-                          if (c.openedAt case final t?)
-                            Text(
-                              l10n.claimOpenedOn(
-                                DateFormat(
-                                  'M.d(E)',
-                                  'ko',
-                                ).format(toSeoulWallClock(t)),
-                              ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 13,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          const Spacer(),
-                          if (order?.orderNumber case final no?)
-                            InkWell(
-                              key: const ValueKey('claim-order-link'),
-                              onTap: () => context.push(
-                                '/orders/${Uri.encodeComponent(c.orderId)}',
-                              ),
-                              child: Text(
-                                l10n.claimOrderNumber(no),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                        ],
+                      Text(
+                        claimTypeName(l10n, c.type),
+                        key: const ValueKey('claim-type'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 15.4,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.primary,
+                        ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 7),
                       Text(
                         claimStateText(
                           l10n,
@@ -770,14 +823,56 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontSize: 21,
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
                           color: ended
                               ? scheme.onSurfaceVariant
                               : scheme.onSurface,
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      DefaultTextStyle.merge(
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (c.openedAt case final t?)
+                              Text(
+                                l10n.claimOpenedLine(
+                                  DateFormat(
+                                    'y년 M월 d일 a h:mm',
+                                    'ko',
+                                  ).format(toSeoulWallClock(t)),
+                                ),
+                              ),
+                            if (order?.orderNumber case final no?)
+                              InkWell(
+                                key: const ValueKey('claim-order-link'),
+                                onTap: () => context.push(
+                                  '/orders/${Uri.encodeComponent(c.orderId)}',
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(l10n.claimOrderLine(no)),
+                                    const SizedBox(width: 2),
+                                    PmartLineIcon(
+                                      PmartLineIcons.chevronRight,
+                                      size: 14,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                       if (note != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(top: 12),
                           child: Text(
                             note,
                             key: c.autoCancelled
@@ -785,71 +880,77 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                                 : null,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontSize: 13.5,
-                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
                       if (c.state == ClaimState.recoveryFailed)
-                        Container(
-                          margin: const EdgeInsets.only(top: 10),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: scheme.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            l10n.clRecoveryFailed,
-                            style: TextStyle(color: scheme.onTertiaryContainer),
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _NoteBox(l10n.clRecoveryFailed),
                         ),
                       if (steps != null) ...[
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 24),
                         _StepBar(steps: steps.steps, current: steps.current),
                       ],
+                      const SizedBox(height: 22),
+                      // 주문내역의 [채팅상담] [고객센터]와 같은 테두리 단추.
+                      OutlinedButton(
+                        key: const ValueKey('claim-help'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(51.7),
+                          foregroundColor: scheme.onSurface,
+                          side: BorderSide(color: scheme.outlineVariant),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          textStyle: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 15.4,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: () => context.push(
+                          '/orders/${Uri.encodeComponent(c.orderId)}/help',
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PmartLineIcon(
+                              PmartLineIcons.headset,
+                              size: 18,
+                              color: scheme.onSurface,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(l10n.claimHelp),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                // 반품 회수비(고객 사유 반품). 대기면 분홍 카드, 아니면 결과 한 줄.
+                // 반품 회수비(고객 사유 반품). 대기면 결제 구획, 아니면 결과 한 줄.
                 ReturnFeeSection(claim: c),
                 // 교환의 기존 상품 회수(claim 0.18.0 — 재배달과 따로인 회수 배송).
                 if (c.type == ClaimType.exchange)
                   if (c.pickup?.stage case final stage?)
-                    _ClaimBox(child: _PickupProgress(stage: stage)),
-                // ② 상품 카드
+                    ClaimSection(child: _PickupProgress(stage: stage)),
+                // ② 상품
                 if (c.lines.isNotEmpty)
-                  _ClaimBox(
+                  ClaimSection(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Text(
-                              switch (c.type) {
-                                ClaimType.returnItems =>
-                                  l10n.claimSectionReturnLines,
-                                ClaimType.exchange =>
-                                  l10n.claimSectionExchangeLines,
-                                _ => l10n.claimSectionCancelLines,
-                              },
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              l10n.claimLineCount(c.lines.length),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
+                        ClaimSectionTitle(switch (c.type) {
+                          ClaimType.returnItems => l10n.claimSectionReturnLines,
+                          ClaimType.exchange => l10n.claimSectionExchangeLines,
+                          _ => l10n.claimSectionCancelLines,
+                        }, count: l10n.claimLineCount(c.lines.length)),
+                        const SizedBox(height: 6),
                         for (final (i, l) in c.lines.indexed) ...[
                           if (i > 0)
                             Divider(height: 1, color: scheme.outlineVariant),
                           _ClaimLineRow(
                             line: l,
+                            last: i == c.lines.length - 1,
                             exchange: c.type == ClaimType.exchange,
                             exchangeCancelledQty:
                                 c.reshipment?.cancelledQtyOf(l.orderLineId) ??
@@ -868,20 +969,14 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                       ],
                     ),
                   ),
-                // ③ 환불 카드
+                // ③ 환불
                 if (c.refunds.isNotEmpty)
-                  _ClaimBox(
+                  ClaimSection(
                     child: Column(
                       key: const ValueKey('refund'),
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          l10n.claimSectionRefund,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        ClaimSectionTitle(l10n.claimSectionRefund),
                         for (final r in productRefunds) _RefundBlock(refund: r),
                         for (final r in feeRefunds)
                           _RefundBlock(
@@ -905,18 +1000,6 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(l10n.withdrawRejected),
                   ),
-                Center(
-                  child: TextButton(
-                    key: const ValueKey('claim-help'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.onSurfaceVariant,
-                    ),
-                    onPressed: () => context.push(
-                      '/orders/${Uri.encodeComponent(c.orderId)}/help',
-                    ),
-                    child: Text(l10n.claimHelp),
-                  ),
-                ),
               ],
             ),
           );
@@ -927,7 +1010,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
 }
 
 /// 상품 한 줄: 사진 52 · 이름 · 판정 칩(승인 N개 연보라 / 확인 중 회색 / 거절 회색) + "요청 N개" · 품목 환불액,
-/// 거절이면 서버 거절 사유를 분홍 띠로. 이름·사진은 클레임 품목 사본(claim 0.14.0, BR-92)을 먼저, 없으면(옛 클레임)
+/// 거절이면 서버 거절 사유를 회색 안내 상자로. 이름·사진은 클레임 품목 사본(claim 0.14.0, BR-92)을 먼저, 없으면(옛 클레임)
 /// 주문 상세 품목(orderLineId)에서. 고객에게 SKU 를 보이지 않는다(사용자 2026-11-24): 주문을 읽는 중이면 회색 막대,
 /// 이름을 못 찾으면 안내 문구(주문 조회 실패면 옆에 "다시 시도").
 class _ClaimLineRow extends StatelessWidget {
@@ -938,7 +1021,11 @@ class _ClaimLineRow extends StatelessWidget {
     this.orderLine,
     this.orderLoading = false,
     this.onRetryOrder,
+    this.last = false,
   });
+
+  /// 카드의 마지막 줄 — 아래 빈칸을 카드 여백에 맡긴다.
+  final bool last;
 
   final ClaimLineView line;
   final OrderLineView? orderLine;
@@ -961,9 +1048,15 @@ class _ClaimLineRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l = line;
+    // 1+1·2+1 은 주문 화면과 같이 한 묶음을 1개로 센다.
+    int shown(int units) => orderLine?.shownQty(units) ?? units;
+    final fullyApproved =
+        l.decision == LineDecision.approved &&
+        l.requestedQty != null &&
+        (l.approvedQty ?? l.requestedQty) == l.requestedQty;
     return Padding(
       key: ValueKey('claim-line-${l.orderLineId}'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: EdgeInsets.only(top: 12, bottom: last ? 0 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -980,10 +1073,11 @@ class _ClaimLineRow extends StatelessWidget {
             },
             child: Row(
               children: [
-                ProductImage(
+                ProductImageById(
+                  productId: orderLine?.productId,
                   url: l.imageUrl ?? orderLine?.imageUrl,
-                  size: 52,
-                  radius: 8,
+                  size: 50,
+                  radius: 12,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -992,19 +1086,23 @@ class _ClaimLineRow extends StatelessWidget {
                     children: [
                       switch ((l.productName, orderLine)) {
                         (final name?, _) => Text(
-                          [name, ?l.optionLabel].join(' · '),
+                          switch ([name, ?l.optionLabel].join(' · ')) {
+                            final t => orderLine?.offer?.named(t) ?? t,
+                          },
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 14.5,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         (_, final o?) when o.productName != null => Text(
                           o.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 14.5,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         _ when orderLoading => const Padding(
@@ -1053,13 +1151,21 @@ class _ClaimLineRow extends StatelessWidget {
                         spacing: 6,
                         children: [
                           switch (l.decision) {
+                            // 신청한 만큼 모두 받아들여졌으면 "승인 1개 · 요청 1개" 대신 수량만.
+                            LineDecision.approved when fullyApproved => Text(
+                              l10n.rrUnavailableQty(shown(l.requestedQty!)),
+                              key: ValueKey('claim-line-qty-${l.orderLineId}'),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                              ),
+                            ),
                             LineDecision.approved => _chip(
                               context,
                               key: ValueKey(
                                 'claim-line-approved-${l.orderLineId}',
                               ),
                               l10n.claimLineApproved(
-                                l.approvedQty ?? l.requestedQty ?? 0,
+                                shown(l.approvedQty ?? l.requestedQty ?? 0),
                               ),
                               bg: scheme.primaryContainer,
                               fg: scheme.primary,
@@ -1091,9 +1197,9 @@ class _ClaimLineRow extends StatelessWidget {
                               bg: scheme.errorContainer,
                               fg: scheme.error,
                             ),
-                          if (l.requestedQty case final q?)
+                          if (l.requestedQty case final q? when !fullyApproved)
                             Text(
-                              l10n.claimRequested(q),
+                              l10n.claimRequested(shown(q)),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 fontSize: 12.5,
                                 color: scheme.onSurfaceVariant,
@@ -1119,20 +1225,9 @@ class _ClaimLineRow extends StatelessWidget {
             ),
           ),
           if (l.decision == LineDecision.rejected && l.rejectReason != null)
-            Container(
-              margin: const EdgeInsets.only(top: 8, left: 64),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: scheme.tertiaryContainer,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                l.rejectReason!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  color: scheme.onTertiaryContainer,
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _NoteBox(l.rejectReason!),
             ),
         ],
       ),
@@ -1141,7 +1236,7 @@ class _ClaimLineRow extends StatelessWidget {
 }
 
 /// 기존 상품 회수 진행(claim 0.18.0 교환 — 서버 PickupState 로만): 회수 요청됨 → 회수 중 → 센터 도착 막대,
-/// 실패면 막대 대신 분홍 띠. 교환은 이 회수가 센터에 도착하고 재발송 결과가 끝나야 서버가 끝낸다(CLOSED).
+/// 실패면 막대 대신 회색 안내 상자. 교환은 이 회수가 센터에 도착하고 재발송 결과가 끝나야 서버가 끝낸다(CLOSED).
 class _PickupProgress extends StatelessWidget {
   const _PickupProgress({required this.stage});
 
@@ -1158,13 +1253,7 @@ class _PickupProgress extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              l10n.clPickupTitle,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            ClaimSectionTitle(l10n.clPickupTitle),
             const Spacer(),
             Text(
               pickupStageText(l10n, stage),
@@ -1180,17 +1269,7 @@ class _PickupProgress extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         if (stage == PickupStage.failed)
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.tertiaryContainer,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              l10n.clPickupFailedNote,
-              style: TextStyle(color: scheme.onTertiaryContainer),
-            ),
-          )
+          _NoteBox(l10n.clPickupFailedNote)
         else
           _StepBar(
             keyPrefix: 'claim-pickup-step',
@@ -1255,8 +1334,8 @@ class _RefundBlock extends StatelessWidget {
       ),
       RefundView(state: RefundState.failed) => (
         l10n.claimRefundChipFailed,
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
+        scheme.errorContainer,
+        scheme.error,
       ),
       RefundView(state: RefundState.unknown) => (
         l10n.claimRefundChipChecking,

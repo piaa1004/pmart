@@ -63,15 +63,15 @@ void main() {
     await t.tap(next);
     await t.pumpAndSettle();
 
-    // 목 서버: 상품액 7,940원 → minOrderSatisfied=false. 앱은 금액을 비교하지 않는다.
+    // 목 서버: 상품액 9,920원 → minOrderSatisfied=false. 앱은 금액을 비교하지 않는다.
     expect(find.widgetWithText(AppBar, '주문하기'), findsNothing);
     expect(find.byKey(const ValueKey('cart-receive')), findsOneWidget);
     expect(find.byKey(const ValueKey('delivery-min-order')), findsOneWidget);
-    // 부족액은 서버 값(minOrderShortfall). 목 서버: 15,000 − 7,940.
+    // 부족액은 서버 값(minOrderShortfall). 목 서버: 15,000 − 9,920.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('delivery-min-order')),
-        matching: find.text('7,060원 더 담으면 주문할 수 있어요'),
+        matching: find.text('5,080원 더 담으면 주문할 수 있어요'),
       ),
       findsOneWidget,
     );
@@ -101,7 +101,7 @@ void main() {
 
     expect(find.widgetWithText(AppBar, '주문하기'), findsOneWidget);
     expect(find.byKey(const ValueKey('min-order')), findsOneWidget);
-    expect(find.text('12,040원'), findsOneWidget); // 7,940 + 4,000 + 100 (목 서버)
+    expect(find.text('14,020원'), findsOneWidget); // 9,920 + 4,000 + 100 (목 서버)
     final pay = t.widget<FilledButton>(
       find.descendant(
         of: find.byKey(const ValueKey('pay')),
@@ -117,7 +117,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('7,060원 더 담으면 주문할 수 있어요'), findsOneWidget);
+    expect(find.text('5,080원 더 담으면 주문할 수 있어요'), findsOneWidget);
   });
 
   testWidgets('예약은 고를 수 있는 슬롯만 열리고 마감·미설정은 막힌다', (t) async {

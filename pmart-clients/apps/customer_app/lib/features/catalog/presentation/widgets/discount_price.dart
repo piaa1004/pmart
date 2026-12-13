@@ -19,7 +19,15 @@ class DiscountPriceText extends StatelessWidget {
     this.showBase = true,
     this.prefix,
     this.rateColor = discountRateColor,
+    this.rateWeight,
+    this.baseScale = 0.82,
   });
+
+  /// 할인율만 굵게(장바구니 — 값은 보통 굵기). null 이면 [style] 그대로.
+  final FontWeight? rateWeight;
+
+  /// 취소선 정가 글씨 크기 비율(장바구니는 값과 같은 크기).
+  final double baseScale;
 
   /// 할인율 색(기본 [discountRateColor]). 장바구니 추천 시트는 실측 #FF3E3E.
   final Color rateColor;
@@ -45,22 +53,25 @@ class DiscountPriceText extends StatelessWidget {
           if (ratePercent case final r? when r > 0)
             TextSpan(
               text: '$r% ',
-              style: TextStyle(color: rateColor),
+              style: TextStyle(color: rateColor, fontWeight: rateWeight),
             ),
           if (prefix case final p?) TextSpan(text: p),
           TextSpan(text: formatKrw(price)),
           if (showBase)
-            if (base case final b? when b > price)
+            if (base case final b? when b > price) ...[
+              // 취소선은 금액에만(앞 빈칸까지 그어지지 않게).
+              const TextSpan(text: ' '),
               TextSpan(
-                text: ' ${formatKrw(b)}',
+                text: formatKrw(b),
                 style: TextStyle(
-                  fontSize: size * 0.82,
+                  fontSize: size * baseScale,
                   fontWeight: FontWeight.w400,
                   color: scheme.outline,
                   decoration: TextDecoration.lineThrough,
                   decorationColor: scheme.outline,
                 ),
               ),
+            ],
         ],
       ),
       maxLines: 1,

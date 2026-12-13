@@ -75,6 +75,8 @@ void main() {
       await t.ensureVisible(find.byKey(const ValueKey('inq-photo-add')));
       await t.tap(find.byKey(const ValueKey('inq-photo-add')));
       await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('review-photo-gallery')));
+      await t.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('inq-photo-0')), findsOneWidget);
       expect(find.byKey(const ValueKey('inq-photo-1')), findsOneWidget);

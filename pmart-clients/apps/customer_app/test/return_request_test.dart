@@ -14,6 +14,7 @@ import 'package:customer_app/features/claims/presentation/claims_controller.dart
 import 'package:customer_app/features/claims/presentation/claims_screens.dart';
 import 'package:customer_app/features/claims/presentation/return_request_controller.dart';
 import 'package:customer_app/features/claims/presentation/return_request_screens.dart';
+import 'package:pmart_ui/pmart_ui.dart' show formatKrw;
 import 'package:customer_app/features/orders/data/mock_orders_repository.dart';
 import 'package:customer_app/features/orders/presentation/orders_providers.dart';
 import 'package:customer_app/features/reviews/domain/reviews.dart';
@@ -118,6 +119,14 @@ void main() {
   _FlakyRepo? flaky;
   late _GateRepo gate;
 
+  /// 사진을 어디서 골랐나(카메라·사진첩). [photoDenied] 면 권한 거절.
+  final photoSources = <ReviewPhotoSource>[];
+  var photoDenied = false;
+  setUp(() {
+    photoSources.clear();
+    photoDenied = false;
+  });
+
   Future<void> openEntry(
     WidgetTester t, {
     bool unavailable = false,
@@ -157,9 +166,11 @@ void main() {
           if (flakySubmit) return flaky = _FlakyRepo(mock);
           return mock;
         }),
-        reviewPhotoPickerProvider.overrideWithValue(
-          (_, max) async => [ReviewPhotoFile(name: 'p.png', bytes: _png)],
-        ),
+        reviewPhotoPickerProvider.overrideWithValue((source, max) async {
+          photoSources.add(source);
+          if (photoDenied) throw StateError('denied');
+          return [ReviewPhotoFile(name: 'p.png', bytes: _png)];
+        }),
       ]),
     );
     await t.pumpAndSettle();
@@ -218,6 +229,8 @@ void main() {
     await t.enterText(key('rr-detail'), detail);
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
+    await t.tap(key('review-photo-gallery'));
+    await t.pumpAndSettle();
     await tapVisible(t, 'rr-next-3');
   }
 
@@ -255,10 +268,10 @@ void main() {
     expect(d.lines.single, (orderLineId: 'ol-3', qty: 2));
     expect(d.reason, ReturnReason.dislike);
     expect(d.redeliveryNote, isNotNull);
-    // 변심 교환 = 교환 배달팁 결제 대기(ADR-0087 결정 4) — 반품 회수비 문구가 아니다.
+    // 변심 교환 = 교환 배달팁 결제 대기(ADR-0087 결정 4) — 반품 배달팁 문구가 아니다.
     expect(stateText(t), '교환 배달팁 결제를 기다리고 있어요');
     expect(find.text('교환 배달팁 결제가 필요해요'), findsOneWidget);
-    expect(find.text('반품 회수비 결제가 필요해요'), findsNothing);
+    expect(find.text('반품 배달팁 결제가 필요해요'), findsNothing);
   });
 
   testWidgets('냉장·냉동 품목은 변심으로 교환할 수 없다(claim 0.21.0) — 상품 문제로는 "상담원 확인" 뒤 진행', (
@@ -283,6 +296,8 @@ void main() {
     await t.enterText(key('rr-detail'), '상해 있었어요');
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
+    await t.tap(key('review-photo-gallery'));
+    await t.pumpAndSettle();
     await tapVisible(t, 'rr-next-3');
     expect(t.widget<Text>(key('rr-fee')).data, '무료');
     await tapVisible(t, 'rr-submit');
@@ -318,7 +333,7 @@ void main() {
       expect(find.text('왜 반품하시나요?'), findsOneWidget);
       await tapVisible(t, 'rr-reason-dislike');
       await tapVisible(t, 'rr-next-3');
-      expect(find.text('회수 확인'), findsOneWidget);
+      expect(find.text('반품 방법 선택'), findsOneWidget);
       expect(key('rr-note-redeliver'), findsNothing);
       expect(find.text('반품 배달팁'), findsOneWidget);
       expect(t.widget<Text>(key('rr-fee')).data, '9,000원');
@@ -341,7 +356,7 @@ void main() {
       expect(d.type, ReturnRequestType.returnItems);
       expect(d.lines.single, (orderLineId: 'ol-3', qty: 1));
       expect(d.redeliveryNote, isNull);
-      expect(find.text('반품 회수비 결제가 필요해요'), findsOneWidget);
+      expect(find.text('반품 배달팁 결제가 필요해요'), findsOneWidget);
     },
   );
 
@@ -387,6 +402,8 @@ void main() {
     await t.pumpAndSettle();
     expect(enabled(t, 'rr-next-3'), isFalse); // 사진이 아직 없다
     await tapVisible(t, 'rr-photo-add');
+    await t.tap(key('review-photo-gallery'));
+    await t.pumpAndSettle();
     expect(key('rr-photo-0'), findsOneWidget);
     expect(enabled(t, 'rr-next-3'), isTrue);
     await tapVisible(t, 'rr-next-3');
@@ -399,7 +416,7 @@ void main() {
     expect(mock.submitted.single.type, ReturnRequestType.exchange);
     // 상온·회사 잘못 = 바로 진행(교환비 없음).
     expect(stateText(t), '교환 상품을 준비하고 있어요');
-    expect(find.text('교환 상품'), findsOneWidget);
+    expect(find.text('교환 상품 1개'), findsOneWidget);
   });
 
   testWidgets('냉장·냉동 + 상품문제 교환은 상담원 확인 중으로 보인다(ADR-0087 결정 3)', (t) async {
@@ -413,6 +430,8 @@ void main() {
     await t.enterText(key('rr-detail'), '상자가 찌그러져 왔어요');
     await t.pumpAndSettle();
     await tapVisible(t, 'rr-photo-add');
+    await t.tap(key('review-photo-gallery'));
+    await t.pumpAndSettle();
     await tapVisible(t, 'rr-next-3');
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
@@ -594,7 +613,7 @@ void main() {
     expect(repo.keys.toSet(), hasLength(3));
   });
 
-  testWidgets('상품 문제로 적은 상세 이유·사진은 변심 사유로 바꾸면 보내지 않는다', (t) async {
+  testWidgets('상품 문제로 적은 상세 이유·사진은 변심 사유로 바꿔도 선택 칸에 남아 그대로 보낸다', (t) async {
     await openEntry(t);
     await goExchange(t);
     await fillFault(t);
@@ -603,14 +622,15 @@ void main() {
     expect(key('rr-photo-0'), findsOneWidget);
     await tapVisible(t, 'rr-group-changeOfMind');
     await tapVisible(t, 'rr-reason-dislike');
-    expect(key('rr-detail'), findsNothing);
+    expect(key('rr-detail'), findsOneWidget);
+    expect(t.widget<Text>(key('rr-detail-badge')).data, '선택');
     await tapVisible(t, 'rr-next-3');
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
     final d = mock.submitted.single;
     expect(d.reason, ReturnReason.dislike);
-    expect(d.photos, isEmpty);
-    expect(d.detail, isNull);
+    expect(d.photos, hasLength(1));
+    expect(d.detail, isNotNull);
   });
 
   testWidgets('앞선 일부 반품 뒤: 남은 것을 모두 반품해도 서버가 준 값(4,500원)만', (t) async {
@@ -626,7 +646,7 @@ void main() {
     await tapVisible(t, 'rr-next-3');
     expect(t.widget<Text>(key('rr-fee')).data, '4,500원');
     await tapVisible(t, 'rr-submit');
-    expect(find.text('반품 회수비 결제가 필요해요'), findsOneWidget);
+    expect(find.text('반품 배달팁 결제가 필요해요'), findsOneWidget);
     expect(find.text('4,500원 결제하기'), findsOneWidget);
   });
 
@@ -650,7 +670,7 @@ void main() {
     expect(find.text('배달팁은 신청한 뒤 처리 내역에서 결제해요.'), findsNothing);
     await tapVisible(t, 'rr-submit');
     expect(find.byType(ClaimScreen), findsOneWidget);
-    expect(find.text('반품 회수비 결제가 필요해요'), findsNothing);
+    expect(find.text('반품 배달팁 결제가 필요해요'), findsNothing);
     final claim = mock.claims.claims.values.last;
     expect(claim['state'], 'IN_PROGRESS');
     expect(claim['feePayment'], isNull);
@@ -732,22 +752,92 @@ void main() {
     expect(find.byType(InquiryFormScreen), findsOneWidget);
   });
 
-  testWidgets('이유 단계에 고른 품목의 서버 교환 기한 — 상온은 두 기한이 같아 한 줄(claim 0.20.0)', (
-    t,
-  ) async {
+  testWidgets('2개 중 1개를 이미 반품했으면 남은 1개와 그 금액만 보이고, 수량 조절도 없다', (t) async {
+    await openEntry(t, earlierReturnFee: 4500);
+    await tapVisible(t, 'rr-go-return');
+    await tapVisible(t, 'rr-proceed');
+    final left = key('rr-left-ol-3');
+    expect(
+      find.descendant(of: left, matching: find.text('1개')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: left, matching: find.text('2개')), findsNothing);
+    final line = (await t.runAsync(() => mock.eligibility('order-seed-2')))!
+        .lines
+        .firstWhere((l) => l.orderLineId == 'ol-3');
+    expect(line.orderedQty, 2);
+    expect(line.requestableAmount, line.unitPrice);
+    expect(
+      find.descendant(
+        of: left,
+        matching: find.text(formatKrw(line.unitPrice!)),
+      ),
+      findsOneWidget,
+    );
+    await tapVisible(t, 'rr-line-ol-3');
+    expect(key('rr-qty-ol-3'), findsNothing);
+    await tapVisible(t, 'rr-next-2');
+    await tapVisible(t, 'rr-reason-dislike');
+    await tapVisible(t, 'rr-next-3');
+    await tapVisible(t, 'rr-submit');
+    expect(mock.submitted.single.lines.single.qty, 1);
+  });
+
+  test('1+1·2+1 줄: 묶음 수를 1개로 세고, 남은 금액은 낸 금액(줄 순액)을 나눈다', () {
+    ReturnableLine line(int left) => ReturnableLine(
+      orderLineId: 'l',
+      title: '[2+1] 감자칩',
+      orderedQty: 6,
+      requestableQty: left,
+      unitPrice: 1980,
+      lineAmount: 7920, // 4개 값(무료 2개)
+      bundleSize: 3,
+    );
+    expect(line(6).shownQty(6), 2);
+    expect(line(6).requestableAmount, 7920);
+    expect(line(3).shownQty(3), 1);
+    expect(line(3).requestableAmount, 3960);
+    // 묶음이 안 되는 수는 낱개 그대로.
+    expect(line(4).shownQty(4), 4);
+  });
+
+  test('목 자격: 2+1 주문 줄은 묶음 3개 단위·낸 금액, 이름에 [2+1]', () async {
+    final orders = MockOrdersRepository(latency: Duration.zero);
+    final repo = MockReturnRequestRepository(
+      orders: orders,
+      claims: MockClaimsRepository(latency: Duration.zero),
+      latency: Duration.zero,
+    );
+    final line = (await repo.eligibility('order-seed-5')).lines
+        .firstWhere((l) => l.orderLineId == 'ol-21');
+    expect(line.bundleSize, 3);
+    expect(line.title, '[2+1] 감자칩 오리지널 110g');
+    expect(line.requestableQty, 6);
+    expect(line.requestableAmount, 7920);
+  });
+
+  testWidgets('사진 칸을 누르면 카메라·사진첩을 고르고, 권한이 거절되면 알린다', (t) async {
     await openEntry(t);
     await goExchange(t);
     await tapVisible(t, 'rr-line-ol-3');
     await tapVisible(t, 'rr-next-2');
-    expect(key('rr-deadlines-ol-3'), findsOneWidget);
-    expect(key('rr-deadline-ol-3'), findsOneWidget);
-    expect(key('rr-com-deadline-ol-3'), findsNothing);
-    expect(key('rr-fault-deadline-ol-3'), findsNothing);
-    // 받은 날 + 7일 그날 끝 → 날짜만(시각 없음).
-    expect(
-      t.widget<Text>(key('rr-deadline-ol-3')).data,
-      matches(RegExp(r'^신청 기한 \d+\.\d+\(.\)까지$')),
-    );
+    await tapVisible(t, 'rr-group-product');
+    await tapVisible(t, 'rr-reason-spoiled');
+    await tapVisible(t, 'rr-photo-add');
+    expect(find.text('카메라로 찍기'), findsOneWidget);
+    expect(find.text('사진첩에서 고르기'), findsOneWidget);
+    await t.tap(key('review-photo-camera'));
+    await t.pumpAndSettle();
+    expect(photoSources, [ReviewPhotoSource.camera]);
+    expect(key('rr-photo-0'), findsOneWidget);
+
+    photoDenied = true;
+    await tapVisible(t, 'rr-photo-add');
+    await t.tap(key('review-photo-gallery'));
+    await t.pumpAndSettle();
+    expect(photoSources.last, ReviewPhotoSource.gallery);
+    expect(key('rr-photo-failed'), findsOneWidget);
+    expect(key('rr-photo-1'), findsNothing);
   });
 
   test('목 기한(서버 흉내, claim 0.21.0): 받은 서울 날짜 + 7일 23:59:59.999 — 사유와 관계없이, 냉장·냉동은 변심 불가', () async {

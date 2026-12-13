@@ -60,7 +60,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   void _maybeShowLowToast(ProductDetail p) {
     if (_lowToastChecked) return;
     _lowToastChecked = true;
-    final left = lowStockLeft(p);
+    final left = lowStockLeft(
+      p,
+      offerOf: (sku) => ref
+          .read(quantityOffersProvider)
+          .whenOrNull(data: (i) => i.items.forSku(sku)),
+    );
     if (left == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -315,6 +320,9 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   Widget _body(BuildContext context, AppLocalizations l10n, ProductDetail p) {
     final theme = Theme.of(context);
     final selected = _selected(p);
+    final offer = selected == null
+        ? null
+        : quantityOfferOf(ref, sku: selected.sku);
     final scheme = theme.colorScheme;
     // 평점: 상세 응답 rating(product-content 0.3.0 — BR-63, 집계와 같은 값). 비어 오면 그때만 평점 집계를 부른다.
     final rating =
@@ -478,7 +486,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              p.name,
+              offer?.named(p.name) ?? p.name,
               key: const ValueKey('product-name'),
               style: theme.textTheme.titleLarge?.copyWith(
                 fontSize: 16.7,
@@ -563,7 +571,20 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             ),
             if (selected != null) ...[
               const SizedBox(height: 11),
-              if ((selected.discount, selected.priceNotSet) case (
+              // 1+1·2+1 은 한 세트 값과 세트 정가(장바구니에 담기는 금액과 같다).
+              if ((offer, selected.basePrice) case (final o?, final price?))
+                DiscountPriceText(
+                  key: const ValueKey('product-price'),
+                  price: price * o.buyQuantity,
+                  ratePercent: o.ratePercent,
+                  base: price * o.setQuantity,
+                  rateColor: DiscountRateBadge.color,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: 19.4,
+                    fontWeight: FontWeight.w800,
+                  ),
+                )
+              else if ((selected.discount, selected.priceNotSet) case (
                 final d?,
                 false,
               ))
@@ -587,7 +608,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-              if (selected.unitPrice case final u?)
+              // 단위가격은 한 개 값 기준 — 세트 값 옆에서는 숨긴다.
+              if (selected.unitPrice case final u? when offer == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
@@ -603,7 +625,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   ),
                 ),
               // 수량 행사(ADR-0090): 고른 옵션 SKU 에 걸린 1+1·2+1. 무료 수량은 장바구니·주문서에서 서버가 정한다.
-              if (quantityOfferOf(ref, sku: selected.sku) case final o?)
+              if (offer case final o?)
                 Padding(
                   key: const ValueKey('product-offer'),
                   padding: const EdgeInsets.only(top: 6),
@@ -851,18 +873,30 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
 
   int get _total => _qty.values.fold(0, (a, b) => a + b);
 
+  /// 지금 걸린 1+1·2+1. 이 시트의 "1개"는 한 세트다(서버에는 유상 수량을 보낸다).
+  QuantityOffer? _offer(String sku) => ref
+      .read(quantityOffersProvider)
+      .whenOrNull(data: (i) => i.items.forSku(sku));
+
+  /// 옵션 1개(행사면 한 세트)의 낱개 수 — 구매 한도는 무료분까지 센다.
+  int _per(SaleOption o) =>
+      (o.unitsPerSku ?? 1) * (_offer(o.sku)?.setQuantity ?? 1);
+
+  /// 장바구니 줄의 총 수량(유상 + 무료).
+  static int _lineUnits(CartLine? l) =>
+      l == null ? 0 : l.quantity + (l.quantityOffer?.freeFor(l.quantity) ?? 0);
+
   /// 고른 낱개 수 합(묶음 옵션은 묶음 수 × 개수) — 1회 최대(BR-101 `purchaseLimitUnits`)와 비교한다.
-  int get _units => [
-    for (final o in widget.product.options)
-      (_qty[o.sku] ?? 0) * (o.unitsPerSku ?? 1),
-  ].fold(0, (a, b) => a + b);
+  int get _units =>
+      [for (final o in widget.product.options) (_qty[o.sku] ?? 0) * _per(o)]
+          .fold(0, (a, b) => a + b);
 
   /// 이 상품(모든 옵션)이 장바구니에 이미 담긴 낱개 수 — 1회 최대는 장바구니 합으로 서버가 본다(QUANTITY_LIMIT_EXCEEDED).
   int _cartUnits(Cart? cart) => cart == null
       ? 0
       : [
           for (final o in widget.product.options)
-            (cart.lineForSku(o.sku)?.quantity ?? 0) * (o.unitsPerSku ?? 1),
+            _lineUnits(cart.lineForSku(o.sku)) * (o.unitsPerSku ?? 1),
         ].fold(0, (a, b) => a + b);
 
   Future<void> _submit() async {
@@ -884,12 +918,11 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
       final cart = ref.read(cartControllerProvider).value?.cart;
       // 장바구니 + 고른 수량이 1회 최대를 넘으면 담을 수 있는 만큼만(사용자 2026-12-02 "2개로 반영되게" —
       // 넘게 보내면 서버가 통째로 거절해 담긴 1개 그대로였다). 판정 숫자는 서버 정책값만.
-      final per =
-          widget.product.options
-              .where((o) => o.sku == e.key)
-              .firstOrNull
-              ?.unitsPerSku ??
-          1;
+      final option = widget.product.options
+          .where((o) => o.sku == e.key)
+          .firstOrNull;
+      final offer = _offer(e.key);
+      final per = option == null ? 1 : _per(option);
       final qty = addableQuantity(
         wanted: e.value,
         limitUnits: cart == null ? null : limit,
@@ -903,7 +936,14 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
       }
       final outcome = cart == null
           ? null
-          : await controller.submit(reorderChange(cart, e.key, qty));
+          : await controller.submit(
+              reorderChange(
+                cart,
+                e.key,
+                qty * (offer?.setQuantity ?? 1),
+                offer: offer,
+              ),
+            );
       if (outcome is CartChangeApplied) {
         if (mounted) setState(() => _qty.remove(e.key));
         continue;
@@ -936,11 +976,12 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
     final canChange = cart?.canChange ?? false;
     final total = _total;
     final soldOut = ref.watch(cartSoldOutSkusProvider);
+    ref.watch(quantityOffersProvider);
     final limit = p.purchaseLimitUnits;
     // 장바구니에 이미 담긴 수량까지 더해 1회 최대와 비교한다(서버도 장바구니 합으로 본다).
     final inCart = _cartUnits(cart?.cart);
     bool limitBlocks(SaleOption o) =>
-        limit != null && inCart + _units + (o.unitsPerSku ?? 1) > limit;
+        limit != null && inCart + _units + _per(o) > limit;
     // 담을 수 있는 옵션인데 한도 때문에 + 가 막힌 게 하나라도 있으면
     final limitReached =
         total > 0 &&
@@ -986,6 +1027,7 @@ class _ProductBuySheetState extends ConsumerState<ProductBuySheet> {
                 return _BuyOptionRow(
                   product: p,
                   option: o,
+                  offer: _offer(o.sku),
                   quantity: _qty[o.sku] ?? 0,
                   // 1회 최대를 넘게는 더하지 않는다(확정은 서버 거절 — BR-101).
                   canIncrease: !limitBlocks(o),
@@ -1049,8 +1091,11 @@ class _BuyOptionRow extends StatelessWidget {
     required this.enabled,
     required this.onChanged,
     this.canIncrease = true,
+    this.offer,
   });
 
+  /// 이 옵션에 걸린 1+1·2+1 — 이름·가격·수량을 세트로 보인다.
+  final QuantityOffer? offer;
   final ProductDetail product;
   final SaleOption option;
   final int quantity;
@@ -1100,7 +1145,9 @@ class _BuyOptionRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  o.label ?? product.name,
+                  offer?.named(o.label ?? product.name) ??
+                      o.label ??
+                      product.name,
                   style: const TextStyle(
                     fontSize: 13.7,
                     height: 1.35,
@@ -1109,7 +1156,10 @@ class _BuyOptionRow extends StatelessWidget {
                 ),
                 if (o.lowStockQty case final n?) ...[
                   const SizedBox(height: 4),
-                  LowStockText(n, key: ValueKey('option-low-stock-${o.sku}')),
+                  LowStockText(
+                    offer?.setsLeft(n) ?? n,
+                    key: ValueKey('option-low-stock-${o.sku}'),
+                  ),
                 ],
                 // "최대 N개 구매 가능(1회당)"(레퍼런스 7-3 — 보통 12, #7E807F, product-content 0.11.0
                 // `purchaseLimitUnits` — 상품 단위 합).
@@ -1118,7 +1168,7 @@ class _BuyOptionRow extends StatelessWidget {
                 if (product.purchaseLimitUnits case final max?) ...[
                   const SizedBox(height: 4),
                   Text(
-                    switch (o.unitsPerSku ?? 1) {
+                    switch ((o.unitsPerSku ?? 1) * (offer?.setQuantity ?? 1)) {
                       final u when u > 1 => l10n.buySheetMaxPack(max ~/ u, max),
                       _ => l10n.buySheetMax(max),
                     },
@@ -1143,7 +1193,18 @@ class _BuyOptionRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (o.discount case final d?)
+                          if ((offer, o.basePrice) case (
+                            final f?,
+                            final price?,
+                          ))
+                            DiscountPriceText(
+                              price: price * f.buyQuantity,
+                              ratePercent: f.ratePercent,
+                              base: price * f.setQuantity,
+                              rateColor: LowStockText.color,
+                              style: _priceStyle,
+                            )
+                          else if (o.discount case final d?)
                             DiscountPriceText(
                               price: d.salePrice,
                               ratePercent: d.ratePercent,
@@ -1153,7 +1214,7 @@ class _BuyOptionRow extends StatelessWidget {
                             )
                           else
                             Text(_priceText(l10n, o), style: _priceStyle),
-                          if (o.unitPrice case final u?)
+                          if (o.unitPrice case final u? when offer == null)
                             Text(
                               l10n.unitPriceLine(
                                 '${u.basis}${u.unitLabel}',

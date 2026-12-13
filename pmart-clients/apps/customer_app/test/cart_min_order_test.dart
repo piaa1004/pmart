@@ -33,19 +33,19 @@ void main() {
   testWidgets('서버 부족액으로 "15,000원부터 / N원 더" + 바, 주문 버튼은 막힌다(레퍼런스 5-1)', (
     t,
   ) async {
-    // 목 장바구니 선택 합계 7,940원 → 부족 7,060원
+    // 목 장바구니 선택 합계 9,920원 → 부족 5,080원
     await openCart(t, MockCartRepository(latency: Duration.zero));
     expect(find.text('15,000원부터 배달 가능해요'), findsOneWidget);
     expect(
       t
           .widget<Text>(find.byKey(const ValueKey('cart-min-order-shortfall')))
           .data,
-      '7,060원 더 담으면 주문할 수 있어요',
+      '5,080원 더 담으면 주문할 수 있어요',
     );
     final bar = t.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('cart-min-order-bar')),
     );
-    expect(bar.value, closeTo(7940 / 15000, 0.0001));
+    expect(bar.value, closeTo(9920 / 15000, 0.0001));
     expect(
       t
           .widget<FilledButton>(find.byKey(const ValueKey('cart-order')))

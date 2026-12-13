@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../shared/order_status.dart';
+import '../../catalog/domain/catalog.dart' show QuantityOffer;
 import '../../checkout/domain/checkout.dart'
     show
         ArrivalWindow,
@@ -37,6 +38,24 @@ class OrderListLine {
   ({int paid, int free})? get offerSplit => switch (freeQuantity) {
     final f when f > 0 => (paid: paidQuantity ?? (quantity - f), free: f),
     _ => null,
+  };
+
+  /// 무료 수량이 있는 줄의 행사(1+1·2+1). 없으면 null.
+  QuantityOffer? get offer => switch (offerSplit) {
+    final o? => QuantityOffer.ofSplit(paid: o.paid, free: o.free),
+    null => null,
+  };
+
+  /// 화면에 보일 수량 — 행사 줄은 세트 수(2+1 한 세트 = 1개), 아니면 낱개 수 그대로.
+  int shownQty(int units) => switch (offer) {
+    final o? when units % o.setQuantity == 0 => units ~/ o.setQuantity,
+    _ => units,
+  };
+
+  /// 행사 줄에서 실제로 낸 금액(무료분 뺀 줄 금액 — 서버 줄 금액은 무료분까지 단가로 센다). 행사가 없으면 줄 금액.
+  int get paidAmount => switch (offerSplit) {
+    final o? when quantity > 0 => lineAmount ~/ quantity * o.paid,
+    _ => lineAmount,
   };
 
   /// 지금 상품의 대표 사진(order 0.19.0 BR-71 `lines[].imageUrl`). null 이면(게시 안 됨·조회 실패·옛 응답) 상품 조회로 찾는다.
@@ -213,6 +232,27 @@ class OrderLineView {
     _ => null,
   };
 
+  /// 무료 수량이 있는 줄의 행사(1+1·2+1). 없으면 null.
+  QuantityOffer? get offer => switch (offerSplit) {
+    final o? => QuantityOffer.ofSplit(paid: o.paid, free: o.free),
+    null => null,
+  };
+
+  /// 화면에 보일 수량 — 행사 줄은 세트 수(2+1 한 세트 = 1개), 아니면 낱개 수 그대로.
+  int shownQty(int units) => switch (offer) {
+    final o? when units % o.setQuantity == 0 => units ~/ o.setQuantity,
+    _ => units,
+  };
+
+  /// 무료분의 단가 합(줄 금액·할인 안에 같이 들어 있는 몫). 행사가 없으면 0.
+  int get freeAmount => freeQuantity * (unitPrice ?? 0);
+
+  /// 줄 금액에서 무료분을 뺀 금액. 줄 금액을 모르면 null.
+  int? get paidAmount => switch (lineAmount) {
+    final a? => a - freeAmount,
+    null => null,
+  };
+
   /// 지금 상품의 대표 사진(order 0.19.0 BR-71). null 이면 상품 조회로 찾는다.
   final String? imageUrl;
 
@@ -233,11 +273,15 @@ class OrderLineView {
   final String? optionLabel;
   final int? unitPrice;
 
-  /// 화면 제목: 상품명(+ 옵션). 이름이 없을 때만 sku.
-  String get title => [
-    productName ?? sku,
-    if (productName != null && optionLabel != null) optionLabel!,
-  ].join(' · ');
+  /// 화면 제목: 상품명(+ 옵션). 이름이 없을 때만 sku. 수량 행사 줄은 앞에 `[1+1]`.
+  String get title {
+    final name = [
+      productName ?? sku,
+      if (productName != null && optionLabel != null) optionLabel!,
+    ].join(' · ');
+    return offer?.named(name) ?? name;
+  }
+
   final int? originalQty;
   final int? cancelledBeforeShipQty;
   final int? handedOverQty;

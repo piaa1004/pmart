@@ -5,6 +5,8 @@ import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../catalog/data/mock_catalog_repository.dart' show mockProducts;
+import '../../catalog/data/quantity_offer_repository.dart'
+    show mockQuantityOffer;
 import '../domain/checkout.dart';
 import 'checkout_repository.dart';
 import '../../payment/data/payment_repository.dart';
@@ -233,6 +235,23 @@ base class MockCheckoutRepository
   }
 
   /// 초안·주문에 고정되는 고객용 상품명 사본(BR-35). 모르는 sku 면 null(서버도 조회 실패면 비운다).
+  /// 유상 [paid] 에 무료분을 더한 총 수량(order 0.26.0 — 주문 줄 수량은 총 수량).
+  static int totalOf(String sku, int paid) =>
+      paid + (mockQuantityOffer(sku)?.freeFor(paid) ?? 0);
+
+  /// 주문 줄 금액 칸(단가·줄 금액·유상/무료 수량·할인 몫).
+  static Map<String, Object?> lineAmounts(String sku, int paid) {
+    final price = priceOf(sku);
+    final total = totalOf(sku, paid);
+    return {
+      'unitPrice': price,
+      'lineAmount': price * total,
+      'paidQuantity': paid,
+      'freeQuantity': total - paid,
+      'discountShare': price * total - (salePriceOf(sku) ?? price) * paid,
+    };
+  }
+
   static String? nameOf(String sku) {
     for (final p in mockProducts) {
       if (p.sku == sku) return p.name;
@@ -251,7 +270,8 @@ base class MockCheckoutRepository
     var base = priceDelta;
     var items = priceDelta;
     for (final l in r.lines) {
-      base += priceOf(l.sku) * l.quantity;
+      // 수량 행사 무료분도 정가 합에 들어가고 그만큼 할인이 된다(order 0.26.0).
+      base += priceOf(l.sku) * totalOf(l.sku, l.quantity);
       items += (salePriceOf(l.sku) ?? priceOf(l.sku)) * l.quantity;
     }
     final (tip, reason) = items >= 30000
@@ -387,8 +407,8 @@ base class MockCheckoutRepository
               'cartItemId': l.cartItemId,
               'sku': l.sku,
               'productName': nameOf(l.sku),
-              'quantity': l.quantity,
-              'unitPrice': priceOf(l.sku),
+              'quantity': totalOf(l.sku, l.quantity),
+              ...lineAmounts(l.sku, l.quantity),
             },
         ],
         'createdAt': created.toUtc().toIso8601String(),

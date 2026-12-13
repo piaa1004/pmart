@@ -953,13 +953,14 @@ void main() {
           find.byKey(const ValueKey('tile-low-stock-P-0003')),
           findsOneWidget,
         );
-        expect(find.text('3개 남음'), findsOneWidget);
+        // 감귤은 1+1 — 남은 3개로 만들 수 있는 것은 한 세트.
+        expect(find.text('1개 남음'), findsOneWidget);
         await tapTile(t, 'P-0003');
         expect(
           find.byKey(const ValueKey('product-low-stock-toast')),
           findsOneWidget,
         );
-        expect(find.text('품절까지 3개 남았어요.'), findsOneWidget);
+        expect(find.text('품절까지 1개 남았어요.'), findsOneWidget);
         await t.tap(find.byKey(const ValueKey('product-buy')));
         await t.pumpAndSettle();
         expect(
@@ -970,7 +971,7 @@ void main() {
         await t.pumpAndSettle();
         await t.pump(lowStockToastDuration);
         await t.pumpAndSettle();
-        expect(find.text('품절까지 3개 남았어요.'), findsNothing);
+        expect(find.text('품절까지 1개 남았어요.'), findsNothing);
       },
     );
 

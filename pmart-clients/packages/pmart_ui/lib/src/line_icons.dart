@@ -21,6 +21,9 @@ enum PmartLineIcons {
   /// 사진 올리기(고객앱 리뷰 쓰기).
   camera,
 
+  /// 사진 붙이기 칸의 채운 카메라.
+  cameraFilled,
+
   /// 현재 위치로 찾기(고객앱 주소 검색, 레퍼런스 2-4 — 원 + 네 방향 눈금).
   locate,
 
@@ -62,6 +65,9 @@ enum PmartLineIcons {
 
   /// 필터(가로 막대 + 손잡이).
   filter,
+
+  /// 상자(고객앱 장바구니 남은 수량 안내 — 육면체).
+  box,
 
   /// 영수증(주문).
   receipt,
@@ -352,36 +358,45 @@ class _LinePainter extends CustomPainter {
       case PmartLineIcons.minus:
         canvas.drawLine(const Offset(5, 12), const Offset(19, 12), line);
       case PmartLineIcons.camera:
-        canvas.drawPath(
-          Path()
-            ..moveTo(3.4, 8.6)
-            ..arcToPoint(
-              const Offset(5.4, 6.6),
-              radius: const Radius.circular(2),
-            )
-            ..lineTo(8, 6.6)
-            ..lineTo(9.6, 4.4)
-            ..lineTo(14.4, 4.4)
-            ..lineTo(16, 6.6)
-            ..lineTo(18.6, 6.6)
-            ..arcToPoint(
-              const Offset(20.6, 8.6),
-              radius: const Radius.circular(2),
-            )
-            ..lineTo(20.6, 17.6)
-            ..arcToPoint(
-              const Offset(18.6, 19.6),
-              radius: const Radius.circular(2),
-            )
-            ..lineTo(5.4, 19.6)
-            ..arcToPoint(
-              const Offset(3.4, 17.6),
-              radius: const Radius.circular(2),
-            )
-            ..close(),
-          line,
-        );
-        canvas.drawCircle(const Offset(12, 12.8), 3.6, line);
+      case PmartLineIcons.cameraFilled:
+        final body = Path()
+          ..moveTo(3.4, 8.6)
+          ..arcToPoint(const Offset(5.4, 6.6), radius: const Radius.circular(2))
+          ..lineTo(8, 6.6)
+          ..lineTo(9.6, 4.4)
+          ..lineTo(14.4, 4.4)
+          ..lineTo(16, 6.6)
+          ..lineTo(18.6, 6.6)
+          ..arcToPoint(
+            const Offset(20.6, 8.6),
+            radius: const Radius.circular(2),
+          )
+          ..lineTo(20.6, 17.6)
+          ..arcToPoint(
+            const Offset(18.6, 19.6),
+            radius: const Radius.circular(2),
+          )
+          ..lineTo(5.4, 19.6)
+          ..arcToPoint(
+            const Offset(3.4, 17.6),
+            radius: const Radius.circular(2),
+          )
+          ..close();
+        const lens = Offset(12, 12.8);
+        if (icon == PmartLineIcons.cameraFilled) {
+          // 렌즈 자리는 뚫는다(바탕색이 보인다).
+          canvas.drawPath(
+            Path.combine(
+              PathOperation.difference,
+              body,
+              Path()..addOval(Rect.fromCircle(center: lens, radius: 3.4)),
+            ),
+            fill,
+          );
+        } else {
+          canvas.drawPath(body, line);
+          canvas.drawCircle(lens, 3.6, line);
+        }
       case PmartLineIcons.locate:
         canvas.drawCircle(const Offset(12, 12), 8, line);
         canvas.drawLine(const Offset(12, 2.6), const Offset(12, 7), line);
@@ -810,6 +825,25 @@ class _LinePainter extends CustomPainter {
         canvas.drawLine(const Offset(4, 17), const Offset(20, 17), line);
         canvas.drawCircle(const Offset(9, 7), 2.2, line);
         canvas.drawCircle(const Offset(15, 17), 2.2, line);
+      case PmartLineIcons.box:
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 2.8)
+            ..lineTo(20.2, 7.4)
+            ..lineTo(20.2, 16.6)
+            ..lineTo(12, 21.2)
+            ..lineTo(3.8, 16.6)
+            ..lineTo(3.8, 7.4)
+            ..close()
+            ..moveTo(3.8, 7.4)
+            ..lineTo(12, 12)
+            ..lineTo(20.2, 7.4)
+            ..moveTo(12, 12)
+            ..lineTo(12, 21.2)
+            ..moveTo(7.9, 5.1)
+            ..lineTo(16.1, 9.7),
+          line,
+        );
       case PmartLineIcons.receipt:
         canvas.drawPath(
           Path()

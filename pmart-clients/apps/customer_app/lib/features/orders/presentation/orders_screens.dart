@@ -31,11 +31,12 @@ import '../../../shared/cart_icon_button.dart';
 import '../../cart/domain/cart.dart';
 import '../../cart/presentation/cart_controller.dart';
 import '../../cart/presentation/cart_messages.dart';
-import '../../catalog/domain/catalog.dart' show Availability;
+import '../../catalog/presentation/widgets/product_image_by_id.dart';
+import '../../catalog/domain/catalog.dart' show Availability, QuantityOffer;
 import '../../catalog/presentation/catalog_providers.dart'
-    show productDetailProvider;
+    show productDetailProvider, readQuantityOffer;
 import '../../catalog/presentation/widgets/discount_price.dart'
-    show discountRateColor;
+    show DiscountPriceText, discountRateColor;
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage;
 import '../../checkout/domain/checkout.dart'
@@ -94,7 +95,9 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
     required String name,
     required int? amount,
     required int quantity,
-    ({int paid, int free})? offer,
+    required int units,
+    QuantityOffer? offer,
+    int? listAmount,
   }) {
     final scheme = theme.colorScheme;
     return Padding(
@@ -133,31 +136,42 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                           ),
                         ),
                         const SizedBox(height: 2),
+                        // 수량 행사(1+1·2+1)는 장바구니와 같이 `33% 3,960원 5,940원(취소선)  1개`(세트 수).
                         Text.rich(
                           TextSpan(
                             children: [
+                              if (offer case final o?)
+                                TextSpan(
+                                  text: '${o.ratePercent}% ',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: discountRateColor,
+                                  ),
+                                ),
                               TextSpan(
                                 text: amount == null ? '' : formatKrw(amount),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              // 수량 행사(1+1·2+1, ADR-0090): 서버 유상·무료 수량 그대로.
-                              switch (offer) {
-                                final o? => TextSpan(
-                                  text:
-                                      '  ${l10n.quantityOfferPaidFree(o.paid, o.free)}',
-                                  style: const TextStyle(
-                                    color: discountRateColor,
-                                  ),
-                                ),
-                                null => TextSpan(
-                                  text: '  ${l10n.cartLineQuantity(quantity)}',
+                              if (listAmount case final b?
+                                  when amount != null && b > amount) ...[
+                                const TextSpan(text: ' '),
+                                TextSpan(
+                                  text: formatKrw(b),
                                   style: TextStyle(
-                                    color: scheme.onSurfaceVariant,
+                                    color: scheme.outline,
+                                    decoration: TextDecoration.lineThrough,
+                                    decorationColor: scheme.outline,
                                   ),
                                 ),
-                              },
+                              ],
+                              TextSpan(
+                                text: '  ${l10n.cartLineQuantity(quantity)}',
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
                             ],
                           ),
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -175,7 +189,7 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
           ReorderButton(
             key: ValueKey('order-line-add-$id'),
             sku: sku,
-            quantity: quantity,
+            quantity: units,
           ),
         ],
       ),
@@ -235,9 +249,11 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
                   sku: l.sku,
                   name: l.title,
                   // 주문상세 줄과 같이: 서버 줄 금액, 없으면(옛 응답) 단가
-                  amount: l.lineAmount ?? l.unitPrice,
-                  quantity: l.originalQty ?? 0,
-                  offer: l.offerSplit,
+                  amount: l.paidAmount ?? l.unitPrice,
+                  quantity: l.shownQty(l.originalQty ?? 0),
+                  units: l.originalQty ?? 0,
+                  offer: l.offer,
+                  listAmount: l.offer == null ? null : l.lineAmount,
                 ),
           ],
         ),
@@ -946,10 +962,15 @@ class _OrderListScreenState extends ConsumerState<OrderListScreen> {
             productId: l.productId,
             imageUrl: l.imageUrl,
             sku: l.sku,
-            name: [?l.productName, ?l.optionLabel].join(' · '),
-            amount: l.lineAmount,
-            quantity: l.quantity,
-            offer: l.offerSplit,
+            name: [
+              ?l.offer?.named('').trim(),
+              [?l.productName, ?l.optionLabel].join(' · '),
+            ].join(' '),
+            amount: l.paidAmount,
+            quantity: l.shownQty(l.quantity),
+            units: l.quantity,
+            offer: l.offer,
+            listAmount: l.offer == null ? null : l.lineAmount,
           ),
         if (o.moreQty != null) ..._moreLines(theme, l10n, o),
         if (o.lines.isNotEmpty) ...[
@@ -1783,7 +1804,7 @@ class _OrderBody extends ConsumerWidget {
                       // 주문 당시 상품명·옵션 사본(BR-35). 없을 때만 sku.
                       for (final sl in s.lines)
                         Text(
-                          '${byLine[sl.orderLineId]?.title ?? sl.orderLineId} · ${l10n.cartLineQuantity(sl.qty)}',
+                          '${byLine[sl.orderLineId]?.title ?? sl.orderLineId} · ${l10n.cartLineQuantity(byLine[sl.orderLineId]?.shownQty(sl.qty) ?? sl.qty)}',
                         ),
                       // "받았어요"(수령 확인): 배송 중인 배송만 도착 예상 단계를 묻는다. 누른 뒤에는 결과를 남긴다.
                       if (s.deliveryId case final id?
@@ -2398,9 +2419,21 @@ class _DashedLine extends StatelessWidget {
 /// 지난 주문 상품을 다시 담는 변경. 같은 SKU 가 이미 있으면 그 줄 수량에 더한다(사용자 2026-11-23 "같은 상품 장바구니에
 /// 있다고 뜨지 말고 추가해줘") — 담기(AddItem)는 절대 수량 설정이라 있는 줄은 SetQuantity(있는 수량 + 주문 수량)로 보낸다.
 /// 상한 초과 등은 서버가 거절하고 그 이유를 보인다.
-CartChange reorderChange(Cart cart, String sku, int quantity) {
+/// [quantity] 는 받을 낱개 수다. 수량 행사([offer] — 지금 걸린 1+1·2+1) 상품은 그만큼의 세트를 담는다(서버에는 유상 수량).
+CartChange reorderChange(
+  Cart cart,
+  String sku,
+  int quantity, {
+  QuantityOffer? offer,
+}) {
   final qty = quantity < 1 ? 1 : quantity;
   final inCart = cart.lineForSku(sku);
+  if (inCart?.quantityOffer ?? offer case final o?) {
+    final paid = o.shiftSets(inCart?.quantity ?? 0, o.setsForUnits(qty));
+    return inCart == null
+        ? AddItem(sku: sku, quantity: paid)
+        : SetQuantity(cartItemId: inCart.cartItemId, quantity: paid);
+  }
   return inCart == null
       ? AddItem(sku: sku, quantity: qty)
       : SetQuantity(
@@ -2408,6 +2441,12 @@ CartChange reorderChange(Cart cart, String sku, int quantity) {
           quantity: inCart.quantity + qty,
         );
 }
+
+/// [change] 가 보낸 (유상) 수량.
+int changedQuantity(CartChange change) => switch (change) {
+  AddItem(:final quantity) || SetQuantity(:final quantity) => quantity,
+  _ => 0,
+};
 
 /// 주문 상품 + "같은 상품 담기"(Commerce 주문내역: 과거 주문 수정이 아니라 현재 조건의 새 담기, 성공 항목만 담김).
 /// 품목마다 기존 장바구니 담기 경로(AddItem)로 보내고 결과를 그 줄에 보인다. "전체 다시 담기"는 차례로 보낸다.
@@ -2453,14 +2492,16 @@ class _OrderLinesSectionState extends ConsumerState<_OrderLinesSection> {
     setState(() => _busy = line.orderLineId);
     try {
       final cart = await ref.read(cartControllerProvider.future);
-      final before = cart.cart.lineForSku(line.sku)?.quantity ?? 0;
+      final offer = await readQuantityOffer(ref, line.sku);
+      final change = reorderChange(cart.cart, line.sku, 1, offer: offer);
       final outcome = await ref
           .read(cartControllerProvider.notifier)
-          .submitWhenReady(reorderChange(cart.cart, line.sku, 1));
+          .submitWhenReady(change);
       if (!mounted) return;
-      // 서버가 반영한 뒤에만 담긴 수량을 알린다.
+      // 서버가 반영한 뒤에만 담긴 수량을 알린다(행사 상품은 세트 수).
       if (outcome is CartChangeApplied) {
-        _say(l10n.cartInCart(before + 1), toCart: true);
+        final paid = changedQuantity(change);
+        _say(l10n.cartInCart(offer?.setsOf(paid) ?? paid), toCart: true);
       } else {
         _say(_outcomeText(l10n, outcome));
       }
@@ -2483,10 +2524,11 @@ class _OrderLinesSectionState extends ConsumerState<_OrderLinesSection> {
       for (final l in lines) {
         if (_done.contains(l.orderLineId)) continue;
         final cart = await ref.read(cartControllerProvider.future);
+        final offer = await readQuantityOffer(ref, l.sku);
         final outcome = await ref
             .read(cartControllerProvider.notifier)
             .submitWhenReady(
-              reorderChange(cart.cart, l.sku, l.originalQty ?? 1),
+              reorderChange(cart.cart, l.sku, l.originalQty ?? 1, offer: offer),
             );
         if (outcome is CartChangeApplied) {
           _done.add(l.orderLineId);
@@ -2584,15 +2626,17 @@ class _LineTile extends ConsumerWidget {
     final option = product?.options.where((o) => o.sku == l.sku).firstOrNull;
     final nowOnSale = option?.discount != null;
     final soldOut = option?.availability == Availability.soldOut;
-    final amount = l.lineAmount ?? l.unitPrice;
+    final offer = l.offer;
+    final amount = l.paidAmount ?? l.unitPrice;
     final qty = l.originalQty;
+    // 이 줄의 할인 중 무료분은 금액(할인율·취소선)에 이미 보였다 — 나머지(기간 할인·쿠폰)만 따로 적는다.
+    final discount = (l.discountShare ?? 0) - l.freeAmount;
+    // 수량 행사 줄은 장바구니와 같이 "2+1 1개 (한 세트 값)".
     final detail = [
-      '· ${l.optionLabel ?? l.productName ?? l.sku}',
-      if (l.offerSplit case final o?)
-        l10n.quantityOfferPaidFree(o.paid, o.free)
-      else if (qty != null)
-        l10n.cartLineQuantity(qty),
-      if (l.unitPrice case final u?) '(${formatKrw(u)})',
+      '· ${l.optionLabel ?? offer?.label ?? l.productName ?? l.sku}',
+      if (qty != null) l10n.cartLineQuantity(l.shownQty(qty)),
+      if (l.unitPrice case final u?)
+        '(${formatKrw(u * (offer?.buyQuantity ?? 1))})',
     ].join(' ');
     return Padding(
       key: ValueKey('line-${l.orderLineId}'),
@@ -2649,7 +2693,9 @@ class _LineTile extends ConsumerWidget {
                   ),
                 // 주문 당시 상품명 사본(BR-35). 없을 때만 sku.
                 Text(
-                  l.productName ?? l.sku,
+                  offer?.named(l.productName ?? l.sku) ??
+                      l.productName ??
+                      l.sku,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -2673,19 +2719,18 @@ class _LineTile extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            if (amount != null)
-                              TextSpan(text: formatKrw(amount)),
-                          ],
-                        ),
-                        key: ValueKey('line-amount-${l.orderLineId}'),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: amount == null
+                          ? const SizedBox.shrink()
+                          : DiscountPriceText(
+                              key: ValueKey('line-amount-${l.orderLineId}'),
+                              price: amount,
+                              ratePercent: offer?.ratePercent,
+                              base: offer == null ? null : l.lineAmount,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                     ),
                     SizedBox(
                       height: 27.3,
@@ -2725,9 +2770,9 @@ class _LineTile extends ConsumerWidget {
                   ],
                 ),
                 // 이 줄에 나눠 넣은 할인(order 0.18.0 `discountShare`). 서버 값만, 0 이면 없음.
-                if (l.discountShare case final d? when d > 0)
+                if (discount > 0)
                   Text(
-                    l10n.orderLineDiscount(formatKrw(d, negative: true)),
+                    l10n.orderLineDiscount(formatKrw(discount, negative: true)),
                     key: ValueKey('line-discount-${l.orderLineId}'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontSize: 13,
@@ -2744,7 +2789,7 @@ class _LineTile extends ConsumerWidget {
 }
 
 /// 주문내역 카드 상품 줄의 대표 사진(레퍼런스 9-2 약 56dp 둥근 네모). 상품 ID 가 없거나 못 받으면 빈 자리.
-class _ListLineImage extends ConsumerWidget {
+class _ListLineImage extends StatelessWidget {
   const _ListLineImage({
     super.key,
     required this.productId,
@@ -2757,13 +2802,9 @@ class _ListLineImage extends ConsumerWidget {
   final String? imageUrl;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ProductImage(
-    url: switch ((imageUrl, productId)) {
-      (final u?, _) => u,
-      (null, final id?) =>
-        ref.watch(productDetailProvider(id)).value?.mainImageUrl,
-      _ => null,
-    },
+  Widget build(BuildContext context) => ProductImageById(
+    productId: productId,
+    url: imageUrl,
     size: 56,
     radius: 8,
   );
@@ -2802,7 +2843,14 @@ class _ReorderAllButtonState extends ConsumerState<ReorderAllButton> {
         final cart = await ref.read(cartControllerProvider.future);
         final outcome = await ref
             .read(cartControllerProvider.notifier)
-            .submitWhenReady(reorderChange(cart.cart, line.sku, line.quantity));
+            .submitWhenReady(
+              reorderChange(
+                cart.cart,
+                line.sku,
+                line.quantity,
+                offer: await readQuantityOffer(ref, line.sku),
+              ),
+            );
         switch (outcome) {
           case null:
             stop = l10n.reorderBusy;
@@ -2880,7 +2928,12 @@ class _ReorderButtonState extends ConsumerState<ReorderButton> {
       final outcome = await ref
           .read(cartControllerProvider.notifier)
           .submitWhenReady(
-            reorderChange(cart.cart, widget.sku, widget.quantity),
+            reorderChange(
+              cart.cart,
+              widget.sku,
+              widget.quantity,
+              offer: await readQuantityOffer(ref, widget.sku),
+            ),
           );
       text = outcome == null
           ? l10n.reorderBusy
@@ -4556,7 +4609,7 @@ class _OrderSheetDetailsState extends State<OrderSheetDetails> {
                 Text('•  ', style: small),
                 Expanded(
                   child: Text(
-                    '${l.title} ${l10n.cartLineQuantity(l.originalQty ?? 0)}',
+                    '${l.title} ${l10n.cartLineQuantity(l.shownQty(l.originalQty ?? 0))}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: small,

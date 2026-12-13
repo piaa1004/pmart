@@ -91,7 +91,7 @@ class _QuickAddButtonState extends ConsumerState<QuickAddButton> {
 /// 상품 하나 바로 담기 — 카드 `+`, 찜 목록 [담기](초안 07-C)가 같이 쓴다.
 ///
 /// 카드·찜 줄만으로는 옵션이 여럿인지 알 수 없어, 누르면 상품 옵션(`GET /product-contents/{id}`)을 먼저 확인한다.
-/// 옵션이 하나이고 담을 수 있어 보일 때만 그 SKU 1개를 기존 담기 경로([CartController.submitWhenReady])로 보낸다.
+/// 옵션이 하나이고 담을 수 있어 보일 때만 그 SKU 1개(1+1·2+1 은 한 세트)를 기존 담기 경로([CartController.submitWhenReady])로 보낸다.
 /// 옵션 선택이 필요하거나 확인하지 못하면 상세(옵션 선택)로 보낸다 — 임의로 담지 않는다.
 /// 이미 담긴 SKU 는 누를 때마다 1개씩 늘린다(서버 담긴 수량 + 1 로 수량 변경, 2026-11-18 사용자).
 Future<void> quickAddProduct(
@@ -134,14 +134,17 @@ Future<void> quickAddProduct(
     return;
   }
   final inCart = cart.cart.lineForSku(option.sku);
-  // 누를 때마다 1개씩 더 담는다(사용자 2026-11-18). 담기(AddItem)는 절대 수량이라, 이미 담긴 상품은
+  final offer =
+      inCart?.quantityOffer ?? await readQuantityOffer(ref, option.sku);
+  if (!context.mounted) return;
+  // 누를 때마다 1개씩 더 담는다. 담기(AddItem)는 절대 수량이라, 이미 담긴 상품은
   // 서버가 준 담긴 수량 + 1 로 수량 변경을 보낸다(기대 버전이 붙어 그 사이 바뀌었으면 충돌로 거절된다).
+  // 1+1·2+1 상품은 한 세트가 1개다 — 서버에는 유상 수량(2+1 이면 +2)을 보낸다.
+  final had = inCart?.quantity ?? 0;
+  final next = offer?.shiftSets(had, 1) ?? had + 1;
   final change = inCart == null
-      ? AddItem(sku: option.sku, quantity: 1)
-      : SetQuantity(
-          cartItemId: inCart.cartItemId,
-          quantity: inCart.quantity + 1,
-        );
+      ? AddItem(sku: option.sku, quantity: next)
+      : SetQuantity(cartItemId: inCart.cartItemId, quantity: next);
   final outcome = await ref
       .read(cartControllerProvider.notifier)
       .submitWhenReady(change);
@@ -150,7 +153,7 @@ Future<void> quickAddProduct(
     null => l10n.reorderBusy,
     // 서버가 반영한 뒤에만 늘어난 수량을 알린다.
     CartChangeApplied() when inCart != null => l10n.cartInCart(
-      inCart.quantity + 1,
+      offer?.setsOf(next) ?? next,
     ),
     final o => cartOutcomeText(l10n, o),
   };

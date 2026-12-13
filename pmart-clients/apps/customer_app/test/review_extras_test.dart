@@ -402,6 +402,6 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(key('cart-open-product-image-ci-2'));
     await t.pumpAndSettle();
-    expect(find.text('감자칩 오리지널 110g'), findsWidgets);
+    expect(find.text('[2+1] 감자칩 오리지널 110g'), findsWidgets);
   });
 }

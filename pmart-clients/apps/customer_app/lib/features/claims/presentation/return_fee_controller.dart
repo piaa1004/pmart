@@ -10,10 +10,10 @@ import '../../payment/presentation/toss_payment_page.dart' show TossPgLauncher;
 import '../domain/claims.dart';
 import 'claims_controller.dart';
 
-/// 반품 회수비 결제 — 백엔드 요청 `clients/all/2026-11-17-request-return-recovery.md` §3(claim 0.2.0).
+/// 반품 배달팁 결제 — 백엔드 요청 `clients/all/2026-11-17-request-return-recovery.md` §3(claim 0.2.0).
 ///
 /// 고객 사유 반품을 접수하면(앱·고객센터) 클레임이 FEE_PENDING 이 되고 `feePayment`(서버 금액, 기한 24시간)가 생긴다.
-/// 회수비가 0 이면(회사 잘못·주문당 한도를 채움) `feePayment` 없이 바로 회수를 시작한다.
+/// 배달팁이 0 이면(회사 잘못·주문당 한도를 채움) `feePayment` 없이 바로 회수를 시작한다.
 /// 토스 결제위젯을 `orderId = feePayment.paymentAttemptId` 로 열고, 승인 요청은 기존 `POST /payment-confirmations`.
 /// 결제창 복귀·승인 요청 접수는 완료가 아니다 — 클레임의 `feePayment.state` 가 PAID 가 될 때만 "결제됐어요".
 /// 실패한 시도 뒤 다시 결제는 `POST /claims/{id}/fee-payment-attempts` 로 새 시도를 받는다.
@@ -24,14 +24,14 @@ final returnFeePollPolicyProvider =
       (_) => (interval: const Duration(seconds: 2), attempts: 15),
     );
 
-/// 승인 요청을 넘긴 회수비 결제의 저장 종류. 앱을 다시 켜도 결제창을 다시 열지 않고 결과만 확인한다.
+/// 승인 요청을 넘긴 배달팁 결제의 저장 종류. 앱을 다시 켜도 결제창을 다시 열지 않고 결과만 확인한다.
 const returnFeeAuthKind = 'return-fee-auth';
 
 /// 기한이 지나 결제창을 열지 않았다(앱 판단 — 상태는 서버가 바꾼다).
 const returnFeeDeadlinePassed = 'DEADLINE_PASSED';
 
 /// 서버가 주문명을 비워 줄 때 결제창에 쓰는 이름.
-const returnFeeDefaultOrderName = '반품 회수비';
+const returnFeeDefaultOrderName = '반품 배달팁';
 
 enum ReturnFeePhase {
   /// 결제할 수 있음
@@ -294,7 +294,7 @@ class ReturnFeeFlowController extends Notifier<ReturnFeeFlowState> {
     }
   }
 
-  /// 클레임이 회수비 결제 대기에서 벗어날 때까지 본다. 그대로면 "확인 중"(다시 결제 없음).
+  /// 클레임이 배달팁 결제 대기에서 벗어날 때까지 본다. 그대로면 "확인 중"(다시 결제 없음).
   Future<void> _confirm({int? attempts}) async {
     final policy = ref.read(returnFeePollPolicyProvider);
     final n = attempts ?? policy.attempts;

@@ -3,6 +3,8 @@ import 'package:pmart_core/pmart_core.dart';
 
 import '../../catalog/data/mock_catalog_repository.dart'
     show MockCatalogRepository, MockProduct, mockProducts;
+import '../../catalog/data/quantity_offer_repository.dart'
+    show mockQuantityOffer;
 import '../domain/cart.dart';
 import 'cart_repository.dart';
 
@@ -27,7 +29,8 @@ base class MockCartRepository implements CartRepository {
     if (seeded) {
       _lines
         ..add(_MockLine('ci-1', 'E-00000001', 2))
-        ..add(_MockLine('ci-2', 'E-00000005', 1));
+        // 2+1 한 세트(유상 2개).
+        ..add(_MockLine('ci-2', 'E-00000005', 2));
       _nextId = 3;
     }
   }
@@ -147,6 +150,9 @@ base class MockCartRepository implements CartRepository {
           s.availability != 'SOLD_OUT' &&
           !notCarried;
       // 서버 흉내(cart 0.4.0): 합계는 기간 할인 뒤 단가 합, 할인 합계는 따로.
+      final total =
+          l.quantity + (mockQuantityOffer(l.sku)?.freeFor(l.quantity) ?? 0);
+      final short = s.availability == 'LOW' && total > lowStockQty;
       if (l.selected && purchasable) {
         amount += (s.sale ?? s.price) * l.quantity;
         if (s.sale case final v?) discount += (s.price - v) * l.quantity;
@@ -172,21 +178,24 @@ base class MockCartRepository implements CartRepository {
             'discountName': MockProduct.discountName,
           },
           // 수량 행사(cart 0.6.0, ADR-0090) — 목 행사 목록(MockQuantityOfferRepository)과 같은 SKU.
-          if (_mockOffers[l.sku] case (final buy, final free)) ...{
+          if (mockQuantityOffer(l.sku) case final o?) ...{
             'quantityOffer': {
-              'name': '[목] $buy+$free',
-              'buyQuantity': buy,
-              'freeQuantity': free,
+              'name': '[목] ${o.label}',
+              'buyQuantity': o.buyQuantity,
+              'freeQuantity': o.freeQuantity,
             },
-            'freeQuantity': l.quantity ~/ buy * free,
+            'freeQuantity': o.freeFor(l.quantity),
           },
           'saleState': s.saleState,
           'availability': (inventoryDown || noMfc)
               ? 'UNKNOWN'
               : notCarried
               ? 'NOT_CARRIED'
+              // 계약대로 LOW 는 가용이 담은 총 수량(무료분 포함)보다 적을 때만.
+              : s.availability == 'LOW' && !short
+              ? 'AVAILABLE'
               : s.availability,
-          'availableQty': s.availability == 'LOW' && !inventoryDown && !noMfc
+          'availableQty': short && !inventoryDown && !noMfc
               ? lowStockQty
               : null,
         },
@@ -284,7 +293,9 @@ base class MockCartRepository implements CartRepository {
       );
     }
     if (s.availability == 'SOLD_OUT' ||
-        (s.availability == 'LOW' && quantity > lowStockQty)) {
+        (s.availability == 'LOW' &&
+            quantity + (mockQuantityOffer(sku)?.freeFor(quantity) ?? 0) >
+                lowStockQty)) {
       throw _reject(
         CartProblemCode.insufficientAvailableQuantity,
         raw: {'availableQty': s.availability == 'LOW' ? lowStockQty : 0},
@@ -393,9 +404,3 @@ base class MockCartRepository implements CartRepository {
     return changeResultFromContract(api.CartChangeResult.fromJson(result));
   }
 }
-
-/// 목 수량 행사(SKU → buy·free). `MockQuantityOfferRepository` 와 같게.
-const _mockOffers = <String, (int, int)>{
-  'E-00000003': (1, 1),
-  'E-00000005': (2, 1),
-};

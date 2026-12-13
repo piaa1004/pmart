@@ -128,7 +128,7 @@ void main() {
   });
 
   test('확인을 기다렸다가 결제 진입 전 초안(DRAFT·REVIEW)이면 결제를 연다(금액은 서버 값)', () async {
-    await fillCartTo(5); // 2,980×5 + 1,980 = 16,880
+    await fillCartTo(5); // 2,980×5 + 2+1 한 세트 3,960 = 18,860
 
     await draft().enter();
 
@@ -136,9 +136,9 @@ void main() {
     expect(s.draft.next, DraftNext.review);
     expect(s.draft.awaitingCheckout, isTrue);
     expect(s.canPay, isTrue);
-    expect(s.draft.quote!.itemAmount, 16880);
+    expect(s.draft.quote!.itemAmount, 18860);
     expect(s.draft.quote!.deliveryTip, 4000);
-    expect(s.draft.quote!.totalAmount, 20980);
+    expect(s.draft.quote!.totalAmount, 22960);
     expect(s.draft.resources!.inventory, HoldState.held);
   });
 
@@ -166,7 +166,7 @@ void main() {
   );
 
   test('3만 원 이상이면 배달팁 0원과 사유는 서버가 준다', () async {
-    await fillCartTo(10); // 29,800 + 1,980 = 31,780
+    await fillCartTo(10); // 29,800 + 3,960 = 33,760
 
     await draft().enter();
 
@@ -183,8 +183,8 @@ void main() {
 
     expect(first, isA<CheckoutReQuote>());
     expect(state().needsReconsent, isTrue);
-    expect(state().previousQuote!.totalAmount, 20980);
-    expect(state().draft.quote!.totalAmount, 21480);
+    expect(state().previousQuote!.totalAmount, 22960);
+    expect(state().draft.quote!.totalAmount, 23460);
     expect(state().canPay, isFalse);
     expect(await draft().pay(), isNull, reason: '재동의 전 결제 요청 없음');
 

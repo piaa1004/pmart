@@ -25,8 +25,6 @@ import '../../address/presentation/phone_number_formatter.dart';
 import 'contact_sheet.dart';
 import 'delivery_select_screen.dart'
     show modeLabel, saveOutOfStockPreference, slotDayLabel, windowText;
-import '../../catalog/presentation/widgets/discount_price.dart'
-    show discountRateColor;
 import '../../catalog/presentation/widgets/product_tile_card.dart'
     show ProductImage;
 import 'shipping_address_view.dart';
@@ -1401,34 +1399,16 @@ class _ItemsPreviewState extends State<_ItemsPreview> {
                       for (final l in widget.lines)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
-                          // 수량 행사(1+1·2+1, ADR-0090): 서버가 준 유상·무료 수량을 그대로 "N개 + 무료 M개"로.
-                          child: switch (_serverLine(
-                            widget.draft,
-                            l,
-                          )?.offerSplit) {
-                            final o? => Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text:
-                                        '${orderSheetLineTitle(widget.draft, cart, l)} · ',
-                                  ),
-                                  TextSpan(
-                                    text: l10n.quantityOfferPaidFree(
-                                      o.paid,
-                                      o.free,
-                                    ),
-                                    style: const TextStyle(
-                                      color: discountRateColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          // 수량 행사(1+1·2+1, ADR-0090): `[2+1] 이름 · 1개` — 장바구니와 같이 세트 수로 센다.
+                          child: switch (_serverLine(widget.draft, l)) {
+                            final line? when line.offer != null => Text(
+                              '${line.offer!.named(orderSheetLineTitle(widget.draft, cart, l))} · '
+                              '${l10n.cartLineQuantity(line.offer!.setsOf(line.offerSplit!.paid)!)}',
                               key: ValueKey(
                                 'checkout-line-offer-${l.cartItemId}',
                               ),
                             ),
-                            null => Text(
+                            _ => Text(
                               '${orderSheetLineTitle(widget.draft, cart, l)} · ${l10n.cartLineQuantity(l.quantity)}',
                             ),
                           },

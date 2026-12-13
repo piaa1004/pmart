@@ -20,7 +20,7 @@ import 'package:customer_app/shared/providers.dart' show sourceSystem;
 
 import 'support/app_harness.dart';
 
-/// 반품 회수비 결제(claim 0.2.0, 백엔드 요청 2026-11-17 return-recovery §3). 목 모드.
+/// 반품 배달팁 결제(claim 0.2.0, 백엔드 요청 2026-11-17 return-recovery §3). 목 모드.
 void main() {
   setUpAll(initPmartFormatting);
   final now = DateTime.utc(2026, 10, 24, 3); // 서울 12:00
@@ -41,7 +41,7 @@ void main() {
     checkout = MockCheckoutRepository(latency: Duration.zero, now: () => now)
       ..externals.add(claims);
     pg = MockPgLauncher();
-    // 고객센터가 접수한 고객 사유 반품(order-seed-1) — 회수비 9,000원, 기한 24시간.
+    // 고객센터가 접수한 고객 사유 반품(order-seed-1) — 배달팁 9,000원, 기한 24시간.
     claimId = claims.seedReturnFee('order-seed-1');
   });
 
@@ -85,10 +85,10 @@ void main() {
   String claimState(WidgetTester t) =>
       t.widget<Text>(find.byKey(const ValueKey('claim-state'))).data!;
 
-  testWidgets('회수비 결제 대기: 서버 금액·기한(남은 시간)·안내, 결제 버튼', (t) async {
+  testWidgets('배달팁 결제 대기: 서버 금액·기한(남은 시간)·안내, 결제 버튼', (t) async {
     await openClaim(t);
-    expect(claimState(t), '회수비 결제를 기다리고 있어요');
-    expect(find.text('반품 회수비 결제가 필요해요'), findsOneWidget);
+    expect(claimState(t), '배달팁 결제를 기다리고 있어요');
+    expect(find.text('반품 배달팁 결제가 필요해요'), findsOneWidget);
     expect(find.text('결제하시면 라이더가 상품을 가지러 가요'), findsOneWidget);
     expect(
       t.widget<Text>(find.byKey(const ValueKey('ret-fee-amount'))).data,
@@ -112,7 +112,7 @@ void main() {
     expect(claimState(t), '반품을 진행하고 있어요');
     expect(
       t.widget<Text>(find.byKey(const ValueKey('ret-fee-result'))).data,
-      '반품 회수비 9,000원을 결제했어요',
+      '반품 배달팁 9,000원을 결제했어요',
     );
   });
 
@@ -142,7 +142,7 @@ void main() {
     expect(phase(t), isNot(contains('결제했어요')));
     expect(find.byKey(const ValueKey('ret-fee-pay')), findsNothing);
     expect(find.byKey(const ValueKey('ret-fee-check-again')), findsOneWidget);
-    expect(claimState(t), '회수비 결제를 기다리고 있어요');
+    expect(claimState(t), '배달팁 결제를 기다리고 있어요');
   });
 
   testWidgets('결제 시도가 아직 준비 중이면 기다렸다가 연다', (t) async {
@@ -170,11 +170,11 @@ void main() {
     expect(find.byKey(const ValueKey('ret-fee-pay')), findsNothing);
     expect(
       t.widget<Text>(find.byKey(const ValueKey('ret-fee-result'))).data,
-      '기한 안에 회수비를 결제하지 않아 반품이 취소됐어요',
+      '기한 안에 배달팁을 결제하지 않아 반품이 취소됐어요',
     );
   });
 
-  test('계약 → 앱: 회사 잘못 반품은 회수비 없음, 회수비 돌려주기 환불은 따로 표시', () {
+  test('계약 → 앱: 회사 잘못 반품은 배달팁 없음, 배달팁 돌려주기 환불은 따로 표시', () {
     final free = claimFromContract(
       api.Claim.fromJson({
         'claimId': 'c-1',

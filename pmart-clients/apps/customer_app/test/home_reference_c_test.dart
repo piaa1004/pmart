@@ -656,20 +656,20 @@ void main() {
       expect(find.byKey(const ValueKey('home-cart-sub')), findsOneWidget);
     });
 
-    testWidgets('이미 담긴 상품은 누를 때마다 1개씩 늘린다(덮어쓰지 않고 서버 수량 + 1)', (t) async {
+    testWidgets('이미 담긴 2+1 상품은 누를 때마다 한 세트씩 늘린다(덮어쓰지 않고 서버 수량 + 2)', (t) async {
       final cart = _CountingCart();
       await t.pumpWidget(testApp(const [], cart: cart));
       await t.pumpAndSettle();
       await openSearch(t, '감자칩');
 
-      // 목 장바구니에 감자칩 1개가 담겨 있다.
+      // 목 장바구니에 감자칩 2+1 한 세트(유상 2개)가 담겨 있다. 화면 수량은 세트 수.
       // 목록 위 속성 줄이 생겨 아래로 밀릴 수 있다 — 보이게 한 뒤 누른다.
       await t.ensureVisible(find.byKey(const ValueKey('quick-add-P-0005')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('quick-add-P-0005')));
       await t.pumpAndSettle();
       expect(cart.adds, isEmpty);
-      expect(cart.setQuantities, [2]);
+      expect(cart.setQuantities, [4]);
       expect(find.text('장바구니에 2개 있어요'), findsOneWidget);
 
       // 목록 위 속성 줄이 생겨 아래로 밀릴 수 있다 — 보이게 한 뒤 누른다.
@@ -680,7 +680,7 @@ void main() {
 
       await t.tap(find.byKey(const ValueKey('quick-add-P-0005')));
       await t.pumpAndSettle();
-      expect(cart.setQuantities, [2, 3]);
+      expect(cart.setQuantities, [4, 6]);
       expect(find.text('장바구니에 3개 있어요'), findsOneWidget);
     });
 

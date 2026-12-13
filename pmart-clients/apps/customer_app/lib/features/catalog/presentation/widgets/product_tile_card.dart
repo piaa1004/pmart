@@ -209,6 +209,7 @@ class ProductTileCard extends ConsumerWidget {
       sku: tile.representativeSku,
       productId: tile.productId,
     );
+    final name = offer?.named(tile.name) ?? tile.name;
     final status = switch ((tile.saleState, tile.carried)) {
       (SaleState.temporarilySoldOut, _) => l10n.soldOutTemporarily,
       _ when tile.soldOut => l10n.listSoldOut,
@@ -292,15 +293,15 @@ class ProductTileCard extends ConsumerWidget {
             ),
           ),
         if (badge != null) Positioned(left: 0, top: 0, child: badge),
-        // 수량 행사 1+1·2+1(ADR-0090) — 칸 높이가 고정이라 줄을 더하지 않고 사진 왼쪽 아래에 얹는다(담기 + 는 오른쪽 아래).
+        // 수량 행사 1+1·2+1(ADR-0090) — 장바구니와 같이 사진 왼쪽 위 빨간 할인율(한 세트 기준). NEW·순위가 있으면 그 아래.
         if (offer != null)
           Positioned(
             left: 5,
-            bottom: 5,
-            child: QuantityOfferTag(
-              offer,
+            top: badge == null ? 5 : 22,
+            child: DiscountRateBadge(
+              offer.ratePercent,
               key: ValueKey('tile-offer-${tile.productId}'),
-              compact: true,
+              scale: 1.2,
             ),
           ),
         // 찜 하트(customer 0.13.0) — 카드(상세 이동)와 따로 눌린다.
@@ -334,7 +335,7 @@ class ProductTileCard extends ConsumerWidget {
     final info = <Widget>[
       HighlightedName(
         // 단어 중간에서 줄을 바꾸지 않게(장바구니 추천 시트 — 레퍼런스는 띄어쓰기에서만 줄바꿈).
-        name: look.keepWords ? keepWordsTogether(tile.name) : tile.name,
+        name: look.keepWords ? keepWordsTogether(name) : name,
         highlight: highlight,
         maxLines: 2,
         style: theme.textTheme.bodyMedium?.copyWith(
@@ -346,7 +347,20 @@ class ProductTileCard extends ConsumerWidget {
       ),
       SizedBox(height: look.priceGap),
       // 기간 할인(ADR-0082 4단계): 레퍼런스 TOP 30 카드처럼 빨간 할인율 + 할인가(정가 취소선 없음). 서버 값만.
-      if (tile.discount case final d?)
+      // 1+1·2+1 은 한 세트 값(유상 수량 × 단가)과 세트 정가 — 장바구니에 담기는 금액과 같다.
+      if ((offer, tile.basePrice) case (final o?, final price?))
+        DiscountPriceText(
+          key: ValueKey('tile-offer-price-${tile.productId}'),
+          price: price * o.buyQuantity,
+          ratePercent: o.ratePercent,
+          base: price * o.setQuantity,
+          rateColor: DiscountRateBadge.color,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontSize: look.priceSize,
+            fontWeight: look.priceWeight,
+          ),
+        )
+      else if (tile.discount case final d?)
         DiscountPriceText(
           key: ValueKey('tile-discount-${tile.productId}'),
           price: d.salePrice,
@@ -372,7 +386,8 @@ class ProductTileCard extends ConsumerWidget {
             fontWeight: look.priceWeight,
           ),
         ),
-      if (tile.unitPrice case final u? when !look.compact)
+      // 단위가격은 한 개 값 기준이라 세트 값 옆에서는 맞지 않는다 — 행사 상품은 숨긴다.
+      if (tile.unitPrice case final u? when !look.compact && offer == null)
         Text(
           l10n.unitPriceLine('${u.basis}${u.unitLabel}', formatKrw(u.price)),
           key: ValueKey('tile-unit-price-${tile.productId}'),
@@ -399,7 +414,10 @@ class ProductTileCard extends ConsumerWidget {
       if (tile.lowStockQty case final left? when status == null) ...[
         // 평점 글자 아래 끝 → 빨간 글자 위 끝 18px/1080(레퍼런스 7-1 실측).
         const SizedBox(height: 2.5),
-        LowStockText(left, key: ValueKey('tile-low-stock-${tile.productId}')),
+        LowStockText(
+          offer?.setsLeft(left) ?? left,
+          key: ValueKey('tile-low-stock-${tile.productId}'),
+        ),
       ],
       // 세로 목록(높이 고정 아님)만 아래 줄에 상태를 적는다. 칸 카드는 사진 위에 적었다.
       if (status != null && !rail) ...[

@@ -11,7 +11,7 @@ import 'claims_controller.dart';
 import 'claims_screens.dart' show ClaimTypeChip, claimStateText;
 
 /// 마이 "취소·반품 내역"(claim 0.6.0 `GET /claims`, BR-33). 최근 순, 끝 가까이서 다음 쪽.
-/// 초안 08 목록 B(회색 바탕 흰 카드 + 월별 머리) + D(빈 상태·다음 쪽 실패). 카드를 누르면 클레임 상세.
+/// 주문내역 목록과 같은 회색 바탕 흰 카드 + 월별 머리 + D(빈 상태·다음 쪽 실패). 카드를 누르면 클레임 상세.
 class MyClaimsScreen extends ConsumerWidget {
   const MyClaimsScreen({super.key});
 
@@ -25,8 +25,15 @@ class MyClaimsScreen extends ConsumerWidget {
     final value = ref.watch(myClaimsProvider);
     final empty = value.value?.items.isEmpty ?? false;
     return Scaffold(
+      // 주문내역 목록과 같은 회색 바탕 흰 카드.
       backgroundColor: empty ? null : scheme.surfaceContainer,
-      appBar: AppBar(title: Text(l10n.myClaimsTitle)),
+      appBar: AppBar(
+        titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
+            ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+        centerTitle: false,
+        titleSpacing: pmartLeftTitleSpacing,
+        title: Text(l10n.myClaimsTitle),
+      ),
       body: UiStateView<MyClaimsState>(
         loading: (_) => const PmartListSkeleton(),
         state: uiStateOf(value, isEmpty: (s) => s.items.isEmpty),
@@ -86,7 +93,7 @@ class MyClaimsScreen extends ConsumerWidget {
 }
 
 /// 초안 08 목록 B 카드: 종류 칩 · 접수 날짜 · ›, 굵은 상태 문장, 아래 환불(선 + "환불 완료 · 금액")
-/// 또는 할 일·실패 분홍 띠. 철회·거절·반품 취소는 상태 문장을 회색으로.
+/// 또는 할 일·실패 회색 띠. 철회·거절·반품 취소는 상태 문장을 회색으로.
 class _ClaimCard extends StatelessWidget {
   const _ClaimCard({required this.claim});
 
@@ -108,18 +115,15 @@ class _ClaimCard extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(10),
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 13.5,
-                color: scheme.onTertiaryContainer,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13.5),
             ),
           ),
           if (action != null)
@@ -128,7 +132,7 @@ class _ClaimCard extends StatelessWidget {
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: scheme.tertiary,
+                color: scheme.primary,
               ),
             ),
         ],
@@ -161,7 +165,7 @@ class _ClaimCard extends StatelessWidget {
           ],
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(12, 4.5, 12, 4.5),
       child: Material(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(16),
@@ -209,7 +213,7 @@ class _ClaimCard extends StatelessWidget {
                     color: ended ? scheme.onSurfaceVariant : scheme.onSurface,
                   ),
                 ),
-                // 할 일(회수비 결제)·실패는 분홍 띠, 환불은 선 아래 금액(서버 값).
+                // 할 일(회수비 결제)·실패는 회색 띠, 환불은 선 아래 금액(서버 값).
                 if (c.state == ClaimState.feePending)
                   band(
                     l10n.claimFeeBand,

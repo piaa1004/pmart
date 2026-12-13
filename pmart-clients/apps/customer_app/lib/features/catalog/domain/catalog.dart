@@ -127,6 +127,45 @@ class QuantityOffer {
 
   /// "1+1"·"2+1".
   String get label => '$buyQuantity+$freeQuantity';
+
+  /// 한 세트의 낱개 수(2+1 이면 3). 화면은 이 세트를 "1개"로 센다 — 서버에는 유상 수량(세트 × [buyQuantity])을 보낸다.
+  int get setQuantity => buyQuantity + freeQuantity;
+
+  /// 세트 정가 대비 할인율(내림 — 2+1 은 33, 1+1 은 50).
+  int get ratePercent => freeQuantity * 100 ~/ setQuantity;
+
+  /// 유상 수량 [paid] 가 꼭 맞는 세트 수. 세트로 나누어지지 않으면(예전에 담은 2+1 1개) null.
+  int? setsOf(int paid) =>
+      paid > 0 && paid % buyQuantity == 0 ? paid ~/ buyQuantity : null;
+
+  /// 유상 [paid] 에 붙는 무료 수량(서버와 같은 식: ⌊유상 ÷ N⌋ × M — 표시용, 확정은 주문서 견적).
+  int freeFor(int paid) => paid ~/ buyQuantity * freeQuantity;
+
+  /// 유상 [paid] 에서 [sets] 세트만큼 옮긴 유상 수량. 세트가 안 맞던 수량은 먼저 맞는 쪽으로 맞춘다.
+  int shiftSets(int paid, int sets) {
+    final whole = paid ~/ buyQuantity;
+    final from = sets < 0 && paid % buyQuantity != 0 ? whole + 1 : whole;
+    return (from + sets) * buyQuantity;
+  }
+
+  /// 낱개 [units] 개를 담을 때의 세트 수(올림, 최소 1).
+  int setsForUnits(int units) =>
+      units <= setQuantity ? 1 : (units / setQuantity).ceil();
+
+  /// 남은 낱개 [units] 로 만들 수 있는 세트 수. 한 세트도 안 되면 낱개 수 그대로.
+  int setsLeft(int units) => units < setQuantity ? units : units ~/ setQuantity;
+
+  /// 화면 이름 `[2+1] 감자칩`.
+  String named(String name) => '[$label] $name';
+
+  /// 주문 줄의 (유상, 무료) 수량에서 행사를 되짚는다(주문 응답에는 행사 조건이 없고 수량만 있다): 4·2 → 2+1 두 세트.
+  static QuantityOffer ofSplit({required int paid, required int free}) {
+    final unit = paid.gcd(free);
+    return QuantityOffer(
+      buyQuantity: unit == 0 ? 1 : paid ~/ unit,
+      freeQuantity: unit == 0 ? free : free ~/ unit,
+    );
+  }
 }
 
 /// 단위 가격(서버 계산 — 앱은 표시만). [basis] 100 · [unitLabel] g/ml · [price] 원.

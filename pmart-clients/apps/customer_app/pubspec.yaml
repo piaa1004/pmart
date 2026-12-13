@@ -124,6 +124,8 @@ flutter:
     - assets/images/category_picks/
     # 목 모드 상품 사진(Git 제외 — assets/mock/products/README.md)
     - assets/mock/products/
+    # 목 모드 배너 그림(Git 제외 — assets/mock/banners/README.md)
+    - assets/mock/banners/
   # Pretendard (SIL OFL 1.1, assets/fonts/Pretendard-LICENSE.txt). 사용자 지시 2026-11-11.
   fonts:
     - family: Pretendard

@@ -4,14 +4,19 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/catalog.dart';
 
 /// 상품페이지 "품절까지 N개 남았어요." — 남은 수(BR-100 R7, 서버 10개 이하)를 옵션들로 모은다.
+/// 1+1·2+1 이 걸린 옵션([offerOf])은 만들 수 있는 세트 수로 센다.
 /// 넉넉한(AVAILABLE) 옵션이 있으면 없음 — 진열 카드 `lowStockQty` 와 같은 기준(storefront 0.18.0).
-int? lowStockLeft(ProductDetail p) {
+int? lowStockLeft(
+  ProductDetail p, {
+  QuantityOffer? Function(String sku)? offerOf,
+}) {
   if (p.options.any((o) => o.availability == Availability.available)) {
     return null;
   }
   final lows = [
     for (final o in p.options)
-      if (o.availability == Availability.low) ?o.lowStockQty,
+      if (o.availability == Availability.low)
+        if (o.lowStockQty case final n?) offerOf?.call(o.sku)?.setsLeft(n) ?? n,
   ];
   if (lows.isEmpty) return null;
   return lows.fold<int>(0, (a, b) => a + b);

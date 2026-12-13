@@ -43,12 +43,12 @@ void main() {
     expect(at(ClaimState.unknown), isNull);
   });
 
-  test('반품(고객 사유 — 회수비): 접수 → 회수비 결제 → 회수·검수 → 환불', () {
+  test('반품(고객 사유 — 배달팁): 접수 → 배달팁 결제 → 회수·검수 → 환불', () {
     final s = claimSteps(
       l10n,
       claim(ClaimType.returnItems, ClaimState.feePending, fee: true),
     )!;
-    expect(s.steps, ['접수', '회수비 결제', '회수·검수', '환불']);
+    expect(s.steps, ['접수', '배달팁 결제', '회수·검수', '환불']);
     expect(s.current, 1);
     expect(
       claimSteps(
@@ -66,7 +66,7 @@ void main() {
     );
   });
 
-  test('반품(회사 잘못 — 회수비 없음): 접수 → 확인 → 회수·검수 → 환불, 교환은 막대 없음', () {
+  test('반품(회사 잘못 — 배달팁 없음): 접수 → 확인 → 회수·검수 → 환불, 교환은 막대 없음', () {
     final s = claimSteps(
       l10n,
       claim(ClaimType.returnItems, ClaimState.inProgress),

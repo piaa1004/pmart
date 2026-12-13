@@ -188,11 +188,14 @@ ReturnEligibility exchangeEligibilityFromContract(
   final orderLines = {
     for (final l in order?.lines ?? const <OrderLineView>[]) l.orderLineId: l,
   };
-  String title(String id, String? sku, String? name, String? option) =>
-      switch (_blankToNull(name)) {
-        final n? => [n, ?_blankToNull(option)].join(' · '),
-        null => orderLines[id]?.title ?? sku ?? '',
-      };
+  String title(String id, String? sku, String? name, String? option) {
+    final n = _blankToNull(name);
+    if (n == null) return orderLines[id]?.title ?? sku ?? '';
+    final text = [n, ?_blankToNull(option)].join(' · ');
+    // 1+1·2+1 줄은 주문 상세와 같은 이름(`[1+1] …`)으로.
+    return orderLines[id]?.offer?.named(text) ?? text;
+  }
+
   return ReturnEligibility(
     orderId: e.orderId,
     returnAllowed: e.returnAllowed,
@@ -381,9 +384,11 @@ final class MockReturnRequestRepository implements ReturnRequestRepository {
           title: l.title,
           imageUrl: l.imageUrl,
           unitPrice: l.unitPrice,
-          lineAmount: l.lineAmount,
+          // 서버는 할인 뒤 줄 순액을 준다 — 행사 줄은 무료분을 뺀 금액.
+          lineAmount: l.paidAmount,
           orderedQty: delivered,
           requestableQty: left,
+          bundleSize: l.offer?.setQuantity ?? 1,
           freshGuarantee: fresh,
           needsAgentApproval: fresh,
           changeOfMindAllowed: !fresh,
