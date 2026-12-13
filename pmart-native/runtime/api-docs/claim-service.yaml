@@ -1,8 +1,17 @@
 openapi: 3.1.0
 info:
   title: claim-service
-  version: 0.21.0
+  version: 0.22.1
   description: |
+    0.22.1(2026-12-13 — 회수 배송 픽업 전 취소): 반품·교환 회수 배송이 재배차 없이 취소되면(delivery-dispatch `DeliveryCancelledBeforePickup` — 재배차하는 취소는 `DeliveryAssignmentChanged` 라 해당 없음)
+      그 클레임의 마지막·진행 중 회수 요청일 때 회수 실패와 같이 처리한다(첫 실패 자동 재요청, 그다음 RECOVERY_FAILED + ReturnRecoveryFailed `lastFailureReason` `CANCELLED_<사유>`, 기한 뒤면 자동 취소).
+      전에는 회수 요청이 진행 중으로 남아 받은 만큼만 끝내기(409 PICKUP_IN_PROGRESS)·기한 자동 취소가 막혔다. 옛 배송 번호·이미 끝난 회수·같은 취소의 재전송은 무시. 요청·응답 모양 그대로.
+    0.22.0(2026-12-12 — 주문당 반품 회수비 한도, 빈 행 거절, 수령시각 없는 앱 반품의 기한):
+      한 주문의 **반품 회수비 합은 9,000원까지**(고객·직원 접수 모두) — 회수비 = min(일부 4,500·전체 9,000, 9,000 − 이 주문의 다른 반품이 낸·결제 대기 중인 회수비). 미결제로 끝났거나 회수비를 돌려준 반품, 면제 반품, 교환비는 세지 않는다.
+      한도를 채워 0원이면 faultCode 가 없어도 결제 단계(FEE_PENDING·feePayment·ReturnFeePaymentRequested) 없이 바로 IN_PROGRESS + 회수 요청(`fees.returnPickupFee` 0).
+      자격 조회 `returnFeePartial`·`returnFeeFull` 은 **한도를 적용한 이 주문의 지금 값**(앞선 반품에 따라 같은 값이거나 0 일 수 있음).
+      고객 앱 RETURN 의 접수 기한: 수령시각 기록이 없는 품목은 주문 시각(order `confirmedAt`)의 한국 날짜 + 7일 그날 끝(전에는 기한 없음) — 지나면 422 CLAIM_WINDOW_EXPIRED, 자격 조회 `returnAllowed`·`returnNotAllowedReason` 도 같은 기준. 교환·고객센터 반품은 그대로.
+      RETURN 접수에 `lines` 가 없거나 비면 400 VALIDATION_FAILED(고객 접수도).
     0.21.0(2026-12-12 — 고객 앱 반품, 반품 회수비 일부 4,500·전체 9,000, 냉장·냉동은 상품·배달 문제만):
       고객 토큰 `POST /claims` type RETURN(channel CUSTOMER_APP)을 받는다 — 교환과 같은 기한(받은 날 + 7일 그날 끝)·사유·증빙 규칙. 사유 CHANGE_OF_MIND·ADDRESS_ERROR·DEFECT·WRONG_ITEM·NOT_AS_ADVERTISED·DAMAGED_IN_DELIVERY
       (OTHER·MISSING_ITEM 400). 상품·배달 문제 사유는 회수비 없음(faultCode 는 서버가 사유로 정함 — 고객은 보내지 않는다)·reasonDetail·evidenceRefs 1~3장 필수, pickupNote(50자) 회수 라이더 요청사항.
@@ -72,10 +81,9 @@ paths:
       description: |
         자격·대상 수량·중복·진행 점유를 검증해 접수한다. 접수는 심사·승인이 아니다.
         접수 기한(Asia/Seoul 실제 수령시각 기준, 경계시각까지 가능)
-        - 일반 교환·반품 수령 후 7일
-        - 신선식품(냉장/냉동) 24시간
-        - 교환(0.20.0): 받은 날 + 7일 그날 끝(사유와 관계없이 — 하자·오배송도), 고객 사유·기타의 냉장/냉동은 받은 뒤 24시간
-        분할배송은 신청 품목의 실제 수령시각(delivery-execution DeliveryCompleted) 기준. 신선 24h 경과라도 사유가 하자이면 특례로 심사한다.
+        - 교환·고객 앱 반품: 받은 한국 날짜 + 7일 그날 끝(사유와 관계없이 — 하자·오배송도). 냉장·냉동은 상품·배달 문제 사유만(그 밖 422 FRESH_FAULT_ONLY)
+        - 수령시각 기록이 없으면 고객 앱 반품은 주문일 + 7일 그날 끝(0.22.0), 교환은 기한으로 막지 않는다. 고객센터 반품은 기한·신선 사유를 검사하지 않는다(상담원 판단)
+        분할배송은 신청 품목의 실제 수령시각(delivery-execution DeliveryCompleted) 기준.
         신청 가능 수량 = 실제 전달량 − 완료/진행 클레임 점유. CANCEL은 원수량 − 기취소 − 인계 − 진행 클레임.
         회수·재배달 주소는 원주문 주소 고정. 단순 변심 교환은 왕복 9,000원 청구, 상품/배달 문제는 0원.
         [2026-10-31 구현] CANCEL 만, 고객 본인 주문(CONFIRMED)의 전체 취소만 받는다(모든 행 × 미이행 수량). 접수와 함께 stopRequestId 를 발급하고
@@ -86,8 +94,10 @@ paths:
         - 상품준비(PREPARING) 뒤는 ADR-0060 그대로 422 ORDER_NOT_CANCELLABLE(detail 에 "받으신 뒤 반품으로 안내"). 부분 취소 422 PARTIAL_CANCEL_NOT_ALLOWED.
         - 예외(회사 사유 — 본인 확인 없음, 인계 전이면 상품준비 뒤라도): reason `DISPATCH_UNAVAILABLE`(0.7.0 배차 불가)·`OPERATOR_DECISION`(0.8.0 관리자 판단, ADR-0076 — reasonDetail 필수).
           배차 불가는 그 센터 MFC_SUPERVISOR(남의 센터 404)·CS_AGENT·OPERATOR_ADMIN, 관리자 판단은 그 센터 MFC_SUPERVISOR·OPERATOR_ADMIN 만(CS_AGENT 403). 채널 CS·OPERATOR.
-        [2026-11-17 구현, 0.2.0 — CL-1·D-7·ADR-0060 결정 2] **인계 뒤 회수(type RETURN)는 고객센터만** 접수한다. 흐름 정본 docs/business/flows/return-exchange-refund.md §6.
-        - 직원 토큰(OPERATOR) + 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). 직원은 RETURN·CANCEL(0.4.0)·EXCHANGE(0.17.0). [0.21.0] 고객 토큰도 RETURN(channel CUSTOMER_APP) — 위 0.21.0 머리말.
+        [2026-11-17 구현, 0.2.0 — CL-1·D-7·ADR-0060 결정 2] **인계 뒤 회수(type RETURN)** 는 고객 앱(0.21.0)과 고객센터가 접수한다. 흐름 정본 docs/business/flows/return-exchange-refund.md §6.
+        - 고객 토큰(channel CUSTOMER_APP): 본인 주문만(아니면 404). 사유·증빙·기한은 교환과 같고(0.21.0 머리말, 수령시각 없는 품목은 0.22.0), faultCode·identityCheck·caseRef 를 보내면 400.
+        - 직원 토큰(OPERATOR) + 역할 CS_AGENT·OPERATOR_ADMIN(그 밖 403). 직원은 RETURN·CANCEL(0.4.0)·EXCHANGE(0.17.0).
+        - `lines` 가 없거나 비면 400(고객·직원 모두).
         [0.17.0 — ADR-0087 교환] type EXCHANGE 는 고객 토큰(channel CUSTOMER_APP)·직원 토큰(CS_AGENT·OPERATOR_ADMIN, identityCheck 필수 — RETURN 과 같음) 모두 받는다.
         - 품목: 품목별 qty ≤ 교환 가능 수량(= order `deliveredQty`(전달 완료) − 이 주문의 진행·완료 반품·교환 수량, 결정 8 — 넘으면 422 QUANTITY_EXCEEDS_AVAILABLE, 인계 없음 422 NOT_HANDED_OVER).
           1+1·2+1 줄은 반품과 같은 묶음 단위(422 RETURN_BUNDLE_REQUIRED). exchangeSku 는 받지 않는다(같은 SKU·같은 수량만 — 다른 값 400).
@@ -100,14 +110,15 @@ paths:
         - pickupNote·redeliveryNote(각 50자) — 회수·재배달 라이더 요청사항(결정 6). 재발송 배송 메모로 간다.
         - 같은 주문에 진행 중인 교환이 있으면 422 DUPLICATE_CLAIM.
         - [0.18.0] 진행(IN_PROGRESS)이 되면 재발송(ExchangeReshipmentApproved)과 함께 **기존 상품 회수 배송**을 따로 요청한다(ReturnPickupRequested claimType EXCHANGE, pickupNote — 반품 회수와 같은 실패·재요청 규칙, 회수비 없음). 회수 대상 = 승인 수량 전부(재고 없어 교환이 취소된 품목도 — 그 금액은 환불되므로). CLOSED = 재발송 결과가 끝났고(SHIPPED·PARTIALLY_CANCELLED·CANCELLED) 회수가 MFC 에 들어온 뒤(ReturnDelivered).
-        - identityCheck 필수(본인 확인 방법만 기록 — case CS 접수와 같은 값, OTHER 면 note 필수). channel 은 CS(기본)·OPERATOR.
-        - order `GET /internal/orders/{id}` 로 심사: 없는 주문 404, 행마다 요청 ≤ **전달 완료 수량(deliveredQty — 2026-11-17 사용자 "배달 중이나 전달 완료 전에는 반품 불가")** − 이 주문의 진행·완료 반품 수량(취소된 반품 제외). 전달 완료된 수량이 없으면 422 NOT_DELIVERED_YET, 넘으면 QUANTITY_EXCEEDS_AVAILABLE. 수량 행사(1+1·2+1) 줄은 묶음 단위로만 — 원수량 ÷ gcd(유상, 무료)의 배수가 아니면 422 RETURN_BUNDLE_REQUIRED(ADR-0090 A4, 2026-11-26). 접수 기한(7일·24시간)은 아직 보지 않는다(상담원 판단).
+        - (직원) identityCheck 필수(본인 확인 방법만 기록 — case CS 접수와 같은 값, OTHER 면 note 필수). channel 은 CS(기본)·OPERATOR.
+        - order `GET /internal/orders/{id}` 로 심사: 없는 주문 404, 행마다 요청 ≤ **전달 완료 수량(deliveredQty — 2026-11-17, 배달 중이나 전달 완료 전에는 반품 불가)** − 이 주문의 진행·완료 반품 수량(취소된 반품 제외). 전달 완료된 수량이 없으면 422 NOT_DELIVERED_YET, 넘으면 QUANTITY_EXCEEDS_AVAILABLE. 수량 행사(1+1·2+1) 줄은 묶음 단위로만 — 원수량 ÷ gcd(유상, 무료)의 배수가 아니면 422 RETURN_BUNDLE_REQUIRED(ADR-0090 A4, 2026-11-26). 직원 접수는 접수 기한을 보지 않는다(상담원 판단).
         - faultCode(회사 잘못 — 오배송·상품 불량·배송 중 파손·약속 시간 크게 지연·잘못된 대체)가 있으면 **회수비 면제** → 바로 IN_PROGRESS + 회수 요청(ReturnPickupRequested).
-          없으면(고객 사유) **회수비 9,000원**(상품 환불과 따로 결제) → FEE_PENDING, 결제 시도를 만들고 ReturnFeePaymentRequested. 고객이 앱에서 결제하면 IN_PROGRESS + 회수 요청.
+          없으면(고객 사유) **회수비 일부 4,500원·전체 9,000원, 주문당 합 9,000원까지**(상품 환불과 따로 결제 — 한도를 채워 0원이면 면제와 같이 바로 IN_PROGRESS + 회수 요청, 0.22.0) → FEE_PENDING, 결제 시도를 만들고 ReturnFeePaymentRequested. 고객이 앱에서 결제하면 IN_PROGRESS + 회수 요청.
           기한(`pmart.claim.return-fee-payment-wait`, 접수 + 이 시간 — 사용자 확정 24시간) 안에 결제하지 않으면 CANCELLED. 설정이 없으면 회수비 있는 접수만 422 CONFIG_REQUIRED.
         - 반품 전체 기한(0.3.0): 접수 + `pmart.claim.return-deadline`(사용자 7일) = `returnDeadlineAt`. 그 안에 회수(수거)가 하나도 안 되면 자동 취소(CANCELLED, ClaimClosed RETURN_EXPIRED — 진행 중인 회수가 있으면 그 결과를 기다림). 설정이 없으면 반품 접수 422 CONFIG_REQUIRED.
         - 회수 실패(고객 부재 등, delivery ReturnPickupFailed): 첫 실패는 자동으로 두 번째 회수 요청, 두 번째 실패면 RECOVERY_FAILED + ReturnRecoveryFailed(상담원 재연락) — 회수비는 다시 받지 않는다.
           (0.3.0) 전체 3번(자동 2 + 상담원 1). 라이더·우리 잘못(reason RIDER_INCIDENT)은 횟수에서 빼고 바로 다시 요청.
+          (0.22.1) 회수 배송이 픽업 전에 재배차 없이 취소돼도(delivery-dispatch DeliveryCancelledBeforePickup) 같은 회수 실패로 본다(사유 CANCELLED_<사유>, 실패 종류 OTHER).
         - 회수품 MFC 반입(ReturnItemReceived) → 검수(ReturnInspected)된 수량마다 **원단가 × 수량 − 할인 안분** 전액 환불(RESALE·DISPOSE 모두, 1차 감액 없음), 봉투값·배달팁은 돌려주지 않는다. 모든 행이 검수·환불되면 CLOSED.
       operationId: createClaim
       x-pmart-user-types: [CUSTOMER, OPERATOR]
@@ -347,7 +358,9 @@ paths:
         품목별 requestableQty = 전달 완료 수량(order deliveredQty — 결정 8 "배송완료 수량") − 진행·완료 반품·교환 수량(결정 8). 0 인 품목은 unavailable 로(reason ALREADY_CLAIMED·NOT_HANDED_OVER).
         approvalRequired = 그 SKU 가 CHILLED·FROZEN(또는 온도대 모름) — 상담원 승인 뒤 진행(결정 3). 온도대 조회가 실패하면 503(자격을 지어내지 않는다).
         exchangeAllowed false 면 notAllowedReason: NOT_HANDED_OVER(받은 상품 없음)·NOTHING_LEFT(모두 신청함)·EXCHANGE_IN_PROGRESS(진행 중 교환 있음).
-        changeOfMindFee = 고객 사유 교환비. [0.21.0] 반품도 앱에서 — returnAllowed·returnFeePartial(일부 반품 4,500)·returnFeeFull(전체 반품 9,000), 품목 자격은 교환과 같다.
+        changeOfMindFee = 고객 사유 교환비. [0.21.0] 반품도 앱에서 — returnAllowed·returnFeePartial(일부 반품)·returnFeeFull(전체 반품), 품목 자격은 교환과 같다.
+        [0.22.0] 두 회수비는 주문당 한도(9,000원)를 적용한 이 주문의 지금 값(0 가능). 줄 값(lines·unavailable·기한 칸)은 교환과 같이 쓰므로 실제 수령시각만 본다 — 수령시각이 없는 품목의 반품 기한(주문일 + 7일)은
+        returnAllowed·returnNotAllowedReason 에만 반영되고, 품목마다 수령시각 유무가 섞인 주문은 접수가 422 CLAIM_WINDOW_EXPIRED(details 에 품목)로 가른다.
       operationId: getExchangeEligibility
       x-pmart-user-types: [CUSTOMER]
       parameters:
@@ -462,7 +475,7 @@ paths:
       summary: "[고객] 반품 회수비 결제 — 새 결제 시도 (앞 시도가 실패·취소됐을 때)"
       description: |
         2026-11-17(0.2.0, CL-1). 회수비 결제 대기(FEE_PENDING) 반품 클레임의 고객 본인만. 지금 결제 시도가 없거나 실패·취소면 새 시도를 만들고,
-        아직 쓸 수 있는 시도(CREATED·PENDING 등)면 그대로 돌려준다. 결제는 토스 결제위젯 `orderId = feePayment.paymentAttemptId`, amount 9,000 →
+        아직 쓸 수 있는 시도(CREATED·PENDING 등)면 그대로 돌려준다. 결제는 토스 결제위젯 `orderId = feePayment.paymentAttemptId`, amount = `feePayment.amount` →
         payment `POST /payment-confirmations`(기존 결제 승인 그대로). 결제 승인(PaymentApproved)을 받으면 클레임 IN_PROGRESS + 회수 요청.
         - 남의 것·없는 것 404. 결제 대기가 아니거나 기한(feePayment.deadlineAt)이 지났으면 409 INVALID_STATE. payment 응답 불가 503.
       x-added-in: '2026-11-17'
@@ -836,10 +849,10 @@ components:
         orderId: { type: string }
         exchangeAllowed: { type: boolean }
         notAllowedReason: { type: [string, 'null'], enum: [NOT_HANDED_OVER, NOTHING_LEFT, EXCHANGE_IN_PROGRESS, WINDOW_EXPIRED, null], description: 'WINDOW_EXPIRED(0.18.0) = 모든 품목 기한 지남' }
-        returnAllowed: { type: boolean, description: '(0.21.0) 앱 반품 가능 — 받은 상품이 있고 기한 안에 남은 품목이 있으면 true(진행 중 교환과 무관)' }
-        returnNotAllowedReason: { type: [string, 'null'], enum: [NOT_HANDED_OVER, NOTHING_LEFT, WINDOW_EXPIRED, null], x-added-in: '2026-12-12' }
-        returnFeePartial: { $ref: '_common.yaml#/components/schemas/Money', x-added-in: '2026-12-12', description: '(0.21.0) 고객 사유 일부 반품 회수비' }
-        returnFeeFull: { $ref: '_common.yaml#/components/schemas/Money', x-added-in: '2026-12-12', description: '(0.21.0) 고객 사유 전체 반품 회수비 — 이 접수로 그 주문의 남은 전달 완료 수량을 모두 반품할 때' }
+        returnAllowed: { type: boolean, description: '(0.21.0) 앱 반품 가능 — 받은 상품이 있고 기한 안에 남은 품목이 있으면 true(진행 중 교환과 무관). 기한은 받은 날 + 7일 그날 끝, 수령시각 기록이 없는 품목은 주문일 + 7일 그날 끝(0.22.0 — 교환은 그대로라 exchangeAllowed true 인데 false 일 수 있음)' }
+        returnNotAllowedReason: { type: [string, 'null'], enum: [NOT_HANDED_OVER, NOTHING_LEFT, WINDOW_EXPIRED, null], x-added-in: '2026-12-12', description: 'WINDOW_EXPIRED = 남은 품목이 모두 반품 기한 지남(0.22.0 — 수령시각 없는 품목은 주문일 기준)' }
+        returnFeePartial: { $ref: '_common.yaml#/components/schemas/Money', x-added-in: '2026-12-12', description: '(0.21.0) 고객 사유 일부 반품 회수비. (0.22.0) 주문당 한도를 적용한 지금 값 = min(4500, 9000 − 이미 물린 반품 회수비), 0 이면 결제 없음' }
+        returnFeeFull: { $ref: '_common.yaml#/components/schemas/Money', x-added-in: '2026-12-12', description: '(0.21.0) 고객 사유 전체 반품 회수비 — 이 접수로 그 주문의 남은 전달 완료 수량을 모두 반품할 때. (0.22.0) 주문당 한도를 적용한 지금 값 = 9000 − 이미 물린 반품 회수비, 0 이면 결제 없음' }
         changeOfMindFee: { $ref: '_common.yaml#/components/schemas/Money', description: '고객 사유(CHANGE_OF_MIND·ADDRESS_ERROR) 교환비' }
         lines:
           type: array
@@ -861,8 +874,8 @@ components:
               storageType: { type: [string, 'null'], enum: [AMBIENT, CHILLED, FROZEN, null] }
               approvalRequired: { type: boolean, description: '냉장·냉동·온도대 모름 — 상담원 승인 뒤 진행' }
               receivedAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0) 그 품목 실제 수령시각' }
-              changeOfMindAllowed: { type: boolean, x-added-in: '2026-12-12', description: '(0.21.0) 고객 사유·기타로 반품·교환할 수 있는 품목인가 — 냉장·냉동 false(상품·배달 문제만)' }
-              changeOfMindDeadlineAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0, 0.21.0 바뀜) 고객 사유·기타 기한(받은 날 + 7일 그날 끝). 냉장·냉동(changeOfMindAllowed false)이면 null' }
+              changeOfMindAllowed: { type: boolean, x-added-in: '2026-12-12', description: '(0.21.0) 고객 사유·기타로 반품·교환할 수 있는 품목인가 — 냉장·냉동 false(상품·배달 문제만). 온도대만 본다(기한은 보지 않음)' }
+              changeOfMindDeadlineAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0, 0.21.0 바뀜) 고객 사유·기타 기한(받은 날 + 7일 그날 끝). 냉장·냉동(changeOfMindAllowed false)이거나 수령시각 기록이 없으면 null(수령시각이 없는 품목의 앱 반품 기한은 returnAllowed 로만 — 0.22.0)' }
               faultDeadlineAt: { type: [string, 'null'], format: date-time, x-added-in: '2026-12-11', description: '(0.18.0, 0.20.0 바뀜) 상품·배달 문제 교환 기한 — 받은 날 + 7일 그날 끝(신선도 같음, 3개월 없앰)' }
         unavailable:
           type: array
@@ -942,7 +955,7 @@ components:
       type: string
       x-added-in: '2026-11-17'
       description: |
-        회사 잘못 사유 — 있으면 반품 회수비 9,000원 면제(사용자 결정 2026-11-17 CL-1 ②). MISDELIVERY 오배송, DEFECTIVE 상품 불량,
+        회사 잘못 사유 — 있으면 반품 회수비 면제(2026-11-17 CL-1 ②). MISDELIVERY 오배송, DEFECTIVE 상품 불량,
         DAMAGED_IN_DELIVERY 배송 중 파손, SEVERE_DELAY 약속 시간 크게 지연, WRONG_SUBSTITUTE 잘못된 대체. 없으면 고객 사유(회수비 고객 부담).
       enum: [MISDELIVERY, DEFECTIVE, DAMAGED_IN_DELIVERY, SEVERE_DELAY, WRONG_SUBSTITUTE]
     IdentityCheck:
@@ -1086,7 +1099,7 @@ components:
           description: RETURN — 회사 잘못 사유(있으면 회수비 면제)
         feePayment:
           $ref: '#/components/schemas/ReturnFeePayment'
-          description: RETURN 고객 사유 — 회수비 결제(면제·RETURN 아님이면 없음)
+          description: RETURN 고객 사유 — 회수비 결제(면제·주문당 한도로 0원(0.22.0)·RETURN 아님이면 없음)
         evidenceRefs: { type: array, items: { type: string } }
         lines: { type: array, items: { $ref: '#/components/schemas/ClaimLine' } }
         stopRequestId: { type: string, description: CANCEL일 때 S3 멱등 키 }
@@ -1111,7 +1124,7 @@ components:
           type: object
           properties:
             exchangeRoundTripFee: { $ref: '_common.yaml#/components/schemas/Money', description: 단순 변심 교환 9000 }
-            returnPickupFee: { $ref: '_common.yaml#/components/schemas/Money' }
+            returnPickupFee: { $ref: '_common.yaml#/components/schemas/Money', description: '반품 회수비 — 일부 4500·전체 9000, 주문당 합 9000 까지(0.22.0). 면제이거나 한도를 채웠으면 0' }
             decidedBy: { type: string }
             evidenceRef: { type: string }
         refunds: { type: array, items: { $ref: '#/components/schemas/Refund' } }

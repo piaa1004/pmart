@@ -91,7 +91,7 @@ services:
         condition: service_started
         required: true
         restart: true
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-web:3adf529-b8b1c610-w60fc604
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-web:36f4155-ba498e13-w60fc604
     mem_limit: 256m
     network_mode: service:netns
     restart: unless-stopped

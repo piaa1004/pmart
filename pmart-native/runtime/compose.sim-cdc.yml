@@ -107,7 +107,7 @@ services:
       PMART_SECRETS_DIR: /secrets
       SIM_INNER_PORT: "5192"
       SIM_PORT: "5182"
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-cdc:9af3c0b
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-sim-cdc:99b7c0c
     mem_limit: 1g
     network_mode: service:netns
     restart: on-failure:5

@@ -953,7 +953,7 @@ services:
     environment:
       - PMART_PUBLIC_HOST=${PMART_PUBLIC_HOST:?runtime/.env 에 PMART_PUBLIC_HOST}
       - PMART_OLLAMA_URL=${PMART_OLLAMA_URL:-}
-    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-search-service:8b1c610-cfd0ea36-nf70b732
+    image: ${IMAGE_REGISTRY:-docker.io/piaa73}/pmart-native-search-service:a498e13-cb9317de-nf70b732
     network_mode: service:netns
     restart: on-failure:5
   vault:

@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: delivery-dispatch-service
-  version: 0.20.0
+  version: 0.21.0
   description: |
+    0.21.0(2026-12-12 — 반품 회수 요청사항): 고객 앱 반품의 회수 요청사항(claim 0.21.0 `ReturnPickupRequested.pickupNote`, 50자)도 저장해 라이더에게 보인다 — 전에는 교환(claimType EXCHANGE)만 저장했다.
+      `Delivery.pickupNote`·제안 `summary.pickupNote`(nullable, 50자) 보탬 — 고객 회수 배송(purpose CLAIM_RETURN)이면 반품·교환 모두 채우고, 그 밖 배송·안 쓴 요청은 null. 보이는 때·대상은 `exchange.pickupNote` 와 같다(제안은 수락 전부터).
+      `exchange` 는 그대로 — 교환 회수의 `exchange.pickupNote` 유지, 반품 회수는 `exchange` null. 추가 칸만.
     0.20.0(2026-12-11, ADR-0087 보탬): 교환의 기존 상품은
       **재발송 라이더가 받지 않고 따로 배차한 회수 배송이 받는다** — claim `ReturnPickupRequested`(claimType EXCHANGE·pickupNote)로 반품과 같은 회수 배송(type RETURN·purpose CLAIM_RETURN, 반납·검수 길 같음)을 만든다.
       `ExchangeInfo` 에 `role`(RESHIPMENT 재발송 — 새 상품만 건넴 / PICKUP 교환 회수 배송 — 기존 상품을 받아 MFC 로)·`deliverItems`(RESHIPMENT — 건넬 새 상품) 보탬.
@@ -1006,6 +1009,7 @@ components:
             containsAlcohol: { type: boolean }
             deliveryMode: { type: string, enum: [SINGLE, BUNDLED, SCHEDULED], x-added-in: '2026-11-13' }
             estimatedFee: { $ref: '_common.yaml#/components/schemas/Money', description: '예상 배달료 — 원문 §7.1 수단·거리 표(제안 당시 금액 기록)' }
+            pickupNote: { type: [string, 'null'], maxLength: 50, x-added-in: '2026-12-12', description: '(0.21.0) 고객이 쓴 회수 요청사항 — 고객 회수 배송(purpose CLAIM_RETURN, 반품·교환 모두)에만. 안 썼거나 다른 배송이면 null. 교환이면 exchange.pickupNote 와 같은 값' }
             exchange:
               allOf: [{ $ref: '#/components/schemas/ExchangeInfo' }]
               description: '(0.19.0, 0.20.0) 교환 배송이면 — 재발송(role RESHIPMENT): 건넬 새 상품·재배달 요청사항, 교환 회수 배송(role PICKUP): 회수할 기존 상품·회수 요청사항(ADR-0087). 교환이 아니면 없음'
@@ -1098,6 +1102,7 @@ components:
         updatedAt: { type: string, format: date-time }
         purpose: { $ref: '#/components/schemas/DeliveryPurpose' }
         recovery: { $ref: '#/components/schemas/RecoveryInfo' }
+        pickupNote: { type: [string, 'null'], maxLength: 50, x-added-in: '2026-12-12', description: '(0.21.0) 고객이 쓴 회수 요청사항 — 고객 회수 배송(purpose CLAIM_RETURN, 반품·교환 모두)에만. 안 썼거나 다른 배송이면 null. 교환이면 exchange.pickupNote 와 같은 값' }
         exchange:
           allOf: [{ $ref: '#/components/schemas/ExchangeInfo' }]
           description: '(0.19.0, 0.20.0) 교환 배송이면 — 재발송(role RESHIPMENT): 건넬 새 상품·재배달 요청사항, 교환 회수 배송(role PICKUP): 회수할 기존 상품·회수 요청사항(ADR-0087). 교환이 아니면 없음'
