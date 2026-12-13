@@ -714,6 +714,7 @@ final class ApiHandoverRepository implements HandoverRepository {
     final r = res.data;
     return HandoverResolutionView(
       verdict: switch (r?.verdict?.value) {
+        'READY' => HandoverVerdict.ready,
         'STOPPED' => HandoverVerdict.stopped,
         'HANDOVER_IN_PROGRESS' => HandoverVerdict.inProgress,
         'HANDED_OVER' => HandoverVerdict.handedOver,
@@ -794,6 +795,7 @@ DeliveryView deliveryFromContract(ex.DeliveryExecution d) => DeliveryView(
   resumeRequestedAt: d.failure?.resumeRequestedAt,
   recovery: recoveryPurposeFrom(type: d.type?.value, purpose: d.purpose?.value),
   returnLines: returnItemsFrom(d),
+  returnAmount: returnAmountFrom(d),
   recoveryOrigin: switch (d.recoveryOrigin) {
     final o? => (
       placement: o.placement,
@@ -864,6 +866,26 @@ List<ReturnItem> returnItemsFrom(ex.DeliveryExecution d) {
             const <ex.DeliveryExecutionOrderSummaryItemsInner>[])
       (name: nameOf(i.name, i.optionLabel), qty: i.qty ?? 0),
   ];
+}
+
+/// 받을 상품의 금액 합. 반품 줄은 같은 주문 줄(`orderLineId`)의 금액으로 — 일부 수량이면 개당 금액이 나누어떨어질 때만.
+/// 주문 요약이 없거나 한 줄이라도 모르면 null(일부만 더한 금액을 보이지 않는다).
+int? returnAmountFrom(ex.DeliveryExecution d) {
+  if (d.type?.value != 'RETURN') return null;
+  final summary = d.orderSummary;
+  final lines = d.returnLines ?? const <ex.ReturnLine>[];
+  if (lines.isEmpty) return summary?.itemAmount;
+  final items = summary?.items;
+  if (items == null) return null;
+  var sum = 0;
+  for (final l in lines) {
+    final item = items.where((i) => i.orderLineId == l.orderLineId).firstOrNull;
+    final amount = item?.lineAmount;
+    final qty = item?.qty ?? 0;
+    if (amount == null || qty < l.qty || amount * l.qty % qty != 0) return null;
+    sum += amount * l.qty ~/ qty;
+  }
+  return sum;
 }
 
 ex.HelpCategory helpCategoryToContract(HelpCategory c) => switch (c) {

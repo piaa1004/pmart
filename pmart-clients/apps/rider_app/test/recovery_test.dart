@@ -168,9 +168,52 @@ void main() {
     return repo;
   }
 
+  test('받을 상품 금액: 일부 수량은 개당 금액으로, 한 줄이라도 모르면 없음', () {
+    int? of(List<Map<String, Object?>> lines) => deliveryFromContract(
+      ex.DeliveryExecution.fromJson({
+        'deliveryId': 'ret-1',
+        'state': 'ASSIGNED',
+        'type': 'RETURN',
+        'returnLines': lines,
+        'orderSummary': {
+          'itemAmount': 20000,
+          'items': [
+            {'orderLineId': 'a', 'name': '우유', 'qty': 2, 'lineAmount': 6000},
+            {'orderLineId': 'b', 'name': '빵', 'qty': 3, 'lineAmount': 10000},
+          ],
+        },
+      }),
+    ).returnAmount;
+    expect(
+      of([
+        {'orderLineId': 'a', 'qty': 1},
+      ]),
+      3000,
+    );
+    expect(
+      of([
+        {'orderLineId': 'a', 'qty': 2},
+        {'orderLineId': 'b', 'qty': 3},
+      ]),
+      16000,
+    );
+    expect(
+      of([
+        {'orderLineId': 'b', 'qty': 1},
+      ]),
+      isNull,
+    );
+    expect(
+      of([
+        {'orderLineId': 'x', 'qty': 1},
+      ]),
+      isNull,
+    );
+  });
+
   testWidgets('반품 회수: 요청사항이 없으면 요청사항 칸도 없다', (t) async {
     await openReturn(t, (repo) => repo.pickupNotes.clear());
-    expect(find.text('그릭요거트 플레인 400g × 1'), findsOneWidget);
+    expect(find.text('그릭요거트 플레인 400g'), findsOneWidget);
     expect(find.byKey(const ValueKey('pickup-note-notice')), findsNothing);
     expect(find.text('회수 요청사항'), findsNothing);
   });
@@ -249,19 +292,40 @@ void main() {
 
     await t.tap(find.byKey(const ValueKey('sheet-handle')));
     await settle();
-    expect(find.text('그릭요거트 플레인 400g × 1'), findsOneWidget);
-    expect(find.text('바나나 1송이 × 2'), findsOneWidget);
+    // 받을 상품도 일반 배송의 주문정보 칸과 같은 모양: 주문번호 · 금액 · 가게 · 품목·수량.
+    final info = find.byKey(const ValueKey('order-info'));
+    Finder inInfo(Finder f) => find.descendant(of: info, matching: f);
+    expect(inInfo(find.byKey(const ValueKey('order-no'))), findsOneWidget);
+    expect(inInfo(find.text('상품금액   13,960원')), findsOneWidget);
+    expect(inInfo(find.text('그릭요거트 플레인 400g')), findsOneWidget);
+    expect(inInfo(find.text('1개')), findsOneWidget);
+    expect(inInfo(find.text('바나나 1송이')), findsOneWidget);
+    expect(inInfo(find.text('2개')), findsOneWidget);
     // 고객이 쓴 회수 요청사항(배차 0.21.0) — 교환 안내는 없다.
     expect(find.text('회수 요청사항'), findsOneWidget);
     expect(find.text('문 앞에 둘게요'), findsOneWidget);
     expect(find.byKey(const ValueKey('exchange-notice')), findsNothing);
 
-    // 사진을 올려야 "회수했어요".
+    // 일반 배송의 "'여기에 두었어요' 알리기" 자리 = "회수 완료 사진찍기" → 촬영 창 → 올려야 "회수했어요".
     final pickup = find.byKey(const ValueKey('return-pickup'));
     expect(t.widget<RiderButton>(pickup).onPressed, isNull);
-    await t.ensureVisible(find.byKey(const ValueKey('take-photo')));
-    await t.tap(find.byKey(const ValueKey('take-photo')));
+    final photo = find.byKey(const ValueKey('photo'));
+    expect(
+      find.descendant(of: photo, matching: find.text('회수 완료 사진찍기')),
+      findsOneWidget,
+    );
+    expect(
+      t.getTopLeft(photo).dy,
+      lessThan(t.getTopLeft(find.byKey(const ValueKey('recovery-place'))).dy),
+    );
+    await t.tap(photo);
     await settle();
+    expect(find.text('받은 상품 사진'), findsOneWidget);
+    expect(find.text('전달위치 촬영'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('upload-photo')));
+    await settle();
+    await settle();
+    expect(find.text('사진 올리기 완료 (다시 찍기)'), findsOneWidget);
     expect(t.widget<RiderButton>(pickup).onPressed, isNotNull);
     await t.tap(pickup);
     await settle();
@@ -290,6 +354,7 @@ void main() {
     expect(repo.deliveryJson('dlv-r1')['state'], 'RETURNED_TO_STORE');
     expect(find.byKey(const ValueKey('delivery-done')), findsOneWidget);
     expect(find.text('반납완료'), findsOneWidget);
+    expect(find.text('지원센터에 문의해 주세요'), findsNothing);
   });
 
   test('failure.returnBy: OTHER_RIDER 면 다른 라이더 반납, SAME_RIDER·없음이면 아님(execution 0.31.1)', () {
@@ -422,6 +487,7 @@ void main() {
     await settle();
     expect(repo.deliveryJson('ret-dlv-1')['state'], 'RETURNED_TO_STORE');
     expect(find.text('반납완료'), findsOneWidget);
+    expect(find.text('지원센터에 문의해 주세요'), findsNothing);
   });
 
   testWidgets(

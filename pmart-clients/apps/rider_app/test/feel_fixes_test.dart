@@ -15,6 +15,7 @@ import 'package:rider_app/features/auth/data/session.dart';
 import 'package:rider_app/features/delivery/data/mock_delivery_repository.dart';
 import 'package:rider_app/features/delivery/domain/delivery.dart';
 import 'package:rider_app/features/delivery/presentation/delivery_controller.dart';
+import 'package:rider_app/features/delivery/presentation/photo_box.dart';
 import 'package:rider_app/features/delivery/presentation/pickup_group.dart';
 import 'package:rider_app/features/offers/data/mock_offer_repository.dart';
 import 'package:rider_app/features/offers/presentation/offer_controllers.dart';
@@ -57,7 +58,7 @@ void main() {
 
   late MockDeliveryRepository repo;
 
-  Future<ProviderContainer> start(WidgetTester t) async {
+  Future<ProviderContainer> start(WidgetTester t, {bool onDuty = false}) async {
     t.view
       ..physicalSize = const Size(800, 2000)
       ..devicePixelRatio = 1;
@@ -65,7 +66,7 @@ void main() {
     final store = MemoryKeyValueStore();
     final offers = MockOfferRepository(
       latency: Duration.zero,
-      startOnDuty: false,
+      startOnDuty: onDuty,
     );
     await t.pumpWidget(
       ProviderScope(
@@ -222,6 +223,84 @@ void main() {
     expect(find.byKey(const ValueKey('delivery-sheet')), findsNothing);
   });
 
+  // 홈 지도 위에서 2건 배달 중 첫 건을 앱 명령으로 전달 완료한다.
+  Future<ProviderContainer> completeFirstOfTwo(
+    WidgetTester t, {
+    required bool slowDelivery,
+    bool newOffer = false,
+  }) async {
+    repo = _UnevenRepo(slowDelivery: slowDelivery);
+    for (final id in ['dlv-b1', 'dlv-b2']) {
+      repo.deliveryJson(id)['state'] = 'ARRIVED_AT_CUSTOMER';
+    }
+    final c = await start(t, onDuty: newOffer);
+    c.read(assignedDeliveriesProvider.notifier)
+      ..add('dlv-b1')
+      ..add('dlv-b2');
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    return c;
+  }
+
+  for (final slow in [false, true]) {
+    testWidgets(
+      '홈에서 2건 배달 중 첫 건 전달 완료 — 다음 건으로 바뀌기 전에 배달완료 카드가 바로 뜬다(배송 조회 ${slow ? '느림' : '빠름'})',
+      (t) async {
+        final c = await completeFirstOfTwo(t, slowDelivery: slow);
+        expect(path(t), '/');
+        unawaited(
+          c.read(deliveryFlowProvider('dlv-b1').notifier).uploadPhoto((
+            bytes: testPhotoBytes,
+            filename: 'test.png',
+          )),
+        );
+        await t.pump(const Duration(milliseconds: 600));
+        await settle(t);
+        expect(c.read(deliveryFlowProvider('dlv-b1')).photoRef, isNotNull);
+        unawaited(
+          c
+              .read(deliveryFlowProvider('dlv-b1').notifier)
+              .complete(CompletionMethod.face, Placement.handedToCustomer),
+        );
+        await t.pump();
+        for (var i = 0; i < 12; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(repo.deliveryJson('dlv-b1')['state'], 'COMPLETED');
+        expect(find.byKey(const ValueKey('delivery-done')), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('done-close')));
+        await settle(t);
+        expect(find.byKey(const ValueKey('delivery-done')), findsNothing);
+        expect(path(t), '/deliveries/dlv-b2');
+        for (var i = 0; i < 5; i++) {
+          await t.pump(const Duration(milliseconds: 500));
+        }
+      },
+    );
+  }
+
+  testWidgets('전달 완료 순간 새 배차 제안이 와도 배달완료 카드가 먼저 — 닫은 뒤 제안', (t) async {
+    final c = await completeFirstOfTwo(t, slowDelivery: false, newOffer: true);
+    c.read(finishingDeliveriesProvider.notifier).add('dlv-b1');
+    repo.deliveryJson('dlv-b1')['state'] = 'COMPLETED';
+    c.invalidate(deliveryProvider('dlv-b1'));
+    unawaited(c.read(offerPollerProvider.notifier).refreshNow());
+    await settle(t);
+    expect(c.read(offerPollerProvider).list?.offers, isNotEmpty);
+    expect(find.byKey(const ValueKey('delivery-done')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('done-close')));
+    await settle(t);
+    expect(find.byKey(const ValueKey('delivery-done')), findsNothing);
+    GoRouter.of(t.element(find.byType(Scaffold).last)).go('/');
+    await t.pump(const Duration(milliseconds: 600));
+    await settle(t);
+    // 다른 화면에 갔다 와도 닫은 카드는 다시 뜨지 않고 제안이 보인다.
+    expect(find.byKey(const ValueKey('delivery-done')), findsNothing);
+    expect(find.byKey(const ValueKey('offer-cards')), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('가게 도착 버튼 — 가볍게 톡 쳐도 눌림 효과가 끝까지 보이고 돌아온다', (t) async {
     var pressed = 0;
     await t.pumpWidget(
@@ -306,3 +385,34 @@ Future<void> settle(WidgetTester t) async {
 }
 
 void unawaited(Future<void> f) {}
+
+/// 배송 한 건 조회와 진행 중 목록 조회의 빠르기가 다른 목(실서버처럼 어느 쪽이 먼저 올지 모른다).
+final class _UnevenRepo extends MockDeliveryRepository {
+  _UnevenRepo({required this.slowDelivery})
+    : super(
+        latency: Duration.zero,
+        seeded: false,
+        demoBundle: true,
+        visible: (id) => id == 'dlv-b1' || id == 'dlv-b2',
+      );
+
+  final bool slowDelivery;
+
+  @override
+  Future<DeliveryView> get(String deliveryId) async {
+    final v = await super.get(deliveryId);
+    if (slowDelivery) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    return v;
+  }
+
+  @override
+  Future<List<DeliveryView>> myActive() async {
+    final v = await super.myActive();
+    if (!slowDelivery) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    return v;
+  }
+}

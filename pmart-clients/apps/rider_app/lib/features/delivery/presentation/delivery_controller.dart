@@ -10,6 +10,7 @@ import '../../auth/data/session.dart';
 import '../../offers/presentation/offer_controllers.dart'
     show
         assignedDeliveriesProvider,
+        finishingDeliveriesProvider,
         mockOfferRepositoryProvider,
         offerPollerProvider;
 import '../data/delivery_repository.dart';
@@ -152,6 +153,77 @@ final deliveryProvider = FutureProvider.autoDispose
       }
     });
 
+/// 픽업 전(배정·가게 도착) 배송 화면·QR 픽업 화면이 떠 있는 동안 배송을 다시 읽는 간격.
+///
+/// 서버의 포장 목록(execution `packageIds` = 출고 포장 ∪ 인계 기록 포장)은 밀봉 뒤에야 채워지고 재포장·나누기로 바뀐다.
+/// 처음 한 번 읽은 목록(비었거나 옛 목록)이 남으면 QR 이 "다른 배달 포장"으로 막히고 [픽업 완료]가 꺼진 채였다.
+final pickupRefreshEveryProvider = Provider<Duration>(
+  (_) => const Duration(seconds: 5),
+);
+
+final pickupRefresherProvider = Provider<PickupRefresher>((ref) {
+  final r = PickupRefresher(ref);
+  ref.onDispose(r._dispose);
+  return r;
+});
+
+/// 픽업 전 배송을 조용히 다시 읽는다 — 불러오는 중·오류 화면으로 바꾸지 않는다. 못 읽으면 지금 화면 그대로 두고 null
+/// (다음에 다시). 단계·버전·포장·인계가 달라졌을 때만 [deliveryProvider] 를 새로 읽게 한다(그때도 이전 값을 보인 채).
+class PickupRefresher {
+  PickupRefresher(this._ref);
+
+  final Ref _ref;
+  final _running = <String, Future<DeliveryView?>>{};
+  final _recent = <String, Timer>{};
+
+  /// 같은 배송을 겹쳐 부르면 진행 중인 읽기를 함께 쓴다.
+  /// [periodic] = 화면의 주기 읽기: 방금(간격의 절반 안) 읽은 배송은 건너뛴다 — 홈 지도 위·배송 화면·QR 화면이
+  /// 같은 배송을 함께 띄워도 주기마다 한 번만 읽게.
+  Future<DeliveryView?> refresh(String id, {bool periodic = false}) {
+    if (_running[id] case final running?) return running;
+    if (periodic && _recent.containsKey(id)) return Future.value();
+    final f = _read(id);
+    _running[id] = f;
+    return f.whenComplete(() => _running.remove(id));
+  }
+
+  Future<DeliveryView?> _read(String id) async {
+    final DeliveryView fresh;
+    try {
+      fresh = await _ref.read(deliveryRepositoryProvider).get(id);
+    } on Object {
+      // 조용한 다시 읽기 — 실패를 화면에 올리지 않는다(보이는 값이 이미 있다). 다음 주기에 다시.
+      return null;
+    }
+    if (!_ref.mounted) return fresh;
+    _recent[id]?.cancel();
+    _recent[id] = Timer(
+      _ref.read(pickupRefreshEveryProvider) ~/ 2,
+      () => _recent.remove(id),
+    );
+    final p = deliveryProvider(id);
+    // 지켜보는 화면이 없으면 건드리지 않는다(autoDispose — 읽기만 해도 새로 만들어 한 번 더 부른다).
+    // 아직 값이 없으면(처음 읽는 중·실패) 그 화면의 읽기·다시 시도에 맡긴다.
+    if (!_ref.exists(p)) return fresh;
+    final known = _ref.read(p).value;
+    if (known != null && _differs(known, fresh)) _ref.invalidate(p);
+    return fresh;
+  }
+
+  static bool _differs(DeliveryView a, DeliveryView b) =>
+      a.state != b.state ||
+      a.version != b.version ||
+      !listEquals(a.packageIds, b.packageIds) ||
+      !listEquals(a.handoverIds, b.handoverIds);
+
+  void _dispose() {
+    for (final t in _recent.values) {
+      t.cancel();
+    }
+    _recent.clear();
+  }
+}
+
 final myActiveDeliveriesProvider =
     FutureProvider.autoDispose<List<DeliveryView>>(
       (ref) => ref.watch(deliveryRepositoryProvider).myActive(),
@@ -292,11 +364,19 @@ class DeliveryFlowController extends Notifier<DeliveryFlowState> {
     );
   }
 
-  /// 재진입 시 포장마다 서버 판정을 조회해 화면을 맞춘다.
+  /// 판정을 조회 중인 포장 — 포장 목록이 바뀔 때마다 다시 부르므로 겹쳐 묻지 않는다.
+  final _hydrating = <String>{};
+
+  /// 재진입 시·포장 목록이 바뀐 뒤(밀봉·재포장) 아직 모르는 포장마다 서버 판정을 조회해 화면을 맞춘다.
   Future<void> hydrate(DeliveryView d) async {
     for (final pkg in d.packageIds) {
-      if (state.packages.containsKey(pkg)) continue;
-      await resolve(pkg, fromHydrate: true);
+      if (!ref.mounted) return;
+      if (state.packages.containsKey(pkg) || !_hydrating.add(pkg)) continue;
+      try {
+        await resolve(pkg, fromHydrate: true);
+      } finally {
+        _hydrating.remove(pkg);
+      }
     }
   }
 
@@ -470,7 +550,17 @@ class DeliveryFlowController extends Notifier<DeliveryFlowState> {
   Future<void> resolve(String pkg, {bool fromHydrate = false}) async {
     try {
       final r = await _handovers.resolution(pkg);
+      if (!ref.mounted) return;
       switch (r.verdict) {
+        case HandoverVerdict.ready:
+          // 인계 전이고 살아 있는 허가가 없다(서버). "확인 중"에 두면 다시 찍어도 "중복"으로 막힌다 — 대기로 되돌린다.
+          // 받아 둔 허가는 이제 확정될 수 없다(만료 — 서버가 FENCE_EXPIRED 로 거절): 잊고, 다시 찍으면 새 허가·새 키.
+          // 허가 응답을 못 받았으면(키만 있다) 키는 그대로 — 다시 찍으면 같은 키로 보낸다(결과 모름 = 같은 키).
+          // 허가·확정을 보내는 중인 포장(authorizing·committing)은 건드리지 않는다.
+          if (state.phaseOf(pkg).phase == HandoverPhase.checking) {
+            if (_auths[pkg] case final auth?) _forgetHandover(pkg, auth);
+            _setPhase(pkg, HandoverPhase.waiting);
+          }
         case HandoverVerdict.handedOver:
           _setPhase(pkg, HandoverPhase.handedOver, handoverId: r.handoverId);
         case HandoverVerdict.stopped:
@@ -549,6 +639,7 @@ class DeliveryFlowController extends Notifier<DeliveryFlowState> {
   Future<void> _syncOnce() async {
     final repo = ref.read(deliveryRepositoryProvider);
     final queue = ref.read(riderQueueProvider);
+    final before = ref.read(deliveryProvider(deliveryId)).value?.state;
     await queue.flush(repo.send);
     var finishedOne = false;
     await queue.confirm((item) async {
@@ -581,6 +672,14 @@ class DeliveryFlowController extends Notifier<DeliveryFlowState> {
       );
     }
     if (!ref.mounted) return;
+    // 이번에 끝난 배송은 아래에서 목록을 다시 읽기 전에 완료 카드 자리로 붙잡는다. 전에는 진행 중 목록이 배송 조회보다
+    // 먼저 오면 홈이 다음 건으로 바뀌어, 완료 카드가 그 자리에서 안 뜨고 나중에 떴다.
+    if (finishedOne &&
+        before != null &&
+        before != ExecutionState.completed &&
+        before != ExecutionState.returnedToStore) {
+      ref.read(finishingDeliveriesProvider.notifier).add(deliveryId);
+    }
     ref
       ..invalidate(deliveryProvider(deliveryId))
       ..invalidate(deliveryQueueProvider(deliveryId));

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +45,74 @@ class QrPickupScreen extends ConsumerStatefulWidget {
 class _QrPickupScreenState extends ConsumerState<QrPickupScreen> {
   bool _closing = false;
 
+  /// 포장 목록 다시 읽기 — 들어올 때·앱으로 돌아올 때 한 번, 떠 있는 동안 몇 초마다(조용히). 포장 목록은 밀봉 뒤에야
+  /// 채워지고 재포장·나누기로 바뀐다. 화면을 나가거나 앱이 뒤로 가면 멈춘다.
+  late final PickupRefresher _refresher;
+  Timer? _poll;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresher = ref.read(pickupRefresherProvider);
+    unawaited(_refreshAll());
+    _startPoll();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(_refreshAll());
+        _startPoll();
+      },
+      onHide: _stopPoll,
+    );
+  }
+
+  @override
+  void dispose() {
+    _stopPoll();
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  void _startPoll() {
+    if (!mounted) return;
+    _poll ??= Timer.periodic(
+      ref.read(pickupRefreshEveryProvider),
+      (_) => unawaited(_refreshAll(periodic: true)),
+    );
+  }
+
+  void _stopPoll() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  /// 이 배송과 함께 픽업하는 배송을 다시 읽는다(못 읽은 것은 null).
+  Future<List<DeliveryView?>> _refreshAll({bool periodic = false}) =>
+      Future.wait([
+        for (final id in [_id, ...widget.withIds])
+          _refresher.refresh(id, periodic: periodic),
+      ]);
+
+  /// 새로 읽은 값(못 읽었으면 지금 값)으로 함께 픽업하는 배송을 화면과 같은 규칙으로 고른다.
+  Future<List<DeliveryView>> _freshMembers(List<DeliveryView> members) async {
+    final fresh = {
+      for (final v in (await _refreshAll()).nonNulls) v.deliveryId: v,
+    };
+    if (!mounted) return members;
+    final d = fresh[_id] ?? ref.read(deliveryProvider(_id)).value;
+    if (d == null) return members;
+    return _pick(
+      d,
+      (id) => fresh[id] ?? ref.read(deliveryProvider(id)).value,
+      ref.read(myActiveDeliveriesProvider).value,
+      ref.read(bundleStopsProvider),
+    );
+  }
+
+  /// 인계 판정을 맞춘 포장 목록(배송별) — 목록이 바뀌면(밀봉·재포장) 새 포장의 판정을 맞춘다
+  /// (점원·다른 기기가 인계했을 수 있다).
+  final _hydratedFor = <String, List<String>>{};
+
   /// 닫기 직전에 카메라를 먼저 끈다 — 카메라 미리보기가 켜진 채 닫히면 아래 지도(안드로이드가 그리는 화면)가
   /// 페이드 동안 검게 깜빡였다(2026-11-20 S23 픽업 뒤 화면 녹화로 확인, 사용자 "검정으로 껌뻑껌뻑").
   bool _cameraOff = false;
@@ -63,16 +134,28 @@ class _QrPickupScreenState extends ConsumerState<QrPickupScreen> {
 
   /// 함께 픽업하는 배송(이 배송 먼저). 화면에서 가게 도착 상태인 것만 쓴다.
   /// 고객 방문 순서대로("1번 주문" = 먼저 갈 고객) — 숫자 입력 칸의 주문 고르기와 줄 순서가 같다.
-  List<DeliveryView> _members(DeliveryView d) => orderByStop(
+  List<DeliveryView> _members(DeliveryView d) => _pick(
+    d,
+    (id) => ref.watch(deliveryProvider(id)).value,
+    ref.watch(myActiveDeliveriesProvider).value,
+    ref.watch(bundleStopsProvider),
+  );
+
+  List<DeliveryView> _pick(
+    DeliveryView d,
+    DeliveryView? Function(String id) view,
+    List<DeliveryView>? active,
+    Map<String, int> stops,
+  ) => orderByStop(
     [
       d,
       for (final id in widget.withIds)
-        if (ref.watch(deliveryProvider(id)).value case final o?
+        if (view(id) case final o?
             when o.mfcId == d.mfcId && o.state == ExecutionState.arrivedAtStore)
           o,
     ],
-    ref.watch(myActiveDeliveriesProvider).value,
-    ref.watch(bundleStopsProvider),
+    active,
+    stops,
   );
 
   /// 마지막으로 찍은 포장의 배송 — 안내 문구를 그 배송 기준으로 보인다.
@@ -87,9 +170,15 @@ class _QrPickupScreenState extends ConsumerState<QrPickupScreen> {
     try {
       // 찍은 포장이 속한 배송으로 보낸다. 어느 배송 포장도 아니면 이 배송 기준(다른 배달 포장 안내).
       final pkg = packageIdFromQr(code);
+      var list = members;
+      // 화면 목록에 없는 포장 — 밀봉·재포장·나누기 뒤 목록을 아직 못 받았을 수 있다. 한 번 새로 읽고 판정한다.
+      if (pkg != null && !list.any((m) => m.packageIds.contains(pkg))) {
+        list = await _freshMembers(list);
+        if (!mounted) return;
+      }
       final owner =
-          members.where((m) => m.packageIds.contains(pkg)).firstOrNull ??
-          members.first;
+          list.where((m) => m.packageIds.contains(pkg)).firstOrNull ??
+          list.first;
       setState(() => _lastFlowId = owner.deliveryId);
       await ref
           .read(deliveryFlowProvider(owner.deliveryId).notifier)
@@ -109,6 +198,11 @@ class _QrPickupScreenState extends ConsumerState<QrPickupScreen> {
           .read(deliveryFlowProvider(d.deliveryId).notifier)
           .enterCode(d, digits);
       if (!mounted) return;
+      // 화면 목록에 없던 포장으로 인계했다(밀봉 전 빈 목록 등) — 바로 다시 읽어 받은 수를 맞춘다(0/0 으로 남지 않게).
+      if (step case HandoverCodeAuthorized(:final packageId)
+          when !d.packageIds.contains(packageId)) {
+        unawaited(_refreshAll());
+      }
       final l10n = AppLocalizations.of(context);
       // 같은 MFC 에서 픽업 전인 다른 주문(묶음·여러 건) — 틀린 숫자가 그 주문 포장일 수 있다.
       // 목록을 못 읽었으면 없는 것으로 본다(기본 안내).
@@ -177,6 +271,13 @@ class _QrPickupScreenState extends ConsumerState<QrPickupScreen> {
     final DeliveryFlowState flow =
         flows[lastId] ?? ref.watch(deliveryFlowProvider(_id));
     final camera = ref.watch(qrCameraProvider);
+    for (final m in members) {
+      if (!listEquals(_hydratedFor[m.deliveryId], m.packageIds)) {
+        _hydratedFor[m.deliveryId] = m.packageIds;
+        final ctl = ref.read(deliveryFlowProvider(m.deliveryId).notifier);
+        Future.microtask(() => ctl.hydrate(m));
+      }
+    }
     int handed(DeliveryView m) => m.packageIds
         .where(
           (p) =>

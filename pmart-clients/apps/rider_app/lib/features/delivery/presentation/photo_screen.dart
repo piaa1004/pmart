@@ -13,6 +13,7 @@ import '../domain/delivery.dart';
 import 'delivery_controller.dart';
 import 'photo_box.dart';
 
+/// 회수 배송(받기 전)에서 열면 같은 창이 "받은 상품 사진"이 된다.
 /// 전달위치 촬영("'여기에 두었어요' 알리기") → 증빙 사진 올리기(`POST /deliveries/{id}/evidence-photos`).
 /// 올리기에 성공하면 이 창이 닫히고, 배송 화면의 전달완료를 누를 수 있다.
 ///
@@ -71,6 +72,8 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
     final l10n = AppLocalizations.of(context);
     final flow = ref.watch(deliveryFlowProvider(_id));
     final photo = flow.photo;
+    final recovery =
+        ref.watch(deliveryProvider(_id)).value?.isRecovery ?? false;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: riderDarkBar(context, title: l10n.photoTitle),
@@ -94,7 +97,7 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            l10n.photoAsk,
+                            recovery ? l10n.recoveryPhotoAsk : l10n.photoAsk,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.white,
@@ -121,7 +124,7 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.photoHeading,
+                  recovery ? l10n.recoveryPhotoTitle : l10n.photoHeading,
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,

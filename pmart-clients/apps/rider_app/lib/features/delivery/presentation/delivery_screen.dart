@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart' show VelocityTracker;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -25,11 +26,11 @@ import '../../../shared/ui_state_of.dart';
 import '../../offers/presentation/offer_controllers.dart';
 import '../data/trip_repository.dart';
 import '../domain/delivery.dart';
+import '../domain/trip.dart';
 import 'delivery_controller.dart';
 import 'delivery_texts.dart';
 import 'exchange_notice.dart';
 import 'phone_caller.dart';
-import 'photo_box.dart';
 import 'support_screen.dart';
 import 'support_thread_screen.dart' show helpStateLook;
 import 'trip_widgets.dart';
@@ -57,7 +58,8 @@ class DeliveryScreen extends ConsumerStatefulWidget {
 }
 
 class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
-  bool _hydrated = false;
+  /// 인계 판정을 맞춘 포장 목록 — 목록이 바뀌면(밀봉·재포장) 새 포장을 다시 맞춘다.
+  List<String>? _hydratedFor;
 
   /// 아래 시트(레퍼런스 image 14·15): 기본은 예정·장소·도움요청|길찾기까지(그 높이를 재서 맞춘다),
   /// 회색바·헤더를 누르거나 위로 올리면 배달 정보와 진행 버튼.
@@ -98,7 +100,13 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     // 보내지 못했거나 확인 중인 명령을 다시 보낸다(같은 키) — 전에는 누를 때만 보내서, 오프라인에서 누른 뒤
     // 버튼이 꺼진 채 다시 보낼 길이 없었다. 앱이 앞으로 돌아올 때도.
     _queuePoll = Timer.periodic(_queuePollEvery, (_) => _resendOpen());
-    _lifecycle = AppLifecycleListener(onResume: _resendOpen);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _resendOpen();
+        _setForeground(true);
+      },
+      onHide: () => _setForeground(false),
+    );
     _sheet.addListener(() {
       final size = _sheet.size;
       final open = size > (_peekSize + _sheetFull) / 2;
@@ -169,6 +177,48 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       _failurePoll!.cancel();
       _failurePoll = null;
     }
+  }
+
+  /// 픽업 전(배정·가게 도착)에는 포장 목록이 밀봉·재포장·나누기로 바뀐다 — 몇 초마다 조용히 다시 읽는다
+  /// (불러오는 중·오류로 바뀌지 않게, 같은 가게에서 함께 픽업하는 배송도). 화면을 나가거나 앱이 뒤로 가면 멈춘다.
+  Timer? _pickupPoll;
+  bool _pickupWaiting = false;
+  bool _foreground = true;
+
+  void _watchPickup(bool waiting) {
+    _pickupWaiting = waiting;
+    final run = waiting && _foreground;
+    if (run && _pickupPoll == null) {
+      _pickupPoll = Timer.periodic(
+        ref.read(pickupRefreshEveryProvider),
+        (_) => _refreshPickup(periodic: true),
+      );
+    } else if (!run && _pickupPoll != null) {
+      _pickupPoll!.cancel();
+      _pickupPoll = null;
+    }
+  }
+
+  void _refreshPickup({bool periodic = false}) {
+    if (!mounted || !_pickupWaiting || !_foreground) return;
+    final d = ref.read(deliveryProvider(_id)).value;
+    if (d == null) return;
+    final refresher = ref.read(pickupRefresherProvider);
+    for (final g in pickupGroup(
+      d,
+      ref.read(myActiveDeliveriesProvider).value,
+      ref.read(bundleStopsProvider),
+    )) {
+      unawaited(refresher.refresh(g.deliveryId, periodic: periodic));
+    }
+  }
+
+  /// 앱이 뒤로 가면 멈추고, 돌아오면 바로 한 번 읽은 뒤 다시 잇는다.
+  void _setForeground(bool foreground) {
+    if (!mounted) return;
+    _foreground = foreground;
+    _watchPickup(_pickupWaiting);
+    if (foreground) _refreshPickup();
   }
 
   /// 고객과 다시 연락돼 전달할 수 있다 → 지원센터 대화에 알리고 그 대화로 간다.
@@ -328,6 +378,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     _loadRetry?.cancel();
     _etaPoll?.cancel();
     _failurePoll?.cancel();
+    _pickupPoll?.cancel();
     _queuePoll?.cancel();
     _lifecycle?.dispose();
     _sheet.dispose();
@@ -609,6 +660,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     AppLocalizations l10n,
     DeliveryView d,
     AsyncValue<RecoveryContactView>? contactAsync, {
+    required TripInfo? trip,
     required bool collect,
     required String storeName,
     required MfcBranch? store,
@@ -651,49 +703,14 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         ),
         const Divider(indent: 16, endIndent: 16, height: 1),
       ],
-      TripSection(
-        icon: Icons.inventory_2_outlined,
-        title: l10n.recoveryItems,
-        children: [
-          if (d.returnLines.isEmpty)
-            Text(
-              l10n.recoveryItemsUnknown,
-              style: const TextStyle(fontSize: 15, color: RiderColors.sub),
-            )
-          else
-            for (final (i, line) in d.returnLines.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(
-                  l10n.recoveryItemLine(
-                    line.name ?? l10n.recoveryItemUnnamed(i + 1),
-                    line.qty,
-                  ),
-                  key: ValueKey('recovery-item-$i'),
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
-        ],
+      // 받을 상품: 일반 배송과 같은 주문정보 칸(주문번호·금액·가게·품목) — 품목은 받을 것만.
+      OrderInfoSection(
+        trip: trip,
+        orderId: d.orderId,
+        mfcId: d.mfcId,
+        recovery: d.returnLines,
+        recoveryAmount: d.returnAmount,
       ),
-      // 받기 전: 받은 상품 사진을 올려야 "회수했어요"를 누를 수 있다(QR 없음 — 사진이 증빙).
-      if (d.state == ExecutionState.assigned && !d.directReturn)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.recoveryPhotoTitle,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              EvidencePhotoBox(deliveryId: _id),
-            ],
-          ),
-        ),
       const SectionGap(),
       PlaceSection(
         key: const ValueKey('return-place'),
@@ -772,6 +789,11 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
                 v.failureConfirmed &&
                 v.goodsWithRider == true &&
                 v.returnDeliveryId == null),
+      null => false,
+    });
+    // 픽업 전에는 포장 목록이 바뀐다 — 몇 초마다 조용히 다시 읽는다(회수·반납 배송은 포장이 없다).
+    _watchPickup(switch (ref.watch(provider).value) {
+      final v? => !v.isRecovery && isPickupStage(v.state),
       null => false,
     });
     // 서버가 거절한 수행 명령은 코드 대신 알기 쉬운 말로 한 번 알리고 목록에서 지운다.
@@ -904,8 +926,8 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     // 전달지는 픽업 뒤에만 열린다(그 전에는 부르지 않는다).
     final dropAsync = dropStage ? ref.watch(dropInfoProvider(_id)) : null;
     final drop = dropAsync?.value;
-    if (!_hydrated) {
-      _hydrated = true;
+    if (!listEquals(_hydratedFor, d.packageIds)) {
+      _hydratedFor = d.packageIds;
       Future.microtask(() => ctl.hydrate(d));
     }
     final busy = queue.any((q) => q.isOpen);
@@ -1227,8 +1249,10 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           ),
         ),
       // 전달 단계: "'여기에 두었어요' 알리기" → 촬영하기 창 → 올리면 닫힘 → 전달완료(image 17).
+      // 회수(받기 전)도 같은 자리·같은 버튼: "회수 완료 사진찍기" → 올리면 "회수했어요"(사진이 증빙, QR 없음).
       if (d.state == ExecutionState.pickedUp ||
-          d.state == ExecutionState.arrivedAtCustomer)
+          d.state == ExecutionState.arrivedAtCustomer ||
+          (isRec && !d.directReturn && d.state == ExecutionState.assigned))
         Padding(
           padding: const EdgeInsets.fromLTRB(15.5, 18.8, 15.5, 0),
           child: Column(
@@ -1240,9 +1264,11 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
                 large: true,
                 height: 50.1,
                 icon: Icons.photo_camera_outlined,
-                label: flow.photoRef == null
-                    ? l10n.takePhoto
-                    : l10n.photoUploaded,
+                label: flow.photoRef != null
+                    ? l10n.photoUploaded
+                    : isRec
+                    ? l10n.returnPickupPhotoButton
+                    : l10n.takePhoto,
                 onPressed: () => context.push('/deliveries/$_id/photo'),
               ),
               if (flow.uploadFailed)
@@ -1265,6 +1291,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           l10n,
           d,
           contactAsync,
+          trip: trip,
           collect: recCollect,
           storeName: storeName,
           store: store,
@@ -1522,6 +1549,8 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         label: l10n.ok,
         onPressed: _finish,
       ),
+      // 반납완료 카드가 덮는다 — 뒤에 안내 글을 두지 않는다.
+      ExecutionState.returnedToStore => null,
       _ => Text(l10n.contactSupport),
     };
     // 취소·전달 불가처럼 할 일이 정해진 상태는 접혀 있어도 보인다.
@@ -2025,9 +2054,9 @@ class _DoneOverlay extends ConsumerWidget {
                     )
                   else ...[
                     SizedBox(
-                      height: 250,
+                      height: 190,
                       child: Stack(
-                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
                         children: [
                           // 보라 판 — 위는 조금 밝고 아래로 진해지는 빛
                           const Positioned.fill(
@@ -2059,10 +2088,7 @@ class _DoneOverlay extends ConsumerWidget {
                             size: 110,
                             alpha: 0.12,
                           ),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            top: 56,
+                          Center(
                             child: Text(
                               label ?? l10n.doneBanner,
                               textAlign: TextAlign.center,
@@ -2082,51 +2108,9 @@ class _DoneOverlay extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          // 캐릭터 자리 — 판 아래 흰 칸에 걸친다
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: -34,
-                            child: Center(
-                              child: TweenAnimationBuilder<double>(
-                                tween: Tween(begin: 0, end: 1),
-                                duration: const Duration(milliseconds: 620),
-                                curve: Curves.elasticOut,
-                                builder: (context, v, child) => Transform.scale(
-                                  scale: 0.6 + 0.4 * v,
-                                  child: child,
-                                ),
-                                child: Container(
-                                  width: 108,
-                                  height: 108,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: const Color(0xFFEDE6FF),
-                                      width: 4,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x33000000),
-                                        blurRadius: 14,
-                                        offset: Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Icon(
-                                    Icons.delivery_dining_rounded,
-                                    size: 64,
-                                    color: RiderColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 48),
                   ],
                   const SizedBox(height: 18),
                   if (fee != null)

@@ -4,6 +4,7 @@ import 'package:pmart_ui/pmart_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/mfc_directory.dart';
 import '../../../shared/rider_style.dart';
+import '../domain/delivery.dart' show ReturnItem;
 import '../domain/trip.dart';
 import 'delivery_texts.dart';
 
@@ -100,6 +101,8 @@ class OrderInfoSection extends StatelessWidget {
     required this.orderId,
     required this.mfcId,
     this.packageCount,
+    this.recovery,
+    this.recoveryAmount,
   });
 
   final TripInfo? trip;
@@ -107,14 +110,28 @@ class OrderInfoSection extends StatelessWidget {
   final String? mfcId;
   final int? packageCount;
 
+  /// 회수 배송: 주문 품목 대신 받을 상품만(주문 일부만 반품할 수 있다). null 이면 일반 배송.
+  final List<ReturnItem>? recovery;
+
+  /// 받을 상품의 금액 합(모르면 줄을 뺀다).
+  final int? recoveryAmount;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = trip;
+    final back = recovery;
+    final amount = back == null ? t?.menuTotal : recoveryAmount;
+    final lines = back == null
+        ? [for (final i in t?.items ?? const <OrderLine>[]) (i.name, i.qty)]
+        : [
+            for (final (i, l) in back.indexed)
+              (l.name ?? l10n.recoveryItemUnnamed(i + 1), l.qty),
+          ];
     return TripSection(
       key: const ValueKey('order-info'),
       icon: Icons.article_outlined,
-      title: l10n.orderInfo,
+      title: back == null ? l10n.orderInfo : l10n.recoveryItems,
       children: [
         OrderCode(
           key: const ValueKey('order-no'),
@@ -122,12 +139,12 @@ class OrderInfoSection extends StatelessWidget {
           size: 30.5,
         ),
         // 메뉴 금액은 주문번호 바로 밑에 굵게(사용자 2026-11-18). 서버(주문) 값을 그대로 보인다.
-        if (t?.menuTotal case final total?)
+        if (amount case final total?)
           Padding(
             key: const ValueKey('menu-total'),
             padding: const EdgeInsets.only(top: 5.4),
             child: Text(
-              '${l10n.menuAmount}   ${formatKrw(total)}',
+              '${back == null ? l10n.menuAmount : l10n.recoveryAmount}   ${formatKrw(total)}',
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -142,7 +159,15 @@ class OrderInfoSection extends StatelessWidget {
               ? storeText(l10n, mfcId)
               : l10n.storeLabel(shortStoreName(t.store.name)),
         ),
-        if (t == null)
+        if (back != null && back.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              l10n.recoveryItemsUnknown,
+              style: const TextStyle(fontSize: 15, color: RiderColors.sub),
+            ),
+          )
+        else if (t == null && back == null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
@@ -150,7 +175,7 @@ class OrderInfoSection extends StatelessWidget {
               style: const TextStyle(fontSize: 13, color: RiderColors.hint),
             ),
           )
-        else if (t.items.isNotEmpty)
+        else if (lines.isNotEmpty)
           Container(
             key: const ValueKey('menu-items'),
             width: double.infinity,
@@ -162,15 +187,16 @@ class OrderInfoSection extends StatelessWidget {
             ),
             child: Column(
               children: [
-                for (final (i, line) in t.items.indexed)
+                for (final (i, (name, qty)) in lines.indexed)
                   Padding(
+                    key: back == null ? null : ValueKey('recovery-item-$i'),
                     padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
-                            line.name,
+                            name,
                             style: const TextStyle(
                               fontSize: 15,
                               height: 1.35,
@@ -180,7 +206,7 @@ class OrderInfoSection extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          l10n.itemQty(line.qty),
+                          l10n.itemQty(qty),
                           style: const TextStyle(
                             fontSize: 15,
                             height: 1.35,

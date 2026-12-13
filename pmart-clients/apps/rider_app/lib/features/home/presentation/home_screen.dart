@@ -170,7 +170,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // 일반 배차모드는 홈에 AI 제안을 띄우지 않는다 — 배달리스트에서 골라 수락(원문 §2.2·2.4).
     final normalMode =
         ref.watch(dispatchModeProvider).value == DispatchMode.normal;
-    final group = onDuty && !normalMode
+    // 배달완료 카드가 떠 있는 동안은 새 제안을 그 뒤로 미룬다 — 전에는 제안이 카드를 덮어, 제안에 응답한 뒤에야 카드가 떴다.
+    final finishing = ref.watch(finishingDeliveriesProvider).isNotEmpty;
+    final group = onDuty && !normalMode && !finishing
         ? groupOffers(poll.list?.offers ?? const []).firstOrNull
         : null;
     final offer = group?.first;

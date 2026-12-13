@@ -423,6 +423,22 @@ const _seeds = <String, _Seed>{
     detail: '초읍 롯데캐슬 105동 501호',
     dropEtaMin: 22,
   ),
+  // 반품 회수(목 배송 dlv-r1 과 같은 주문·회수지).
+  'dlv-r1': (
+    orderNo: '41870236',
+    dropLabel: '부산진구 가야동',
+    lat: 35.1525,
+    lng: 129.0430,
+    items: [
+      OrderLine(name: '그릭요거트 플레인 400g', qty: 1, amount: 5980),
+      OrderLine(name: '바나나 1송이', qty: 2, amount: 7980),
+    ],
+    storeRequest: null,
+    deliveryRequest: '문 앞에 놓아 주세요',
+    road: '부산 부산진구 가야대로 482',
+    detail: '가야 푸른아파트 105동 702호',
+    dropEtaMin: 12,
+  ),
   'dlv-l1': (
     orderNo: '59102438',
     dropLabel: '부산진구 양정동',

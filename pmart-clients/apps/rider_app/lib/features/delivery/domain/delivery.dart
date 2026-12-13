@@ -52,6 +52,7 @@ class DeliveryView {
     this.resumeRequestedAt,
     this.recovery,
     this.returnLines = const [],
+    this.returnAmount,
     this.recoveryOrigin,
     this.mfcPhone,
     this.failureConfirmed = false,
@@ -90,6 +91,9 @@ class DeliveryView {
 
   /// 받을 품목(반품 회수 — claim 이 요청한 줄·수량). 이름은 주문 요약에서 붙인다.
   final List<ReturnItem> returnLines;
+
+  /// 받을 상품의 금액 합(주문 요약의 줄 금액). 한 줄이라도 모르면 null — 일부만 더한 금액을 보이지 않는다.
+  final int? returnAmount;
 
   /// 오배송 회수: 원래 놓은 곳(완료 때 기록).
   final RecoveryOrigin? recoveryOrigin;
@@ -373,7 +377,8 @@ final class HandoverUnknown extends HandoverStep {
 }
 
 /// 인계 판정 조회 결과.
-enum HandoverVerdict { stopped, inProgress, handedOver, unknown }
+/// 인계 판정(mfc-fulfillment `handover-resolution`). [ready] = 인계 전이고 살아 있는 허가가 없다(READY).
+enum HandoverVerdict { ready, stopped, inProgress, handedOver, unknown }
 
 @immutable
 class HandoverResolutionView {

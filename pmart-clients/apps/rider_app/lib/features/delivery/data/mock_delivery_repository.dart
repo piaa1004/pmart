@@ -90,8 +90,18 @@ base class MockDeliveryRepository
         'orderSummary': {
           'orderNumber': '41870236',
           'items': [
-            {'name': '그릭요거트 플레인 400g', 'qty': 1, 'lineAmount': 5980},
-            {'name': '바나나 1송이', 'qty': 2, 'lineAmount': 7980},
+            {
+              'orderLineId': 'ol-1',
+              'name': '그릭요거트 플레인 400g',
+              'qty': 1,
+              'lineAmount': 5980,
+            },
+            {
+              'orderLineId': 'ol-2',
+              'name': '바나나 1송이',
+              'qty': 2,
+              'lineAmount': 7980,
+            },
           ],
         },
       };
@@ -157,6 +167,14 @@ base class MockDeliveryRepository
     'pkg-4': '1004',
     'pkg-5': '1005',
     'pkg-6': '1006',
+    'pkg-7': '1007',
+    'pkg-8': '1008',
+    'pkg-9': '1009',
+    'pkg-10': '1010',
+    'pkg-11': '1011',
+    'pkg-12': '1012',
+    'pkg-13': '1013',
+    'pkg-14': '1014',
     'pkg-x': '1099',
   };
 
@@ -238,6 +256,37 @@ base class MockDeliveryRepository
   final sentKeys = <String>[];
   final commitKeys = <String>[];
 
+  /// 받은 인계 허가 요청의 멱등 키(시험용).
+  final authorizeKeys = <String>[];
+
+  /// 다음 인계 허가 몇 번을 결과 모름으로(통신 실패 흉내 — 서버에 닿지 않아 허가가 생기지 않는다).
+  int authorizeUnknownNext = 0;
+
+  /// 다음 인계 판정 조회 몇 번을 통신 실패로.
+  int resolutionFailsNext = 0;
+
+  /// 확정 요청 없이 허가가 만료됐다(판정이 READY 로 돌아간다).
+  void expireFences() {
+    for (final p in _packages.values) {
+      if (p['state'] != 'HANDED_OVER') p.remove('fence');
+    }
+  }
+
+  /// 재포장(흉내): 배송의 옛 포장을 새 포장으로 바꾼다. 옛 라벨은 무효.
+  void repack(String deliveryId, String oldPackageId, String newPackageId) {
+    final d = _deliveries[deliveryId]!;
+    final ids = [...(d['packageIds']! as List).cast<String>()];
+    final i = ids.indexOf(oldPackageId);
+    if (i < 0) {
+      ids.add(newPackageId);
+    } else {
+      ids[i] = newPackageId;
+    }
+    d['packageIds'] = ids;
+    _packages[newPackageId] = {'state': 'SEALED'};
+    invalidatedQrs.add(qrFor(oldPackageId));
+  }
+
   Future<void> _wait() => Future<void>.delayed(latency);
 
   Map<String, Object?> deliveryJson(String id) => _deliveries[id]!;
@@ -307,6 +356,11 @@ base class MockDeliveryRepository
     required IdempotencyKey key,
   }) async {
     await _wait();
+    authorizeKeys.add(key.value);
+    if (authorizeUnknownNext > 0) {
+      authorizeUnknownNext--;
+      return const HandoverUnknown();
+    }
     final previous = _results[key.value];
     if (previous != null) return previous;
     final p = _packages[packageId];
@@ -435,6 +489,12 @@ base class MockDeliveryRepository
   @override
   Future<HandoverResolutionView> resolution(String packageId) async {
     await _wait();
+    if (resolutionFailsNext > 0) {
+      resolutionFailsNext--;
+      throw const UnknownResultFailure(
+        transport: DioExceptionType.connectionError,
+      );
+    }
     final p = _packages[packageId]!;
     if (stoppedPackages.contains(packageId)) {
       return const HandoverResolutionView(verdict: HandoverVerdict.stopped);
@@ -448,7 +508,8 @@ base class MockDeliveryRepository
     if (p['fence'] != null) {
       return const HandoverResolutionView(verdict: HandoverVerdict.inProgress);
     }
-    return const HandoverResolutionView(verdict: HandoverVerdict.unknown);
+    // 인계 전이고 살아 있는 허가가 없다(서버 READY).
+    return const HandoverResolutionView(verdict: HandoverVerdict.ready);
   }
 
   // ---------------------------------------------------------------- 수행 명령
