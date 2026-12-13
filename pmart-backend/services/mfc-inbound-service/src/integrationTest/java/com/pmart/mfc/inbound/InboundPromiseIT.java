@@ -652,6 +652,12 @@ class InboundPromiseIT extends PostgresKafkaContainerSupport {
     resender.resendDue();
     assertThat(get(w, rpath + "/" + rid).body().path("inventoryApplyStatus").asString())
         .isEqualTo("UNKNOWN_RESULT");
+    // 처음 보낸 횟수(503 은 HTTP 호출 재시도가 더 보낼 수 있다)
+    int sent =
+        inv.findAll(
+                postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
+                    .withHeader("Idempotency-Key", equalTo(rid)))
+            .size();
 
     // 1분이 지나면 같은 receiptId 로 다시 → 반영·품질검사 작업·예정 TIN_POSTED
     jdbc.update(
@@ -663,7 +669,7 @@ class InboundPromiseIT extends PostgresKafkaContainerSupport {
     assertThat(get(w, "/inbound-promises/" + trf).body().path("state").asString())
         .isEqualTo("TIN_POSTED");
     inv.verify(
-        2,
+        sent + 1,
         postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
             .withHeader("Idempotency-Key", equalTo(rid)));
     assertThat(
@@ -675,7 +681,7 @@ class InboundPromiseIT extends PostgresKafkaContainerSupport {
     // 다시 돌아도 바뀌지 않는다
     resender.resendDue();
     inv.verify(
-        2,
+        sent + 1,
         postRequestedFor(urlPathEqualTo("/api/v1/internal/receipts"))
             .withHeader("Idempotency-Key", equalTo(rid)));
   }
