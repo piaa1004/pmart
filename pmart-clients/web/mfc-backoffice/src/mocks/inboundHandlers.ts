@@ -1,7 +1,7 @@
 // 입고 목: mfc-inbound-service 0.9.0 — 입고 작업(목록·단건·품질검사·적치), 초기 보유 수령, 회수품 반입, 공급 요청.
 // 서버 규칙 중 화면이 보여 줄 것만: 그 센터 권한, 담당이 있으면 담당만(409 NOT_ASSIGNEE), 합계 ≤ 잔량(400), 품질검사 APPLIED → 정상 LOT 마다 적치 작업,
 // 적치는 선반·피킹 칸만(아니면 REJECTED LOCATION_ZONE_MISMATCH), 초기 보유는 EXPECTED 만·승인 수량 이하·합계 0 이면 400,
-// 공급 요청은 ACKNOWLEDGED 뒤 변경 409, 철회는 WITHDRAWN.
+// 공급 요청은 ACKNOWLEDGED 뒤 변경 409, 철회는 WITHDRAWN, 승인·거절(0.21.0)은 SUBMITTED 만.
 import { http, HttpResponse } from 'msw';
 
 import { API_BASE } from '../api/client';
@@ -238,20 +238,28 @@ export const inboundHandlers = [
     if (!operator(request)) return unauthorized();
     const body = (await request.json()) as {
       mfcId: string;
-      claimId: string;
+      claimId?: string;
       returnPickupId: string;
       toLocationCode: string;
       orderId?: string;
-      lines: Array<{ orderLineId?: string; sku: string; qty: number; conditionNote?: string }>;
+      lines: Array<{ orderLineId?: string; sku: string; qty: number; toLocationCode?: string; conditionNote?: string }>;
     };
     if (!canAccess(request, body.mfcId)) return problem(403, 'FORBIDDEN');
+    // (0.28.0) 같은 상품은 한 반품 칸에만 — 줄 칸이 비면 위 칸
+    const at = new Map<string, string>();
+    for (const l of body.lines) {
+      const loc = l.toLocationCode ?? body.toLocationCode;
+      if ((at.get(l.sku) ?? loc) !== loc) return problem(400, 'VALIDATION_FAILED', [{ field: 'lines.toLocationCode', reason: 'NOT_ALLOWED' }]);
+      at.set(l.sku, loc);
+    }
     return idempotent(request, () => {
       const id = `RR-${nextSeq()}`;
       const rec: MockReturnReceipt = {
         returnReceiptId: id,
-        claimId: body.claimId,
+        claimId: body.claimId ?? null,
         returnPickupId: body.returnPickupId,
         mfcId: body.mfcId,
+        purpose: 'CLAIM_RETURN',
         inventoryApplyStatus: 'APPLIED',
         inventoryCommitId: `CMT-${nextSeq()}`,
         inspectionState: 'PENDING',
@@ -260,7 +268,14 @@ export const inboundHandlers = [
         toLocationCode: body.toLocationCode,
         receivedBy: actor(request),
         rejectReason: null,
-        lines: body.lines.map((l) => ({ orderLineId: l.orderLineId ?? null, sku: l.sku, qty: l.qty, lotId: `RET-${body.claimId}`, conditionNote: l.conditionNote ?? null })),
+        lines: body.lines.map((l) => ({
+          orderLineId: l.orderLineId ?? null,
+          sku: l.sku,
+          qty: l.qty,
+          lotId: `RET-${body.claimId ?? body.returnPickupId}`,
+          locationCode: l.toLocationCode ?? body.toLocationCode,
+          conditionNote: l.conditionNote ?? null,
+        })),
         putawayTaskIds: [],
       };
       db.returnReceipts.set(id, rec);
@@ -340,6 +355,60 @@ export const inboundHandlers = [
       const next: MockSupplyRequest = { ...rec, state: 'WITHDRAWN', version: rec.version + 1 };
       db.supplyRequests.set(next.supplyRequestId, next);
       return { status: 202, body: { status: 'APPLIED', requestId: keyOf(request), resultId: next.supplyRequestId, version: next.version } };
+    });
+  }),
+
+  // 승인·거절(mfc-inbound 0.21.0 MI-4) — 그 센터 MFC_SUPERVISOR, SUBMITTED 만(409 INVALID_STATE), 버전 다르면 409 VERSION_CONFLICT.
+  // 승인 줄: 요청에 없는 SKU·0 ~ 요청 수량 밖은 400, 모두 0 이면 400(거절로), 줄였으면 note 필수(400). 승인되면 입고 예정 번호를 잇는다.
+  http.post(`${API_BASE}/supply-requests/:id/approvals`, async ({ request, params }) => {
+    if (!operator(request)) return unauthorized();
+    const rec = db.supplyRequests.get(String(params.id));
+    if (!rec) return problem(404, 'NOT_FOUND');
+    if (!canAccess(request, rec.mfcId) || !operator(request)?.roles.includes('MFC_SUPERVISOR')) return problem(403, 'FORBIDDEN');
+    const body = (await request.json()) as { lines?: Array<{ sku: string; approvedQty: number }>; note?: string };
+    return idempotent(request, () => {
+      if (rec.state !== 'SUBMITTED') return problem(409, 'INVALID_STATE');
+      const v = expectedVersion(request);
+      if (v !== undefined && v !== rec.version) return problem(409, 'VERSION_CONFLICT');
+      const given = new Map((body.lines ?? []).map((l) => [l.sku, l.approvedQty]));
+      for (const [sku, q] of given) {
+        const asked = rec.lines.find((l) => l.sku === sku);
+        if (!asked || q < 0 || q > asked.qty) return problem(400, 'VALIDATION_FAILED', [{ field: 'lines.approvedQty', reason: 'NOT_ALLOWED' }]);
+      }
+      const approvedLines = rec.lines.map((l) => ({ sku: l.sku, requestedQty: l.qty, approvedQty: given.get(l.sku) ?? l.qty }));
+      if (approvedLines.every((l) => l.approvedQty === 0)) return problem(400, 'VALIDATION_FAILED', [{ field: 'lines', reason: 'TOTAL_ZERO' }]);
+      const note = body.note?.trim() || null;
+      if (!note && approvedLines.some((l) => l.approvedQty < l.requestedQty)) return problem(400, 'VALIDATION_FAILED', [{ field: 'note', reason: 'REQUIRED' }]);
+      const next: MockSupplyRequest = {
+        ...rec,
+        state: 'APPROVED',
+        version: rec.version + 1,
+        approvedLines,
+        decisionNote: note,
+        decidedBy: actor(request),
+        decidedAt: timestamp(),
+        linkedReceiptId: `RCV-SR-${nextSeq()}`,
+      };
+      db.supplyRequests.set(next.supplyRequestId, next);
+      return { status: 200, body: next };
+    });
+  }),
+
+  http.post(`${API_BASE}/supply-requests/:id/rejections`, async ({ request, params }) => {
+    if (!operator(request)) return unauthorized();
+    const rec = db.supplyRequests.get(String(params.id));
+    if (!rec) return problem(404, 'NOT_FOUND');
+    if (!canAccess(request, rec.mfcId) || !operator(request)?.roles.includes('MFC_SUPERVISOR')) return problem(403, 'FORBIDDEN');
+    const body = (await request.json()) as { reason?: string };
+    const reason = body.reason?.trim() ?? '';
+    if (!reason) return problem(400, 'VALIDATION_FAILED', [{ field: 'reason', reason: 'REQUIRED' }]);
+    return idempotent(request, () => {
+      if (rec.state !== 'SUBMITTED') return problem(409, 'INVALID_STATE');
+      const v = expectedVersion(request);
+      if (v !== undefined && v !== rec.version) return problem(409, 'VERSION_CONFLICT');
+      const next: MockSupplyRequest = { ...rec, state: 'REJECTED', version: rec.version + 1, rejectReason: reason, decidedBy: actor(request), decidedAt: timestamp() };
+      db.supplyRequests.set(next.supplyRequestId, next);
+      return { status: 200, body: next };
     });
   }),
 ];

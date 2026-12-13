@@ -1079,6 +1079,7 @@ export const messages = {
     departHint: '출차하면 출발 사실이 만들어지고 출발 검증으로 넘어가요(취소 못 함).',
     arrive: '도착',
     handoverGo: '인계 보내기',
+    handoverAtPda: '인계는 MFC PDA 에서 해요.',
     handoverLead: '받은 박스 바코드를 적어요. 보낸 것과 다르면 서버가 차이 예외를 만들어요(차량 출발은 막지 않음).',
     receivedOf: (trf: string) => `${trf} 받은 박스`,
     damagedOf: (trf: string) => `${trf} 파손 박스(선택)`,

@@ -14,6 +14,7 @@ import { StatCard } from '@pmart/web-ui/standard';
 import { commandParams } from '../../api/command';
 import type { components } from '../../api/generated/transport-execution';
 import { useApi } from '../../app/ApiContext';
+import { useSession } from '../../app/SessionContext';
 import { messages } from '../../shared/messages';
 import { TrfNo } from '../../shared/TrfNo';
 import { shortRef } from '../../shared/shortRef';
@@ -433,6 +434,9 @@ function HandoverCell({ stop }: { readonly stop: Stop }) {
 
 function StopActions({ cdcId, trip, stop, seq, onHandover }: { readonly cdcId: string; readonly trip: Trip; readonly stop: Stop; readonly seq: number; readonly onHandover: () => void }) {
   const api = useApi();
+  const { session } = useSession();
+  // 인계 기록은 그 정차 MFC 권한이 있어야 한다(transport-execution TripService.handover — 아니면 403). 없으면 PDA 로 안내.
+  const canHandover = !!stop.mfcId && (session?.centers ?? []).includes(stop.mfcId);
   const c = useTripCommand(cdcId, (op: 'arrivals' | 'departures', key) => {
     const p = { ...commandParams(key, { path: { tripId: trip.tripId, stopSeq: seq } }), body: {} };
     return op === 'arrivals'
@@ -448,11 +452,16 @@ function StopActions({ cdcId, trip, stop, seq, onHandover }: { readonly cdcId: s
           {t.arrive}
         </button>
       )}
-      {stop.state === 'ARRIVED' && (
-        <button type="button" className="btn btn-xs btn-primary" onClick={onHandover} data-testid="stop-handover-open">
-          {t.handover}
-        </button>
-      )}
+      {stop.state === 'ARRIVED' &&
+        (canHandover ? (
+          <button type="button" className="btn btn-xs btn-primary" onClick={onHandover} data-testid="stop-handover-open">
+            {t.handover}
+          </button>
+        ) : (
+          <span className="text-xs text-base-content/60" data-testid="stop-handover-pda">
+            {t.handoverAtPda}
+          </span>
+        ))}
       {stop.state === 'HANDED_OVER' && (
         <button type="button" className="btn btn-xs" disabled={c.cmd.busy} onClick={() => void c.run('departures')} data-testid="stop-depart">
           {t.stopDepart}

@@ -214,7 +214,7 @@ const byDeparture = (a: { plannedDepartureAt?: string; routeId: string }, b: { p
 
 const now = () => new Date().toISOString();
 
-function tripOp(path: string, run: (x: Trip, body: Record<string, unknown>, stopSeq: number) => Trip | HttpResponse<Record<string, unknown>>) {
+function tripOp(path: string, run: (x: Trip, body: Record<string, unknown>, stopSeq: number, request: Request) => Trip | HttpResponse<Record<string, unknown>>) {
   return http.post(`${API_BASE}/trips/:tripId${path}`, async ({ request, params }) => {
     const x = store.trips.find((t) => t.tripId === params.tripId);
     if (!x) return problem(404, 'NOT_FOUND');
@@ -222,7 +222,7 @@ function tripOp(path: string, run: (x: Trip, body: Record<string, unknown>, stop
     if (denied) return denied;
     const body = ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
     return idempotent(request, () => {
-      const r = run(x, body, Number(params.stopSeq ?? 0));
+      const r = run(x, body, Number(params.stopSeq ?? 0), request);
       if (r instanceof Response) return r;
       r.version = (r.version ?? 0) + 1;
       const o = store.orders.find((o2) => o2.orderId === r.tripId);
@@ -330,9 +330,11 @@ export const transportHandlers = [
     event(x, 'STOP_ARRIVED', seq);
     return x;
   }),
-  tripOp('/stops/:stopSeq/handovers', (x, body, seq) => {
+  tripOp('/stops/:stopSeq/handovers', (x, body, seq, request) => {
     const s = x.stops.find((v) => v.seq === seq);
     if (!s) return problem(404, 'NOT_FOUND');
+    // 서버처럼 그 정차 MFC 운영자만 인계를 기록한다(TripService.handover — 아니면 403)
+    if (!operator(request)?.centers.includes(s.mfcId ?? '')) return problem(403, 'FORBIDDEN');
     if (s.state !== 'ARRIVED') return problem(409, 'INVALID_STATE');
     const sent = (body.transfers as { trfId: string; receivedLpns: string[]; damagedLpns?: string[] }[] | undefined) ?? [];
     if (sent.some((v) => !(s.trfIds ?? []).includes(v.trfId))) return problem(400, 'UNKNOWN_TRF');

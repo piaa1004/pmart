@@ -60,7 +60,7 @@ describe('추이 그래프 기간', () => {
     expect(screen.getByRole('heading', { name: /\(90일 · 주별\)/ })).toBeInTheDocument();
     // 기간 끝에 잘린 주(첫 주·이번 주)는 옅은 막대, 말풍선에 "n일 중 m일만"
     const partials = buckets({ from: presetFrom(90, today()), to: today() }, 'week', today(), 0).filter((b) => daysIn(b).length < 7);
-    expect(within(screen.getByTestId('chart-picked')).getAllByTestId('chart-picked-bar').filter((r) => r.hasAttribute('data-partial')).length).toBeLessThanOrEqual(partials.length);
+    expect(within(screen.getByTestId('chart-picked')).getAllByTestId('chart-picked-bar').filter((r) => r.hasAttribute('data-partial')).length).toBeLessThanOrEqual(partials.length + (partials.some((b) => b.to === today()) ? 0 : 1)); // 오늘이 든 칸은 7일을 다 채워도(일요일) 지금까지라 옅다
     if (partials.length > 0) {
       const lastCol = within(screen.getByTestId('chart-picked')).getAllByTestId('chart-picked-col').at(-1)!;
       if (daysIn(partials.at(-1)!).length < 7 && partials.at(-1)!.to === today()) expect(lastCol).toHaveAccessibleName(/7일 중 \d일만/);

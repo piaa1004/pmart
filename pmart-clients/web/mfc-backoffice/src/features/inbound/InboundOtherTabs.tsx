@@ -2,6 +2,7 @@
 // - 초기 보유 수령(B2): `GET /initial-stock-loads?mfcId=`(센터 목록, inbound 0.12.0 MB-1) 또는 `?approvalId=`, `POST /initial-stock-loads/{receiptId}/receipts`(202 접수 — 결과는 상태로).
 // - 회수품 반입: `POST /return-receipts`(202 CommandResponse, resultId = 반입 ID), `GET /return-receipts?mfcId=`(목록, MB-1)·`/{id}`.
 // - 공급 요청: `POST /supply-requests`(201), `GET/PATCH /supply-requests/{id}`(X-Expected-Version), `POST …/withdrawals`(202, 버전). 목록 `GET /supply-requests?mfcId=&state=`(MB-1).
+//   (inbound 0.21.0) 승인 `POST …/approvals`(줄별 승인 수량 — 줄이면 note 필수)·거절 `POST …/rejections`(reason 필수) — SUBMITTED 만, 그 센터 MFC_SUPERVISOR(서버 판정).
 // 접수(ACCEPTED·SUBMITTED)를 완료로 보이지 않는다 — 서버가 돌려준 상태를 다시 읽어 보인다.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -12,6 +13,7 @@ import { CommandFeedback, formatSeoul, QueryState, toUiState, useCommand } from 
 import { commandParams } from '../../api/command';
 import type { components } from '../../api/generated/mfc-inbound';
 import { useApi } from '../../app/ApiContext';
+import { useSession } from '../../app/SessionContext';
 import { LotLabel } from '../../shared/LotLabel';
 import { SystemNumbers } from '../../shared/displayNumber';
 import { messages } from '../../shared/messages';
@@ -203,47 +205,84 @@ function InitialLoadCard({ mfcId, load, approvalId }: { readonly mfcId: string; 
 interface ReturnLine {
   readonly sku: string;
   readonly qty: string;
+  /** (inbound 0.28.0) 이 줄을 둘 반품 칸 — 비우면 위 반품 위치 */
+  readonly toLocationCode: string;
   readonly sourceLotRef: string;
   readonly expiryDate: string;
   readonly conditionNote: string;
 }
-const emptyReturnLine: ReturnLine = { sku: '', qty: '', sourceLotRef: '', expiryDate: '', conditionNote: '' };
+const emptyReturnLine: ReturnLine = { sku: '', qty: '', toLocationCode: '', sourceLotRef: '', expiryDate: '', conditionNote: '' };
+
+/** 같은 상품을 두 반품 칸에 나눈 줄의 상품 코드(서버가 400 — 같은 상품은 한 칸). 없으면 null */
+function splitSku(lines: readonly ReturnLine[], fallback: string): string | null {
+  const at = new Map<string, string>();
+  for (const l of lines) {
+    const sku = l.sku.trim();
+    if (!sku) continue;
+    const loc = l.toLocationCode.trim() || fallback.trim();
+    const prev = at.get(sku);
+    if (prev !== undefined && prev !== loc) return sku;
+    at.set(sku, loc);
+  }
+  return null;
+}
+
+/** 반입 거절 사유(`INVENTORY_REJECTED:<코드> (HTTP n)`·`<코드>: …`·`<코드>`)를 쉬운 말로 — 모르는 코드는 원문 그대로 */
+function returnRejectText(raw: string): string {
+  const code = /^(?:INVENTORY_REJECTED:)?([A-Z][A-Z0-9_]*)/.exec(raw)?.[1];
+  return (code && m.returnRejectReason[code]) || raw;
+}
+
+/** 클레임 표시 — 오배송 회수·전달 실패 반납은 클레임이 없는 게 정상이라 회수 종류로 보인다 */
+export function claimText(claimId: string | null | undefined, purpose: string | null | undefined): string {
+  if (claimId) return `${m.claimId} ${claimId}`;
+  return m.noClaim(purpose ? (messages.returnHandovers.purpose[purpose] ?? purpose) : null);
+}
 
 export function ReturnReceiptTab({ mfcId }: { readonly mfcId: string }) {
   const api = useApi();
+  const queryClient = useQueryClient();
   const [openId, setOpenId] = useParam('returnReceiptId');
   const [claimId, setClaimId] = useState('');
   const [returnPickupId, setPickup] = useState('');
   const [orderId, setOrderId] = useState('');
   const [toLocationCode, setTo] = useState('');
   const [lines, setLines] = useState<ReturnLine[]>([emptyReturnLine]);
+  const split = splitSku(lines, toLocationCode);
   const valid =
-    !!claimId.trim() && !!returnPickupId.trim() && !!toLocationCode.trim() && lines.every((l) => !!l.sku.trim() && Number.isInteger(Number(l.qty)) && Number(l.qty) >= 1);
+    !!claimId.trim() &&
+    !!returnPickupId.trim() &&
+    !!toLocationCode.trim() &&
+    lines.every((l) => !!l.sku.trim() && Number.isInteger(Number(l.qty)) && Number(l.qty) >= 1) &&
+    !split;
   const record = useCommand(async (_: null, key) => {
-    const r = checkCommand(
-      await request(
-        'POST',
-        api.inbound.POST('/return-receipts', {
-          ...commandParams(key),
-          body: {
-            mfcId,
-            claimId: claimId.trim(),
-            returnPickupId: returnPickupId.trim(),
-            toLocationCode: toLocationCode.trim(),
-            ...(orderId.trim() ? { orderId: orderId.trim() } : {}),
-            lines: lines.map((l) => ({
-              sku: l.sku.trim(),
-              qty: Number(l.qty),
-              ...(l.sourceLotRef.trim() ? { sourceLotRef: l.sourceLotRef.trim() } : {}),
-              ...(l.expiryDate ? { expiryDate: l.expiryDate } : {}),
-              ...(l.conditionNote.trim() ? { conditionNote: l.conditionNote.trim() } : {}),
-            })),
-          },
-        }),
-      ),
+    const r = await request(
+      'POST',
+      api.inbound.POST('/return-receipts', {
+        ...commandParams(key),
+        body: {
+          mfcId,
+          claimId: claimId.trim(),
+          returnPickupId: returnPickupId.trim(),
+          toLocationCode: toLocationCode.trim(),
+          ...(orderId.trim() ? { orderId: orderId.trim() } : {}),
+          lines: lines.map((l) => ({
+            sku: l.sku.trim(),
+            qty: Number(l.qty),
+            ...(l.toLocationCode.trim() ? { toLocationCode: l.toLocationCode.trim() } : {}),
+            ...(l.sourceLotRef.trim() ? { sourceLotRef: l.sourceLotRef.trim() } : {}),
+            ...(l.expiryDate ? { expiryDate: l.expiryDate } : {}),
+            ...(l.conditionNote.trim() ? { conditionNote: l.conditionNote.trim() } : {}),
+          })),
+        },
+      }),
     );
-    if (r.resultId) setOpenId(r.resultId);
-    return r;
+    // 재고가 거절(REJECTED)·결과 불명이어도 반입 ID 가 있다 — 그 반입을 다시 읽어 열고(거절 사유·상태), 명령 결과는 아래에서 확정한다
+    if (r.resultId) {
+      await queryClient.invalidateQueries({ queryKey: ['return-receipt', r.resultId] });
+      setOpenId(r.resultId);
+    }
+    return checkCommand(r);
   });
   const set = (i: number, patch: Partial<ReturnLine>) => setLines((prev) => prev.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   return (
@@ -276,6 +315,7 @@ export function ReturnReceiptTab({ mfcId }: { readonly mfcId: string }) {
           ))}
         </div>
         <h3 className="font-semibold">{m.lines}</h3>
+        <p className="text-xs opacity-70">{m.lineLocationHint}</p>
         {lines.map((l, i) => (
           <fieldset key={i} className="flex flex-wrap items-end gap-2" aria-label={m.resultRow(i + 1)}>
             <label className="flex flex-col gap-1">
@@ -285,6 +325,16 @@ export function ReturnReceiptTab({ mfcId }: { readonly mfcId: string }) {
             <label className="flex flex-col gap-1">
               {m.fields.qty.split('(')[0]}
               <input className="input input-sm w-20" type="number" min={1} step={1} value={l.qty} onChange={(e) => set(i, { qty: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1">
+              {m.lineLocation}
+              <input
+                className="input input-sm w-32 font-mono"
+                maxLength={32}
+                placeholder={toLocationCode}
+                value={l.toLocationCode}
+                onChange={(e) => set(i, { toLocationCode: e.target.value.toUpperCase() })}
+              />
             </label>
             <label className="flex flex-col gap-1">
               {m.sourceLotRef}
@@ -308,6 +358,7 @@ export function ReturnReceiptTab({ mfcId }: { readonly mfcId: string }) {
         <button type="button" className="btn btn-xs" onClick={() => setLines((prev) => [...prev, emptyReturnLine])}>
           {m.addRow}
         </button>
+        {split && <p className="text-xs text-error">{m.sameSkuOneLocation(split)}</p>}
         <div>
           <button type="submit" className="btn btn-sm btn-primary" disabled={!valid || record.busy}>
             {m.submitReturn}
@@ -336,12 +387,16 @@ function ReturnReceiptView({ id }: { readonly id: string }) {
             <span className="badge badge-sm badge-outline">{m.inspectionState[r.inspectionState ?? ''] ?? r.inspectionState}</span>
           </p>
           <SystemNumbers ids={[{ label: m.sys.returnReceipt, id: r.returnReceiptId }]} />
-          <p>{`${m.claimId} ${r.claimId ?? ''} · ${m.returnLocation} ${r.toLocationCode ?? ''} · ${r.receivedAt ? formatSeoul(r.receivedAt) : ''}`}</p>
-          {r.rejectReason && <p className="text-error">{r.rejectReason}</p>}
+          <p>{`${claimText(r.claimId, r.purpose)} · ${r.receivedAt ? formatSeoul(r.receivedAt) : ''}`}</p>
+          {r.rejectReason && (
+            <p className="text-error" data-testid="return-reject-reason">
+              {returnRejectText(r.rejectReason)}
+            </p>
+          )}
           <ul className="list-disc pl-5">
             {(r.lines ?? []).map((l, i) => (
-              <li key={`${l.sku ?? ''}-${i}`}>
-                {`${l.sku ?? ''} × ${l.qty ?? 0} `}
+              <li key={`${l.sku ?? ''}-${i}`} data-testid="return-receipt-line">
+                {`${l.sku ?? ''} × ${l.qty ?? 0} · ${l.locationCode ?? r.toLocationCode ?? ''} `}
                 {l.lotId && (
                   <>
                     (<LotLabel lotId={l.lotId} />){' '}
@@ -599,12 +654,15 @@ function SupplyRequestView({ mfcId, id }: { readonly mfcId: string; readonly id:
 function SupplyRequestCard({ mfcId, request: s }: { readonly mfcId: string; readonly request: SupplyRequest }) {
   const api = useApi();
   const queryClient = useQueryClient();
+  const { session } = useSession();
+  const supervisor = session?.roles.includes('MFC_SUPERVISOR') ?? false;
   const id = s.supplyRequestId ?? '';
   const [form, setForm] = useState<SupplyForm>(() => formFrom(s));
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['supply-request', id] });
   const editable = s.state === 'DRAFT' || s.state === 'SUBMITTED';
+  const decided = s.state === 'APPROVED' || s.state === 'REJECTED';
   const save = useCommand(async (_: null, key) => {
     setNotice(null);
     const r = await request(
@@ -669,13 +727,22 @@ function SupplyRequestCard({ mfcId, request: s }: { readonly mfcId: string; read
         </form>
       ) : (
         <ul className="list-disc pl-5">
-          {s.lines.map((l) => (
-            <li key={l.sku}>{`${l.sku} × ${l.qty}`}</li>
-          ))}
+          {s.state === 'APPROVED' && (s.approvedLines?.length ?? 0) > 0
+            ? s.approvedLines!.map((l) => <li key={l.sku}>{m.approvedLine(l.sku, l.approvedQty, l.requestedQty)}</li>)
+            : s.lines.map((l) => <li key={l.sku}>{`${l.sku} × ${l.qty}`}</li>)}
         </ul>
       )}
+      {decided && (
+        <p className="opacity-70" data-testid="supply-decision">
+          {s.state === 'REJECTED' && s.rejectReason ? `${m.supplyRejectReason}: ${s.rejectReason} · ` : ''}
+          {s.decisionNote ? `${m.approveNote}: ${s.decisionNote} · ` : ''}
+          {s.decidedAt ? `${formatSeoul(s.decidedAt)} ` : ''}
+          {s.decidedBy && <Who id={s.decidedBy} />}
+        </p>
+      )}
+      {s.state === 'SUBMITTED' && supervisor && <SupplyDecision mfcId={mfcId} request={s} />}
       {s.state === 'ACKNOWLEDGED' && <p className="text-xs opacity-70">{m.supplyLocked}</p>}
-      {s.state !== 'WITHDRAWN' && (
+      {s.state !== 'WITHDRAWN' && !decided && (
         <form
           className="flex flex-wrap items-end gap-2 border-t border-base-200 pt-3"
           aria-label={m.withdraw}
@@ -698,6 +765,132 @@ function SupplyRequestCard({ mfcId, request: s }: { readonly mfcId: string; read
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+/**
+ * 승인·거절(inbound 0.21.0 MI-4) — SUBMITTED 만, 그 센터 MFC_SUPERVISOR(서버 판정 — 아니면 403).
+ * 줄마다 승인 수량 0 ~ 요청 수량(기본 = 요청 수량), 하나라도 줄이면 메모(사유) 필수, 모두 0 이면 거절로(서버도 400).
+ * 같은 키 재시도·X-Expected-Version·409 는 위 고치기·철회와 같다. 끝나면 상세·목록을 다시 읽어 서버 상태(승인됨·거절됨)를 보인다.
+ */
+function SupplyDecision({ mfcId, request: s }: { readonly mfcId: string; readonly request: SupplyRequest }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const id = s.supplyRequestId ?? '';
+  const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(s.lines.map((l) => [l.sku, String(l.qty)])));
+  const [note, setNote] = useState('');
+  const [why, setWhy] = useState('');
+  const asked = s.lines.map((l) => ({ sku: l.sku, requested: l.qty, raw: qty[l.sku] ?? '' }));
+  const qtyOk = asked.every((a) => a.raw !== '' && Number.isInteger(Number(a.raw)) && Number(a.raw) >= 0 && Number(a.raw) <= a.requested);
+  const allZero = qtyOk && asked.every((a) => Number(a.raw) === 0);
+  const reduced = qtyOk && asked.some((a) => Number(a.raw) < a.requested);
+  const needNote = reduced && !allZero && !note.trim();
+  const approveValid = qtyOk && !allZero && !needNote;
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['supply-request', id] });
+    await queryClient.invalidateQueries({ queryKey: ['list', 'supply-requests', mfcId] });
+  };
+  const approve = useCommand(async (_: null, key) => {
+    const r = await request(
+      'POST',
+      api.inbound.POST('/supply-requests/{supplyRequestId}/approvals', {
+        ...commandParams(key, { path: { supplyRequestId: id }, version: s.version }),
+        body: { lines: asked.map((a) => ({ sku: a.sku, approvedQty: Number(a.raw) })), ...(note.trim() ? { note: note.trim() } : {}) },
+      }),
+    );
+    await refresh();
+    return r;
+  });
+  const reject = useCommand(async (_: null, key) => {
+    const r = await request(
+      'POST',
+      api.inbound.POST('/supply-requests/{supplyRequestId}/rejections', {
+        ...commandParams(key, { path: { supplyRequestId: id }, version: s.version }),
+        body: { reason: why.trim() },
+      }),
+    );
+    await refresh();
+    return r;
+  });
+  const busy = approve.busy || reject.busy;
+  return (
+    <div className="space-y-3 border-t border-base-200 pt-3" data-testid="supply-decide">
+      <form
+        className="space-y-2"
+        aria-label={m.approve}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!approveValid || busy) return;
+          if (approve.phase.kind === 'rejected') approve.reset();
+          void approve.run(null);
+        }}
+      >
+        <div className="overflow-x-auto">
+          <table className="table table-xs">
+            <thead>
+              <tr>
+                <th>{m.sku}</th>
+                <th>{m.requestedQty}</th>
+                <th>{m.approvedQty}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {asked.map((a) => (
+                <tr key={a.sku}>
+                  <td className="font-mono">{a.sku}</td>
+                  <td>{a.requested}</td>
+                  <td>
+                    <input
+                      className="input input-xs w-20"
+                      type="number"
+                      min={0}
+                      max={a.requested}
+                      step={1}
+                      aria-label={`${m.approvedQty} ${a.sku}`}
+                      value={a.raw}
+                      onChange={(e) => setQty((prev) => ({ ...prev, [a.sku]: e.target.value }))}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1">
+            {m.approveNoteLabel}
+            <input className="input input-sm w-72" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button type="submit" className="btn btn-sm btn-primary" disabled={!approveValid || busy}>
+            {m.approve}
+          </button>
+        </div>
+        {allZero && <p className="text-xs text-warning">{m.approveAllZero}</p>}
+        {needNote && <p className="text-xs text-warning">{m.approveNoteRequired}</p>}
+        <CommandFeedback command={approve} />
+      </form>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        aria-label={m.reject}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!why.trim() || busy) return;
+          if (reject.phase.kind === 'rejected') reject.reset();
+          void reject.run(null);
+        }}
+      >
+        <label className="flex flex-col gap-1">
+          {m.supplyRejectReason}
+          <input className="input input-sm w-72" maxLength={500} value={why} onChange={(e) => setWhy(e.target.value)} />
+        </label>
+        <button type="submit" className="btn btn-sm btn-error btn-outline" disabled={!why.trim() || busy}>
+          {m.reject}
+        </button>
+        <div className="w-full">
+          <CommandFeedback command={reject} />
+        </div>
+      </form>
     </div>
   );
 }

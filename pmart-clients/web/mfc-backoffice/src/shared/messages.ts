@@ -1486,19 +1486,31 @@ export const messages = {
     lines: '반입 줄',
     submitReturn: '반입 등록',
     returnId: '반입 ID',
+    // (inbound 0.28.0) 줄마다 반품 칸 — 같은 상품은 한 칸
+    lineLocation: '줄 반품 칸',
+    lineLocationHint: '줄 반품 칸을 비우면 위 반품 위치에 둬요.',
+    sameSkuOneLocation: (sku: string) => `같은 상품은 한 반품 칸에 둬요: ${sku}`,
+    noClaim: (purpose: string | null) => (purpose ? `${purpose} — 클레임 없음` : '클레임 없음'),
+    // 반입 재고 거절 사유(rejectReason 의 코드) — 없는 코드는 원문 그대로
+    returnRejectReason: {
+      TEMPERATURE_ZONE_MISMATCH: '온도대가 다른 반품 칸이에요.',
+      LOCATION_ZONE_MISMATCH: '반품·수령 구역 칸이 아니에요.',
+      LOCATION_NOT_REGISTERED: '등록되지 않은 칸이에요.',
+      LOCATION_CLOSED: '닫힌 칸이에요.',
+    } as Readonly<Record<string, string>>,
     applyStatus: { SUBMITTED: '접수', APPLIED: '반영됨', REJECTED: '거절', UNKNOWN_RESULT: '결과 모름' } as Readonly<Record<string, string>>,
     inspectionState: { PENDING: '검수 대기', INSPECTED: '검수 끝' } as Readonly<Record<string, string>>,
     returnRecorded: '반입을 등록했어요.',
     open: '열기',
     // 공급 요청
-    supplyHint: '승인은 본사가 해요.',
+    supplyHint: '승인은 센터 관리자가 해요.',
     requestedReadyAt: '희망 사용준비 시각(한국)',
     urgency: { NORMAL: '보통', URGENT: '긴급' } as Readonly<Record<string, string>>,
     urgencyLabel: '긴급도',
     reason: '사유',
     submitSupply: '공급 요청',
     supplyId: '요청 ID',
-    supplyState: { DRAFT: '작성 중', SUBMITTED: '제출됨', ACKNOWLEDGED: '본사 수신', WITHDRAWN: '철회됨' } as Readonly<Record<string, string>>,
+    supplyState: { DRAFT: '작성 중', SUBMITTED: '제출됨', ACKNOWLEDGED: '본사 수신', WITHDRAWN: '철회됨', APPROVED: '승인됨', REJECTED: '거절됨' } as Readonly<Record<string, string>>,
     supplyCreated: '공급을 요청했어요.',
     linkedTrf: '연결된 입고 예정',
     saveSupply: '요청 고치기',
@@ -1507,6 +1519,16 @@ export const messages = {
     withdrawReason: '철회 사유',
     withdrawn: '요청을 철회했어요.',
     supplyLocked: '본사가 받은 뒤에는 고칠 수 없어요 — 철회 후 다시 요청해 주세요.',
+    // 승인·거절(mfc-inbound 0.21.0 — 그 센터 관리자)
+    requestedQty: '요청 수량',
+    approve: '승인',
+    approveNote: '승인 메모',
+    approveNoteLabel: '승인 메모(줄이면 필수)',
+    approveAllZero: '모두 0 이면 거절해 주세요.',
+    approveNoteRequired: '줄여서 승인하면 사유를 적어 주세요.',
+    approvedLine: (sku: string, approved: number, requested: number) => (approved === requested ? `${sku} × ${approved}` : `${sku} × ${approved} (요청 ${requested})`),
+    reject: '거절',
+    supplyRejectReason: '거절 사유',
   },
 
   /** 배정 — mfc-capacity-service 0.14.0 assignments·assignment-plans */
@@ -2187,6 +2209,7 @@ export const messages = {
     SKU_NOT_FOUND: '상품 정보가 아직 없어요(상품 승인 전일 수 있어요).',
     // 입고(mfc-inbound 0.9.0)
     NOT_ASSIGNEE: '이 작업의 담당이 아니에요. 담당만 실행할 수 있어요.',
+    ARRIVAL_ALREADY_RECEIVED: '이미 반입한 회수품이에요. 반입 목록에서 확인해 주세요.',
     // 배정(mfc-capacity 0.14.0)
     WORKER_NOT_REGISTERED: '이 센터에 등록된 작업자가 아니에요.',
     DUTY_NOT_ALLOWED: '이 작업자의 업무에 없는 작업 유형이에요.',

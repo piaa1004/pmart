@@ -143,6 +143,27 @@ describe('회수품 검수', () => {
     ]);
   });
 
+  it('클레임 없는 회수품(오배송 회수)은 claimId 를 빼고 보내고, 줄마다 반품 칸을 보인다', async () => {
+    db.returnReceipts.set('RR-1', {
+      ...db.returnReceipts.get('RR-1')!,
+      claimId: null,
+      purpose: 'MISDELIVERY_RECOVERY',
+      lines: [
+        { orderLineId: 'OL-1', sku: 'SKU-RAMEN-5', qty: 2, lotId: 'RET-1', locationCode: 'RTN-A-01', conditionNote: null },
+        { orderLineId: 'OL-2', sku: 'SKU-MILK-1', qty: 1, lotId: 'RET-1', locationCode: 'RTN-C-01', conditionNote: null },
+      ],
+    });
+    const view = renderAt('/c/MFC-BJG-01/quality?tab=inspections&returnReceiptId=RR-1');
+    const form = await screen.findByRole('form', { name: '검수 결과 보내기' });
+    expect(screen.getByTestId('inspect-receipt-head')).toHaveTextContent('오배송 회수 — 클레임 없음');
+    expect(within(within(form).getByRole('group', { name: 'SKU-MILK-1 × 1' })).getByTestId('inspect-line-location')).toHaveTextContent('RTN-C-01');
+    expect(within(within(form).getByRole('group', { name: 'SKU-RAMEN-5 × 2' })).getByTestId('inspect-line-location')).toHaveTextContent('RTN-A-01');
+    await userEvent.click(within(form).getByRole('button', { name: '검수 결과 보내기' }));
+    expect(await screen.findByTestId('inspection')).toBeInTheDocument();
+    const body = await sentBody(postsTo(view.sent, '/return-inspections')[0]!);
+    expect(body).not.toHaveProperty('claimId');
+  });
+
   it('반입한 사람이 검수하면 서버가 거절(SELF_APPROVAL)', async () => {
     db.returnReceipts.set('RR-1', { ...db.returnReceipts.get('RR-1')!, receivedBy: 'OP-sup-1' });
     renderAt('/c/MFC-BJG-01/quality?tab=inspections&returnReceiptId=RR-1');

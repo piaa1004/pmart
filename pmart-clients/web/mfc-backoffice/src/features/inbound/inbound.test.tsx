@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { API_BASE } from '../../api/client';
 import { db } from '../../mocks/db';
-import { openFilter, renderAt } from '../../test/render';
+import { as, openFilter, renderAt } from '../../test/render';
 import { afterProgress } from './DcInboundTab';
 import { server } from '../../test/server';
 
@@ -322,5 +322,238 @@ describe('초기 보유·회수품·공급 요청', () => {
     await waitFor(() => expect(screen.getByTestId('supply-request')).toHaveTextContent('철회됨'));
     const withdraw = postsTo(view.sent, '/withdrawals')[0]!;
     expect(withdraw.headers.get('X-Expected-Version')).toBe('1');
+  });
+});
+
+describe('공급 요청 승인·거절(inbound 0.21.0 — 센터 관리자)', () => {
+  const seedSupply = () =>
+    db.supplyRequests.set('SR-T1', {
+      supplyRequestId: 'SR-T1',
+      mfcId: 'MFC-BJG-01',
+      version: 3,
+      state: 'SUBMITTED',
+      requestedReadyAt: '2026-11-18T00:00:00.000Z',
+      urgency: 'NORMAL',
+      reason: '주말 수요',
+      lines: [
+        { sku: 'SKU-MILK-1', qty: 20 },
+        { sku: 'SKU-RAMEN-5', qty: 10 },
+      ],
+      submittedBy: 'OP-wkr-1',
+      submittedAt: '2026-11-17T00:00:00.000Z',
+      acknowledgedAt: null,
+      linkedTrfId: null,
+    });
+  const at = '/c/MFC-BJG-01/inbound?tab=supply&supplyRequestId=SR-T1';
+  const listGets = (sent: Request[]) => sent.filter((r) => r.method === 'GET' && new URL(r.url).pathname.endsWith('/supply-requests')).length;
+  const problem409 = (code: string) => HttpResponse.json({ type: 'about:blank', status: 409, code, title: code }, { status: 409, headers: { 'content-type': 'application/problem+json' } });
+
+  it('줄여서 승인하면 사유가 있어야 보내고(기대 버전·멱등키), 승인됨·줄별 승인 수량을 보이며 목록도 다시 읽는다', async () => {
+    seedSupply();
+    const view = renderAt(at);
+    const card = await screen.findByTestId('supply-request');
+    expect(card).toHaveTextContent('제출됨');
+    expect(screen.getByText('승인은 센터 관리자가 해요.')).toBeInTheDocument();
+    const approve = within(card).getByRole('form', { name: '승인' });
+    const ramen = within(approve).getByRole('spinbutton', { name: '승인 수량 SKU-RAMEN-5' });
+    expect(ramen).toHaveValue(10);
+    await userEvent.clear(ramen);
+    await userEvent.type(ramen, '4');
+    expect(within(approve).getByText('줄여서 승인하면 사유를 적어 주세요.')).toBeInTheDocument();
+    expect(within(approve).getByRole('button', { name: '승인' })).toBeDisabled();
+    await userEvent.type(within(approve).getByRole('textbox', { name: '승인 메모(줄이면 필수)' }), '라면 재고 충분');
+    await waitFor(() => expect(listGets(view.sent)).toBeGreaterThan(0));
+    const before = listGets(view.sent);
+    await userEvent.click(within(approve).getByRole('button', { name: '승인' }));
+    await waitFor(() => expect(screen.getByTestId('supply-request')).toHaveTextContent('승인됨'));
+    expect(screen.getByTestId('supply-request')).toHaveTextContent('SKU-RAMEN-5 × 4 (요청 10)');
+    expect(screen.getByTestId('supply-decision')).toHaveTextContent('승인 메모: 라면 재고 충분');
+    expect(screen.queryByRole('form', { name: '승인' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: '철회' })).not.toBeInTheDocument();
+    const post = postsTo(view.sent, '/approvals')[0]!;
+    expect(post.headers.get('X-Expected-Version')).toBe('3');
+    expect(post.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(await sentBody(post)).toEqual({
+      lines: [
+        { sku: 'SKU-MILK-1', approvedQty: 20 },
+        { sku: 'SKU-RAMEN-5', approvedQty: 4 },
+      ],
+      note: '라면 재고 충분',
+    });
+    await waitFor(() => expect(listGets(view.sent)).toBeGreaterThan(before));
+  });
+
+  it('모두 0 이면 승인하지 않고 거절로 안내', async () => {
+    seedSupply();
+    renderAt(at);
+    const approve = within(await screen.findByTestId('supply-request')).getByRole('form', { name: '승인' });
+    for (const sku of ['SKU-MILK-1', 'SKU-RAMEN-5']) {
+      const q = within(approve).getByRole('spinbutton', { name: `승인 수량 ${sku}` });
+      await userEvent.clear(q);
+      await userEvent.type(q, '0');
+    }
+    expect(within(approve).getByText('모두 0 이면 거절해 주세요.')).toBeInTheDocument();
+    expect(within(approve).getByRole('button', { name: '승인' })).toBeDisabled();
+  });
+
+  it('거절은 사유가 있어야 — 기대 버전과 보내고 거절됨·사유를 보인다', async () => {
+    seedSupply();
+    const view = renderAt(at);
+    const reject = within(await screen.findByTestId('supply-request')).getByRole('form', { name: '거절' });
+    expect(within(reject).getByRole('button', { name: '거절' })).toBeDisabled();
+    await userEvent.type(within(reject).getByRole('textbox', { name: '거절 사유' }), '이미 입고 예정 있음');
+    await userEvent.click(within(reject).getByRole('button', { name: '거절' }));
+    await waitFor(() => expect(screen.getByTestId('supply-request')).toHaveTextContent('거절됨'));
+    expect(screen.getByTestId('supply-decision')).toHaveTextContent('거절 사유: 이미 입고 예정 있음');
+    const post = postsTo(view.sent, '/rejections')[0]!;
+    expect(post.headers.get('X-Expected-Version')).toBe('3');
+    expect(await sentBody(post)).toEqual({ reason: '이미 입고 예정 있음' });
+  });
+
+  it('409 VERSION_CONFLICT 는 거절로 보이고 상태는 그대로', async () => {
+    seedSupply();
+    server.use(http.post(`${API_BASE}/supply-requests/:id/approvals`, () => problem409('VERSION_CONFLICT')));
+    renderAt(at);
+    const approve = within(await screen.findByTestId('supply-request')).getByRole('form', { name: '승인' });
+    await userEvent.click(within(approve).getByRole('button', { name: '승인' }));
+    expect(await within(approve).findByRole('alert')).toHaveTextContent('다른 사람이 먼저 바꿨어요');
+    expect(screen.getByTestId('supply-request')).toHaveTextContent('제출됨');
+  });
+
+  it('결과 불명(503)이면 같은 키로 다시 확인해 승인됨', async () => {
+    seedSupply();
+    let first = true;
+    server.use(
+      http.post(`${API_BASE}/supply-requests/:id/approvals`, () => {
+        if (first) {
+          first = false;
+          return HttpResponse.json({ type: 'about:blank', status: 503, code: 'UNKNOWN_RESULT' }, { status: 503, headers: { 'content-type': 'application/problem+json' } });
+        }
+        return undefined;
+      }),
+    );
+    const view = renderAt(at);
+    const approve = within(await screen.findByTestId('supply-request')).getByRole('form', { name: '승인' });
+    await userEvent.click(within(approve).getByRole('button', { name: '승인' }));
+    expect(await screen.findByText('처리 결과를 확인하고 있어요')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '같은 요청으로 결과 확인' }));
+    await waitFor(() => expect(screen.getByTestId('supply-request')).toHaveTextContent('승인됨'));
+    const keys = postsTo(view.sent, '/approvals').map((r) => r.headers.get('Idempotency-Key'));
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('센터 관리자가 아니면 승인·거절 칸이 없다', async () => {
+    seedSupply();
+    renderAt(at, as.adminWithCenter);
+    const card = await screen.findByTestId('supply-request');
+    expect(card).toHaveTextContent('제출됨');
+    expect(within(card).queryByRole('form', { name: '승인' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('form', { name: '거절' })).not.toBeInTheDocument();
+  });
+});
+
+describe('회수품 반입 — 줄별 반품 칸·거절 사유(inbound 0.28.0)', () => {
+  async function fillHead(form: HTMLElement) {
+    await userEvent.type(within(form).getByRole('textbox', { name: '클레임 ID' }), 'CLM-1');
+    await userEvent.type(within(form).getByRole('textbox', { name: '회수 ID(배송)' }), 'RPU-1');
+    await userEvent.type(within(form).getByRole('textbox', { name: '반품 위치' }), 'RTN-A-01');
+  }
+  async function fillLine(form: HTMLElement, n: number, sku: string, qty: string, loc = '') {
+    const row = within(form).getByRole('group', { name: `${n}번째 결과` });
+    await userEvent.type(within(row).getByRole('textbox', { name: '상품 코드' }), sku);
+    await userEvent.type(within(row).getByRole('spinbutton'), qty);
+    if (loc) await userEvent.type(within(row).getByRole('textbox', { name: '줄 반품 칸' }), loc);
+  }
+
+  it('줄마다 반품 칸을 보내고(비우면 보내지 않음), 상세에 줄별 칸', async () => {
+    const view = renderAt('/c/MFC-BJG-01/inbound?tab=returns');
+    const form = await screen.findByRole('form', { name: '반입 등록' });
+    await fillHead(form);
+    await fillLine(form, 1, 'SKU-MILK-1', '1', 'rtn-c-01');
+    await userEvent.click(within(form).getByRole('button', { name: '줄 더하기' }));
+    await fillLine(form, 2, 'SKU-RAMEN-5', '2');
+    await userEvent.click(within(form).getByRole('button', { name: '반입 등록' }));
+    await screen.findByTestId('return-receipt');
+    const body = await sentBody(postsTo(view.sent, '/return-receipts')[0]!);
+    expect(body.lines).toEqual([
+      { sku: 'SKU-MILK-1', qty: 1, toLocationCode: 'RTN-C-01' },
+      { sku: 'SKU-RAMEN-5', qty: 2 },
+    ]);
+    const ls = screen.getAllByTestId('return-receipt-line');
+    expect(ls[0]).toHaveTextContent('RTN-C-01');
+    expect(ls[1]).toHaveTextContent('RTN-A-01');
+  });
+
+  it('같은 상품을 두 칸에 나누면 보내지 않는다', async () => {
+    renderAt('/c/MFC-BJG-01/inbound?tab=returns');
+    const form = await screen.findByRole('form', { name: '반입 등록' });
+    await fillHead(form);
+    await fillLine(form, 1, 'SKU-MILK-1', '1', 'RTN-C-01');
+    await userEvent.click(within(form).getByRole('button', { name: '줄 더하기' }));
+    await fillLine(form, 2, 'SKU-MILK-1', '1');
+    expect(within(form).getByText('같은 상품은 한 반품 칸에 둬요: SKU-MILK-1')).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: '반입 등록' })).toBeDisabled();
+  });
+
+  it('재고가 거절(202 REJECTED)하면 반입을 열어 사유를 쉬운 말로', async () => {
+    server.use(
+      http.post(`${API_BASE}/return-receipts`, () => HttpResponse.json({ status: 'REJECTED', requestId: 'k-1', resultId: 'RR-REJ' }, { status: 202 })),
+      http.get(`${API_BASE}/return-receipts/RR-REJ`, () =>
+        HttpResponse.json({
+          returnReceiptId: 'RR-REJ',
+          claimId: 'CLM-1',
+          returnPickupId: 'RPU-1',
+          mfcId: 'MFC-BJG-01',
+          purpose: 'CLAIM_RETURN',
+          inventoryApplyStatus: 'REJECTED',
+          inspectionState: 'PENDING',
+          receivedAt: '2026-12-13T00:00:00.000Z',
+          toLocationCode: 'RTN-A-01',
+          receivedBy: 'OP-sup-1',
+          rejectReason: 'INVENTORY_REJECTED:TEMPERATURE_ZONE_MISMATCH (HTTP 422)',
+          lines: [{ sku: 'SKU-MILK-1', qty: 1, locationCode: 'RTN-A-01' }],
+          putawayTaskIds: [],
+        }),
+      ),
+    );
+    renderAt('/c/MFC-BJG-01/inbound?tab=returns');
+    const form = await screen.findByRole('form', { name: '반입 등록' });
+    await fillHead(form);
+    await fillLine(form, 1, 'SKU-MILK-1', '1');
+    await userEvent.click(within(form).getByRole('button', { name: '반입 등록' }));
+    expect(await screen.findByTestId('return-reject-reason')).toHaveTextContent('온도대가 다른 반품 칸이에요.');
+    expect(screen.getByTestId('return-receipt')).toHaveTextContent('거절');
+    expect(await within(form).findByRole('alert')).toHaveTextContent('요청이 거절됐어요');
+  });
+
+  it('모르는 거절 코드는 원문, 클레임 없는 반입은 회수 종류로', async () => {
+    db.returnReceipts.set('RR-9', {
+      ...db.returnReceipts.get('RR-1')!,
+      returnReceiptId: 'RR-9',
+      claimId: null,
+      purpose: 'MISDELIVERY_RECOVERY',
+      inventoryApplyStatus: 'REJECTED',
+      rejectReason: 'INVENTORY_REJECTED:NEW_CODE (HTTP 409)',
+    });
+    renderAt('/c/MFC-BJG-01/inbound?tab=returns&returnReceiptId=RR-9');
+    const card = await screen.findByTestId('return-receipt');
+    expect(card).toHaveTextContent('오배송 회수 — 클레임 없음');
+    expect(card).not.toHaveTextContent('클레임 ID');
+    expect(screen.getByTestId('return-reject-reason')).toHaveTextContent('INVENTORY_REJECTED:NEW_CODE (HTTP 409)');
+  });
+
+  it('이미 반입한 회수품(409 ARRIVAL_ALREADY_RECEIVED)은 쉬운 말로', async () => {
+    server.use(
+      http.post(`${API_BASE}/return-receipts`, () =>
+        HttpResponse.json({ type: 'about:blank', status: 409, code: 'ARRIVAL_ALREADY_RECEIVED', title: 'x' }, { status: 409, headers: { 'content-type': 'application/problem+json' } }),
+      ),
+    );
+    renderAt('/c/MFC-BJG-01/inbound?tab=returns');
+    const form = await screen.findByRole('form', { name: '반입 등록' });
+    await fillHead(form);
+    await fillLine(form, 1, 'SKU-MILK-1', '1');
+    await userEvent.click(within(form).getByRole('button', { name: '반입 등록' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('이미 반입한 회수품이에요.');
   });
 });

@@ -151,7 +151,7 @@ export function ReturnReceiptList({ mfcId, title }: { readonly mfcId: string; re
   );
 }
 
-const SUPPLY_STATES = ['DRAFT', 'SUBMITTED', 'ACKNOWLEDGED', 'WITHDRAWN'] as const;
+const SUPPLY_STATES = ['DRAFT', 'SUBMITTED', 'ACKNOWLEDGED', 'APPROVED', 'REJECTED', 'WITHDRAWN'] as const;
 type SupplyState = (typeof SUPPLY_STATES)[number];
 
 export function SupplyRequestList({ mfcId }: { readonly mfcId: string }) {

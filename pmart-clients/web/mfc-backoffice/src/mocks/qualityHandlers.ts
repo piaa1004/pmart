@@ -161,6 +161,8 @@ export const qualityHandlers = [
     return idempotent(request, () => {
       const rr = db.returnReceipts.get(body.returnReceiptId);
       if (!rr || rr.inspectionState !== 'PENDING') return problem(409, 'INVALID_STATE');
+      // (quality 0.7.0) claimId 는 선택 — 주면 반입과 같아야 한다(클레임 없는 반입에 빈 값을 주면 거절)
+      if (body.claimId != null && body.claimId !== rr.claimId) return problem(400, 'VALIDATION_FAILED', [{ field: 'claimId', reason: 'NOT_ALLOWED' }]);
       if (rr.receivedBy === actor(request)) return problem(422, 'SELF_APPROVAL');
       if (body.lines.some((l) => l.verdict === 'RESALE' && (l.temperatureZone !== 'AMBIENT' || l.opened || l.fresh))) return problem(422, 'RESALE_NOT_ALLOWED');
       const total = body.lines.reduce((n, l) => n + l.qty, 0);

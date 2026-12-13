@@ -335,9 +335,11 @@ export type MockInitialLoad = Inb['InitialStockLoad'];
 export type MockSupplyRequest = Inb['SupplyRequest'] & { readonly supplyRequestId: string; readonly version: number; readonly state: Inb['SupplyRequestState'] };
 export interface MockReturnReceipt {
   readonly returnReceiptId: string;
-  readonly claimId: string;
+  /** (0.13.0) 오배송 회수·전달 실패 반납은 null */
+  readonly claimId: string | null;
   readonly returnPickupId: string;
   readonly mfcId: string;
+  readonly purpose?: 'CLAIM_RETURN' | 'MISDELIVERY_RECOVERY' | 'FAILED_DELIVERY_RETURN';
   readonly inventoryApplyStatus: 'SUBMITTED' | 'APPLIED' | 'REJECTED' | 'UNKNOWN_RESULT';
   readonly inventoryCommitId: string | null;
   readonly inspectionState: 'PENDING' | 'INSPECTED';
@@ -346,7 +348,8 @@ export interface MockReturnReceipt {
   readonly toLocationCode: string;
   readonly receivedBy: string;
   readonly rejectReason: string | null;
-  readonly lines: ReadonlyArray<{ orderLineId: string | null; sku: string; qty: number; lotId: string | null; conditionNote: string | null }>;
+  /** locationCode — (0.28.0) 이 줄을 둔 반품 칸 */
+  readonly lines: ReadonlyArray<{ orderLineId: string | null; sku: string; qty: number; lotId: string | null; locationCode?: string; conditionNote: string | null }>;
   readonly putawayTaskIds: readonly string[];
 }
 
@@ -823,6 +826,7 @@ export function resetDb(): void {
     claimId: 'CLM-1',
     returnPickupId: 'RPU-1',
     mfcId: 'MFC-BJG-01',
+    purpose: 'CLAIM_RETURN',
     inventoryApplyStatus: 'APPLIED',
     inventoryCommitId: 'CMT-RR-1',
     inspectionState: 'PENDING',

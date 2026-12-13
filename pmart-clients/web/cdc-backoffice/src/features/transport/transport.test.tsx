@@ -3,11 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { mockOperatorToken } from '@pmart/web-core';
 import { mockShipDate } from '../../mocks/transportHandlers';
 import { renderAt } from '../../test/render';
 
 const d = mockShipDate().replaceAll('-', '');
 const row = async (testId: string, text: string) => (await screen.findAllByTestId(testId)).find((r) => r.textContent.includes(text))!;
+/** DC 관리자이면서 운행 TO-…-001 의 두 번째 정차 MFC(MFC-BNG-01)도 맡은 계정 */
+const withStopMfc = mockOperatorToken({ sub: 'OP-cdc-bng', roles: ['CDC_SUPERVISOR', 'MFC_SUPERVISOR'], centers: ['CDC01', 'MFC-BNG-01'], exp: 4_000_000_000 });
 
 describe('출하·운송 — 운행', () => {
   it('오늘 출고일 운행, 지연 카드로 거르기, 펼치면 정차 예상 도착·인계 대조', async () => {
@@ -51,7 +54,8 @@ describe('출하·운송 — 운행', () => {
   });
 
   it('정차 도착 → 인계 — 한 박스 빠지면 서버가 차이로', async () => {
-    renderAt('/c/CDC01/transport');
+    // 인계는 그 정차 MFC(MFC-BNG-01) 권한이 있는 계정만(transport-execution TripService.handover)
+    renderAt('/c/CDC01/transport', withStopMfc);
     await userEvent.click(await row('trip-row', `TO-${d}-001`));
     await userEvent.click(await screen.findByTestId('stop-arrive'));
     await userEvent.click(await screen.findByTestId('stop-handover-open'));
@@ -60,6 +64,15 @@ describe('출하·운송 — 운행', () => {
     await waitFor(() => expect(screen.getAllByTestId('handover-cell')[1]).toHaveTextContent('차이'));
     expect(screen.getAllByTestId('handover-cell')[1]).toHaveTextContent('LPN-B06');
     expect(await screen.findByTestId('stop-depart')).toBeInTheDocument();
+  });
+
+  it('정차 MFC 권한이 없는 계정은 인계 단추 대신 PDA 안내 — 인계를 보내지 않는다', async () => {
+    const view = renderAt('/c/CDC01/transport');
+    await userEvent.click(await row('trip-row', `TO-${d}-001`));
+    await userEvent.click(await screen.findByTestId('stop-arrive'));
+    expect(await screen.findByTestId('stop-handover-pda')).toHaveTextContent('인계는 MFC PDA 에서 해요.');
+    expect(screen.queryByTestId('stop-handover-open')).not.toBeInTheDocument();
+    expect(view.sent.some((r) => r.method === 'POST' && r.url.endsWith('/handovers'))).toBe(false);
   });
 });
 

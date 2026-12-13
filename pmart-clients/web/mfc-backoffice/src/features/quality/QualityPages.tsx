@@ -17,6 +17,7 @@ import type { components } from '../../api/generated/mfc-quality';
 import { useApi } from '../../app/ApiContext';
 import { useSession } from '../../app/SessionContext';
 import { ApprovalAwareFeedback, ApprovalRefInput } from '../../shared/approval';
+import { claimText } from '../inbound/InboundOtherTabs';
 import { DecisionList, DisposalList, InspectionList, ReturnReceiptList } from '../lists/CenterLists';
 import { IncidentsTab } from './IncidentPages';
 import { LotLabel } from '../../shared/LotLabel';
@@ -675,7 +676,8 @@ function InspectReceipt({ mfcId, receiptId, onInspected }: { readonly mfcId: str
           ...commandParams(key),
           body: {
             mfcId,
-            claimId: rr.claimId ?? '',
+            // 클레임 없는 회수품(오배송 회수·전달 실패 반납)은 빼고 보낸다 — 주면 반입과 같아야 한다(mfc-quality 0.7.0, 빈 값은 거절)
+            ...(rr.claimId ? { claimId: rr.claimId } : {}),
             returnReceiptId: receiptId,
             inspectedBy: session?.subject ?? '',
             lines: (rr.lines ?? []).map((l, i) => {
@@ -718,8 +720,8 @@ function InspectReceipt({ mfcId, receiptId, onInspected }: { readonly mfcId: str
               void inspect.run(null);
             }}
           >
-            <p className="opacity-70">
-              {`${rr.claimId ?? ''} · ${rr.toLocationCode ?? ''} · `}
+            <p className="opacity-70" data-testid="inspect-receipt-head">
+              {`${claimText(rr.claimId, rr.purpose)} · `}
               <Who id={rr.receivedBy} />
             </p>
             {lines.map((l, i) => {
@@ -727,6 +729,10 @@ function InspectReceipt({ mfcId, receiptId, onInspected }: { readonly mfcId: str
               return (
                 <fieldset key={`${l.sku ?? ''}-${i}`} className="flex flex-wrap items-end gap-2 border-b border-base-200 pb-2" aria-label={`${l.sku ?? ''} × ${l.qty ?? 0}`}>
                   <span className="w-40 font-mono">{`${l.sku ?? ''} × ${l.qty ?? 0}`}</span>
+                  {/* 이 줄을 둔 반품 칸(검수할 곳) — 온도대마다 다를 수 있다(inbound 0.28.0), 예전 반입은 반입의 반품 위치 */}
+                  <span className="font-mono text-xs opacity-70" data-testid="inspect-line-location">
+                    {l.locationCode ?? rr.toLocationCode ?? ''}
+                  </span>
                   <label className="flex flex-col gap-1">
                     {m.verdictLabel}
                     <select className="select select-sm w-24" value={v.verdict} onChange={(e) => set(i, { verdict: e.target.value as VerdictInput['verdict'] })}>
