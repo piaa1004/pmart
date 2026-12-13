@@ -6,6 +6,7 @@ import 'package:pmart_core/pmart_core.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'providers.dart';
+import 'pda_sheet.dart';
 
 /// 현장 예외(이동·보충·적치·복귀·실사). 피킹 결품(`shortage`) 밖의 것은 보낼 경로가 계약에 없다(BR-52 R19 7).
 enum FieldIssue {
@@ -189,19 +190,17 @@ class _IssueButtonState extends ConsumerState<IssueButton> {
           .showSnackBar(SnackBar(content: Text(l10n.issueNoPath)));
       return;
     }
-    final issue = await showDialog<FieldIssue>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.issueTitle),
-        children: [
-          for (final i in widget.issues)
-            SimpleDialogOption(
-              key: ValueKey('${widget.id}-${i.name}'),
-              onPressed: () => Navigator.of(context).pop(i),
-              child: Text(fieldIssueText(l10n, i)),
-            ),
-        ],
-      ),
+    final issue = await showPdaChoice<FieldIssue>(
+      context,
+      title: l10n.issueTitle,
+      choices: [
+        for (final i in widget.issues)
+          PdaChoice(
+            value: i,
+            tileKey: ValueKey('${widget.id}-${i.name}'),
+            label: fieldIssueText(l10n, i),
+          ),
+      ],
     );
     if (issue == null || !mounted) return;
     setState(() => _busy = true);

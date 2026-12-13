@@ -45,6 +45,7 @@ final class MockStockMoveRepository implements StockMoveRepository {
           productName: '감자칩 오리지널 110g',
           zone: 'AMBIENT',
           fresh: false,
+          locationCode: 'RTN-A-01',
         ),
         ReturnedLine(
           sku: 'E-00000001',
@@ -55,6 +56,7 @@ final class MockStockMoveRepository implements StockMoveRepository {
           productName: '서울우유 1L',
           zone: 'CHILLED',
           fresh: false,
+          locationCode: 'RTN-C-01',
         ),
       ],
     ),
@@ -76,6 +78,10 @@ final class MockStockMoveRepository implements StockMoveRepository {
   /// 검수 대기 반입 ID(다음 작업 받기 목이 고른다 — 계약에는 목록 없음, BR-52 R12).
   Iterable<String> get pendingReturnIds =>
       _received.values.where((r) => !r.inspected).map((r) => r.returnReceiptId);
+
+  /// 시험: 반입 기록을 넣는다(클레임 없는 반입 등).
+  void putReturnReceipt(ReturnReceiptView r) =>
+      _received[r.returnReceiptId] = r;
 
   /// 품질 목이 검수를 받으면 부른다.
   void markInspected(String returnReceiptId) {
@@ -168,11 +174,17 @@ final class MockStockMoveRepository implements StockMoveRepository {
       arrivedAt: DateTime.utc(2026, 11, 10, 2, 40),
       hasClaim: true,
       lines: const [
-        ReturnArrivalLine(sku: 'E-00000001', qty: 2, productName: '서울우유 1L'),
+        ReturnArrivalLine(
+          sku: 'E-00000001',
+          qty: 2,
+          productName: '서울우유 1L',
+          zone: 'CHILLED',
+        ),
         ReturnArrivalLine(
           sku: 'E-00000005',
           qty: 1,
           productName: '감자칩 오리지널 110g',
+          zone: 'AMBIENT',
         ),
       ],
     ),
@@ -185,6 +197,7 @@ final class MockStockMoveRepository implements StockMoveRepository {
           sku: 'E-00000002',
           qty: 1,
           productName: '그릭요거트 플레인 400g',
+          zone: 'CHILLED',
         ),
       ],
     ),
@@ -202,6 +215,15 @@ final class MockStockMoveRepository implements StockMoveRepository {
 
   /// 다음 반입 응답을 잃는다(서버는 반영).
   bool loseNextReturnResponse = false;
+
+  /// 다음 반입을 재고가 이 사유로 거절한다(202 REJECTED — 사유는 반입 조회의 rejectReason). 대기 건은 남는다.
+  String? rejectNextReturnWith;
+
+  /// 반입 요청마다(같은 키로 다시 보낸 것도) — 시험용.
+  final returnCalls = <({String key, DateTime receivedAt})>[];
+
+  /// 키 → 그 키로 처음 받은 본문. 같은 키에 다른 본문이면 서버처럼 409 IDEMPOTENCY_CONFLICT.
+  final _returnSigs = <String, String>{};
 
   @override
   Future<List<ReturnArrival>> returnArrivals(String mfcId) async {
@@ -223,6 +245,17 @@ final class MockStockMoveRepository implements StockMoveRepository {
     required IdempotencyKey key,
   }) async {
     await _wait();
+    returnCalls.add((key: key.value, receivedAt: receivedAt.toUtc()));
+    final sig = [
+      arrivalId,
+      toLocationCode,
+      receivedAt.toUtc().toIso8601String(),
+      for (final l in lines ?? const <ReturnReceiptLine>[])
+        '${l.sku}:${l.qty}:${l.toLocationCode}',
+    ].join('|');
+    if (_returnSigs[key.value] case final before? when before != sig) {
+      return const FieldRejected(ProblemCode.idempotencyConflict);
+    }
     if (_returns[key.value] case final id?) return FieldDone(id);
     if (arrivalId != null && takenArrivals.contains(arrivalId)) {
       return const FieldRejected('ARRIVAL_ALREADY_RECEIVED');
@@ -230,13 +263,27 @@ final class MockStockMoveRepository implements StockMoveRepository {
     if (arrivalId != null && !arrivals.any((a) => a.arrivalId == arrivalId)) {
       return const FieldRejected('RETURN_ARRIVAL_NOT_FOUND');
     }
+    if (rejectNextReturnWith case final reason?) {
+      rejectNextReturnWith = null;
+      final id = 'RRC-mock-${++_seq}';
+      _received[id] = ReturnReceiptView(
+        returnReceiptId: id,
+        applyStatus: 'REJECTED',
+        inspected: false,
+        rejectReason: reason,
+      );
+      return FieldRejected('REJECTED', resultId: id);
+    }
     final id = _returns[key.value] = 'RRC-mock-${++_seq}';
+    _returnSigs[key.value] = sig;
     receivedBodies[key.value] = (
       arrivalId: arrivalId,
       to: toLocationCode,
       lines: lines,
     );
     arrivals.removeWhere((a) => a.arrivalId == arrivalId);
+    // 서버처럼 반입된 대기 건은 다른 키로 다시 오면 409 ARRIVAL_ALREADY_RECEIVED
+    if (arrivalId != null) takenArrivals.add(arrivalId);
     if (loseNextReturnResponse) {
       loseNextReturnResponse = false;
       return const FieldUnknown();

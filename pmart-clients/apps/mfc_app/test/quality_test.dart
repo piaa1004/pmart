@@ -13,6 +13,7 @@ import 'package:mfc_app/features/quality/data/mock_quality_repository.dart';
 import 'package:mfc_app/features/quality/domain/quality.dart';
 import 'package:mfc_app/features/quality/presentation/quality_controllers.dart';
 import 'package:mfc_app/features/stock_move/data/mock_stock_move_repository.dart';
+import 'package:mfc_app/features/stock_move/domain/stock_move.dart';
 import 'package:mfc_app/features/tasks/data/mock_task_repository.dart';
 import 'package:mfc_app/features/tasks/presentation/task_controllers.dart';
 import 'package:mfc_app/shared/field_repositories.dart';
@@ -262,14 +263,33 @@ void main() {
 
       // 나뉜 정상 LOT 마다 라벨 — 적치 작업 수량(10)만큼. 격리분(2)은 라벨 없음.
       await t.pumpAndSettle();
-      expect(find.textContaining('라벨 10장 출력'), findsOneWidget);
-      await t.tap(find.textContaining('라벨 10장 출력'));
+      expect(find.textContaining('라벨 10장'), findsOneWidget);
+      await t.tap(find.textContaining('라벨 10장'));
       await t.pumpAndSettle();
       expect(find.text('LOT 라벨 미리보기 (10장)'), findsOneWidget);
       await t.tap(find.text('확인').last);
       await t.pumpAndSettle();
 
-      await tapKey(t, 'result-action'); // 다음 작업
+      // 다음 작업 — 격리한 2개를 격리 칸으로 옮기는 일이 먼저다(그다음 두부 품질검사).
+      await tapKey(t, 'result-action');
+      expect(find.text('격리 이동'), findsOneWidget);
+      expect(find.textContaining('QRT-C-01'), findsOneWidget);
+      await t.runAsync(() async {
+        final open = await quality.inboundTasks(
+          'MFC-1',
+          kind: InboundTaskKind.quarantineMove,
+        );
+        expect(open.single.remainingQty, 2);
+        await quality.quarantineMove(
+          open.single.taskId,
+          toLocationCode: 'QRT-C-01',
+          qty: 2,
+          key: IdempotencyKey('qm'),
+        );
+      });
+      await tapKey(t, 'session-end');
+      await tapKey(t, 'area-inspection');
+      await tapKey(t, 'guide-ok');
       expect(
         find.byKey(const ValueKey('assigned-TSK-INS-mock-2')),
         findsOneWidget,
@@ -280,7 +300,7 @@ void main() {
   testWidgets('두부: 제조일 필수, 온도 이탈이면 전부 격리(사진). 응답을 잃어도 같은 키로 한 번', (t) async {
     await t.runAsync(
       () => quality.inspect('TSK-INS-mock-1', const [
-        InspectionResult(qty: 12, quarantined: true),
+        InspectionResult(qty: 12, quarantined: false),
       ], key: IdempotencyKey('pre')),
     );
     quality.loseNextResponse = true;
@@ -311,7 +331,7 @@ void main() {
         ('TSK-INS-mock-2', 16),
       ]) {
         await quality.inspect(id, [
-          InspectionResult(qty: qty, quarantined: true),
+          InspectionResult(qty: qty, quarantined: false),
         ], key: IdempotencyKey('pre-$id'));
       }
     });
@@ -321,6 +341,9 @@ void main() {
     expect(find.text('상품 정보: 냉장 · 신선 아님'), findsOneWidget);
     expect(find.text('재판매'), findsOneWidget);
     expect(find.text('폐기 · 냉장·냉동'), findsOneWidget);
+    // 온도대마다 놓인 반품 칸이 다르다.
+    expect(find.text('RTN-A-01'), findsOneWidget);
+    expect(find.text('RTN-C-01'), findsOneWidget);
     expect(enabled(t, 'return-submit'), isFalse); // 폐기 사진 필요
 
     await tapKey(t, 'evidence-1');
@@ -332,5 +355,54 @@ void main() {
     expect(sent[1].verdict, ReturnVerdict.dispose);
     expect(sent[1].disposeReason, DisposeReason.temperatureZone);
     expect(sent[1].evidenceRef, isNotNull);
+
+    // 폐기로 판정한 우유는 다음 작업으로 격리 이동이 온다(반품 칸 → 냉장 격리 칸).
+    await tapKey(t, 'result-action');
+    expect(find.text('격리 이동'), findsOneWidget);
+    expect(find.textContaining('RTN-C-01'), findsOneWidget);
+    expect(find.textContaining('QRT-C-01'), findsOneWidget);
+  });
+
+  test('클레임 없는 회수(오배송 회수)도 검수를 보낸다 — claimId 없이', () async {
+    stockMove.putReturnReceipt(
+      const ReturnReceiptView(
+        returnReceiptId: 'RRC-test-9',
+        applyStatus: 'APPLIED',
+        inspected: false,
+        lines: [
+          ReturnedLine(
+            sku: 'E-00000005',
+            qty: 1,
+            lotId: 'LOT-R-9',
+            zone: 'AMBIENT',
+            fresh: false,
+            locationCode: 'RTN-A-01',
+          ),
+        ],
+      ),
+    );
+    final c = ProviderContainer(
+      overrides: [
+        envProvider.overrideWithValue(PmartEnv.mock),
+        stockMoveRepositoryProvider.overrideWithValue(stockMove),
+        qualityRepositoryProvider.overrideWithValue(quality),
+        applyPollPolicyProvider.overrideWithValue((
+          interval: Duration.zero,
+          attempts: 3,
+        )),
+      ],
+    );
+    addTearDown(c.dispose);
+    final provider = returnInspectFlowProvider('RRC-test-9');
+    final sub = c.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+    final ctl = c.read(provider.notifier);
+    await ctl.load();
+    expect(c.read(provider).complete, isTrue);
+    await ctl.submit();
+    expect(c.read(provider).code, isNull);
+    expect(c.read(provider).phase, ReturnPhase.applied);
+    expect(quality.inspectedClaims.containsKey('RRC-test-9'), isTrue);
+    expect(quality.inspectedClaims['RRC-test-9'], isNull);
   });
 }

@@ -4,6 +4,9 @@ import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../packing/domain/packing.dart' show ShipmentState;
+import '../../packing/presentation/packing_controller.dart'
+    show shipmentProvider;
 import '../../packing/presentation/packing_screen.dart';
 import '../../work/domain/work.dart';
 import '../../work/presentation/work_screens.dart' show backToSession;
@@ -18,6 +21,7 @@ import '../../../shared/scanner/scanner.dart';
 import '../../../shared/ui_state_of.dart';
 import '../domain/task_list.dart';
 import 'task_controllers.dart';
+import '../../../shared/pda_sheet.dart';
 
 String taskKindText(AppLocalizations l10n, TaskKind k) => switch (k) {
   TaskKind.pick => l10n.taskTypePick,
@@ -260,67 +264,32 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
         stop.line.pendingQty -
         picking.capturedFor(stop.line.orderLineId);
     if (missing <= 0) return;
-    final reason = await showDialog<ShortageReason>(
-      context: context,
-      // 장갑 낀 손으로도 누르게 큰 칸 셋(아이콘 + 이름, 파손은 품질 사고 안내 한 줄).
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.shortageTitle(missing)),
-        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        children: [
-          for (final r in ShortageReason.values)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: OutlinedButton(
-                key: ValueKey('shortage-${r.name}'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).pop(r),
-                child: Row(
-                  children: [
-                    Icon(switch (r) {
-                      ShortageReason.short =>
-                        Icons.remove_shopping_cart_outlined,
-                      ShortageReason.damaged => Icons.broken_image_outlined,
-                      ShortageReason.spoiled => Icons.coronavirus_outlined,
-                      ShortageReason.blocked => Icons.block,
-                    }, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(switch (r) {
-                            ShortageReason.short => l10n.shortageShort,
-                            ShortageReason.damaged => l10n.shortageDamaged,
-                            ShortageReason.spoiled => l10n.shortageSpoiled,
-                            ShortageReason.blocked => l10n.shortageBlocked,
-                          }, style: Theme.of(context).textTheme.titleMedium),
-                          // mfc-quality 0.6.0: 파손 결품 보고는 서버가 품질 사고(자동)를 연다
-                          // 0.22.0: 변질도 파손처럼 품질 사고(변질)가 열린다.
-                          if (r == ShortageReason.damaged ||
-                              r == ShortageReason.spoiled)
-                            Text(
-                              l10n.shortageDamagedNote,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+    final reason = await showPdaChoice<ShortageReason>(
+      context,
+      title: l10n.shortageTitle(missing),
+      choices: [
+        for (final r in ShortageReason.values)
+          PdaChoice(
+            value: r,
+            tileKey: ValueKey('shortage-${r.name}'),
+            label: switch (r) {
+              ShortageReason.short => l10n.shortageShort,
+              ShortageReason.damaged => l10n.shortageDamaged,
+              ShortageReason.spoiled => l10n.shortageSpoiled,
+              ShortageReason.blocked => l10n.shortageBlocked,
+            },
+            icon: switch (r) {
+              ShortageReason.short => Icons.remove_shopping_cart_outlined,
+              ShortageReason.damaged => Icons.broken_image_outlined,
+              ShortageReason.spoiled => Icons.coronavirus_outlined,
+              ShortageReason.blocked => Icons.block,
+            },
+            // mfc-quality: 파손·변질 결품 보고는 서버가 품질 사고(자동)를 연다.
+            note: r == ShortageReason.damaged || r == ShortageReason.spoiled
+                ? l10n.shortageDamagedNote
+                : null,
+          ),
+      ],
     );
     if (reason == null || !mounted) return;
     await _ctl.submitStop(
@@ -399,6 +368,42 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
         state: uiStateOf(detail),
         onRetry: () => ref.invalidate(taskDetailProvider(widget.taskId)),
         ready: (context, task) {
+          // 피킹 중 주문 취소 — 서버가 남은 행을 취소하고 작업을 CANCELLED(집은 것 없음)·CLOSED_PARTIAL(집은 것 있음)로,
+          // 출고를 CANCELLED 로 바꾼다. CLOSED_PARTIAL 은 관리자 부분 종료(집은 만큼 패킹)와 같은 상태라 출고 상태로 가른다.
+          final shipmentId = task.shipmentId;
+          final shipment =
+              task.state == TaskState.closedPartial && shipmentId != null
+              ? ref.watch(shipmentProvider(shipmentId))
+              : null;
+          if (shipment != null && shipment.isLoading && !shipment.hasValue) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (task.state == TaskState.cancelled ||
+              shipment?.value?.state == ShipmentState.cancelled) {
+            final rejected = [
+              for (final q in queue)
+                if (q.state == QueueItemState.rejected) q,
+            ];
+            // "피킹 끝, 패킹대로"가 아니라 취소 결과 — 스캔 칸 없이 [다음 작업]만.
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: OrderCancelledView(
+                key: const ValueKey('pick-cancelled'),
+                returnHint: task.totalCompleted > 0,
+                onNext: () async => backToSession(context, WorkArea.pickPack),
+                below: [
+                  if (rejected.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: _RejectedNotice(
+                        taskId: widget.taskId,
+                        items: rejected,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }
           final stop = nextPickStop(task);
           final checking = queue.any((q) => q.state == QueueItemState.checking);
           final step = picking.cart == null
@@ -418,11 +423,15 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
                   l10n.pickStepItem,
                 ],
                 current: step,
+                // 이전·다음 줄은 시작할 때만 — 걸어 다니며 보는 칸·상품 단계는 지금 할 일만 남긴다.
+                trail: step == 0,
               ),
             );
+            if (step > 0) body.add(const SizedBox(height: 8));
           }
           body.add(
             ProgressLine(
+              card: false,
               textKey: const ValueKey('pick-progress'),
               text: l10n.taskProgress(task.totalCompleted, task.totalPlanned),
               done: task.totalCompleted,
@@ -469,6 +478,7 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
             actions.add(
               ScanInput(
                 id: 'cart-scan',
+                done: false, // 찍으면 다음 단계로
                 testValues: [
                   TestScan(l10n.tsCart, 'CRT-C-01'),
                   TestScan(l10n.tsWrong, 'C-S1-01-1-01'),
@@ -485,15 +495,12 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
             );
           } else if (stop != null) {
             if (picking.at == null) {
-              // 2. 칸 — 진한 카드(온도대·구역·랙·단·칸). 같은 상품이 여러 칸·LOT 에 있어도
-              // 지시 LOT 을 집게(IV-07 오로트 차단).
+              // 2. 칸 — 갈 칸과 집을 상품을 카드 하나에. 장바구니 번호(위 막대)·칸 코드는 겹쳐서 뺐다.
+              // 지시 LOT 은 같은 상품이 여러 LOT 일 때 집을 것을 가리킨다(IV-07 오로트 차단).
               body.add(
-                LocationGuide(
-                  code: stop.location,
-                  codeKey: const ValueKey('pick-location'),
-                  detail: picking.cart == null
-                      ? null
-                      : l10n.pickCartDetail(picking.cart!),
+                _GoCard(
+                  key: ValueKey('current-${stop.line.orderLineId}'),
+                  stop: stop,
                 ),
               );
               if (picking.lastLocScan case final r? when r != PickLocScan.ok) {
@@ -514,6 +521,7 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
               actions.add(
                 ScanInput(
                   id: 'pick-loc-scan',
+                  done: false, // 찍으면 다음 단계로
                   testValues: [
                     TestScan(l10n.tsLocation, stop.location),
                     for (final o in stop.otherLocations)
@@ -531,22 +539,16 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
                 ),
               );
             } else {
-              // 3. 상품 — 큰 제목 "상품 n개를 담으세요" + 확인한 칸.
+              // 3. 상품 — 담을 상품 카드.
               body.add(
-                ScanPrompt(
-                  text: l10n.pickTakeTitle(stop.qty),
-                  confirmed: l10n.pickLocConfirmed(picking.at!),
+                _PickCard(
+                  key: ValueKey('current-${stop.line.orderLineId}'),
+                  stop: stop,
+                  at: picking.at!,
+                  captured: picking.capturedFor(stop.line.orderLineId),
                 ),
               );
             }
-            body.add(
-              _PickCard(
-                key: ValueKey('current-${stop.line.orderLineId}'),
-                stop: stop,
-                captured: picking.capturedFor(stop.line.orderLineId),
-                emphasize: picking.at != null,
-              ),
-            );
             if (picking.at != null) {
               // 첫 개를 스캔하면 수량 칸 — 스캔마다 +1, + 버튼, 수기(사용자 2026-11-17).
               if (picking.capturedFor(stop.line.orderLineId) > 0) {
@@ -582,6 +584,7 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
                 // 3. 상품 — 한 번에 하나씩. 다 차면 바로 보낸다.
                 ScanInput(
                   id: 'scan-field',
+                  done: picking.capturedFor(stop.line.orderLineId) >= stop.qty,
                   reprint: [
                     ReprintTarget(
                       sku: stop.line.sku,
@@ -689,120 +692,214 @@ class _PickingScreenState extends ConsumerState<PickingScreen> {
   }
 }
 
-/// 지금 집을 상품 카드(시안 card): 이름 + 큰 수량, 회색 LOT·유통기한, 담은 수, 칸 경고·같은 LOT 다른 칸.
-class _PickCard extends StatelessWidget {
-  const _PickCard({
-    super.key,
-    required this.stop,
-    required this.captured,
-    required this.emphasize,
-  });
+/// 재고가 모자라 다 못 집거나 어느 칸에서도 못 찾았을 때만 노란 상자.
+class _PickNotice extends StatelessWidget {
+  const _PickNotice({required this.stop});
 
   final PickStop stop;
-  final int captured;
-
-  /// 상품 단계 — 담은 수를 진하게.
-  final bool emphasize;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    // LOT·유통기한은 오로트 집품을 막는 값 — 회색 한 줄로 이어 쓰면 두 줄로 꺾이고 안 보였다(사용자 2026-11-20).
-    // 이름표 + 진한 값으로 나눠 보인다. LOT 은 화면 번호(lotNo, ADR-0070), 없으면 시스템 ID.
+    final p = stop.pick;
+    final text = switch (p?.status) {
+      PickStatus.notFound => l10n.pickStatusNotFound,
+      PickStatus.partial => l10n.pickStatusPartial(
+        p?.unallocatedQty ?? ((p?.remainingQty ?? stop.qty) - stop.qty),
+      ),
+      _ => p?.notice,
+    };
+    if (text == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: NoticeBox(
+        textKey: const ValueKey('pick-notice'),
+        warning: true,
+        text: text,
+      ),
+    );
+  }
+}
+
+/// 집을 것의 LOT·유통기한, 나머지를 집을 다음 칸. LOT·유통기한은 오로트 집품을 막는 값이라 칸·상품 두 단계 모두에 보인다.
+/// LOT 은 화면 번호(lotNo, ADR-0070), 없으면 시스템 ID.
+class _PickMeta extends StatelessWidget {
+  const _PickMeta({required this.stop, this.at});
+
+  final PickStop stop;
+
+  /// 확인한 칸(상품 단계).
+  final String? at;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final lotText = stop.pick?.lotNo ?? stop.lotId;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 서버 방문 순서 — 상품 이름 위 작은 머리글(한 줄을 따로 차지하지 않게).
-            if (stop.pick?.visitSeq case final n?)
-              Text(
-                l10n.pickVisit(n),
-                key: const ValueKey('pick-visit'),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: PdaColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Text(
-                    stop.line.productName ?? stop.line.sku,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.pickFooterQty(stop.qty),
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: PdaColors.primary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Wrap(
-              spacing: 14,
-              runSpacing: 2,
-              children: [
-                if (lotText != null)
-                  MetaPair(
-                    key: const ValueKey('pick-lot'),
-                    label: l10n.metaLot,
-                    value: lotText,
-                  ),
-                if (stop.expiresOn case final e?)
-                  MetaPair(
-                    key: const ValueKey('pick-expires'),
-                    label: l10n.metaExpires,
-                    value: e,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              l10n.pickStopQty(stop.qty, captured),
-              key: const ValueKey('pick-counts'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: emphasize ? PdaColors.primary : PdaColors.ink,
-              ),
-            ),
-            if (stop.pick case final p?) ...[
-              if (switch (p.status) {
-                    PickStatus.partial => l10n.pickStatusPartial,
-                    PickStatus.notFound => l10n.pickStatusNotFound,
-                    _ => null,
-                  }
-                  case final w?)
-                Text(
-                  w,
-                  key: const ValueKey('pick-status-warning'),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              if (p.notice case final n?)
-                Text(n, key: const ValueKey('pick-notice')),
-            ],
-            if (stop.otherLocations.isNotEmpty)
-              NoticeBox(
-                key: const ValueKey('pick-other-locations'),
-                warning: true,
-                text: l10n.pickOtherLocations(stop.otherLocations.join(', ')),
-              ),
-          ],
+    final rest = stop.restLocations;
+    // 재고가 모자란다는 안내가 있으면 다른 칸을 권하지 않는다(다른 주문 몫일 수 있다).
+    final short =
+        stop.pick?.status == PickStatus.partial ||
+        stop.pick?.status == PickStatus.notFound;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (at case final at?) MetaPair(label: l10n.metaLocation, value: at),
+        if (lotText != null)
+          MetaPair(
+            key: const ValueKey('pick-lot'),
+            label: l10n.metaLot,
+            value: lotText,
+          ),
+        if (stop.expiresOn case final e?)
+          MetaPair(
+            key: const ValueKey('pick-expires'),
+            label: l10n.metaExpires,
+            value: e,
+          ),
+        if (rest.isNotEmpty)
+          MetaPair(
+            key: const ValueKey('pick-rest'),
+            label: l10n.pickRest,
+            value: [
+              for (final c in rest) l10n.pickRestAt(c.code, c.allocatedQty!),
+            ].join('\n'),
+          )
+        else if (stop.otherLocations.isNotEmpty && !short)
+          MetaPair(
+            key: const ValueKey('pick-other-locations'),
+            label: l10n.pickOtherLocations,
+            value: stop.otherLocations.join('\n'),
+          ),
+      ],
+    );
+  }
+}
+
+/// 상품 이름 + 오른쪽 큰 수.
+class _NameQty extends StatelessWidget {
+  const _NameQty({required this.name, required this.qty, this.qtyKey});
+
+  final String name;
+  final String qty;
+  final Key? qtyKey;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          name,
+          style: const TextStyle(
+            color: PdaColors.ink,
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+            height: 1.3,
+          ),
         ),
       ),
+      const SizedBox(width: 12),
+      Text(
+        qty,
+        key: qtyKey,
+        style: const TextStyle(
+          color: PdaColors.primary,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+      ),
+    ],
+  );
+}
+
+/// 칸 단계 카드 — 위에 갈 칸(크게), 선 아래 거기서 집을 상품과 수.
+class _GoCard extends StatelessWidget {
+  const _GoCard({super.key, required this.stop});
+
+  final PickStop stop;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LocationBig(
+                  key: const ValueKey('pick-location'),
+                  code: stop.location,
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(height: 1, color: PdaColors.line),
+                ),
+                _NameQty(
+                  name: stop.line.productName ?? stop.line.sku,
+                  qty: l10n.pickFooterQty(stop.qty),
+                ),
+                const SizedBox(height: 10),
+                _PickMeta(stop: stop),
+              ],
+            ),
+          ),
+        ),
+        _PickNotice(stop: stop),
+      ],
+    );
+  }
+}
+
+/// 상품 단계 카드 — 이름 + 담은 수, 아래 칸·LOT·유통기한.
+class _PickCard extends StatelessWidget {
+  const _PickCard({
+    super.key,
+    required this.stop,
+    required this.at,
+    required this.captured,
+  });
+
+  final PickStop stop;
+
+  /// 방금 확인한 칸(스캔한 값).
+  final String at;
+  final int captured;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _NameQty(
+                  name: stop.line.productName ?? stop.line.sku,
+                  qty: l10n.pickTaken(captured, stop.qty),
+                  qtyKey: const ValueKey('pick-counts'),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Divider(height: 1, color: PdaColors.line),
+                ),
+                _PickMeta(stop: stop, at: at),
+              ],
+            ),
+          ),
+        ),
+        _PickNotice(stop: stop),
+      ],
     );
   }
 }
@@ -831,7 +928,7 @@ class PickInstructionTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final warn = switch (pick.status) {
-      PickStatus.partial => l10n.pickStatusPartial,
+      PickStatus.partial => l10n.pickStatusPartial(pick.unallocatedQty ?? 0),
       PickStatus.notFound => l10n.pickStatusNotFound,
       PickStatus.unknown => l10n.tsUnknown,
       _ => null,

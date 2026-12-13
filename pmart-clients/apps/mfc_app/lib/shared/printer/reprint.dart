@@ -6,6 +6,7 @@ import '../product_hints.dart';
 import '../pda_theme.dart';
 import 'label.dart';
 import 'printer_ui.dart';
+import '../pda_sheet.dart';
 
 /// 그 스캔 자리에서 찍을 수 있는 상품 — 바코드가 안 찍힐 때 다시 뽑을 후보.
 /// [name]·[barcode] 를 화면이 모르면 비워 둔다. 그러면 상품 정보([productHintsProvider])에서 찾는다.
@@ -65,11 +66,17 @@ class BarcodeReprintButton extends ConsumerWidget {
                 const Icon(Icons.print_outlined, size: 22),
                 const SizedBox(height: 2),
                 // "재출력" → "바코드 다시 뽑기"(2026-12-10 사용자 "재출력 버튼은 뭐야, 뭘 재출력해 주는 건데")
-                Text(
-                  l10n.reprintShort,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                // 두 줄로 나눠 둔다 — 저절로 접히면 "뽑/기"처럼 한 글자만 떨어진다
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.reprintShort,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -100,9 +107,19 @@ class BarcodeReprintButton extends ConsumerWidget {
     ];
     final picked = resolved.length == 1
         ? resolved.first
-        : await showDialog<ReprintTarget>(
-            context: context,
-            builder: (_) => _PickDialog(targets: resolved),
+        : await showPdaChoice<ReprintTarget>(
+            context,
+            sheetKey: const ValueKey('reprint-pick'),
+            title: AppLocalizations.of(context).reprintPickTitle,
+            choices: [
+              for (final t in resolved)
+                PdaChoice(
+                  value: t,
+                  tileKey: ValueKey('reprint-pick-${t.sku}'),
+                  label: t.name ?? t.sku,
+                  note: AppLocalizations.of(context).reprintSku(t.sku),
+                ),
+            ],
           );
     if (picked == null || !context.mounted) return;
     final ok = await showDialog<bool>(
@@ -119,33 +136,6 @@ class BarcodeReprintButton extends ConsumerWidget {
         productName: picked.name,
       ),
       sentText: AppLocalizations.of(context).reprintSent,
-    );
-  }
-}
-
-class _PickDialog extends StatelessWidget {
-  const _PickDialog({required this.targets});
-
-  final List<ReprintTarget> targets;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return SimpleDialog(
-      key: const ValueKey('reprint-pick'),
-      title: Text(l10n.reprintPickTitle),
-      children: [
-        for (final t in targets)
-          SimpleDialogOption(
-            key: ValueKey('reprint-pick-${t.sku}'),
-            onPressed: () => Navigator.of(context).pop(t),
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.name ?? t.sku),
-              subtitle: Text(l10n.reprintSku(t.sku)),
-            ),
-          ),
-      ],
     );
   }
 }

@@ -94,6 +94,17 @@ base class MockPackingRepository implements PackingRepository {
   Iterable<Map<String, Object?>> get _allPackages =>
       _shipments.keys.expand(_packagesOf);
 
+  /// 주문이 취소된 것처럼 — 실서버처럼 출고 CANCELLED, 밀봉 포장은 무효(INVALIDATED).
+  void cancelShipment(String shipmentId) {
+    for (final p in _packagesOf(shipmentId)) {
+      if (p['state'] == 'SEALED') p['state'] = 'INVALIDATED';
+    }
+    final shipment = _ship(shipmentId);
+    shipment
+      ..['state'] = 'CANCELLED'
+      ..['version'] = (shipment['version']! as int) + 1;
+  }
+
   /// fence 를 걸어 인계 중인 것처럼 만든다(재포장 차단 시연).
   void startHandover(String packageId) {
     _allPackages.firstWhere((p) => p['packageId'] == packageId)['fence'] = {

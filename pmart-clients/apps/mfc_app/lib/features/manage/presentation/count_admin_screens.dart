@@ -86,6 +86,7 @@ class CountAdminScreen extends ConsumerWidget {
         children: [
           ScanInput(
             id: 'count-find',
+            done: false, // 찾아보는 자리 — 끝이 없다
             label: l10n.countFindHint,
             cameraTitle: l10n.manageCounts,
             continuous: false,
@@ -220,6 +221,8 @@ class _StartCountScreenState extends ConsumerState<StartCountScreen> {
           const SizedBox(height: 10),
           ScanInput(
             id: 'count-start-loc',
+            done: false, // 실사할 칸을 원하는 만큼 더한다
+            enabled: !_busy && !_unknown,
             label: l10n.countStartScan,
             cameraTitle: l10n.countStartTitle,
             testValues: [
@@ -395,10 +398,10 @@ class _CountSessionAdminScreenState
             ListTile(
               key: ValueKey('count-diff-${d.line.key}'),
               contentPadding: EdgeInsets.zero,
-              title: Text(
-                '${d.line.productName ?? d.line.sku} · ${d.line.locationCode}',
+              title: Text(d.line.productName ?? d.line.sku),
+              subtitle: Text(
+                '${d.line.locationCode}\n${l10n.lot(d.line.lotId)}',
               ),
-              subtitle: Text(l10n.lot(d.line.lotId)),
               trailing: Text(
                 l10n.countDiffLine(d.bookQty, d.countedQty, d.deltaQty),
                 style: TextStyle(

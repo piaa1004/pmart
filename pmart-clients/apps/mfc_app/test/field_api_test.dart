@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pmart_api_mfc_inbound/pmart_api_mfc_inbound.dart' as ib;
 import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_core/testing.dart';
 
@@ -193,6 +194,44 @@ void main() {
           'toLocationCode': 'C-S1-01-1-01',
           'qty': 10,
         });
+        await r.quarantineMove(
+          'TSK-QRT-mock-1',
+          toLocationCode: 'QRT-C-01',
+          qty: 2,
+          key: IdempotencyKey('k-2q'),
+        );
+        expect(
+          a.requests.last.uri.path,
+          '/api/v1/inbound-tasks/TSK-QRT-mock-1/quarantine-moves',
+        );
+        expect(_body(a.requests.last), {
+          'toLocationCode': 'QRT-C-01',
+          'qty': 2,
+        });
+      });
+
+      test('격리 이동 작업 단건: 유형·추천 격리 칸·예외로 뺀 양을 읽는다', () {
+        final t = inboundTaskFromContract(
+          ib.InboundTask.fromJson(const {
+            'taskId': 'TSK-1',
+            'taskType': 'QUARANTINE_MOVE',
+            'mfcId': 'MFC-1',
+            'receiptId': 'RRC-1',
+            'sku': 'E-00000005',
+            'lotId': 'LOT-1',
+            'locationCode': 'RTN-A-01',
+            'plannedQty': 5,
+            'doneQty': 1,
+            'exceptedQty': 1,
+            'state': 'READY',
+            'version': 1,
+            'storageType': 'CHILLED',
+            'suggestedToLocations': ['QRT-C-01'],
+          }),
+        );
+        expect(t.kind, InboundTaskKind.quarantineMove);
+        expect(t.suggestedLocations, ['QRT-C-01']);
+        expect(t.remainingQty, 3);
       });
 
       test(
@@ -255,7 +294,7 @@ void main() {
         },
       );
 
-      test('목: 검사하면 정상 결과마다 적치 작업, 같은 키는 한 번, 냉장 재판매는 거절', () async {
+      test('목: 검사하면 정상은 적치, 격리는 격리 이동 작업, 같은 키는 한 번, 냉장 재판매는 거절', () async {
         final m = MockQualityRepository(latency: Duration.zero);
         final key = IdempotencyKey('k');
         Future<FieldOutcome<InboundTaskExecutionView>> send() =>
@@ -264,7 +303,10 @@ void main() {
               InspectionResult(qty: 2, quarantined: true),
             ], key: key);
         final o = await send() as FieldDone<InboundTaskExecutionView>;
-        expect(o.value.createdTaskIds, hasLength(1));
+        expect(
+          [for (final id in o.value.createdTaskIds) m.task(id)!.kind],
+          [InboundTaskKind.putaway, InboundTaskKind.quarantineMove],
+        );
         await send();
         expect(m.task('TSK-INS-mock-1')!.doneQty, 12);
         expect(
@@ -364,6 +406,71 @@ void main() {
       expect(b['lines'], [
         {'sku': 'S-1', 'qty': 2},
       ]);
+    });
+
+    test('회수품 반입: 온도대마다 다른 반품 칸은 줄에 싣는다(mfc-inbound 0.28.0)', () async {
+      final a = FakeAdapter(
+        (_, _) async => const FakeReply(
+          202,
+          body: {'status': 'ACCEPTED', 'requestId': 'k', 'resultId': 'rr-2'},
+        ),
+      );
+      await ApiStockMoveRepository(_dio(a)).receiveReturn(
+        mfcId: 'MFC-1',
+        arrivalId: 'ARR-1',
+        toLocationCode: 'RTN-C-01',
+        receivedBy: 'w-1',
+        receivedAt: DateTime.utc(2026, 12, 13),
+        lines: const [
+          ReturnReceiptLine(sku: 'S-1', qty: 2, toLocationCode: 'RTN-C-01'),
+          ReturnReceiptLine(sku: 'S-2', qty: 1, toLocationCode: 'RTN-A-01'),
+        ],
+        key: IdempotencyKey('k'),
+      );
+      expect(_body(a.requests.single)['lines'], [
+        {'sku': 'S-1', 'qty': 2, 'toLocationCode': 'RTN-C-01'},
+        {'sku': 'S-2', 'qty': 1, 'toLocationCode': 'RTN-A-01'},
+      ]);
+    });
+
+    test('반납 도착 대기: 온도대를 옮기고, 같은 상품의 주문 줄 둘은 한 줄로 더한다', () async {
+      final a = FakeAdapter(
+        (_, _) async => const FakeReply(
+          200,
+          body: {
+            'items': [
+              {
+                'arrivalId': 'ARR-1',
+                'purpose': 'CLAIM_RETURN',
+                'mfcId': 'MFC-1',
+                'returnPickupId': 'DLV-1',
+                'orderId': 'ORD-1',
+                'state': 'WAITING',
+                'arrivedAt': '2026-12-13T00:00:00Z',
+                'lines': [
+                  {
+                    'orderLineId': 'OL-1',
+                    'sku': 'S-1',
+                    'qty': 1,
+                    'temperatureZone': 'CHILLED',
+                  },
+                  {
+                    'orderLineId': 'OL-2',
+                    'sku': 'S-1',
+                    'qty': 2,
+                    'temperatureZone': 'CHILLED',
+                  },
+                ],
+              },
+            ],
+            'page': {'nextCursor': null},
+          },
+        ),
+      );
+      final list = await ApiStockMoveRepository(_dio(a))
+          .returnArrivals('MFC-1');
+      final l = list.single.lines.single;
+      expect((l.sku, l.qty, l.zone), ('S-1', 3, 'CHILLED'));
     });
 
     test('회수품 반입 조회: 줄의 상품명·온도대·신선 여부(서버 값)를 옮긴다. 빠지면 검수에 SKU 가 보이고 판정을 못 했다(2026-12-02)', () async {
@@ -516,6 +623,180 @@ void main() {
       ) as FieldDone<CountSessionView>).value;
       expect(second.state, CountState.pendingApproval);
       expect(second.differences, isNotNull);
+    });
+  });
+
+  group('클레임 없는 검수·반입 거절·실사 목록 밖 상품', () {
+    test('회수품 검수: 클레임이 없으면 claimId 를 빼고 보낸다', () async {
+      final a = FakeAdapter(
+        (_, _) async => const FakeReply(
+          202,
+          body: {'status': 'ACCEPTED', 'requestId': 'k', 'resultId': 'RIN-1'},
+        ),
+      );
+      final o = await ApiQualityRepository(_dio(a)).inspectReturn(
+        mfcId: 'MFC-1',
+        returnReceiptId: 'rr-1',
+        inspectedBy: 'w-1',
+        lines: const [
+          ReturnInspectionLine(
+            sku: 'S-1',
+            qty: 1,
+            verdict: ReturnVerdict.resale,
+            zone: TempZone.ambient,
+            opened: false,
+          ),
+        ],
+        key: IdempotencyKey('k'),
+      );
+      expect(o, isA<FieldDone<String?>>());
+      final b = _body(a.requests.single);
+      expect(b.containsKey('claimId'), isFalse);
+      expect(b['returnReceiptId'], 'rr-1');
+    });
+
+    test('회수품 반입: 202 REJECTED 는 결과 ID 를 같이(사유는 반입 조회 rejectReason)', () async {
+      final a = FakeAdapter(
+        (_, _) async => const FakeReply(
+          202,
+          body: {'status': 'REJECTED', 'requestId': 'k', 'resultId': 'rr-9'},
+        ),
+      );
+      final o = await ApiStockMoveRepository(_dio(a)).receiveReturn(
+        mfcId: 'MFC-1',
+        arrivalId: 'ARR-1',
+        toLocationCode: 'RTN-A-01',
+        receivedBy: 'w-1',
+        receivedAt: DateTime.utc(2026, 12, 13),
+        key: IdempotencyKey('k'),
+      );
+      expect(
+        o,
+        isA<FieldRejected<String?>>()
+            .having((x) => x.code, 'code', 'REJECTED')
+            .having((x) => x.resultId, 'resultId', 'rr-9'),
+      );
+    });
+
+    test(
+      '실사 계수: 계수표 밖 상품은 unexpectedLines 로, 응답 unresolvedLines 는 확인할 상품 수로',
+      () async {
+        final a = FakeAdapter(
+          (_, _) async => const FakeReply(
+            200,
+            body: {
+              'sessionId': 'CNT-1',
+              'state': 'PENDING_APPROVAL',
+              'locationCodes': ['C-S1-01-1-01'],
+              'sheet': [
+                {'locationCode': 'C-S1-01-1-01', 'sku': 'S-1', 'lotId': 'L-1'},
+              ],
+              'differences': <Object>[],
+              'unresolvedLines': [
+                {
+                  'locationCode': 'C-S1-01-1-01',
+                  'barcode': '8801115220015',
+                  'qty': 2,
+                  'cause': 'LOT_UNKNOWN',
+                },
+              ],
+            },
+          ),
+        );
+        const sheet = CountSheetLine(
+          locationCode: 'C-S1-01-1-01',
+          sku: 'S-1',
+          lotId: 'L-1',
+        );
+        final o = await ApiStockCountRepository(_dio(a)).submit(
+          'MFC-1',
+          'CNT-1',
+          const [CountedLine(line: sheet, countedQty: 3)],
+          key: IdempotencyKey('k'),
+          extras: const [
+            ExtraFind(
+              locationCode: 'C-S1-01-1-01',
+              barcode: '8801115220015',
+              qty: 2,
+            ),
+            ExtraFind(
+              locationCode: 'C-S1-01-1-01',
+              barcode: '8801000000006',
+              sku: 'B-00000006',
+              lotId: 'B-00000006-A',
+              expiryDate: '2027-01-31',
+              qty: 1,
+            ),
+          ],
+        );
+        expect(_body(a.requests.single)['unexpectedLines'], [
+          {
+            'locationCode': 'C-S1-01-1-01',
+            'barcode': '8801115220015',
+            'qty': 2,
+          },
+          {
+            'locationCode': 'C-S1-01-1-01',
+            'sku': 'B-00000006',
+            'barcode': '8801000000006',
+            'lotId': 'B-00000006-A',
+            'expiryDate': '2027-01-31',
+            'qty': 1,
+          },
+        ]);
+        expect((o as FieldDone<CountSessionView>).value.unresolvedCount, 1);
+      },
+    );
+
+    test('실사 계수: 목록 밖 상품이 없으면 unexpectedLines 를 싣지 않는다', () async {
+      final a = FakeAdapter(
+        (_, _) async => const FakeReply(
+          200,
+          body: {
+            'sessionId': 'CNT-1',
+            'state': 'MATCHED',
+            'locationCodes': ['C-S1-01-1-01'],
+            'sheet': <Object>[],
+          },
+        ),
+      );
+      final o = await ApiStockCountRepository(_dio(a))
+          .submit('MFC-1', 'CNT-1', const [], key: IdempotencyKey('k'));
+      expect(_body(a.requests.single).containsKey('unexpectedLines'), isFalse);
+      expect((o as FieldDone<CountSessionView>).value.unresolvedCount, 0);
+    });
+
+    test('목 실사: LOT·소비기한 없는 목록 밖 상품은 확인할 상품으로 남아 끝(MATCHED)이 아니다', () async {
+      final m = MockStockCountRepository(latency: Duration.zero);
+      final s = (await m.start(
+        'M',
+        locationCodes: const ['C-S1-01-1-01'],
+        key: IdempotencyKey('s'),
+      ) as FieldDone<CountSessionView>).value;
+      // 장부대로 세는 값은 목이 알려 주지 않으므로 재계수 뒤(승인 대기) 결과로 본다
+      final first = (await m.submit(
+        'M',
+        s.sessionId,
+        const [],
+        key: IdempotencyKey('a'),
+        extras: const [
+          ExtraFind(locationCode: 'C-S1-01-1-01', barcode: '880', qty: 1),
+        ],
+      ) as FieldDone<CountSessionView>).value;
+      expect(first.state, isNot(CountState.matched));
+      expect(m.lastExtras, hasLength(1));
+      m.counter = 'OP-mock-2';
+      final second = (await m.submit(
+        'M',
+        s.sessionId,
+        const [],
+        key: IdempotencyKey('b'),
+        extras: const [
+          ExtraFind(locationCode: 'C-S1-01-1-01', barcode: '880', qty: 1),
+        ],
+      ) as FieldDone<CountSessionView>).value;
+      expect(second.state, CountState.pendingApproval);
+      expect(second.unresolvedCount, 1);
     });
   });
 }

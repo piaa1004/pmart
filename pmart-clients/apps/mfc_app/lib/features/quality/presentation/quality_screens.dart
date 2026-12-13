@@ -171,6 +171,7 @@ class InspectScreen extends ConsumerWidget {
         actions: [
           ScanInput(
             id: 'inspect-loc-scan',
+            done: false, // 찍으면 다음 단계로
             testValues: [
               TestScan(l10n.tsLocation, t!.locationCode),
               TestScan(l10n.tsWrong, 'RCV-C-09'),
@@ -210,6 +211,7 @@ class InspectScreen extends ConsumerWidget {
           if (t!.barcode != null)
             ScanInput(
               id: 'inspect-product-scan',
+              done: false, // 찍으면 다음 단계로
               reprint: [
                 ReprintTarget(
                   sku: t.sku,
@@ -638,6 +640,7 @@ class _JudgeRow extends ConsumerWidget {
               else ...[
                 ScanInput(
                   id: 'lot-scan-$index',
+                  done: false, // 찍으면 다음 단계로
                   testValues: [
                     TestScan(l10n.tsLot, 'L2611A'),
                     TestScan(l10n.tsLot, 'L2611B'),
@@ -738,12 +741,11 @@ class ReturnInspectScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 14),
-            StepCaption(
-              l10n.returnHeader(
-                s.receipt!.returnReceiptId,
-                s.receipt!.claimId ?? '-',
-              ),
-            ),
+            StepCaption(switch (s.receipt!.claimId) {
+              final c? => l10n.returnHeader(s.receipt!.returnReceiptId, c),
+              // 클레임 없는 회수(오배송·전달 실패) — 환불로 이어지지 않는다
+              null => l10n.returnHeaderNoClaim(s.receipt!.returnReceiptId),
+            }),
             ScanPrompt(text: l10n.returnInspectTitle, detail: l10n.returnHelp2),
             Expanded(
               child: ListView(
@@ -757,6 +759,7 @@ class ReturnInspectScreen extends ConsumerWidget {
                         l10n.qtyUnit(l.qty),
                         ?l.conditionNote,
                       ].join(' · '),
+                      location: l.locationCode,
                       d: s.decisions[i],
                       locked: s.unknown,
                       onChanged: (d) => ctl.decide(i, d),
@@ -795,6 +798,7 @@ class _ReturnLineCard extends StatelessWidget {
     required this.index,
     required this.title,
     required this.subtitle,
+    this.location,
     required this.d,
     required this.locked,
     required this.onChanged,
@@ -803,6 +807,9 @@ class _ReturnLineCard extends StatelessWidget {
   final int index;
   final String title;
   final String subtitle;
+
+  /// 이 상품이 놓인 반품 칸.
+  final String? location;
   final ReturnDecision d;
   final bool locked;
   final ValueChanged<ReturnDecision> onChanged;
@@ -833,6 +840,18 @@ class _ReturnLineCard extends StatelessWidget {
               subtitle,
               style: theme.textTheme.bodySmall?.copyWith(color: PdaColors.body),
             ),
+            if (location case final at?)
+              Row(
+                children: [
+                  const Icon(Icons.place_outlined, size: 20),
+                  const SizedBox(width: 4),
+                  Text(
+                    at,
+                    key: ValueKey('return-location-$index'),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ],
+              ),
             // 상품 정보 값 — 작업자가 바꾸지 않는다.
             Text(
               d.known

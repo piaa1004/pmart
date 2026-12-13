@@ -9,12 +9,17 @@ import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_core/testing.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
+import 'package:mfc_app/shared/location_guide.dart';
 import 'package:mfc_app/app.dart';
+import 'package:mfc_app/features/packing/data/mock_packing_repository.dart';
+import 'package:mfc_app/features/packing/presentation/packing_controller.dart'
+    show packingRepositoryProvider;
 import 'package:mfc_app/features/tasks/data/mock_task_repository.dart';
 import 'package:mfc_app/features/tasks/data/task_repository.dart';
 import 'package:mfc_app/features/tasks/domain/task_list.dart';
 import 'package:mfc_app/features/tasks/presentation/task_controllers.dart';
 import 'package:mfc_app/shared/providers.dart';
+import 'package:mfc_app/shared/scanner/scan_input.dart';
 
 import 'support.dart';
 
@@ -786,6 +791,93 @@ void main() {
 
       expect(repo.taskJson('task-mock-1')['state'], 'BLOCKED');
     });
+
+    test('일부만 집고 결품 보고: 집품 2 → 결품 1 을 따로(키 각각) 순서대로 보내고, 집은 수량이 남는다', () async {
+      // 요거트 줄을 3개로(이 시험만).
+      final line =
+          ((repo.taskJson('task-mock-1')['lines']! as List).first
+              as Map<String, Object?>);
+      line['plannedQty'] = 3;
+      line['remainingQty'] = 3;
+      final pickJson = (line['picks']! as List).first as Map<String, Object?>;
+      pickJson['remainingQty'] = 3;
+      ((pickJson['locations']! as List).first
+              as Map<String, Object?>)['allocatedQty'] =
+          3;
+      final (pick, task) = await atStop();
+      pick.scan(task, MockTaskRepository.yogurtBarcode);
+      await pick.addOne(task);
+      expect(c.read(pickingProvider('task-mock-1')).capturedFor('ol-1'), 2);
+      expect(repo.sentPayloads, isEmpty, reason: '3개 중 2개 — 아직 안 보냄');
+
+      // 화면의 결품 수량 = 남은 3 − 확정 대기 0 − 집은 2.
+      await pick.submitStop(
+        task,
+        shortage: (qty: 1, reason: ShortageReason.short, note: null),
+      );
+      await pick.sync();
+
+      final items = await c.read(fieldQueueProvider).items();
+      expect(items, hasLength(2));
+      expect(items[0].id, isNot(items[1].id), reason: '멱등키 각각');
+      expect(repo.sentExecutionKeys, [items[0].id, items[1].id]);
+      final pickLine =
+          (repo.sentPayloads[0]['lines']! as List).single
+              as Map<String, Object?>;
+      final shortLine =
+          (repo.sentPayloads[1]['lines']! as List).single
+              as Map<String, Object?>;
+      expect(pickLine['pickedQty'], 2);
+      expect(pickLine.containsKey('shortage'), isFalse);
+      expect(shortLine['pickedQty'], 0);
+      expect((shortLine['shortage']! as Map<String, Object?>)['qty'], 1);
+      expect(repo.sentPayloads[1]['fromLocation'], 'C-S1-01-1-01');
+      expect(
+        items.map((i) => i.state),
+        everyElement(QueueItemState.applied),
+        reason: '둘 다 거절 없이 반영',
+      );
+      final after = (await detail('task-mock-1')).lines.first;
+      expect(after.completedQty, 2, reason: '찍은 수량이 지워지지 않는다');
+      expect(after.remainingQty, 0);
+      expect(repo.taskJson('task-mock-1')['state'], 'BLOCKED');
+    });
+
+    test('목도 실서버처럼 집품과 결품을 한 실행에 섞으면 400 으로 거절한다', () async {
+      await startTask('task-mock-1');
+      final res = await repo.sendExecution(
+        QueueItem(
+          id: 'k-mixed',
+          kind: FieldCommandKind.pickExecution,
+          targetId: 'task-mock-1',
+          payload: const {
+            'workerId': MockTaskRepository.workerId,
+            'assignmentVersion': 2,
+            'fromLocation': 'C-S1-01-1-01',
+            'toLocation': 'CRT-C-01',
+            'lines': [
+              {
+                'orderLineId': 'ol-1',
+                'sku': 'E-00000002',
+                'lotId': 'LOT-Y-1024',
+                'pickedQty': 1,
+                'shortage': {'qty': 1, 'reason': 'SHORT'},
+              },
+            ],
+          },
+          state: QueueItemState.queued,
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+      expect(
+        res,
+        isA<SendRejected>().having(
+          (r) => r.code,
+          'code',
+          ProblemCode.validationFailed,
+        ),
+      );
+    });
   });
 
   testWidgets('작업 시작 한 번 → 피킹 스캔 → 실적 전송·확정', (t) async {
@@ -823,7 +915,11 @@ void main() {
     await t.pumpAndSettle();
     // 접수만 됨(확정 대기) — 확정 수는 그대로, 다음 칸 지시로 넘어간다.
     expect(find.textContaining('확정 0 / 지시 5'), findsOneWidget);
-    expect(find.text('C-S1-02-2-05'), findsOneWidget, reason: '다음 칸 지시');
+    expect(
+      t.widget<LocationBig>(find.byKey(const ValueKey('pick-location'))).code,
+      'C-S1-02-2-05',
+      reason: '다음 칸 지시',
+    );
     final queued = (await t.runAsync(
       () => FieldQueue(store, name: 'mfc').items(),
     ))!;
@@ -857,6 +953,59 @@ void main() {
     expect(find.byKey(const ValueKey('do-not-redo')), findsOneWidget);
   });
 
+  testWidgets('피킹 중 주문 취소: "피킹 끝, 패킹대로"가 아니라 "주문이 취소됐어요" + 다음 작업. 스캔 칸이 없다', (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(800, 2000)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final repo = MockTaskRepository(latency: Duration.zero);
+    final packing = MockPackingRepository(latency: Duration.zero);
+    await t.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          ..._base(repo, MemoryKeyValueStore()),
+          packingRepositoryProvider.overrideWithValue(packing),
+        ],
+        child: const MfcApp(),
+      ),
+    );
+    await t.pumpAndSettle();
+    await openRoute(t, '/tasks/task-mock-1');
+    await scanTo(t, 'cart-scan', 'CRT-C-01');
+    await scanTo(t, 'pick-loc-scan', 'C-S1-01-1-01');
+    await scanTo(t, 'scan-field', MockTaskRepository.yogurtBarcode);
+
+    // 요거트 1개를 집은 뒤 주문 취소 — 서버처럼 남은 행 취소·작업 CLOSED_PARTIAL·출고 CANCELLED.
+    final task = repo.taskJson('task-mock-1');
+    for (final l in (task['lines']! as List).cast<Map<String, Object?>>()) {
+      l
+        ..['cancelledQty'] =
+            ((l['cancelledQty'] as int?) ?? 0) + (l['remainingQty']! as int)
+        ..['remainingQty'] = 0;
+    }
+    task
+      ..['state'] = 'CLOSED_PARTIAL'
+      ..['version'] = (task['version']! as int) + 1;
+    packing.cancelShipment('shp-1');
+    await t.tap(find.byKey(const ValueKey('sync')));
+    await t.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('pick-cancelled')), findsOneWidget);
+    expect(find.text('주문이 취소됐어요'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order-cancelled-return')),
+      findsOneWidget,
+      reason: '집은 요거트가 있다 — 복귀 작업 안내',
+    );
+    expect(find.byKey(const ValueKey('to-pack')), findsNothing);
+    expect(find.byKey(const ValueKey('pick-finished')), findsNothing);
+    expect(find.byType(ScanInput), findsNothing);
+    expect(find.byKey(const ValueKey('result-action')), findsOneWidget);
+  });
+
   testWidgets('칸 몫을 보낸 뒤 새 상세를 받기 전에는 방금 끝낸 칸을 다시 보이지 않는다(에뮬레이터 확인)', (
     t,
   ) async {
@@ -881,10 +1030,10 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 100));
       final loc = find.byKey(const ValueKey('pick-location'));
-      // pick-location 은 칸 코드 글자 자체의 키.
+      // pick-location 은 갈 칸(LocationBig)의 키.
       if (loc.evaluate().isNotEmpty) {
         expect(
-          (t.widget<Text>(loc)).data,
+          t.widget<LocationBig>(loc).code,
           isNot('C-S1-01-1-01'),
           reason: '방금 끝낸 칸을 다시 가리키면 안 된다',
         );
@@ -896,6 +1045,10 @@ void main() {
     await t.pumpAndSettle();
     expect(sawWait, isTrue);
     expect(find.byKey(const ValueKey('pick-sent-wait')), findsNothing);
-    expect(find.text('C-S1-02-2-05'), findsOneWidget, reason: '다음 칸 지시');
+    expect(
+      t.widget<LocationBig>(find.byKey(const ValueKey('pick-location'))).code,
+      'C-S1-02-2-05',
+      reason: '다음 칸 지시',
+    );
   });
 }

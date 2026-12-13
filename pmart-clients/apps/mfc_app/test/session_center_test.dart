@@ -93,7 +93,7 @@ void main() {
   testWidgets('센터가 없으면 업무 API 를 부르지 않고 안내', (t) async {
     final http = await pump(t, worker(const []));
     expect(http.requests, isEmpty);
-    expect(find.text('근무 센터가 정해지지 않았어요. 센터 관리자에게 문의해 주세요.'), findsOneWidget);
+    expect(find.text('근무 센터가 없어요. 관리자에게 문의하세요'), findsOneWidget);
     expect(find.byKey(const ValueKey('area-pickPack')), findsNothing);
   });
 

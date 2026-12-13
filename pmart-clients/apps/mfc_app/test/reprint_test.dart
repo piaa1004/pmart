@@ -59,6 +59,7 @@ void main() {
             body: Column(
               children: [
                 ScanInput(
+                  done: false,
                   id: 'p',
                   label: '상품',
                   cameraTitle: '상품',
@@ -127,7 +128,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('reprint-yes')));
     await t.pumpAndSettle();
     expect(sent.single, contains('^FD1234567890128^FS'));
-    expect(find.text('프린터로 보냈어요. 스티커를 붙이고 다시 찍어 주세요.'), findsOneWidget);
+    expect(find.text('보냈어요. 붙이고 다시 찍으세요'), findsOneWidget);
   });
 
   testWidgets('바코드 값을 모르면(실서버 응답에 없음) 뽑지 않는다', (t) async {

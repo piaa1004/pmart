@@ -56,6 +56,7 @@ String assignedTypeText(AppLocalizations l10n, String type) => switch (type) {
   'MOVE' => l10n.typeMove,
   'RECEIVE' => l10n.typeReceive,
   'PUTAWAY' => l10n.typePutaway,
+  'QUARANTINE_MOVE' => l10n.typeQuarantineMove,
   'INSPECT' => l10n.typeInspect,
   'RETURN_INSPECT' => l10n.typeReturnInspect,
   'RETURN_RECEIPT' => l10n.typeReturnReceipt,
@@ -1234,7 +1235,8 @@ class _AssignedView extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 2),
-        if (!area.taskTypes.contains(task.taskType))
+        if (!area.taskTypes.contains(task.taskType) &&
+            !preAssignedTaskTypes.contains(task.taskType))
           Text(
             l10n.areaMismatch,
             key: const ValueKey('area-mismatch'),

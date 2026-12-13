@@ -37,8 +37,16 @@ final arrivedTripsProvider = FutureProvider.autoDispose<int>((ref) async {
 
 /// 하차 — 도착한 운행 고르기 → 박스 스캔(파손 표시) → 정차 인계 → 입고 수령으로.
 /// 스캔 ≠ 인계: 서버가 인계를 받은 뒤에만 "인계 기록"이라고 보인다(결과 불명이면 같은 키로 다시).
+/// 입고 수령 화면에서 [하차로 가기]로 왔으면 `/unload?from={trfId}` — 그 송장의 [입고 수령으로]는 새로 쌓지 않고 돌아간다.
 class UnloadScreen extends ConsumerStatefulWidget {
-  const UnloadScreen({super.key});
+  const UnloadScreen({super.key, this.fromTrfId});
+
+  /// 이 화면을 연 입고 수령 화면의 송장. null 이면 경로 질의(`from`)에서 읽는다.
+  final String? fromTrfId;
+
+  /// 입고 수령 화면에서 하차로 갈 때의 경로.
+  static String locationFrom(String trfId) =>
+      Uri(path: '/unload', queryParameters: {'from': trfId}).toString();
 
   @override
   ConsumerState<UnloadScreen> createState() => _UnloadScreenState();
@@ -56,6 +64,16 @@ class _UnloadScreenState extends ConsumerState<UnloadScreen> {
   bool _busy = false;
 
   String get _mfcId => ref.read(currentMfcIdProvider);
+
+  /// 이 화면을 연 입고 수령 화면의 송장 — 라우터 밖(시험의 MaterialApp)이면 null.
+  String? _fromTrfId() {
+    if (widget.fromTrfId case final f?) return f;
+    try {
+      return GoRouterState.of(context).uri.queryParameters['from'];
+    } on GoError {
+      return null;
+    }
+  }
 
   @override
   void initState() {
@@ -356,7 +374,10 @@ class _UnloadScreenState extends ConsumerState<UnloadScreen> {
                 p.state == PromiseState.receiving)
               FilledButton(
                 key: ValueKey('unload-receive-${p.trfId}'),
-                onPressed: () => context.pushReplacement('/inbound/${p.trfId}'),
+                // 그 입고 화면에서 왔으면 돌아간다(입고 화면이 두 번 쌓이지 않게) — 아니면 하차 자리에 입고 화면을
+                onPressed: () => p.trfId == _fromTrfId()
+                    ? context.pop()
+                    : context.pushReplacement('/inbound/${p.trfId}'),
                 child: Text(l10n.unloadGoReceive(p.trfNumber ?? '')),
               ),
         ],
@@ -411,6 +432,8 @@ class _UnloadScreenState extends ConsumerState<UnloadScreen> {
         if (_scanned.length < total)
           ScanInput(
             id: 'unload-box-scan',
+            done: false, // 다 찍으면 이 단추를 뺀다
+            enabled: !_busy && outcome is! InboundUnknown,
             label: l10n.unloadScanBox,
             cameraTitle: l10n.unloadScanBox,
             continuous: false,
@@ -431,14 +454,13 @@ class _UnloadScreenState extends ConsumerState<UnloadScreen> {
             ],
             onScan: (code) => _scan(ps, code),
           ),
-        FilledButton(
+        StepNextButton(
           key: const ValueKey('unload-handover'),
+          ready: _scanned.length >= total || outcome is InboundUnknown,
           onPressed: _scanned.isEmpty || _busy ? null : () => _handover(ps),
-          child: Text(
-            outcome is InboundUnknown
-                ? l10n.unloadResend
-                : l10n.unloadHandover(_scanned.length, _damaged.length),
-          ),
+          label: outcome is InboundUnknown
+              ? l10n.unloadResend
+              : l10n.unloadHandover(_scanned.length, _damaged.length),
         ),
       ],
       child: ListView(

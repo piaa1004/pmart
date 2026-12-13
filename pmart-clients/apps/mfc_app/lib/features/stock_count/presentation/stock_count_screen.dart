@@ -5,6 +5,8 @@ import 'package:pmart_ui/pmart_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../shared/field_widgets.dart';
 import '../../../shared/location_guide.dart';
+import '../../../shared/lot_code.dart' show shortLot;
+import '../../../shared/pda_sheet.dart';
 import '../../../shared/pda_theme.dart';
 import '../../../shared/issue_report.dart';
 import '../../../shared/printer/reprint.dart';
@@ -36,6 +38,41 @@ class CountScreen extends ConsumerWidget {
     String lotText(CountSheetLine l) => [
       if (l.expiryDate case final e?) l10n.expiresOn(e),
       l10n.lot(l.lotId),
+    ].join(' · ');
+
+    // 계수표 밖 상품의 소비기한(LOT 라벨이 없을 때) — 아래 창 달력에서 고른다. 손으로 적지 않아 형식 오류가 없다.
+    Future<void> pickExpiry(ExtraFind e) async {
+      final now = DateTime.now();
+      final first = DateTime(now.year - 2);
+      final last = DateTime(now.year + 10, 12, 31);
+      final cur = DateTime.tryParse(e.expiryDate ?? '') ?? now;
+      final picked = await showPdaSheet<DateTime>(
+        context,
+        title: l10n.countExtraExpiryTitle,
+        detail: e.productName ?? e.barcode,
+        sheetKey: const ValueKey('count-expiry-sheet'),
+        builder: (c) => CalendarDatePicker(
+          initialDate: cur.isBefore(first)
+              ? first
+              : (cur.isAfter(last) ? last : cur),
+          firstDate: first,
+          lastDate: last,
+          onDateChanged: (d) => Navigator.of(c).pop(d),
+        ),
+      );
+      if (picked == null) return;
+      String two(int v) => v.toString().padLeft(2, '0');
+      ctl.setExtraExpiry(
+        e,
+        '${picked.year}-${two(picked.month)}-${two(picked.day)}',
+      );
+    }
+
+    // 계수표 밖 상품의 LOT·소비기한(아는 것만) — 확인 화면 한 줄
+    String extraLotText(ExtraFind e) => [
+      l10n.countExtraLabel,
+      if (e.expiryDate case final x?) l10n.expiresOn(x),
+      if (e.lotNo ?? e.lotId case final x?) l10n.lot(shortLot(x, sku: e.sku)),
     ].join(' · ');
 
     final Widget body = switch (s.phase) {
@@ -74,6 +111,10 @@ class CountScreen extends ConsumerWidget {
           CountState.rejected => l10n.countRejected,
           _ => l10n.countSubmitted,
         },
+        // 목록 밖에서 찾았지만 SKU·LOT 을 정하지 못한 상품 — 관리자가 따로 확인
+        detail: s.session!.unresolvedCount > 0
+            ? l10n.countUnresolved(s.session!.unresolvedCount)
+            : null,
         action: l10n.nextTask,
         onAction: next,
       ),
@@ -81,6 +122,7 @@ class CountScreen extends ConsumerWidget {
         actions: [
           ScanInput(
             id: 'count-loc-scan',
+            done: false, // 찍으면 다음 단계로
             testValues: [
               TestScan(l10n.tsLocation, s.location!),
               for (final x in s.locations)
@@ -137,6 +179,7 @@ class CountScreen extends ConsumerWidget {
           actions: [
             ScanInput(
               id: 'count-item-scan',
+              done: false, // 장부 수량을 모르게 세므로 앱이 끝을 알 수 없다 — 작업자가 다음 단추로 끝낸다
               reprint: [
                 for (final l in lines)
                   ReprintTarget(
@@ -151,6 +194,13 @@ class CountScreen extends ConsumerWidget {
                     TestScan(ctl.nameOf(l) ?? l.sku, bc),
                 TestScan(l10n.tsNotOnSheet, '8801056021021'),
                 TestScan(l10n.tsUnknownProduct, '0000000000000'),
+                // 방금 센 계수표 밖 상품의 GS1 LOT 라벨((01) 상품·(17) 소비기한·(10) LOT 번호)
+                if (s.extras[s.lotTarget]?.barcode case final bc?
+                    when RegExp(r'^\d{8,14}$').hasMatch(bc))
+                  TestScan(
+                    l10n.tsLot,
+                    '(01)${bc.padLeft(14, '0')}(17)270301(10)L270301001',
+                  ),
               ],
               label: l10n.scanItemBtn,
               cameraTitle: l10n.areaStockCount,
@@ -161,6 +211,16 @@ class CountScreen extends ConsumerWidget {
                 CountScan.extra => ScanFeedback.error(l10n.countExtraFound),
                 CountScan.notCounting => ScanFeedback.error(
                   l10n.countScanLocation,
+                ),
+                CountScan.lotSet => const ScanFeedback.ok(),
+                CountScan.lotNoTarget => ScanFeedback.error(
+                  l10n.countLotNoTarget,
+                ),
+                CountScan.lotWrongProduct => ScanFeedback.error(
+                  l10n.countLotWrongProduct,
+                ),
+                CountScan.lotNoExpiry => ScanFeedback.error(
+                  l10n.countLotNoExpiry,
                 ),
               },
             ),
@@ -185,11 +245,12 @@ class CountScreen extends ConsumerWidget {
               ),
               SizedBox(
                 height: 20,
+                // 따로 센 다음 그 상품의 LOT 라벨을 찍으면 LOT·소비기한이 붙는다
                 child: s.lastScan == CountScan.extra
                     ? Text(
-                        l10n.countExtraFound,
+                        l10n.countExtraLotScan,
                         key: const ValueKey('count-extra-found'),
-                        style: TextStyle(color: theme.colorScheme.error),
+                        style: const TextStyle(color: PdaColors.onWarning),
                       )
                     : null,
               ),
@@ -300,15 +361,68 @@ class CountScreen extends ConsumerWidget {
                       for (final e in extras)
                         Card(
                           key: ValueKey('count-extra-${e.barcode}'),
-                          color: theme.colorScheme.errorContainer,
+                          color: PdaColors.warning,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
-                            child: QtyStepper(
-                              id: 'extra-${e.barcode}',
-                              label: e.productName ?? e.barcode,
-                              value: e.qty,
-                              plusEnabled: false,
-                              onChanged: (v) => ctl.setExtra(e, v),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                QtyStepper(
+                                  id: 'extra-${e.barcode}',
+                                  label: e.productName ?? e.barcode,
+                                  value: e.qty,
+                                  plusEnabled: false,
+                                  onChanged: (v) => ctl.setExtra(e, v),
+                                ),
+                                // LOT 라벨(예전 QR 은 lotId, GS1 은 LOT 번호)·소비기한 — 아는 것만
+                                if (e.lotNo ?? e.lotId case final lot?)
+                                  MetaPair(
+                                    key: ValueKey(
+                                      'count-extra-lot-${e.barcode}',
+                                    ),
+                                    label: l10n.metaLot,
+                                    value: shortLot(lot, sku: e.sku),
+                                  ),
+                                if (e.expiryDate case final exp?)
+                                  MetaPair(
+                                    key: ValueKey(
+                                      'count-extra-exp-${e.barcode}',
+                                    ),
+                                    label: l10n.inspectExpiry,
+                                    value: exp,
+                                  ),
+                                // 둘 다 없어도 셀 수는 있다 — 서버가 LOT 을 못 정해 관리자가 확인한다
+                                if (!e.hasLot)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      l10n.countExtraNoLot,
+                                      key: ValueKey(
+                                        'count-extra-nolot-${e.barcode}',
+                                      ),
+                                      style: const TextStyle(
+                                        color: PdaColors.onWarning,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: OutlinedButton.icon(
+                                    key: ValueKey(
+                                      'count-extra-expiry-${e.barcode}',
+                                    ),
+                                    onPressed: s.unknown
+                                        ? null
+                                        : () => pickExpiry(e),
+                                    icon: const Icon(
+                                      Icons.calendar_month,
+                                      size: 20,
+                                    ),
+                                    label: Text(l10n.countExtraExpiryBtn),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -376,8 +490,8 @@ class CountScreen extends ConsumerWidget {
                           '${e.locationCode} · ${e.productName ?? e.barcode}',
                         ),
                         subtitle: Text(
-                          l10n.countExtraLabel,
-                          style: TextStyle(color: theme.colorScheme.error),
+                          extraLotText(e),
+                          style: const TextStyle(color: PdaColors.onWarning),
                         ),
                         trailing: Text(
                           '${e.qty}',

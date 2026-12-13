@@ -379,7 +379,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('인계 진행 중'), findsOneWidget);
-    expect(find.textContaining('포장을 다시 건네지 마세요'), findsOneWidget);
+    expect(find.textContaining('다시 건네지 마세요'), findsOneWidget);
     expect(find.byKey(const ValueKey('check-required')), findsNothing);
     expect(find.textContaining('도착 예정 (약 4분)'), findsOneWidget);
   });

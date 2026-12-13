@@ -119,7 +119,7 @@ void main() {
     work.countTime = true;
     await pumpApp(t);
     expect(find.byKey(const ValueKey('count-time-band')), findsOneWidget);
-    expect(find.text('지금은 재고 실사 시간이에요. 재고 실사 업무를 고르세요'), findsOneWidget);
+    expect(find.text('재고 실사 시간이에요. 실사를 고르세요'), findsOneWidget);
     // 다섯 업무 칸은 그대로 다 보인다(띠만큼 칸이 줄어든다)
     for (final a in WorkArea.values) {
       expect(find.byKey(ValueKey('area-${a.name}')), findsOneWidget);
@@ -152,7 +152,7 @@ void main() {
 
     await tapKey(t, 'area-inbound');
     expect(find.byKey(const ValueKey('no-permission')), findsOneWidget);
-    expect(find.text('입고 권한이 없어요. 센터 관리자에게 요청해 주세요.'), findsOneWidget);
+    expect(find.text('입고 권한이 없어요'), findsOneWidget);
     await t.tap(find.text('확인'));
     await t.pumpAndSettle();
 
@@ -387,7 +387,7 @@ void main() {
       isNull,
     );
     await enterPin(t, '9999');
-    expect(find.text('번호가 맞지 않아요. 4번 더 틀리면 15분 동안 잠겨요'), findsOneWidget);
+    expect(find.text('틀렸어요. 4번 더 틀리면 15분 잠겨요'), findsOneWidget);
     expect(work.onBreak, isFalse);
     // 틀린 번호는 지운다.
     expect(
@@ -413,7 +413,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await enterPin(t, '0000');
     }
-    expect(find.text('오후 3:15까지 잠겼어요 · 관리자에게 요청'), findsOneWidget);
+    expect(find.text('오후 3:15까지 잠겼어요'), findsOneWidget);
     expect(
       t.widget<TextField>(find.byKey(const ValueKey('break-pin'))).enabled,
       isFalse,
@@ -429,7 +429,7 @@ void main() {
       ..autoBreak = true;
     await pumpApp(t);
     await tapKey(t, 'menu-break');
-    expect(find.text('정해진 휴게 시간이에요. 일찍 끝내려면 센터 관리자에게 요청해 주세요'), findsOneWidget);
+    expect(find.text('정해진 휴게예요. 관리자만 끝낼 수 있어요'), findsOneWidget);
     expect(work.onBreak, isTrue);
   });
 

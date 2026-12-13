@@ -192,6 +192,10 @@ class ReturnFlowController extends Notifier<ReturnFlowState> {
 
   void setQty(int q) => state = state.copyWith(qty: q);
 
+  /// 선반을 잘못 찍었다 → 다시 찍는다.
+  void clearTo() =>
+      state = state.copyWith(to: () => null, lastScan: () => null);
+
   /// 상품을 다 실었다 → 돌려놓을 선반으로(화면 안의 단계).
   void markLoaded() {
     if (!state.atFrom || state.qty < 1) return;
@@ -350,6 +354,9 @@ class ReturnShelfScreen extends ConsumerWidget {
                 actions: [
                   ScanInput(
                     id: 'return-scan',
+                    // 다 실었거나 선반을 찍었으면 잠근다. 잘못 찍었으면 [선반 다시 찍기]
+                    done: step == 1 ? qty >= p.left : step == 2 && s.to != null,
+                    enabled: !s.syncing,
                     reprint: step == 1
                         ? [
                             ReprintTarget(
@@ -398,6 +405,7 @@ class ReturnShelfScreen extends ConsumerWidget {
                     CommandButton(
                       key: const ValueKey('return-load'),
                       busy: false,
+                      secondary: qty < p.left,
                       label: l10n.moveLoaded,
                       onPressed: qty > 0 ? () async => ctl.markLoaded() : null,
                     )
@@ -409,6 +417,12 @@ class ReturnShelfScreen extends ConsumerWidget {
                       onPressed: ctl.canSubmit(p)
                           ? () => ctl.submit(t, p)
                           : null,
+                    ),
+                  if (step == 2 && s.to != null)
+                    OutlinedButton(
+                      key: const ValueKey('return-to-again'),
+                      onPressed: s.syncing ? null : ctl.clearTo,
+                      child: Text(l10n.shelfScanAgain),
                     ),
                 ],
                 child: ListView(
@@ -439,7 +453,9 @@ class ReturnShelfScreen extends ConsumerWidget {
                       ),
                     ] else if (step == 1)
                       ScanPrompt(
-                        text: l10n.moveLoadTitle(p.left),
+                        text: qty >= p.left
+                            ? l10n.moveLoadAllTitle(p.left)
+                            : l10n.moveLoadTitle(p.left),
                         detail: '${l10n.moveFrom} ${p.from}',
                       )
                     else ...[

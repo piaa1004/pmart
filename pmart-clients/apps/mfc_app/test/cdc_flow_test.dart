@@ -41,12 +41,17 @@ Map<String, dynamic> _body(RequestOptions o) =>
 void main() {
   setUpAll(initPmartFormatting);
 
-  Future<MockCdcFlowRepository> pump(WidgetTester t, String area) async {
+  Future<MockCdcFlowRepository> pump(
+    WidgetTester t,
+    String area, {
+    CdcFlowRepository Function(MockCdcFlowRepository mock)? wrap,
+  }) async {
     t.view
       ..physicalSize = const Size(412, 1400)
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final repo = MockCdcFlowRepository(latency: Duration.zero);
+    final mock = MockCdcFlowRepository(latency: Duration.zero);
+    final repo = wrap?.call(mock) ?? mock;
     await t.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
@@ -66,7 +71,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('cdc-guide-ok')));
     await t.pumpAndSettle();
-    return repo;
+    return mock;
   }
 
   Future<void> tap(WidgetTester t, String key) async {
@@ -163,6 +168,9 @@ void main() {
     await scan(t, 'cdc-staging-scan', 'CDC01-A-6-90-01-0-1');
     expect(find.text('출고대기 자리 바코드가 아니에요(통로 91).'), findsOneWidget);
     await scan(t, 'cdc-staging-scan', 'CDC01-A-6-91-01-0-1');
+    // 다 합격한 TRF 는 상차 단추만 — 다시 검품하려면 눌러서 스캔을 연다.
+    expect(find.byKey(const ValueKey('cdc-insp-scan')), findsNothing);
+    await tap(t, 'cdc-insp-again');
     await scan(t, 'cdc-insp-scan', 'BOX-0000');
     expect(find.text('이 TRF의 BOX가 아니에요'), findsOneWidget);
     await scan(t, 'cdc-insp-scan', 'BOX-26112600001');
@@ -187,16 +195,16 @@ void main() {
     await scan(t, 'cdc-dock-scan', 'CDC01-A-6-91-01-0-1');
     expect(find.text('도크 바코드가 아니에요(통로 90).'), findsOneWidget);
     await scan(t, 'cdc-dock-scan', 'CDC01-A-6-90-04-0-1');
-    expect(
-      find.text('CDC01-A-6-90-04-0-1에 상차할 운행이 없어요. 배차 계획완료를 확인해 주세요.'),
-      findsOneWidget,
-    );
+    expect(find.text('CDC01-A-6-90-04-0-1에 상차할 운행이 없어요'), findsOneWidget);
     await scan(t, 'cdc-dock-scan', 'CDC01-A-6-90-01-0-1');
     expect(find.byKey(const ValueKey('cdc-trip-card')), findsOneWidget);
     // 긴 운행 id 대신 실을 TRF 번호, 정차마다 TRF 번호
     expect(find.text('TRF T482913 · T482914'), findsOneWidget);
     // 들를 MFC는 번호 원 + MFC 굵게 + 번호 회색(2026-12-10 기준 화면)
-    expect(find.textContaining('MFC-BJG-01  T482913', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('MFC-BJG-01  T482913', findRichText: true),
+      findsOneWidget,
+    );
     await scan(t, 'cdc-vehicle-scan', '대구99사9999');
     expect(find.text('이 운행의 차량이 아니에요.'), findsOneWidget);
     await scan(t, 'cdc-vehicle-scan', '경북12가3456');
@@ -210,10 +218,16 @@ void main() {
     expect([l.loaded, l.tripId], [true, 'TRIP-mock-1']);
     // 덜 실었으면 상차완료 전에 확인 — 계속 싣기를 고르면 그대로
     await tap(t, 'cdc-load-complete');
-    expect(find.text('아직 안 실은 BOX가 1개 있어요'), findsOneWidget);
+    expect(find.text('안 실은 BOX 1개'), findsOneWidget);
     await tap(t, 'cdc-load-partial-cancel');
     expect((await repo.trip('TRIP-mock-1')).state, 'CHECKED_IN');
     await scan(t, 'cdc-load-scan', 'RT-26112600001');
+    // 다 찍었으면 보내기 전이어도 스캔은 잠기고 보내기만 눌린다
+    expect(find.text('다 찍었어요'), findsOneWidget);
+    expect(
+      t.widget<TextField>(find.byKey(const ValueKey('cdc-load-scan'))).enabled,
+      isFalse,
+    );
     await tap(t, 'cdc-load-go');
     await tap(t, 'cdc-load-complete');
     expect(find.byKey(const ValueKey('cdc-load-partial-dialog')), findsNothing);
@@ -233,6 +247,107 @@ void main() {
     expect(find.byKey(const ValueKey('cdc-other-trip')), findsNothing);
     await tap(t, 'cdc-load-finish');
     expect(find.byKey(const ValueKey('cdc-home')), findsOneWidget);
+  });
+
+  testWidgets('패킹(박스 닫기): 봉인 결과 모름 → 다시 보내기 성공이면 담은 수량을 비우고 다음 BOX 로', (
+    t,
+  ) async {
+    final repo = await pump(t, 'distribute');
+    await tap(t, 'cdc-wave-WAV-mock-2');
+    await scan(t, 'cdc-box-scan', 'BOX-A1');
+    await scan(t, 'cdc-sort-item-scan', 'SKU-1001');
+    await t.enterText(find.byKey(const ValueKey('cdc-sort-qty')), '24');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    repo.loseNextResponse = true;
+    await tap(t, 'cdc-sort-go');
+    expect(find.text('결과를 몰라요. 다시 보내도 한 번만 반영돼요'), findsOneWidget);
+
+    await tap(t, 'cdc-retry');
+    expect(find.text('BOX-A1 봉인을 보냈어요'), findsOneWidget);
+    expect(find.text('분배 24 / 집음 36'), findsOneWidget);
+    // 담은 수량·BOX 가 비워져 다음 BOX 스캔 — 같은 BOX 를 또 닫지 않는다
+    expect(find.byKey(const ValueKey('step-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cdc-sort-go')), findsNothing);
+    expect((await repo.lpns('', 'TRF-mock-3')).map((l) => l.lpn), ['BOX-A1']);
+  });
+
+  testWidgets('검품: 판정 결과 모름 → 다시 보내기 성공이면 보냄 안내·BOX 스캔으로', (t) async {
+    final repo = await pump(t, 'inspect');
+    await tap(t, 'cdc-trf-TRF-mock-2');
+    await scan(t, 'cdc-staging-scan', 'CDC01-A-6-91-01-0-1');
+    await tap(t, 'cdc-insp-again');
+    await scan(t, 'cdc-insp-scan', 'BOX-26112600001');
+    repo.loseNextResponse = true;
+    await t.enterText(find.byKey(const ValueKey('cdc-temp')), '9.5');
+    await tap(t, 'cdc-fail');
+    await tap(t, 'cdc-fail-TEMPERATURE');
+    expect(find.byKey(const ValueKey('cdc-retry')), findsOneWidget);
+
+    await tap(t, 'cdc-retry');
+    expect(find.text('BOX-26112600001 불합격을 보냈어요'), findsOneWidget);
+    expect(find.byKey(const ValueKey('step-3')), findsNothing);
+  });
+
+  testWidgets('상차: TRF 둘 — 첫 TRF 결과 모름 → 다시 보내기 성공이면 나머지 TRF 도 이어서 보낸다', (
+    t,
+  ) async {
+    final repo = await pump(t, 'load');
+    // TRF-mock-1 에도 합격 BOX 하나(운행의 첫 정차)
+    await repo.reportSort(
+      trf: MockCdcFlowRepository.trfs.first,
+      workerId: 'OP-1',
+      box: const CdcBoxDraft(
+        lpn: 'BOX-L1',
+        temperatureZone: null,
+        contents: [CdcLpnContent(sku: 'SKU-1001', lot: 'L261120011', qty: 24)],
+      ),
+      key: IdempotencyKey.generate(),
+    );
+    await repo.reportInspection(
+      trfId: 'TRF-mock-1',
+      inspectorId: 'OP-1',
+      items: const [CdcInspection(lpn: 'BOX-L1', passed: true)],
+      key: IdempotencyKey.generate(),
+    );
+    await scan(t, 'cdc-dock-scan', 'CDC01-A-6-90-01-0-1');
+    await scan(t, 'cdc-vehicle-scan', '경북12가3456');
+    await scan(t, 'cdc-load-scan', 'BOX-L1');
+    await scan(t, 'cdc-load-scan', 'BOX-26112600001');
+    repo.loseNextResponse = true;
+    await tap(t, 'cdc-load-go');
+    expect(find.byKey(const ValueKey('cdc-retry')), findsOneWidget);
+    expect((await repo.lpns('', 'TRF-mock-2')).first.loaded, isFalse);
+
+    await tap(t, 'cdc-retry');
+    expect((await repo.lpns('', 'TRF-mock-1')).single.loaded, isTrue);
+    expect(
+      (await repo.lpns('', 'TRF-mock-2')).first.loaded,
+      isTrue,
+      reason: '나머지 TRF 도 보냈다',
+    );
+    expect(find.text('2개 상차를 보냈어요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cdc-load-go')), findsNothing);
+  });
+
+  testWidgets('패킹(박스 닫기): 같은 상품이 LOT 둘이면 SKU 스캔이 첫 LOT 을 채운 뒤 다음 LOT 으로', (
+    t,
+  ) async {
+    late _TwoLots flow;
+    await pump(t, 'distribute', wrap: (m) => flow = _TwoLots(m));
+    await tap(t, 'cdc-wave-WAV-mock-2');
+    await scan(t, 'cdc-box-scan', 'BOX-A1');
+    for (var i = 0; i < 3; i++) {
+      await scan(t, 'cdc-sort-item-scan', 'SKU-1001');
+      expect(find.byKey(const ValueKey('cdc-scan-error')), findsNothing);
+    }
+    // 둘 다 다 담았다 — 스캔 칸 없이 닫기만
+    expect(find.byKey(const ValueKey('cdc-sort-all-in')), findsOneWidget);
+    await tap(t, 'cdc-sort-go');
+    expect(
+      [for (final c in flow.sealed.single.contents) '${c.lot}x${c.qty}'],
+      ['L-Ax2', 'L-Bx1'],
+    );
   });
 
   group('실서버 요청', () {
@@ -598,4 +713,106 @@ void main() {
       expect(none, isA<InboundRejected>());
     });
   });
+}
+
+/// 같은 상품(SKU-1001)이 LOT 둘로 집힌 TRF-mock-3 — 목 예시 자료는 그대로 두고 이 시험만 바꾼다.
+final class _TwoLots implements CdcFlowRepository {
+  _TwoLots(this._m);
+
+  final MockCdcFlowRepository _m;
+
+  /// 봉인 등록한 BOX
+  final sealed = <CdcBoxDraft>[];
+
+  @override
+  Future<List<CdcTrf>> transfers(String cdcId, List<String> states) =>
+      _m.transfers(cdcId, states);
+
+  @override
+  Future<List<CdcTrf>> sortTransfers(String cdcId) => _m.sortTransfers(cdcId);
+
+  @override
+  Future<List<CdcSortItem>> sortItems(String cdcId, CdcTrf trf) async =>
+      trf.trfId != 'TRF-mock-3'
+      ? _m.sortItems(cdcId, trf)
+      : [
+          for (final (lot, qty) in const [('L-A', 2), ('L-B', 1)])
+            CdcSortItem(
+              sku: 'SKU-1001',
+              productName: '서울우유 1L',
+              lot: lot,
+              pickedQty: qty,
+              sortedQty: [
+                for (final b in sealed)
+                  for (final c in b.contents)
+                    if (c.lot == lot) c.qty,
+              ].fold(0, (a, b) => a + b),
+            ),
+        ];
+
+  @override
+  Future<List<CdcLpn>> lpns(String cdcId, String trfId) =>
+      _m.lpns(cdcId, trfId);
+
+  @override
+  Future<void> reportSort({
+    required CdcTrf trf,
+    required String workerId,
+    required CdcBoxDraft box,
+    required IdempotencyKey key,
+  }) async => sealed.add(box);
+
+  @override
+  Future<void> reportInspection({
+    required String trfId,
+    required String inspectorId,
+    required List<CdcInspection> items,
+    required IdempotencyKey key,
+  }) => _m.reportInspection(
+    trfId: trfId,
+    inspectorId: inspectorId,
+    items: items,
+    key: key,
+  );
+
+  @override
+  Future<void> reportLoading({
+    required String trfId,
+    required String tripId,
+    required String vehicleId,
+    required String? dockCode,
+    required String? compartment,
+    required String workerId,
+    required List<String> lpns,
+    required IdempotencyKey key,
+  }) => _m.reportLoading(
+    trfId: trfId,
+    tripId: tripId,
+    vehicleId: vehicleId,
+    dockCode: dockCode,
+    compartment: compartment,
+    workerId: workerId,
+    lpns: lpns,
+    key: key,
+  );
+
+  @override
+  Future<CdcTrip?> tripAtDock(String cdcId, String dockCode) =>
+      _m.tripAtDock(cdcId, dockCode);
+
+  @override
+  Future<CdcTrip> trip(String tripId) => _m.trip(tripId);
+
+  @override
+  Future<CdcTrip> completeLoading({
+    required String tripId,
+    required Map<String, List<String>> transfers,
+    Map<String, int> rtCounts = const {},
+    required IdempotencyKey key,
+  }) => _m.completeLoading(
+    tripId: tripId,
+    transfers: transfers,
+    rtCounts: rtCounts,
+    key: key,
+  );
 }

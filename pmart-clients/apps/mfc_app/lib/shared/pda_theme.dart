@@ -38,7 +38,9 @@ abstract final class PdaColors {
 
   /// 주의 띠(노랑) — 멈춰 확인해야 하는 안내에만.
   static const warning = Color(0xFFFFF2DA);
-  static const onWarning = Color(0xFF724815);
+
+  /// 주의 띠 글자·그림 — 주황(갈색은 쓰지 않는다).
+  static const onWarning = Color(0xFFD95300);
   static const danger = Color(0xFF9B392B);
 
   /// 됐다(초록) — 확인된 상태 한 줄.

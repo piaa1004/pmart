@@ -39,6 +39,8 @@ abstract interface class InboundRepository {
 
   /// 하차 인계(DC 시뮬레이터 요청 C-01) — 그 MFC 로 오는 운행(`GET /mfcs/{mfcId}/inbound-trips`)에서 이 TRF 의 정차를 찾아
   /// `POST /trips/{tripId}/stops/{stopSeq}/handovers`(받은 박스·파손 박스). 차이가 있으면 서버가 예외로 남긴다(출발은 막지 않음).
+  /// 그 정차에 TRF 가 여럿이면 보내지 않는다 — 인계 전이면 [InboundProblemCode.unloadFirst](하차 화면에서 정차 전체를 한 번에),
+  /// 이미 인계됐으면 [InboundProblemCode.handoverRecorded], 차량 도착 전이면 [InboundProblemCode.invalidState].
   Future<InboundCommandOutcome> recordHandover({
     required String trfId,
     required String mfcId,
@@ -163,7 +165,11 @@ final class ApiInboundRepository implements InboundRepository {
             when problem.code == ProblemCode.idempotencyConflict &&
                 problem.retryable =>
           const InboundUnknown(),
-        ProblemFailure(:final problem) => InboundRejected(problem.code),
+        // 거절 이유(서버 detail)를 버리지 않는다 — 화면 한 줄(분기는 code 로만)
+        ProblemFailure(:final problem) => InboundRejected(
+          problem.code,
+          problem.detail,
+        ),
         _ => throw f,
       };
     }
@@ -185,13 +191,27 @@ final class ApiInboundRepository implements InboundRepository {
       final trip = (trips.data?.items ?? const <te.Trip>[])
           .where((t) => t.tripId == tripId)
           .firstOrNull;
-      final seq = trip?.stops
+      final stop = trip?.stops
           .where(
             (s) => s.mfcId == mfcId && (s.trfIds ?? const []).contains(trfId),
           )
-          .firstOrNull
-          ?.seq;
-      if (seq == null) return const InboundRejected('STOP_NOT_FOUND');
+          .firstOrNull;
+      final seq = stop?.seq;
+      if (stop == null || seq == null) {
+        return const InboundRejected('STOP_NOT_FOUND');
+      }
+      // 정차 인계는 정차 전체(그 정차의 TRF 전부) 박스와 비교한다 — TRF 가 여럿이면 이 송장만 보내지 않는다.
+      if ((stop.trfIds ?? const []).length > 1) {
+        return switch (stop.state?.value) {
+          // 이미 인계됨(하차 화면) — 수령은 그대로 이어 한다
+          'HANDED_OVER' || 'DEPARTED' => const InboundRejected(
+            InboundProblemCode.handoverRecorded,
+          ),
+          // 차량 도착 전 — 서버도 받지 않는다. 도착하면 하차 화면에서
+          'PLANNED' => const InboundRejected(InboundProblemCode.invalidState),
+          _ => const InboundRejected(InboundProblemCode.unloadFirst),
+        };
+      }
       await pmartGuard(
         () => _stops.recordHandover(
           tripId: tripId,

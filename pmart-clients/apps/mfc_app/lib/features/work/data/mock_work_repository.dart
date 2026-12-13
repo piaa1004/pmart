@@ -129,6 +129,8 @@ final class MockWorkRepository implements WorkRepository {
     nextCalls++;
     if (onBreak) return const NextUnavailable(WorkProblemCode.onBreak);
     if (nextRejectCode case final c?) return NextUnavailable(c);
+    // 격리 이동은 고른 업무와 상관없이 맨 먼저(서버 mfc-capacity 0.26.0).
+    if (await _nextQuarantine(mfcId) case final t?) return t;
     if (area == WorkArea.inbound) return _nextInbound();
     if (area == WorkArea.inspection) return _nextInspection(mfcId);
     if (area == WorkArea.stockMove) return _nextStockMove(mfcId);
@@ -190,6 +192,30 @@ final class MockWorkRepository implements WorkRepository {
               qty: l['remainingQty'] as int?,
               fromLocation: l['locationId'] as String?,
             ),
+        ],
+      ),
+    );
+  }
+
+  Future<NextTaskOutcome?> _nextQuarantine(String mfcId) async {
+    final open = await quality?.inboundTasks(
+      mfcId,
+      kind: InboundTaskKind.quarantineMove,
+    );
+    final t = open?.firstOrNull;
+    if (t == null) return null;
+    return NextAssigned(
+      AssignedTask(
+        taskId: t.taskId,
+        taskType: 'QUARANTINE_MOVE',
+        lines: [
+          AssignedLine(
+            productName: t.productName,
+            sku: t.sku,
+            qty: t.remainingQty,
+            fromLocation: t.locationCode,
+            toLocation: t.suggestedLocations.firstOrNull,
+          ),
         ],
       ),
     );

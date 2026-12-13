@@ -9,11 +9,13 @@ import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_core/testing.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
+import 'package:mfc_app/shared/field_widgets.dart';
 import 'package:mfc_app/app.dart';
 import 'package:mfc_app/features/inbound/data/inbound_repository.dart';
 import 'package:mfc_app/features/inbound/data/mock_inbound_repository.dart';
 import 'package:mfc_app/features/inbound/domain/inbound.dart';
 import 'package:mfc_app/features/inbound/presentation/inbound_controller.dart';
+import 'package:mfc_app/features/inbound/presentation/inbound_screen.dart';
 import 'package:mfc_app/features/unload/presentation/unload_screen.dart';
 import 'package:mfc_app/features/packing/data/mock_packing_repository.dart';
 import 'package:mfc_app/features/packing/presentation/packing_controller.dart';
@@ -344,10 +346,7 @@ void main() {
 
       // 3단계: 확인.
       expect(find.byKey(const ValueKey('inbound-step-2')), findsOneWidget);
-      expect(
-        find.textContaining('예정 360 · 정상 358 · 격리 0 · 미판정 0'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('정상 358 · 격리 0 · 미판정 0'), findsOneWidget);
       // 제목은 긴 trfId 대신 화면 번호(T… · W…)
       expect(find.text('입고 T100001 · W6307'), findsOneWidget);
       // 송장 라벨(TRF:…)을 입고칸으로 찍으면 받지 않는다
@@ -416,6 +415,91 @@ void main() {
   });
 
   testWidgets(
+    '입고(박스): TRF 여럿인 정차 → [하차로 가기] → 하차 인계 → [입고 수령으로]는 돌아간다(입고 화면 하나) → [박스 확인 끝]',
+    (t) async {
+      inbound = MockInboundRepository(latency: Duration.zero)
+        ..stopTrfs['TRIP-mock-1'] = ['TRF-MOCK-001', 'TRF-MOCK-002'];
+      await openInbound(t);
+      await tapKey(t, 'inbound-arrive');
+      await tapKey(t, 'box-scan-test');
+      await tapKey(t, 'box-scan-action-all');
+      await tapKey(t, 'box-check-done');
+      expect(
+        find.byKey(const ValueKey('handover-unload-first')),
+        findsOneWidget,
+      );
+
+      Future<void> tapShown(String key) async {
+        await t.ensureVisible(find.byKey(ValueKey(key)));
+        await t.pumpAndSettle();
+        await tapKey(t, key);
+      }
+
+      // 보조 단추(흰 테두리) — 보라 글씨 TextButton 이 아니다
+      expect(
+        t.widget(find.byKey(const ValueKey('handover-go-unload'))),
+        isA<OutlinedButton>(),
+      );
+      await tapShown('handover-go-unload');
+      expect(find.byType(UnloadScreen), findsOneWidget);
+
+      await tapShown('unload-trip-TO-20261126-001');
+      final box = inbound.peek('TRF-MOCK-001').boxList.first.boxId;
+      await t.enterText(find.byKey(const ValueKey('unload-box-scan')), box);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      await tapShown('unload-handover');
+      await tapShown('unload-missing-ok');
+      expect(find.byKey(const ValueKey('unload-done')), findsOneWidget);
+      // 서버에는 정차 인계가 기록됐다
+      inbound.handedOverTrips.add('TRIP-mock-1');
+
+      await tapShown('unload-receive-TRF-MOCK-001');
+      expect(find.byType(UnloadScreen, skipOffstage: false), findsNothing);
+      expect(
+        find.byType(InboundReceiveScreen, skipOffstage: false),
+        findsOneWidget,
+        reason: '입고 화면이 두 번 쌓이지 않는다',
+      );
+      // 돌아오면 인계 상태를 다시 읽어 안내가 풀리고 [박스 확인 끝]으로 이어 한다
+      expect(find.byKey(const ValueKey('handover-unload-first')), findsNothing);
+      await tapShown('box-check-done');
+      expect(
+        find.byKey(const ValueKey('box-inspect-progress')),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('입고(박스): 박스를 다 찍으면 스캔이 잠기고 다음 단추만 보라로 눌린다', (t) async {
+    inbound = MockInboundRepository(latency: Duration.zero);
+    await openInbound(t);
+    await tapKey(t, 'inbound-arrive');
+    final next = find.byKey(const ValueKey('box-check-done'));
+    Finder main() =>
+        find.descendant(of: next, matching: find.byType(FilledButton));
+
+    await tapKey(t, 'box-scan-test');
+    await tapKey(t, 'box-scan-action-all-but-one');
+    // 하나 남음 — 스캔이 주 단추, 다음은 흰 테두리
+    expect(find.text('박스 바코드 스캔'), findsOneWidget);
+    expect(main(), findsNothing);
+
+    await t.enterText(find.byKey(const ValueKey('box-scan')), 'BOX-00000120');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.text('박스 바코드 스캔'), findsNothing);
+    expect(find.text('다 찍었어요'), findsOneWidget);
+    expect(
+      t.widget<TextField>(find.byKey(const ValueKey('box-scan'))).enabled,
+      isFalse,
+    );
+    expect(find.byKey(const ValueKey('box-scan-test')), findsNothing);
+    expect(t.widget<FilledButton>(main()).onPressed, isNotNull);
+  });
+
+  testWidgets(
     '입고(박스): 박스 검수(이 트럭 박스·이미 확인·박스째 파손·미도착) → 박스마다 열어 낱개 검수 → 상품별 합계로 수령 등록',
     (t) async {
       inbound = MockInboundRepository(latency: Duration.zero);
@@ -437,7 +521,7 @@ void main() {
       }
 
       await scanBox('BOX-99999999');
-      expect(find.text('이 송장의 박스가 아니에요. 따로 두고 관리자에게 알려 주세요'), findsWidgets);
+      expect(find.text('이 송장의 박스가 아니에요. 따로 두세요'), findsWidgets);
       await scanBox('BOX-00000001');
       await scanBox('BOX-00000001');
       expect(find.text('이미 확인한 박스예요'), findsWidgets);
@@ -487,7 +571,7 @@ void main() {
       // 낱개는 0부터 — 상품 스캔 1번 = 정상 +1, 겉보기 파손은 따로(품질검사에서 판정).
       expect(
         t
-            .widget<FilledButton>(find.byKey(const ValueKey('box-save')))
+            .widget<StepNextButton>(find.byKey(const ValueKey('box-save')))
             .onPressed,
         isNull,
       ); // 아직 안 셈
@@ -498,7 +582,11 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('합계 1 / 예정 12'), findsOneWidget);
       await setQty(t, 'box-normal', 11);
+      expect(find.text('다 찍었어요'), findsNothing, reason: '12개 중 11개');
       await setQty(t, 'box-damaged-units', 1);
+      // 입수만큼 다 셌으면 스캔은 잠기고 저장만 눌린다.
+      expect(find.text('다 찍었어요'), findsOneWidget);
+      expect(find.byKey(const ValueKey('box-item-scan-test')), findsNothing);
       await tapKey(t, 'box-save');
       // 목록에서 눌러 열고, 테스트 동작 "입수대로 셈".
       await tapKey(t, 'box-BOX-00000003');
@@ -516,25 +604,19 @@ void main() {
       expect(t.takeException(), isNull);
       // 다 셌으면 스캔 단추는 빠지고 [확인 단계로]만
       expect(find.byKey(const ValueKey('box-open-scan')), findsNothing);
-      expect(find.text('박스를 다 셌어요. 확인 단계로 넘어가세요'), findsOneWidget);
+      expect(find.text('박스를 다 셌어요'), findsOneWidget);
       await tapKey(t, 'box-to-review');
 
       // 4단계: 상품별 합계 — 우유 = 11 + (파손 12 격리) + 28×12, 샐러드 1박스 미도착.
       expect(find.byKey(const ValueKey('inbound-step-3')), findsOneWidget);
-      expect(
-        find.textContaining('예정 360 · 정상 347 · 격리 12 · 미판정 1'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('정상 347 · 격리 12 · 미판정 1'), findsOneWidget);
       // 입고칸 칸이 위에 생겨 목록 아래 줄은 굴려서 본다
       await t.scrollUntilVisible(
-        find.textContaining('예정 120 · 정상 112 · 격리 0 · 미판정 0'),
+        find.textContaining('정상 112 · 격리 0 · 미판정 0'),
         200,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(
-        find.textContaining('예정 120 · 정상 112 · 격리 0 · 미판정 0'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('정상 112 · 격리 0 · 미판정 0'), findsOneWidget);
       await receiving(t);
       await tapKey(t, 'inbound-submit');
       expect(find.byKey(const ValueKey('inbound-applied')), findsOneWidget);
@@ -626,6 +708,279 @@ void main() {
         'detail',
         '수령 위치(toLocationCode)가 없습니다',
       ),
+    );
+  });
+
+  group('수령 다시 확인·앞 수령·정차 인계', () {
+    late MockInboundRepository repo;
+    late ProviderContainer c;
+    late InboundFlowController ctl;
+    final provider = inboundFlowProvider('TRF-MOCK-001');
+
+    setUp(() async {
+      repo = MockInboundRepository(latency: Duration.zero, withBoxes: false);
+      // 부를 때마다 1분씩 가는 시계 — 다시 보낼 때 시각을 새로 재면 본문이 달라진다
+      var tick = 0;
+      c = ProviderContainer(
+        overrides: [
+          envProvider.overrideWithValue(PmartEnv.mock),
+          inboundRepositoryProvider.overrideWithValue(repo),
+          applyPollPolicyProvider.overrideWithValue((
+            interval: Duration.zero,
+            attempts: 3,
+          )),
+          mfcClockProvider.overrideWithValue(
+            () => DateTime.utc(2026, 12, 13, 1).add(Duration(minutes: tick++)),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(provider, (_, _) {});
+      addTearDown(sub.close);
+      ctl = c.read(provider.notifier);
+      await ctl.load();
+      await ctl.arrive();
+      for (final l in c.read(provider).promise!.lines) {
+        ctl.setCount(l, ReceiptCount(normal: l.expectedQty));
+      }
+      ctl.setReceivingLocation('ANY', 'RCV-C-01');
+    });
+
+    test(
+      '결과를 모르면 다시 확인은 같은 키·같은 수령 시각·같은 버전(본문이 같아 서버가 같은 수령으로 받는다)',
+      () async {
+        repo.loseNextReceiptResponse = true;
+        await ctl.submit();
+        expect(c.read(provider).unknown, isTrue);
+        await ctl.submit(); // 다시 확인
+        expect(c.read(provider).phase, InboundPhase.applied);
+        final [first, again] = repo.receiptRequests;
+        expect(again.key, first.key);
+        expect(again.receivedAt, first.receivedAt);
+        expect(again.version, first.version);
+        expect(repo.peek('TRF-MOCK-001').receipts, hasLength(1));
+      },
+    );
+
+    test('수량을 바꿔 다시 보내면 새 키. 반영 전인 앞 수령이 있으면 그 수령을 반영 중이라고 보인다', () async {
+      repo
+        ..loseNextReceiptResponse = true
+        ..applyPolls = 10;
+      await ctl.submit();
+      expect(c.read(provider).unknown, isTrue);
+      final l = c.read(provider).promise!.lines.first;
+      ctl.setCount(l, ReceiptCount(normal: l.expectedQty - 1));
+      await ctl.submit();
+      final s = c.read(provider);
+      expect(repo.receiptRequests.map((r) => r.key).toSet(), hasLength(2));
+      expect(s.phase, InboundPhase.applying);
+      expect(s.earlierReceipt, isTrue);
+      expect(s.receiptId, 'rcp-1', reason: '앞 수령의 반영을 본다');
+      expect(s.code, isNull);
+      expect(repo.peek('TRF-MOCK-001').receipts, hasLength(1));
+      // 서버가 앞 수령을 다시 보내 반영되면 다시 불러오기로 끝
+      repo.applyPolls = 1;
+      await ctl.pollApply();
+      expect(c.read(provider).phase, InboundPhase.applied);
+    });
+
+    test('정차에 TRF 가 여럿이면 수령 화면에서 인계하지 않고 하차로. 인계된 뒤에는 그대로 이어 한다', () async {
+      final r = MockInboundRepository(latency: Duration.zero)
+        ..stopTrfs['TRIP-mock-1'] = ['TRF-MOCK-MIX', 'TRF-MOCK-001'];
+      final c2 = ProviderContainer(
+        overrides: [
+          envProvider.overrideWithValue(PmartEnv.mock),
+          inboundRepositoryProvider.overrideWithValue(r),
+        ],
+      );
+      addTearDown(c2.dispose);
+      final mix = inboundFlowProvider('TRF-MOCK-MIX');
+      final sub = c2.listen(mix, (_, _) {});
+      addTearDown(sub.close);
+      final m = c2.read(mix.notifier);
+      await m.load();
+      await m.arrive();
+      m.scanBox('BOX-MIX-00000001');
+      await m.finishBoxCheck();
+      expect(c2.read(mix).phase, InboundPhase.boxCheck);
+      expect(c2.read(mix).needsUnload, isTrue);
+      expect(r.handovers, isEmpty, reason: '이 송장 박스만 인계하지 않는다');
+      // 하차 화면에서 정차 인계 → 다시 [박스 확인 끝]
+      r.handedOverTrips.add('TRIP-mock-1');
+      await m.finishBoxCheck();
+      expect(c2.read(mix).phase, InboundPhase.boxInspect);
+      expect(c2.read(mix).needsUnload, isFalse);
+      expect(r.handovers, isEmpty);
+    });
+
+    test('하차에서 돌아오면 정차 인계를 다시 읽어 안내가 풀린다(인계 전이면 그대로)', () async {
+      final r = MockInboundRepository(latency: Duration.zero)
+        ..stopTrfs['TRIP-mock-1'] = ['TRF-MOCK-MIX', 'TRF-MOCK-001'];
+      final c2 = ProviderContainer(
+        overrides: [
+          envProvider.overrideWithValue(PmartEnv.mock),
+          inboundRepositoryProvider.overrideWithValue(r),
+        ],
+      );
+      addTearDown(c2.dispose);
+      final mix = inboundFlowProvider('TRF-MOCK-MIX');
+      final sub = c2.listen(mix, (_, _) {});
+      addTearDown(sub.close);
+      final m = c2.read(mix.notifier);
+      await m.load();
+      await m.arrive();
+      m.scanBox('BOX-MIX-00000001');
+      await m.finishBoxCheck();
+      expect(c2.read(mix).needsUnload, isTrue);
+      // 하차에서 인계하지 않고 돌아옴
+      await m.afterUnload();
+      expect(c2.read(mix).needsUnload, isTrue);
+      // 하차에서 정차 인계하고 돌아옴
+      r.handedOverTrips.add('TRIP-mock-1');
+      await m.afterUnload();
+      expect(c2.read(mix).needsUnload, isFalse);
+      expect(
+        c2.read(mix).phase,
+        InboundPhase.boxCheck,
+        reason: '박스 확인 끝은 작업자가',
+      );
+      expect(r.handovers, isEmpty);
+    });
+  });
+
+  group('정차 인계 연동(TRF 여럿)', () {
+    Map<String, dynamic> trip(String state, List<String> trfs) => {
+      'tripId': 'TO-1',
+      'cdcId': 'CDC01',
+      'shipDate': '2026-12-13',
+      'routeId': 'RT-04',
+      'tempClass': 'CHILLED',
+      'state': 'DEPARTED',
+      'version': 1,
+      'stops': [
+        {'seq': 2, 'mfcId': 'MFC-1', 'state': state, 'trfIds': trfs},
+      ],
+    };
+
+    Map<String, dynamic> trips(String state, List<String> trfs) => {
+      'items': [
+        {
+          'tripId': 'TO-1',
+          'cdcId': 'CDC01',
+          'shipDate': '2026-12-13',
+          'routeId': 'RT-04',
+          'tempClass': 'CHILLED',
+          'state': 'DEPARTED',
+          'version': 1,
+          'stops': [
+            {'seq': 2, 'mfcId': 'MFC-1', 'state': state, 'trfIds': trfs},
+          ],
+        },
+      ],
+      'page': 0,
+      'size': 200,
+      'hasNext': false,
+    };
+
+    Future<(InboundCommandOutcome, FakeAdapter)> send(
+      String state,
+      List<String> trfs,
+    ) async {
+      final a = FakeAdapter(
+        (o, _) async => o.method == 'GET'
+            ? FakeReply(200, body: trips(state, trfs))
+            : FakeReply(200, body: trip('HANDED_OVER', trfs)),
+      );
+      final r = ApiInboundRepository(
+        createPmartDio(
+          baseUrl: 'http://test.invalid/api/v1',
+          sourceSystem: sourceSystem,
+          tokens: TokenStore(MemoryKeyValueStore()),
+          refresher: (_) async => null,
+          adapter: a,
+          delay: (_) async {},
+        ),
+      );
+      final o = await r.recordHandover(
+        trfId: 'TRF-1',
+        mfcId: 'MFC-1',
+        tripId: 'TO-1',
+        received: const ['LPN-1'],
+        damaged: const [],
+        key: IdempotencyKey('k'),
+      );
+      return (o, a);
+    }
+
+    test('도착한 정차에 TRF 가 둘이면 보내지 않고 하차로(UNLOAD_FIRST)', () async {
+      final (o, a) = await send('ARRIVED', ['TRF-1', 'TRF-2']);
+      expect(
+        o,
+        isA<InboundRejected>().having(
+          (x) => x.code,
+          'code',
+          InboundProblemCode.unloadFirst,
+        ),
+      );
+      expect(a.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    test('이미 인계된 정차면 보내지 않고 인계됨으로(수령은 이어 한다)', () async {
+      final (o, a) = await send('HANDED_OVER', ['TRF-1', 'TRF-2']);
+      expect(
+        o,
+        isA<InboundRejected>().having(
+          (x) => x.code,
+          'code',
+          InboundProblemCode.handoverRecorded,
+        ),
+      );
+      expect(a.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    test('TRF 하나뿐인 정차는 그대로 인계를 보낸다', () async {
+      final (o, a) = await send('ARRIVED', ['TRF-1']);
+      expect(o, isA<InboundAccepted>());
+      expect(a.requests.last.uri.path, '/api/v1/trips/TO-1/stops/2/handovers');
+    });
+  });
+
+  test('수령 거절은 서버 detail 을 같이 넘긴다', () async {
+    final a = FakeAdapter(
+      (_, _) async => FakeReply.problem(409, {
+        ...problemBody('INVALID_STATE'),
+        'detail': '출발(TOUT) 사실을 아직 받지 못했습니다',
+      }),
+    );
+    final r = ApiInboundRepository(
+      createPmartDio(
+        baseUrl: 'http://test.invalid/api/v1',
+        sourceSystem: sourceSystem,
+        tokens: TokenStore(MemoryKeyValueStore()),
+        refresher: (_) async => null,
+        adapter: a,
+        delay: (_) async {},
+      ),
+    );
+    final o = await r.recordReceipt(
+      'TRF-1',
+      version: 1,
+      counts: const [
+        (
+          InboundLine(sku: 'S-1', lotId: 'L-1', expectedQty: 1),
+          ReceiptCount(normal: 1),
+        ),
+      ],
+      toLocations: const {'S-1|L-1': 'RCV-C-01'},
+      receivedAt: DateTime.utc(2026, 12, 13),
+      receivedBy: 'w',
+      key: IdempotencyKey('k'),
+    );
+    expect(
+      o,
+      isA<InboundRejected>()
+          .having((x) => x.code, 'code', 'INVALID_STATE')
+          .having((x) => x.detail, 'detail', '출발(TOUT) 사실을 아직 받지 못했습니다'),
     );
   });
 }

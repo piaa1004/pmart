@@ -49,6 +49,8 @@ class ScanInput extends ConsumerStatefulWidget {
     this.testValues = const [],
     this.testActions = const [],
     this.reprint,
+    required this.done,
+    this.enabled = true,
   });
 
   /// 입력칸(누르면 카메라) 키는 `ValueKey(id)`.
@@ -68,6 +70,15 @@ class ScanInput extends ConsumerStatefulWidget {
   /// 상품 스캔 자리면 그 자리에서 찍을 수 있는 상품들 — "바코드가 안 찍혀요"(재출력) 버튼을 아래에 둔다.
   /// null 이면 버튼이 없다(위치·카트·포장 QR 같은 자리). 빈 목록이면 버튼은 있되 누를 수 없다.
   final List<ReprintTarget>? reprint;
+
+  /// 필수 — 스캔 자리마다 "언제 다 찍은 것인가"를 정하게 한다(빠뜨리면 컴파일이 안 된다).
+  /// 한 번 찍으면 다음 단계로 넘어가는 자리·조회용 자리는 false.
+  /// 이 자리에서 찍을 것을 다 찍었다 — 회색 "다 찍었어요"로 잠그고 다시 뽑기·테스트 단추도 치운다.
+  /// 하드웨어 스캐너·열려 있던 카메라의 입력도 받지 않는다. 다음 단추(밀봉·실었어요 등)만 눌린다.
+  final bool done;
+
+  /// 보내는 중·결과 확인 중처럼 잠깐 못 찍는 때 false.
+  final bool enabled;
 
   @override
   ConsumerState<ScanInput> createState() => _ScanInputState();
@@ -92,6 +103,19 @@ class _ScanInputState extends ConsumerState<ScanInput>
   );
   bool _flashOk = true;
 
+  bool get _locked => widget.done || !widget.enabled;
+
+  @override
+  void didUpdateWidget(ScanInput old) {
+    super.didUpdateWidget(old);
+    // 다시 찍을 수 있게 되면 스캐너 입력을 받을 자리로 돌아온다.
+    if ((old.done || !old.enabled) && !_locked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_locked) _focus.requestFocus();
+      });
+    }
+  }
+
   @override
   void dispose() {
     _text.dispose();
@@ -103,6 +127,9 @@ class _ScanInputState extends ConsumerState<ScanInput>
 
   /// 화면의 [ScanInput.onScan] 을 부르고 결과를 보인다(하드웨어 스캐너·카메라 같은 길).
   ScanFeedback _handle(String code) {
+    if (_locked) {
+      return ScanFeedback.error(AppLocalizations.of(context).scanAllDone);
+    }
     final fb = widget.onScan(code);
     if (!mounted) return fb;
     setState(() => _flashOk = fb.ok);
@@ -117,6 +144,7 @@ class _ScanInputState extends ConsumerState<ScanInput>
   void _submit(String v) {
     final code = v.trim();
     _text.clear();
+    if (_locked) return;
     // 하드웨어 스캐너(키보드 웨지)가 다음 입력을 계속 받게 한다.
     _focus.requestFocus();
     if (code.isEmpty) return;
@@ -203,6 +231,7 @@ class _ScanInputState extends ConsumerState<ScanInput>
                       key: ValueKey(widget.id),
                       controller: _text,
                       focusNode: _focus,
+                      enabled: !_locked,
                       autofocus: widget.autofocus,
                       keyboardType: TextInputType.none,
                       showCursor: false,
@@ -215,7 +244,9 @@ class _ScanInputState extends ConsumerState<ScanInput>
                   ListenableBuilder(
                     listenable: _focus,
                     builder: (context, _) => _ScanButton(
-                      label: widget.label,
+                      label: widget.done ? l10n.scanAllDone : widget.label,
+                      done: widget.done,
+                      locked: _locked,
                       secondary: ActionScope.secondaryScanOf(context),
                       // 스캐너 입력을 받는 중이면 바깥에 옅은 보라 테두리(안쪽이 아니라 — 글자·아이콘을 가리지 않게).
                       ready: _focus.hasFocus,
@@ -231,11 +262,12 @@ class _ScanInputState extends ConsumerState<ScanInput>
           ),
         ),
         // "바코드가 안 찍혀요"(재출력) — 단추 사이에 글줄로 끼어 있던 것을 스캔 줄 오른쪽 네모 단추로.
-        if (widget.reprint case final targets?) ...[
+        if (widget.reprint case final targets? when !widget.done) ...[
           const SizedBox(width: 8),
           BarcodeReprintButton(id: widget.id, targets: targets, compact: true),
         ],
-        if (ref.watch(envProvider) == PmartEnv.mock &&
+        if (!_locked &&
+            ref.watch(envProvider) == PmartEnv.mock &&
             (widget.testValues.isNotEmpty || widget.testActions.isNotEmpty))
           PopupMenuButton<String>(
             key: ValueKey('${widget.id}-test'),
@@ -294,6 +326,8 @@ class _ScanButton extends StatelessWidget {
     required this.ready,
     required this.onTap,
     this.secondary = false,
+    this.locked = false,
+    this.done = false,
   });
 
   final String label;
@@ -303,9 +337,49 @@ class _ScanButton extends StatelessWidget {
   /// 주 단추가 따로 있으면 옅은 보라 바탕·보라 글자(그림자 없음).
   final bool secondary;
 
+  /// 못 누른다(회색). [done] 이면 바코드 그림 대신 ✓.
+  final bool locked;
+  final bool done;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme.labelLarge;
+    if (locked) {
+      const grey = Color(0xFF8A8A96);
+      return Semantics(
+        button: true,
+        enabled: false,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFEDEDF2),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (done)
+                const Icon(Icons.check_rounded, size: 24, color: grey)
+              else
+                const ScanFrameIcon(size: 24, color: grey),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text?.copyWith(
+                    color: grey,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     // 주 스캔 단추 — 단색 보라(2026-12-10 사용자 "PPT 느낌" — 그라데이션·숨 쉬는 빛·그림자를 뺐다). 스캔 받을 준비면 테두리 고리
     return Pressable(
       child: AnimatedContainer(
@@ -421,7 +495,9 @@ class ScanFrameIcon extends StatelessWidget {
     width: size,
     height: size,
     child: CustomPaint(
-      painter: _ScanFramePainter(color ?? IconTheme.of(context).color ?? Colors.black),
+      painter: _ScanFramePainter(
+        color ?? IconTheme.of(context).color ?? Colors.black,
+      ),
     ),
   );
 }
@@ -441,7 +517,12 @@ class _ScanFramePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final a = s * 0.12, b = s * 0.88, l = s * 0.24;
-    for (final (x, y, dx, dy) in [(a, a, 1.0, 1.0), (b, a, -1.0, 1.0), (a, b, 1.0, -1.0), (b, b, -1.0, -1.0)]) {
+    for (final (x, y, dx, dy) in [
+      (a, a, 1.0, 1.0),
+      (b, a, -1.0, 1.0),
+      (a, b, 1.0, -1.0),
+      (b, b, -1.0, -1.0),
+    ]) {
       canvas.drawPath(
         Path()
           ..moveTo(x, y + dy * l)
@@ -474,7 +555,9 @@ class CubeIcon extends StatelessWidget {
     width: size,
     height: size,
     child: CustomPaint(
-      painter: _CubePainter(color ?? IconTheme.of(context).color ?? Colors.black),
+      painter: _CubePainter(
+        color ?? IconTheme.of(context).color ?? Colors.black,
+      ),
     ),
   );
 }

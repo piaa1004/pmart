@@ -179,7 +179,7 @@ final class MockStockCountRepository implements StockCountRepository {
     return _keys[key.value] = FieldDone(next);
   }
 
-  /// 마지막 제출의 계수표 밖 상품(목만 받는다).
+  /// 마지막 제출의 계수표 밖 상품.
   List<ExtraFind> lastExtras = const [];
 
   @override
@@ -216,7 +216,28 @@ final class MockStockCountRepository implements StockCountRepository {
           deltaQty: (counted[l.key] ?? 0) - _book[l.key]!,
         ),
     ];
-    final same = diffs.every((d) => d.deltaQty == 0);
+    // 서버처럼 LOT·소비기한이 있는 목록 밖 상품은 정해진 줄 — 장부 0 에서 찾은 수량만큼 차이(목은 SKU·LOT 을 따지지 않는다:
+    // lotId 가 있으면 그것, 소비기한만이면 그 소비기한의 LOT 하나로 본다). 없으면 정하지 못한 줄 — 있으면 장부와 같아도
+    // 끝(MATCHED)이 아니다.
+    for (final e in extras.where((e) => e.hasLot)) {
+      final l = CountSheetLine(
+        locationCode: e.locationCode,
+        sku: e.sku ?? e.barcode,
+        lotId: e.lotId ?? 'LOT-${e.sku ?? e.barcode}-${e.expiryDate}',
+        expiryDate: e.expiryDate,
+        productName: e.productName,
+      );
+      diffs.add(
+        CountDifference(
+          line: l,
+          bookQty: 0,
+          countedQty: e.qty,
+          deltaQty: e.qty,
+        ),
+      );
+    }
+    final unresolved = extras.where((e) => !e.hasLot).length;
+    final same = diffs.every((d) => d.deltaQty == 0) && unresolved == 0;
     final first = s.state == CountState.counting;
     final next = CountSessionView(
       sessionId: s.sessionId,
@@ -232,6 +253,8 @@ final class MockStockCountRepository implements StockCountRepository {
       firstCounter: first ? counter : s.firstCounter,
       recounter: first ? null : counter,
       version: (s.version ?? 0) + 1,
+      // 차이처럼 계수가 끝난 뒤에만
+      unresolvedCount: same || !first ? unresolved : 0,
     );
     _sessions[sessionId] = next;
     return _keys[key.value] = FieldDone(next);

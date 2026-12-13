@@ -345,13 +345,15 @@ class HandoverChecksScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          if (h.fenceExpiresAt != null)
+                          if (h.fenceExpiresAt != null) ...[
+                            const SizedBox(height: 8),
                             NoticeBox(
                               text: l10n.hoExpiredAt(
                                 formatSeoulTime(h.fenceExpiresAt!),
                               ),
                               warning: true,
                             ),
+                          ],
                           const SizedBox(height: 10),
                           HandoverCheckButtons(item: h, riderIds: riderIds),
                           Align(
@@ -609,6 +611,7 @@ class _PackageQrScan extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return ScanInput(
       id: 'package-qr-scan',
+      done: false, // 찾아보는 자리 — 끝이 없다
       testValues: [
         TestScan(l10n.tsPackageQr, 'PKG:pkg-chk-1:1'),
         TestScan(l10n.tsPackageQr, 'PKG:pkg-chk-2:1'),

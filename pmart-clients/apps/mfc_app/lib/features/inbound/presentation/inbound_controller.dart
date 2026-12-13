@@ -92,7 +92,12 @@ class InboundState {
     this.handover,
     this.receivingAt = const {},
     this.rejectDetail,
+    this.earlierReceipt = false,
   });
+
+  /// 반영 중인 수령이 이번 것이 아니라 앞서 결과를 모른 채 남은 수령이다 — 새 수령이 "재고 반영 전인 수령"(INVALID_STATE)으로
+  /// 막혀 다시 불러와 보니 열린 수령이 있었다. 서버가 그 수령을 같은 receiptId 로 스스로 다시 보낸다.
+  final bool earlierReceipt;
 
   /// 수령 입고칸 — 온도대(모르면 ANY) → 스캔한 위치 코드(시뮬레이터 C-6)
   final Map<String, String> receivingAt;
@@ -100,8 +105,14 @@ class InboundState {
   /// 수령 거절의 서버 detail
   final String? rejectDetail;
 
-  /// 하차 인계 결과(운행이 있는 송장만) — 수령은 이와 상관없이 이어 한다
+  /// 하차 인계 결과(운행이 있는 송장만) — 수령은 이와 상관없이 이어 한다(정차에 TRF 가 여럿이면 [needsUnload])
   final InboundCommandOutcome? handover;
+
+  /// 정차에 TRF 가 여럿이고 아직 인계 전 — 하차 화면에서 정차 전체를 인계해야 박스 열기로 넘어간다.
+  bool get needsUnload => switch (handover) {
+    InboundRejected(code: InboundProblemCode.unloadFirst) => true,
+    _ => false,
+  };
 
   /// 박스 검수에서 박스 번호를 펼친 상품(행 key).
   final String? expandedLine;
@@ -167,6 +178,7 @@ class InboundState {
     InboundCommandOutcome? Function()? handover,
     Map<String, String>? receivingAt,
     String? Function()? rejectDetail,
+    bool? earlierReceipt,
   }) => InboundState(
     phase: phase ?? this.phase,
     promise: promise ?? this.promise,
@@ -187,6 +199,7 @@ class InboundState {
     handover: handover != null ? handover() : this.handover,
     receivingAt: receivingAt ?? this.receivingAt,
     rejectDetail: rejectDetail != null ? rejectDetail() : this.rejectDetail,
+    earlierReceipt: earlierReceipt ?? this.earlierReceipt,
   );
 
   bool get usesBoxes => promise?.boxList.isNotEmpty ?? false;
@@ -277,8 +290,11 @@ class InboundFlowController extends Notifier<InboundState> {
 
   final String trfId;
   IdempotencyKey? _arrivalKey;
-  IdempotencyKey? _receiptKey;
   IdempotencyKey? _handoverKey;
+
+  /// 수령 키와 그 키로 보낸 본문(예상 버전·수령 시각·수량·입고칸). 결과를 모르면 같은 키로 **똑같은 본문**을 보낸다 —
+  /// 서버는 같은 키의 본문 전체를 비교해 다르면 409 IDEMPOTENCY_CONFLICT. 수량·입고칸을 바꾸면 새 키.
+  _SentReceipt? _receipt;
 
   InboundRepository get _repo => ref.read(inboundRepositoryProvider);
   String get _me => ref.read(currentWorkerIdProvider);
@@ -390,11 +406,21 @@ class InboundFlowController extends Notifier<InboundState> {
   }
 
   /// 박스 검수 끝 → (운행으로 온 송장이면) 하차 인계 기록 → 박스 열기. 안 온 박스는 미도착으로 남는다.
+  /// 정차에 TRF 가 여럿이고 아직 인계 전이면 넘어가지 않는다 — 하차 화면에서 정차 전체를 인계한 뒤 다시 누른다
+  /// (이 송장 박스만 보내면 다른 TRF 박스가 미도착으로 남는다). 이미 인계됐으면 그대로 이어 한다.
   Future<void> finishBoxCheck() async {
     if (state.arrived.isEmpty || state.busy) return;
     if (state.handover is! InboundAccepted) await sendHandover();
     if (!ref.mounted) return;
+    if (state.needsUnload) return;
     state = state.copyWith(phase: InboundPhase.boxInspect);
+  }
+
+  /// 하차 화면에서 돌아왔다 — 정차 인계를 기다리던 중이면 인계 상태를 다시 읽는다(정차 인계됐으면 [needsUnload] 가 풀려
+  /// [박스 확인 끝]으로 이어 한다). TRF 가 여럿인 정차는 이 화면에서 보내지 않고 운행 상태만 본다.
+  Future<void> afterUnload() async {
+    if (!state.needsUnload || state.busy) return;
+    await sendHandover();
   }
 
   /// 하차 인계(C-01) — 결과 불명이면 같은 키로 다시
@@ -572,32 +598,47 @@ class InboundFlowController extends Notifier<InboundState> {
       code: () => null,
       rejectDetail: () => null,
     );
-    final key = _receiptKey ??= IdempotencyKey.generate();
+    final counts = [for (final l in p.lines) (l, state.countOf(l))];
+    final toLocations = {
+      for (final l in p.lines)
+        l.key: state.receivingAt[InboundState.zoneOf(l)] ?? '',
+    };
+    final body = _SentReceipt.bodyOf(counts, toLocations);
+    // 결과를 모른 수령의 다시 확인 — 같은 키에 그때 본문 그대로(새 버전·새 시각을 넣지 않는다)
+    final sent = _receipt?.body == body
+        ? _receipt!
+        : _SentReceipt(
+            key: IdempotencyKey.generate(),
+            version: p.version,
+            receivedAt: _now(),
+            counts: counts,
+            toLocations: toLocations,
+            body: body,
+          );
+    _receipt = sent;
     final outcome = await _repo.recordReceipt(
       trfId,
-      version: p.version,
-      counts: [for (final l in p.lines) (l, state.countOf(l))],
-      toLocations: {
-        for (final l in p.lines)
-          l.key: state.receivingAt[InboundState.zoneOf(l)] ?? '',
-      },
-      receivedAt: _now(),
+      version: sent.version,
+      counts: sent.counts,
+      toLocations: sent.toLocations,
+      receivedAt: sent.receivedAt,
       receivedBy: _me,
-      key: key,
+      key: sent.key,
     );
     if (!ref.mounted) return;
     switch (outcome) {
       case InboundAccepted(:final resultId):
-        _receiptKey = null;
+        _receipt = null;
         state = state.copyWith(
           busy: false,
           unknown: false,
+          earlierReceipt: false,
           phase: InboundPhase.applying,
           receiptId: () => resultId,
         );
         await pollApply();
       case InboundRejected(:final code, :final detail):
-        _receiptKey = null;
+        _receipt = null;
         state = state.copyWith(
           busy: false,
           unknown: false,
@@ -609,6 +650,17 @@ class InboundFlowController extends Notifier<InboundState> {
           final before = [for (final l in p.lines) '${l.key}:${l.expectedQty}'];
           await load();
           if (!ref.mounted) return;
+          // 반영 전인 앞 수령이 있다(결과를 모른 채 남은 수령 — 서버가 같은 receiptId 로 다시 보낸다).
+          // 새로 보내지 않고 그 수령의 반영을 본다.
+          if (state.phase == InboundPhase.applying && state.receiptId != null) {
+            state = state.copyWith(
+              earlierReceipt: true,
+              code: () => null,
+              rejectDetail: () => null,
+            );
+            await pollApply();
+            return;
+          }
           final now = state.promise;
           final same =
               now != null &&
@@ -661,4 +713,35 @@ class InboundFlowController extends Notifier<InboundState> {
       },
     );
   }
+}
+
+/// 보낸 수령 본문 — 결과 모름 뒤 다시 확인에 그대로 쓴다.
+@immutable
+class _SentReceipt {
+  const _SentReceipt({
+    required this.key,
+    required this.version,
+    required this.receivedAt,
+    required this.counts,
+    required this.toLocations,
+    required this.body,
+  });
+
+  final IdempotencyKey key;
+  final int version;
+  final DateTime receivedAt;
+  final List<(InboundLine, ReceiptCount)> counts;
+  final Map<String, String> toLocations;
+
+  /// 수량·사유·입고칸을 한 줄로 — 같으면 같은 수령(같은 키)이다.
+  final String body;
+
+  static String bodyOf(
+    List<(InboundLine, ReceiptCount)> counts,
+    Map<String, String> toLocations,
+  ) => [
+    for (final (l, c) in counts)
+      '${l.key}:${c.normal}/${c.quarantined}/${c.pending}'
+          ':${c.reasonFor(l.expectedQty)?.wire}@${toLocations[l.key]}',
+  ].join('|');
 }

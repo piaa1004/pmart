@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-/// 입고 작업(mfc-inbound InboundTask) — 품질검사(INSPECT)·적치(PUTAWAY).
-enum InboundTaskKind { inspect, putaway, unknown }
+/// 입고 작업(mfc-inbound InboundTask) — 품질검사(INSPECT)·적치(PUTAWAY)·격리 이동(QUARANTINE_MOVE, 0.17.0).
+enum InboundTaskKind { inspect, putaway, quarantineMove, unknown }
 
 @immutable
 class InboundTaskView {
@@ -23,11 +23,12 @@ class InboundTaskView {
     this.maxDaysSinceManufacture,
     this.zone,
     this.suggestedLocations = const [],
+    this.exceptedQty = 0,
   });
 
   final String taskId;
 
-  /// 적치 추천 칸 — 계약에 없다(BR-52 R19 4). 목만.
+  /// 적치 추천 칸(mfc-inbound 0.15.0 `suggestedToLocations`) — 단건 조회에서만 온다. 격리 이동은 그 온도대 격리 칸.
   final List<String> suggestedLocations;
   final InboundTaskKind kind;
 
@@ -63,7 +64,10 @@ class InboundTaskView {
   final bool completed;
   final int version;
 
-  int get remainingQty => plannedQty - doneQty;
+  /// 현장 예외로 뺀 양(0.17.0) — 놓을 양에 넣지 않는다.
+  final int exceptedQty;
+
+  int get remainingQty => plannedQty - doneQty - exceptedQty;
 }
 
 /// 품질검사 결과 한 줄. 같은 제조 LOT 표기·소비기한은 같은 LOT 이 된다.

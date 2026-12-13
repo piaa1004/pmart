@@ -16,12 +16,33 @@ void main() {
   });
 
   test('사유 → 서버 사유', () {
-    expect(ApiIssueReporter.reason(FieldIssue.expired), ib.TaskExceptionRequestReasonEnum.SPOILED);
-    expect(ApiIssueReporter.reason(FieldIssue.temperature), ib.TaskExceptionRequestReasonEnum.SPOILED);
-    expect(ApiIssueReporter.reason(FieldIssue.damaged), ib.TaskExceptionRequestReasonEnum.DAMAGED);
-    expect(ApiIssueReporter.reason(FieldIssue.sourceEmpty), ib.TaskExceptionRequestReasonEnum.SHORT);
-    expect(ApiIssueReporter.reason(FieldIssue.sourceShort), ib.TaskExceptionRequestReasonEnum.SHORT);
-    expect(ApiIssueReporter.reason(FieldIssue.targetUnusable), ib.TaskExceptionRequestReasonEnum.BLOCKED);
-    expect(ApiIssueReporter.reason(FieldIssue.locationBlocked), ib.TaskExceptionRequestReasonEnum.BLOCKED);
+    expect(
+      ApiIssueReporter.reason(FieldIssue.expired),
+      ib.TaskExceptionRequestReasonEnum.SPOILED,
+    );
+    expect(
+      ApiIssueReporter.reason(FieldIssue.temperature),
+      ib.TaskExceptionRequestReasonEnum.SPOILED,
+    );
+    expect(
+      ApiIssueReporter.reason(FieldIssue.damaged),
+      ib.TaskExceptionRequestReasonEnum.DAMAGED,
+    );
+    expect(
+      ApiIssueReporter.reason(FieldIssue.sourceEmpty),
+      ib.TaskExceptionRequestReasonEnum.SHORT,
+    );
+    expect(
+      ApiIssueReporter.reason(FieldIssue.sourceShort),
+      ib.TaskExceptionRequestReasonEnum.SHORT,
+    );
+    expect(
+      ApiIssueReporter.reason(FieldIssue.targetUnusable),
+      ib.TaskExceptionRequestReasonEnum.BLOCKED,
+    );
+    expect(
+      ApiIssueReporter.reason(FieldIssue.locationBlocked),
+      ib.TaskExceptionRequestReasonEnum.BLOCKED,
+    );
   });
 }

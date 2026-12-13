@@ -8,6 +8,7 @@ import '../../work/domain/work.dart';
 import '../../work/presentation/work_screens.dart' show backToSession;
 import '../../../shared/printer/label.dart';
 import '../../../shared/field_widgets.dart';
+import '../../../shared/pda_sheet.dart';
 import '../../../shared/pda_theme.dart';
 import '../../../shared/product_hints.dart';
 import '../../../shared/printer/printer_ui.dart';
@@ -58,24 +59,29 @@ class PackingScreen extends ConsumerStatefulWidget {
 class _PackingScreenState extends ConsumerState<PackingScreen> {
   Future<void> _repack(ShipmentView s, PackageView p) async {
     final l10n = AppLocalizations.of(context);
-    final reason = await showDialog<RepackReason>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.repackTitle),
-        children: [
-          for (final r in RepackReason.values)
-            SimpleDialogOption(
-              key: ValueKey('repack-${r.name}'),
-              onPressed: () => Navigator.of(context).pop(r),
-              child: Text(switch (r) {
-                RepackReason.damagedBag => l10n.repackDamaged,
-                RepackReason.contentChange => l10n.repackContent,
-                RepackReason.labelUnreadable => l10n.repackLabel,
-                RepackReason.shortageAdjust => l10n.repackShortage,
-              }),
-            ),
-        ],
-      ),
+    final reason = await showPdaChoice<RepackReason>(
+      context,
+      title: l10n.repackTitle,
+      choices: [
+        for (final r in RepackReason.values)
+          PdaChoice(
+            value: r,
+            tileKey: ValueKey('repack-${r.name}'),
+            label: switch (r) {
+              RepackReason.damagedBag => l10n.repackDamaged,
+              RepackReason.contentChange => l10n.repackContent,
+              RepackReason.labelUnreadable => l10n.repackLabel,
+              RepackReason.shortageAdjust => l10n.repackShortage,
+            },
+            icon: switch (r) {
+              RepackReason.damagedBag => Icons.broken_image_outlined,
+              RepackReason.contentChange => Icons.swap_horiz_rounded,
+              RepackReason.labelUnreadable => Icons.qr_code_rounded,
+              RepackReason.shortageAdjust =>
+                Icons.remove_shopping_cart_outlined,
+            },
+          ),
+      ],
     );
     if (reason == null || !mounted) return;
     final outcome = await ref
@@ -111,74 +117,17 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
       return l?.productName ?? l?.sku ?? ol;
     }
 
-    final moved = await showDialog<Map<String, int>>(
-      context: context,
-      builder: (context) {
-        final m = <String, int>{for (final k in qtyByLine.keys) k: 0};
-        return StatefulBuilder(
-          builder: (context, setState) {
-            final total = qtyByLine.values.fold(0, (a, b) => a + b);
-            final n = m.values.fold(0, (a, b) => a + b);
-            final ok = n >= 1 && n <= total - 1;
-            return AlertDialog(
-              key: const ValueKey('split-dialog'),
-              title: Text(l10n.splitTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l10n.splitHelp),
-                  for (final e in qtyByLine.entries)
-                    Row(
-                      children: [
-                        Expanded(child: Text(nameOf(e.key))),
-                        IconButton(
-                          key: ValueKey('split-less-${e.key}'),
-                          icon: const Icon(Icons.remove),
-                          onPressed: m[e.key]! > 0
-                              ? () => setState(() => m[e.key] = m[e.key]! - 1)
-                              : null,
-                        ),
-                        Text(
-                          l10n.splitLineQty(m[e.key]!, e.value),
-                          key: ValueKey('split-qty-${e.key}'),
-                        ),
-                        IconButton(
-                          key: ValueKey('split-more-${e.key}'),
-                          icon: const Icon(Icons.add),
-                          onPressed: m[e.key]! < e.value
-                              ? () => setState(() => m[e.key] = m[e.key]! + 1)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  if (!ok)
-                    Text(
-                      l10n.splitInvalid,
-                      key: const ValueKey('split-invalid'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  key: const ValueKey('split-confirm'),
-                  onPressed: ok
-                      ? () => Navigator.of(context).pop({...m})
-                      : null,
-                  child: Text(l10n.splitConfirm),
-                ),
-              ],
-            );
-          },
-        );
-      },
+    final moved = await showPdaSheet<Map<String, int>>(
+      context,
+      sheetKey: const ValueKey('split-dialog'),
+      title: l10n.splitTitle,
+      detail: l10n.splitHelp,
+      builder: (_) => _SplitForm(
+        lines: [
+          for (final e in qtyByLine.entries)
+            (id: e.key, name: nameOf(e.key), qty: e.value),
+        ],
+      ),
     );
     if (moved == null || !mounted) return;
     final outcome = await ref
@@ -270,6 +219,19 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
             state: uiStateOf(shipmentValue),
             onRetry: () => ref.invalidate(shipmentProvider(shipmentId)),
             ready: (context, s) {
+              // 패킹 중 주문 취소 — 서버가 출고를 CANCELLED 로, 밀봉 포장은 무효로 바꾸고 취소품 복귀 작업을 따로 만든다.
+              // 더 담거나 밀봉하지 않게 결과 화면만(스캔 칸 없음).
+              if (s.state == ShipmentState.cancelled) {
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: OrderCancelledView(
+                    key: const ValueKey('pack-cancelled'),
+                    returnHint: true,
+                    onNext: () async =>
+                        backToSession(context, WorkArea.pickPack),
+                  ),
+                );
+              }
               if (packing.packingFinished) {
                 return Padding(
                   padding: const EdgeInsets.all(16),
@@ -308,14 +270,17 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                     l10n.packStepRack,
                   ],
                   current: step,
+                  // 담기는 상품 목록이 길다 — 이전·다음 줄을 빼고 목록을 올린다
+                  trail: step != 3,
                 ),
                 // 어느 주문인지 — 장바구니·패킹대 확인 전에도 보인다. 주문번호·배차·포장 완료 예정은 작업자가
                 // 라이더·관리자와 맞춰 보는 값이라 회색 작은 글씨 대신 카드로 크게(사용자 2026-11-20).
                 _OrderCard(
                   orderNumber: s.orderNumber ?? s.orderId ?? shipmentId,
+                  // 취소된 수량(부분 결품)은 담을 것이 아니다 — 종류·개수 모두 빼고 센다.
                   summary: l10n.packOrderItems(
-                    task.lines.length,
-                    task.totalPlanned,
+                    task.lines.where((l) => packQtyOf(l) > 0).length,
+                    task.lines.fold(0, (n, l) => n + packQtyOf(l)),
                   ),
                   readyAt: switch (s.dispatchRequest) {
                     final d? when step >= 3 => formatSeoulTime(
@@ -339,6 +304,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                   actions.add(
                     ScanInput(
                       id: 'station-scan',
+                      done: false, // 찍으면 다음 단계로
                       testValues: [
                         for (final x in const ['PAK-C-01', 'PAK-C-02'])
                           TestScan(l10n.tsStation, x),
@@ -386,6 +352,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                   actions.add(
                     ScanInput(
                       id: 'pack-cart-scan',
+                      done: false, // 찍으면 다음 단계로
                       testValues: [
                         TestScan(l10n.tsCart, expectedCart ?? 'CRT-C-01'),
                         TestScan(l10n.tsOtherCart, 'CRT-C-09'),
@@ -419,6 +386,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                   final inBag = packing.bag.values.fold(0, (a, b) => a + b);
                   final leftAfter = ctl.leftAfterBag(task, s);
                   final zone = ctl.bagZone(task);
+                  final full = ctl.bagFull(task, s);
                   children.addAll([
                     // 봉투 번호 + 지금 봉투 온도대(크게 — 다른 온도대를 섞지 않게, 사용자 2026-11-20).
                     Row(
@@ -474,6 +442,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
                     if (sealedCount > 0 && inBag == 0 && !packing.sealUnknown)
                       NoticeBox(
                         textKey: const ValueKey('pack-next-bag'),
@@ -483,6 +452,14 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                       NoticeBox(
                         textKey: const ValueKey('pack-split-hint'),
                         text: l10n.packSplitHint,
+                      )
+                    else if (full)
+                      NoticeBox(
+                        textKey: const ValueKey('pack-bag-full'),
+                        icon: Icons.check_rounded,
+                        text: leftAfter > 0 && zone != null
+                            ? l10n.packZoneFull(storageZoneText(l10n, zone))
+                            : l10n.packAllIn,
                       ),
                     if (!ctl.zonesKnown(task))
                       Padding(
@@ -517,40 +494,53 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12,
                                 ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            l.productName ?? l.sku,
-                                            style: theme.textTheme.titleSmall,
-                                          ),
-                                          if (ctl.zoneOf(l) case final z?)
+                                // 다른 온도대는 다음 봉투 차례 — 흐리게
+                                child: Opacity(
+                                  opacity:
+                                      zone != null &&
+                                          ctl.zoneOf(l) != null &&
+                                          ctl.zoneOf(l) != zone
+                                      ? 0.4
+                                      : 1,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        // 온도대는 이름 옆(길면 아래로) — 상품이 한 화면에 더 들어온다
+                                        child: Wrap(
+                                          spacing: 8,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
                                             Text(
-                                              storageZoneText(l10n, z),
-                                              style: theme.textTheme.labelMedium
-                                                  ?.copyWith(
-                                                    color: PdaColors.body,
-                                                  ),
+                                              l.productName ?? l.sku,
+                                              style: theme.textTheme.titleSmall,
                                             ),
-                                        ],
+                                            if (ctl.zoneOf(l) case final z?)
+                                              Text(
+                                                storageZoneText(l10n, z),
+                                                style: theme
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      color: PdaColors.body,
+                                                    ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      l10n.packLineLeft(
-                                        packing.inBag(l.orderLineId),
-                                        ctl.room(l, s) +
-                                            packing.inBag(l.orderLineId),
+                                      Text(
+                                        l10n.packLineLeft(
+                                          packing.inBag(l.orderLineId),
+                                          ctl.room(l, s) +
+                                              packing.inBag(l.orderLineId),
+                                        ),
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                       ),
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -588,6 +578,8 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                   actions.addAll([
                     ScanInput(
                       id: 'pack-scan',
+                      done: full,
+                      enabled: !packing.busy && !packing.sealUnknown,
                       reprint: [
                         for (final l in task.lines)
                           ReprintTarget(
@@ -614,6 +606,8 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                     CommandButton(
                       key: const ValueKey('seal'),
                       busy: packing.busy,
+                      // 담을 것이 남았으면 스캔이 주 단추, 밀봉은 보조. 다 담으면 밀봉만 눌린다.
+                      secondary: inBag > 0 && !full && !packing.sealUnknown,
                       label: packing.sealUnknown
                           ? l10n.checkAgain
                           : inBag > 0 && leftAfter > 0
@@ -688,6 +682,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                     else if (packing.rack == null)
                       ScanInput(
                         id: 'rack-scan',
+                        done: false, // 찍으면 다음 단계로
                         testValues: [
                           TestScan(l10n.tsRack, 'DSP-A-01'),
                           TestScan(l10n.tsWrong, 'PAK-C-01'),
@@ -718,7 +713,38 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                   const Divider(height: 24),
                   Text(l10n.packagesTitle, style: theme.textTheme.titleSmall),
                   // 봉투마다 카드 한 장: 위에 상태·온도대·QR, 아래에 버튼(항상 왼쪽부터 같은 자리).
-                  for (final p in s.packages)
+                  for (final (p, buttons) in [
+                    for (final p in s.packages)
+                      (
+                        p,
+                        <(String, String, VoidCallback)>[
+                          if (p.state == PackageState.sealed &&
+                              p.qrCode != null)
+                            (
+                              'print-${p.packageId}',
+                              l10n.printLabel,
+                              () => printPackageLabel(
+                                context,
+                                ref,
+                                PackageLabel.of(s, p),
+                              ),
+                            ),
+                          if (p.canRepack &&
+                              p.contents.fold(0, (n, c) => n + c.qty) >= 2)
+                            (
+                              'split-${p.packageId}',
+                              l10n.splitPackage,
+                              () => _split(task, s, p),
+                            ),
+                          if (p.canRepack)
+                            (
+                              'repack-${p.packageId}',
+                              l10n.repack,
+                              () => _repack(s, p),
+                            ),
+                        ],
+                      ),
+                  ])
                     Card(
                       key: ValueKey('package-${p.packageId}'),
                       margin: const EdgeInsets.only(top: 10),
@@ -732,7 +758,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                               )
                             : null,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+                          padding: const EdgeInsets.all(14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -774,39 +800,41 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
                                                 .onSurfaceVariant,
                                           ),
                                   ),
-                                  const SizedBox(width: 8),
                                 ],
                               ),
-                              Wrap(
-                                spacing: 4,
-                                children: [
-                                  if (p.state == PackageState.sealed &&
-                                      p.qrCode != null)
-                                    TextButton(
-                                      key: ValueKey('print-${p.packageId}'),
-                                      onPressed: () => printPackageLabel(
-                                        context,
-                                        ref,
-                                        PackageLabel.of(s, p),
-                                      ),
-                                      child: Text(l10n.printLabel),
-                                    ),
-                                  if (p.canRepack &&
-                                      p.contents.fold(0, (n, c) => n + c.qty) >=
-                                          2)
-                                    TextButton(
-                                      key: ValueKey('split-${p.packageId}'),
-                                      onPressed: () => _split(task, s, p),
-                                      child: Text(l10n.splitPackage),
-                                    ),
-                                  if (p.canRepack)
-                                    TextButton(
-                                      key: ValueKey('repack-${p.packageId}'),
-                                      onPressed: () => _repack(s, p),
-                                      child: Text(l10n.repack),
-                                    ),
-                                ],
-                              ),
+                              if (buttons.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Row(
+                                    children: [
+                                      for (final (i, (key, text, onTap))
+                                          in buttons.indexed) ...[
+                                        if (i > 0) const SizedBox(width: 8),
+                                        Expanded(
+                                          child: OutlinedButton(
+                                            key: ValueKey(key),
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize: const Size(0, 46),
+                                              padding: EdgeInsets.zero,
+                                              foregroundColor: PdaColors.ink,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              textStyle: const TextStyle(
+                                                fontFamily: PdaTheme.fontFamily,
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            onPressed: onTap,
+                                            child: Text(text),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -829,6 +857,54 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// 피킹·패킹 중 주문 취소 결과 — "주문이 취소됐어요" + [다음 작업](결과 화면 모양, 스캔 칸 없음).
+/// 집은 상품은 서버가 따로 만드는 취소품 복귀 작업으로 선반에 돌린다 — [returnHint] 면 그 안내 한 줄.
+class OrderCancelledView extends StatelessWidget {
+  const OrderCancelledView({
+    super.key,
+    required this.returnHint,
+    required this.onNext,
+    this.below = const [],
+  });
+
+  final bool returnHint;
+  final Future<void> Function() onNext;
+
+  /// 안내 아래에 더 둘 것(거절된 실적 등).
+  final List<Widget> below;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ResultView(
+          icon: Icons.cancel_outlined,
+          text: l10n.pickOrderCancelled,
+          action: l10n.nextTask,
+          onAction: onNext,
+        ),
+        if (returnHint)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(
+              l10n.pickCancelledReturn,
+              key: const ValueKey('order-cancelled-return'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: PdaColors.body,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ...below,
+      ],
     );
   }
 }
@@ -963,10 +1039,11 @@ class _OrderCard extends StatelessWidget {
     return Container(
       key: const ValueKey('pack-order'),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      // 흰 바탕 — 보라는 지금 단계와 누를 버튼에만 남겨 눈에 띄게
       decoration: BoxDecoration(
-        color: PdaColors.softer,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: PdaColors.lilac),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: PdaColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -981,7 +1058,7 @@ class _OrderCard extends StatelessWidget {
                     Text(
                       l10n.packOrderLabel,
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: PdaColors.onNotice,
+                        color: PdaColors.muted,
                       ),
                     ),
                     Text(
@@ -1008,7 +1085,7 @@ class _OrderCard extends StatelessWidget {
           if (readyAt case final t?) ...[
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
-              child: Divider(height: 1, color: PdaColors.lilac),
+              child: Divider(height: 1, color: PdaColors.line),
             ),
             Row(
               key: const ValueKey('dispatch-requested'),
@@ -1019,13 +1096,13 @@ class _OrderCard extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: PdaColors.primary,
+                    color: PdaColors.okSoft,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     l10n.packDispatchChip,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: Colors.white,
+                      color: PdaColors.okInk,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1042,7 +1119,7 @@ class _OrderCard extends StatelessWidget {
                         Text(
                           l10n.packReadyAtLabel,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: PdaColors.onNotice,
+                            color: PdaColors.muted,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -1051,7 +1128,7 @@ class _OrderCard extends StatelessWidget {
                           key: const ValueKey('pack-ready-at'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: PdaColors.primary,
+                            color: PdaColors.ink,
                           ),
                         ),
                       ],
@@ -1063,6 +1140,178 @@ class _OrderCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 봉투 나누기 창 안 — 위에 두 봉투의 수(이 봉투 → 새 봉투), 아래 상품마다 옮길 수.
+class _SplitForm extends StatefulWidget {
+  const _SplitForm({required this.lines});
+
+  final List<({String id, String name, int qty})> lines;
+
+  @override
+  State<_SplitForm> createState() => _SplitFormState();
+}
+
+class _SplitFormState extends State<_SplitForm> {
+  late final _moved = <String, int>{for (final l in widget.lines) l.id: 0};
+
+  Widget _bag(String label, int n, {required bool strong}) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        color: strong ? PdaColors.softer : PdaColors.soft,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: PdaColors.body,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            AppLocalizations.of(context).countN(n),
+            style: TextStyle(
+              color: strong ? PdaColors.primary : PdaColors.ink,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _step(String key, IconData icon, VoidCallback? onTap) =>
+      SizedBox.square(
+        dimension: 48,
+        child: IconButton.outlined(
+          key: ValueKey(key),
+          style: IconButton.styleFrom(
+            foregroundColor: PdaColors.ink,
+            side: const BorderSide(color: PdaColors.line, width: 1.5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: onTap,
+          icon: Icon(icon, size: 24),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final total = widget.lines.fold(0, (n, l) => n + l.qty);
+    final n = _moved.values.fold(0, (a, b) => a + b);
+    final ok = n >= 1 && n < total;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            _bag(l10n.splitKeep, total - n, strong: false),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.arrow_forward_rounded, color: PdaColors.muted),
+            ),
+            _bag(l10n.splitNew, n, strong: true),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final (i, l) in widget.lines.indexed) ...[
+          if (i > 0) const Divider(height: 1, color: PdaColors.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 이름 한 줄, 그 아래 오른쪽에 수량 단추(상품마다 같은 자리)
+                Text(
+                  l.name,
+                  style: const TextStyle(
+                    color: PdaColors.ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _step(
+                      'split-less-${l.id}',
+                      Icons.remove_rounded,
+                      _moved[l.id]! > 0
+                          ? () =>
+                                setState(() => _moved[l.id] = _moved[l.id]! - 1)
+                          : null,
+                    ),
+                    SizedBox(
+                      width: 64,
+                      child: Text(
+                        l10n.splitLineQty(_moved[l.id]!, l.qty),
+                        key: ValueKey('split-qty-${l.id}'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: PdaColors.ink,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    _step(
+                      'split-more-${l.id}',
+                      Icons.add_rounded,
+                      _moved[l.id]! < l.qty
+                          ? () =>
+                                setState(() => _moved[l.id] = _moved[l.id]! + 1)
+                          : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        // 안내 줄 높이를 늘 두어 아래 단추 자리가 움직이지 않는다
+        SizedBox(
+          height: 30,
+          child: ok
+              ? null
+              : Text(
+                  n == 0 ? l10n.splitNone : l10n.splitInvalid,
+                  key: const ValueKey('split-invalid'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: n == 0 ? PdaColors.muted : PdaColors.danger,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+        ),
+        const SizedBox(height: 6),
+        FilledButton(
+          key: const ValueKey('split-confirm'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(60),
+            textStyle: const TextStyle(
+              fontFamily: PdaTheme.fontFamily,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          onPressed: ok ? () => Navigator.of(context).pop({..._moved}) : null,
+          child: Text(l10n.splitConfirm),
+        ),
+      ],
     );
   }
 }

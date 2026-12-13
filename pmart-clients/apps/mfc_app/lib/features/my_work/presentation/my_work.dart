@@ -30,6 +30,7 @@ String activityTypeText(AppLocalizations l10n, String type) => switch (type) {
   'RECEIVE' => l10n.typeReceive,
   'INSPECT' => l10n.typeInspect,
   'PUTAWAY' => l10n.typePutaway,
+  'QUARANTINE_MOVE' => l10n.typeQuarantineMove,
   'MOVE' => l10n.typeMove,
   'RETURN_RECEIPT' => l10n.typeReturnReceipt,
   'COUNT' => l10n.actCount,
@@ -71,7 +72,7 @@ final trfNumberProvider = FutureProvider.autoDispose.family<String?, String>((
 
 /// 작업을 다시 읽어 상품을 보는 업무 종류 — 출고 작업(fulfillment) · 입고 작업(mfc-inbound)
 const _fulfillmentTypes = {'PICK', 'PACK', 'RETURN'};
-const _inboundTaskTypes = {'INSPECT', 'PUTAWAY'};
+const _inboundTaskTypes = {'INSPECT', 'PUTAWAY', 'QUARANTINE_MOVE'};
 const _taskTypes = {..._fulfillmentTypes, ..._inboundTaskTypes};
 
 typedef WorkTaskProduct = ({String sku, String? name, int qty, String sub});

@@ -280,6 +280,7 @@ class _ScannerCheckScreenState extends State<ScannerCheckScreen> {
         actions: [
           ScanInput(
             id: 'scanner-check',
+            done: false, // 찾아보는 자리 — 끝이 없다
             label: l10n.scannerCheckLabel,
             cameraTitle: l10n.scannerCheckLabel,
             testValues: const [TestScan('8801115114154', '8801115114154')],

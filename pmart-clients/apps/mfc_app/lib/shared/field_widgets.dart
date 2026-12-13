@@ -79,63 +79,114 @@ class StepHeader extends StatelessWidget {
         children: [
           // 지금 단계 표시(시험·화면이 읽는 자리).
           SizedBox.shrink(key: ValueKey('step-$current')),
-          LayoutBuilder(builder: (context, box) {
-            // 이름은 다 보이게(기준 화면 — "BOX 닫기"·"상차완료" 가 잘리지 않고 선이 짧아진다). 다 못 들어가면 글자를 줄인다(최소 11)
-            final k = names.length;
-            const base = 14.5;
-            var natural = 0.0;
-            for (final n in names) {
-              final tp = TextPainter(
-                text: TextSpan(text: n, style: const TextStyle(fontFamily: PdaTheme.fontFamily, fontSize: base, fontWeight: FontWeight.w800)),
-                textDirection: TextDirection.ltr,
-                maxLines: 1,
-              )..layout();
-              natural += tp.width;
-            }
-            // 선은 짧아져도 된다(최소 6 + 좌우 4) — 화면이 기준(390)보다 좁은 360 에서도 이름이 다 보이게
-            final avail = box.maxWidth - k * (dot + 6) - (k - 1) * 14;
-            final fit = natural <= avail;
-            final fs = fit ? base : (base * avail / natural).clamp(11.0, base);
-            return Row(
-            children: [
-              for (final (i, n) in names.indexed) ...[
-                if (i > 0)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: AnimatedContainer(
-                        duration: d,
-                        height: 2,
-                        color: i <= current
-                            ? PdaColors.primary
-                            : PdaColors.line,
-                      ),
+          LayoutBuilder(
+            builder: (context, box) {
+              // 이름은 다 보이게 — 동그라미 옆에 두고, 글자를 조금 줄여도 안 들어가면(5단계 360 폭 등) 동그라미 아래로 내린다
+              final k = names.length;
+              const base = 14.5;
+              final scaler = MediaQuery.textScalerOf(context);
+              var natural = 0.0;
+              for (final n in names) {
+                final tp = TextPainter(
+                  text: TextSpan(
+                    text: n,
+                    style: const TextStyle(
+                      fontFamily: PdaTheme.fontFamily,
+                      fontSize: base,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                circle(i),
-                const SizedBox(width: 6),
-                Flexible(
-                  flex: fit ? 0 : 1,
-                  fit: FlexFit.loose,
-                  child: AnimatedDefaultTextStyle(
-                  duration: d,
-                  style: TextStyle(
-                    fontFamily: PdaTheme.fontFamily,
-                    fontSize: fs,
-                    fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
-                    color: i == current
-                        ? PdaColors.ink
-                        : i < current
-                        ? PdaColors.body
-                        : PdaColors.onBarMuted,
-                  ),
-                  child: Text(n, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
-                ),
-                ),
-              ],
-            ],
-          );
-          }),
+                  textDirection: TextDirection.ltr,
+                  textScaler: scaler,
+                  maxLines: 1,
+                )..layout();
+                natural += tp.width;
+                tp.dispose();
+              }
+              // 선은 짧아져도 된다(최소 6 + 좌우 4)
+              final avail = box.maxWidth - k * (dot + 6) - (k - 1) * 14 - 1;
+              final fs = natural <= avail ? base : base * avail / natural;
+              final below = fs < 13;
+              Widget name(int i, String n, double size) =>
+                  AnimatedDefaultTextStyle(
+                    duration: d,
+                    style: TextStyle(
+                      fontFamily: PdaTheme.fontFamily,
+                      fontSize: size,
+                      fontWeight: i == current
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: i == current
+                          ? PdaColors.ink
+                          : i < current
+                          ? PdaColors.body
+                          : PdaColors.onBarMuted,
+                    ),
+                    child: Text(n, maxLines: 1, softWrap: false),
+                  );
+              Widget line(bool reached) => AnimatedContainer(
+                duration: d,
+                height: 2,
+                color: reached ? PdaColors.primary : PdaColors.line,
+              );
+              if (below) {
+                return Row(
+                  children: [
+                    for (final (i, n) in names.indexed)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: i == 0
+                                      ? const SizedBox()
+                                      : line(i <= current),
+                                ),
+                                const SizedBox(width: 4),
+                                circle(i),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: i == k - 1
+                                      ? const SizedBox()
+                                      : line(i < current),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: name(i, n, 13.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  for (final (i, n) in names.indexed) ...[
+                    if (i > 0)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: line(i <= current),
+                        ),
+                      ),
+                    circle(i),
+                    const SizedBox(width: 6),
+                    name(i, n, fs),
+                  ],
+                ],
+              );
+            },
+          ),
           if (trail) ...[
             const SizedBox(height: 12),
             StepTrail(names: names, current: current),
@@ -228,7 +279,7 @@ class StepTrail extends ConsumerWidget {
           line(
             head(nextText),
             nextText.replaceFirst(_lead, ''),
-            PdaColors.primary,
+            PdaColors.ink,
             const ValueKey('trail-next'),
           ),
         ],
@@ -260,7 +311,9 @@ class ScanPrompt extends StatelessWidget {
     if (t.contains('이동') || t.contains('위치') || t.contains('칸')) {
       return Icons.place_outlined;
     }
-    if (t.contains('담') || t.contains('넣')) return Icons.shopping_basket_outlined;
+    if (t.contains('담') || t.contains('넣')) {
+      return Icons.shopping_basket_outlined;
+    }
     if (t.contains('세어') || t.contains('수량')) return Icons.calculate_outlined;
     return Icons.inventory_2_outlined;
   }
@@ -268,10 +321,18 @@ class ScanPrompt extends StatelessWidget {
   /// "위치 확인됨 CDC01-…" → 앞 두 낱말은 보라, 나머지(값)는 진하게
   static TextSpan _confirmedSpans(String c) {
     final m = RegExp(r'^(\S+ \S+)\s+(.+)$').firstMatch(c);
-    if (m == null) return TextSpan(text: c, style: const TextStyle(color: PdaColors.primary));
+    if (m == null) {
+      return TextSpan(
+        text: c,
+        style: const TextStyle(color: PdaColors.primary),
+      );
+    }
     return TextSpan(
       children: [
-        TextSpan(text: m.group(1), style: const TextStyle(color: PdaColors.primary)),
+        TextSpan(
+          text: m.group(1),
+          style: const TextStyle(color: PdaColors.primary),
+        ),
         const TextSpan(text: '  '),
         TextSpan(text: m.group(2)),
       ],
@@ -318,9 +379,19 @@ class ScanPrompt extends StatelessWidget {
                           // 스캔 머리 그림은 기준 화면처럼 직접 그린다 — BOX 는 상자, 나머지는 꺾쇠 바코드
                           : (text.contains('스캔') || text.contains('찍'))
                           ? (text.contains('BOX')
-                                ? const CubeIcon(size: 22, color: PdaColors.primary)
-                                : const ScanFrameIcon(size: 23, color: PdaColors.primary))
-                          : Icon(_guess(text), size: 23, color: PdaColors.primary),
+                                ? const CubeIcon(
+                                    size: 22,
+                                    color: PdaColors.primary,
+                                  )
+                                : const ScanFrameIcon(
+                                    size: 23,
+                                    color: PdaColors.primary,
+                                  ))
+                          : Icon(
+                              _guess(text),
+                              size: 23,
+                              color: PdaColors.primary,
+                            ),
                     ),
                   ),
                 ),
@@ -364,7 +435,6 @@ class ScanPrompt extends StatelessWidget {
   }
 }
 
-
 /// 바로 앞 스캔이 맞았다는 줄 — 흰 카드 + 보라 ✓ 원 + "위치 확인됨"(보라) + 값(진하게) (2026-12-10 기준 화면)
 class ScanConfirmed extends StatelessWidget {
   const ScanConfirmed(this.text, {super.key});
@@ -375,45 +445,45 @@ class ScanConfirmed extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = text;
     return Container(
-                key: const ValueKey('scan-confirmed'),
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: PdaColors.line),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: const BoxDecoration(
-                        color: PdaColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text.rich(
-                        ScanPrompt._confirmedSpans(c),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: PdaColors.ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
+      key: const ValueKey('scan-confirmed'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: PdaColors.line),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: const BoxDecoration(
+              color: PdaColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              color: Colors.white,
+              size: 16,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text.rich(
+              ScanPrompt._confirmedSpans(c),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: PdaColors.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -442,38 +512,61 @@ Future<bool> confirmIrreversible(
         contentPadding: const EdgeInsets.fromLTRB(23, 10, 23, 24),
         title: Text(
           title,
-          style: const TextStyle(color: PdaColors.ink, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+          style: const TextStyle(
+            color: PdaColors.ink,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+          ),
         ),
         content: SizedBox(
           width: 342,
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              what,
-              style: const TextStyle(color: PdaColors.body, fontSize: 17, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              key: const ValueKey('irreversible-note'),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: PdaColors.softer, borderRadius: BorderRadius.circular(12)),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline_rounded, color: PdaColors.primary, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      warning,
-                      style: const TextStyle(color: PdaColors.tagInk, fontSize: 15.5, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                what,
+                style: const TextStyle(
+                  color: PdaColors.body,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
-        ),
+              const SizedBox(height: 16),
+              Container(
+                key: const ValueKey('irreversible-note'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: PdaColors.softer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      color: PdaColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        warning,
+                        style: const TextStyle(
+                          color: PdaColors.tagInk,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(23, 0, 23, 20),
         actions: [
@@ -485,8 +578,14 @@ Future<bool> confirmIrreversible(
                   key: ValueKey(cancelKey),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontFamily: PdaTheme.fontFamily,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   onPressed: () => Navigator.of(context).pop(false),
                   child: Text(cancel),
@@ -499,8 +598,14 @@ Future<bool> confirmIrreversible(
                   key: ValueKey(okKey),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontFamily: PdaTheme.fontFamily,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   onPressed: () => Navigator.of(context).pop(true),
                   child: Text(ok),
@@ -589,7 +694,9 @@ class ProgressLine extends StatelessWidget {
     );
     return Container(
       margin: EdgeInsets.only(bottom: card ? 14 : 15.5),
-      padding: card ? const EdgeInsets.fromLTRB(18, 14, 18, 16) : EdgeInsets.zero,
+      padding: card
+          ? const EdgeInsets.fromLTRB(18, 14, 18, 16)
+          : EdgeInsets.zero,
       decoration: card
           ? BoxDecoration(
               color: Colors.white,
@@ -681,8 +788,8 @@ class ActionBar extends StatelessWidget {
     // 주 단추가 아직 눌리지 않는 상태(스캔해야 켜짐)면 스캔이 지금 할 일이라 스캔 단추를 그대로 진하게 둔다.
     final hasCommand = children.any(
       (c) => switch (c) {
-        CommandButton(:final onPressed, :final busy) =>
-          onPressed != null || busy,
+        CommandButton(:final onPressed, :final busy, :final secondary) =>
+          !secondary && (onPressed != null || busy),
         FilledButton(:final onPressed) => onPressed != null,
         _ => false,
       },
@@ -726,7 +833,11 @@ ThemeData _thickButtons(ThemeData t) {
   // 기준 화면 실측: 아래 단추 높이 57dp·글자 17(2026-12-11)
   const size = WidgetStatePropertyAll(Size(96, 56));
   const text = WidgetStatePropertyAll(
-    TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+    TextStyle(
+      fontFamily: PdaTheme.fontFamily,
+      fontSize: 17,
+      fontWeight: FontWeight.w800,
+    ),
   );
   return t.copyWith(
     filledButtonTheme: FilledButtonThemeData(
@@ -769,6 +880,26 @@ class ActionScope extends InheritedWidget {
   @override
   bool updateShouldNotify(ActionScope old) =>
       old.secondaryScan != secondaryScan;
+}
+
+/// 다음 단계 단추 — 할 일이 남았으면 흰 테두리(스캔이 주 단추), 다 했으면 보라 주 단추.
+class StepNextButton extends StatelessWidget {
+  const StepNextButton({
+    super.key,
+    required this.ready,
+    required this.onPressed,
+    required this.label,
+  });
+
+  /// 이 단계에서 할 일을 다 했다.
+  final bool ready;
+  final VoidCallback? onPressed;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => ready
+      ? FilledButton(onPressed: onPressed, child: Text(label))
+      : OutlinedButton(onPressed: onPressed, child: Text(label));
 }
 
 /// 단계 화면 몸통 — 위 내용(좌우 16) + 아래 고정 버튼 칸([ActionBar]).
@@ -839,12 +970,22 @@ class DoneMark extends StatelessWidget {
               width: 96,
               height: 96,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: PdaColors.lilac, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                color: PdaColors.lilac,
+                shape: BoxShape.circle,
+              ),
               child: Container(
                 width: 68,
                 height: 68,
-                decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 38),
+                decoration: const BoxDecoration(
+                  color: PdaColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: Colors.white,
+                  size: 38,
+                ),
               ),
             ),
           ),
@@ -917,13 +1058,21 @@ class NoticeBox extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.info_outline_rounded, size: 18, color: PdaColors.primary),
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 18,
+                color: PdaColors.primary,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   text,
                   key: textKey,
-                  style: const TextStyle(color: PdaColors.tagInk, fontSize: 14.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: PdaColors.tagInk,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -931,13 +1080,14 @@ class NoticeBox extends StatelessWidget {
         ),
       );
     }
-    // 보통 안내 = 옅은 보라 알약(글 길이만큼, 보라 전구 + 보라 굵은 글 — 2026-12-10 기준 화면), 주의만 노란 띠(줄 가득).
+    // 보통 안내 = 흰 알약에 회색 글(글 길이만큼) — 보라는 지금 단계·누를 버튼에만 남긴다. 주의만 노란 띠(줄 가득).
     final box = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 7, 16, 7),
       decoration: BoxDecoration(
-        color: warning ? PdaColors.warning : PdaColors.lilac,
+        color: warning ? PdaColors.warning : Colors.white,
         borderRadius: BorderRadius.circular(warning ? 12 : 20),
+        border: warning ? null : Border.all(color: PdaColors.line),
       ),
       child: Row(
         mainAxisSize: warning ? MainAxisSize.max : MainAxisSize.min,
@@ -946,9 +1096,11 @@ class NoticeBox extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8, top: 1),
             child: Icon(
-              warning ? Icons.priority_high_rounded : (icon ?? Icons.lightbulb_outline_rounded),
+              warning
+                  ? Icons.priority_high_rounded
+                  : (icon ?? Icons.lightbulb_outline_rounded),
               size: 18,
-              color: warning ? color : PdaColors.primary,
+              color: warning ? color : PdaColors.muted,
             ),
           ),
           Flexible(
@@ -956,8 +1108,8 @@ class NoticeBox extends StatelessWidget {
               text,
               key: textKey,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: warning ? color : PdaColors.tagInk,
-                fontWeight: FontWeight.w700,
+                color: warning ? color : PdaColors.body,
+                fontWeight: warning ? FontWeight.w800 : FontWeight.w600,
                 fontSize: 14,
                 height: 1.4,
               ),
@@ -1111,96 +1263,156 @@ class _TaskDoneViewState extends State<TaskDoneView> {
         : l10n.doneAutoNextOnBreak;
     final sec = RegExp(r'^(\d+\S*)(.*)$').firstMatch(autoText);
     final valueNum = RegExp(r'^(\d[\d,]*)(\D{0,2})$');
+    // 짧은 화면(폰 작은 것)은 사이를 줄여 요약 다섯 줄(상품~도착)이 다 보이게 한다.
+    final compact = MediaQuery.sizeOf(context).height < 800;
+    // 요약 줄이 많거나 화면이 짧으면 위쪽만 밀어 보고, 단추는 늘 아래에 있다.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 기준 화면 실측(2026-12-11): 고리는 머리 띠 아래 55 — 가운데 몰지 않는다
-        const SizedBox(height: 55),
-        PopIn(
-          haptic: true,
-          child: Center(
-            // 기준 화면 실측: 고리 96 · 안 원 68(2026-12-11)
-            child: Container(
-              width: 96,
-              height: 96,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(color: PdaColors.lilac, shape: BoxShape.circle),
-              child: Container(
-                width: 68,
-                height: 68,
-                decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, color: Colors.white, size: 38),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          widget.title,
-          key: const ValueKey('done-title'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: PdaColors.ink, fontSize: 25, fontWeight: FontWeight.w800, letterSpacing: -0.6),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          widget.message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: PdaColors.muted, fontSize: 17, fontWeight: FontWeight.w500),
-        ),
-        if (widget.rows.isNotEmpty) ...[
-          const SizedBox(height: 28),
-          EnterFade(
-            index: 2,
-            child: Container(
-              key: const ValueKey('done-summary'),
-              margin: const EdgeInsets.symmetric(horizontal: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-              decoration: BoxDecoration(color: PdaColors.soft, borderRadius: BorderRadius.circular(20)),
-              child: Column(
-                children: [
-                  for (final (k, (label, value)) in widget.rows.indexed) ...[
-                    if (k > 0) const Divider(height: 1, color: PdaColors.line),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14.5),
-                      child: Row(
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 기준 화면 실측(2026-12-11): 고리는 머리 띠 아래 55 — 가운데 몰지 않는다
+                SizedBox(height: compact ? 12 : 55),
+                PopIn(
+                  haptic: true,
+                  child: Center(
+                    // 기준 화면 실측: 고리 96 · 안 원 68(2026-12-11)
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: PdaColors.lilac,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: const BoxDecoration(
+                          color: PdaColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.check_rounded,
+                          color: Colors.white,
+                          size: 38,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  widget.title,
+                  key: const ValueKey('done-title'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: PdaColors.ink,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: PdaColors.muted,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (widget.rows.isNotEmpty) ...[
+                  SizedBox(height: compact ? 14 : 28),
+                  EnterFade(
+                    index: 2,
+                    child: Container(
+                      key: const ValueKey('done-summary'),
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PdaColors.soft,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
                         children: [
-                          Text(label, style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w500)),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: switch (valueNum.firstMatch(value)) {
-                              final m? => Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: m.group(1),
-                                      style: const TextStyle(color: PdaColors.primary, fontSize: 18, fontWeight: FontWeight.w800),
+                          for (final (k, (label, value))
+                              in widget.rows.indexed) ...[
+                            if (k > 0)
+                              const Divider(height: 1, color: PdaColors.line),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: compact ? 11 : 14.5,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    label,
+                                    style: const TextStyle(
+                                      color: PdaColors.muted,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    if ((m.group(2) ?? '').isNotEmpty)
-                                      TextSpan(
-                                        text: ' ${m.group(2)}',
-                                        style: const TextStyle(color: PdaColors.muted, fontSize: 16, fontWeight: FontWeight.w500),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: switch (valueNum.firstMatch(value)) {
+                                      final m? => Text.rich(
+                                        TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text: m.group(1),
+                                              style: const TextStyle(
+                                                color: PdaColors.primary,
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            if ((m.group(2) ?? '').isNotEmpty)
+                                              TextSpan(
+                                                text: ' ${m.group(2)}',
+                                                style: const TextStyle(
+                                                  color: PdaColors.muted,
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        textAlign: TextAlign.right,
                                       ),
-                                  ],
-                                ),
-                                textAlign: TextAlign.right,
+                                      _ => Text(
+                                        value,
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          color: PdaColors.ink,
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    },
+                                  ),
+                                ],
                               ),
-                              _ => Text(
-                                value,
-                                textAlign: TextAlign.right,
-                                style: const TextStyle(color: PdaColors.ink, fontSize: 15.5, fontWeight: FontWeight.w800),
-                              ),
-                            },
-                          ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ],
-              ),
+                const SizedBox(height: 12),
+              ],
             ),
           ),
-        ],
-        const Spacer(),
+        ),
         if (!_going)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -1211,14 +1423,23 @@ class _TaskDoneViewState extends State<TaskDoneView> {
                       children: [
                         TextSpan(
                           text: sec.group(1),
-                          style: const TextStyle(color: PdaColors.primary, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                            color: PdaColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         TextSpan(text: sec.group(2)),
                       ],
                     ),
-              key: ValueKey(widget.autoNext ? 'done-auto-next' : 'done-auto-next-off'),
+              key: ValueKey(
+                widget.autoNext ? 'done-auto-next' : 'done-auto-next-off',
+              ),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: PdaColors.muted, fontSize: 16, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                color: PdaColors.muted,
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         SizedBox(
@@ -1239,7 +1460,11 @@ class _TaskDoneViewState extends State<TaskDoneView> {
               style: TextButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 foregroundColor: PdaColors.ink,
-                textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                textStyle: const TextStyle(
+                  fontFamily: PdaTheme.fontFamily,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               onPressed: () {
                 _tick?.cancel();
@@ -1515,6 +1740,8 @@ String fieldRejectedText(AppLocalizations l10n, String code) =>
     // 칸이 꽉 참 — 관리자 일이 아니라 다른 칸을 찍으면 된다
     : code.startsWith('LOCATION_CAPACITY_EXCEEDED')
     ? l10n.putawayCellFull
+    : code.startsWith('TEMPERATURE_ZONE_MISMATCH')
+    ? l10n.putawayTempMismatch
     : l10n.inspectRejected(code);
 
 /// 스캔해 센 수량 — 첫 개를 스캔한 뒤 보인다(사용자 2026-11-17, 피킹·이동·적치·복귀 같게).
@@ -1580,7 +1807,11 @@ class _CountQtyFieldState extends State<CountQtyField> {
     children: [
       Text(
         widget.label,
-        style: const TextStyle(color: PdaColors.ink, fontSize: 15, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          color: PdaColors.ink,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       const SizedBox(width: 12),
       Expanded(
@@ -1591,17 +1822,27 @@ class _CountQtyFieldState extends State<CountQtyField> {
             controller: _text,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: PdaColors.ink,
+            ),
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: Color(0xFFD9D6E3)),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: PdaColors.primary, width: 1.5),
+                borderSide: const BorderSide(
+                  color: PdaColors.primary,
+                  width: 1.5,
+                ),
               ),
             ),
             onSubmitted: (_) => _apply(),
@@ -1623,8 +1864,14 @@ class _CountQtyFieldState extends State<CountQtyField> {
             backgroundColor: PdaColors.lilac,
             foregroundColor: PdaColors.primary,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: PdaTheme.fontFamily,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           child: Text(widget.addLabel),
         ),
@@ -1634,75 +1881,104 @@ class _CountQtyFieldState extends State<CountQtyField> {
 
   @override
   // 기준 화면(분배·패킹, 2026-12-11): 위 굵은 이름표 → 흰 칸 56 + "+1개" 56(78 폭) → 아래 회색 도움말
-  Widget build(BuildContext context) => widget.inline ? _inline(context) : Padding(
-    padding: const EdgeInsets.only(top: 6, bottom: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          widget.label,
-          style: const TextStyle(color: PdaColors.ink, fontSize: 15, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 56,
-                child: TextField(
-                  key: ValueKey(widget.id),
-                  controller: _text,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: PdaColors.ink),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFD9D6E3)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: PdaColors.primary, width: 1.5),
+  Widget build(BuildContext context) => widget.inline
+      ? _inline(context)
+      : Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.label,
+                style: const TextStyle(
+                  color: PdaColors.ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 56,
+                      child: TextField(
+                        key: ValueKey(widget.id),
+                        controller: _text,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: PdaColors.ink,
+                        ),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFD9D6E3),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: PdaColors.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        onSubmitted: (_) => _apply(),
+                        onTapOutside: (_) {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          _apply();
+                        },
+                      ),
                     ),
                   ),
-                  onSubmitted: (_) => _apply(),
-                  onTapOutside: (_) {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    _apply();
-                  },
-                ),
+                  const SizedBox(width: 10),
+                  // "+1개" 글자만(2026-12-10 사용자 "+ 1개 칸에 + 가 왜 두 개") — + 그림을 뺐다
+                  SizedBox(
+                    height: 56,
+                    child: FilledButton(
+                      key: ValueKey('${widget.id}-add'),
+                      onPressed: widget.value < widget.max
+                          ? widget.onAdd
+                          : null,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(78, 56),
+                        backgroundColor: PdaColors.lilac,
+                        foregroundColor: PdaColors.primary,
+                        disabledBackgroundColor: const Color(0xFFEDEEF2),
+                        disabledForegroundColor: PdaColors.muted,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        textStyle: const TextStyle(
+                          fontFamily: PdaTheme.fontFamily,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      child: Text(widget.addLabel),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 10),
-            // "+1개" 글자만(2026-12-10 사용자 "+ 1개 칸에 + 가 왜 두 개") — + 그림을 뺐다
-            SizedBox(
-              height: 56,
-              child: FilledButton(
-                key: ValueKey('${widget.id}-add'),
-                onPressed: widget.value < widget.max ? widget.onAdd : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(78, 56),
-                  backgroundColor: PdaColors.lilac,
-                  foregroundColor: PdaColors.primary,
-                  disabledBackgroundColor: const Color(0xFFEDEEF2),
-                  disabledForegroundColor: PdaColors.muted,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-                child: Text(widget.addLabel),
+              const SizedBox(height: 8),
+              Text(
+                widget.help,
+                style: const TextStyle(color: PdaColors.muted, fontSize: 13.5),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(widget.help, style: const TextStyle(color: PdaColors.muted, fontSize: 13.5)),
-      ],
-    ),
-  );
+            ],
+          ),
+        );
 }
 
 /// 옅은 보라 원 안의 그림(시안 complete 의 ✓).
@@ -1859,13 +2135,21 @@ class MetaPair extends StatelessWidget {
           width: 76,
           child: Text(
             label,
-            style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              color: PdaColors.muted,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(color: PdaColors.ink, fontSize: 16, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              color: PdaColors.ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],

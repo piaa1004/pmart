@@ -162,15 +162,31 @@ class _TrfCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(trf.mfcId, style: const TextStyle(color: PdaColors.muted, fontSize: 14.5)),
+                        Text(
+                          trf.mfcId,
+                          style: const TextStyle(
+                            color: PdaColors.muted,
+                            fontSize: 14.5,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         // 기한은 옅은 보라 알약(2026-12-10 기준 화면)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: PdaColors.lilac,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           child: Text(
                             l10n.cdcPickDue(formatSeoulDateTime(trf.dueAt)),
-                            style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              color: PdaColors.tagInk,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ],
@@ -192,7 +208,10 @@ class _TrfCard extends StatelessWidget {
                       ),
                       Text(
                         l10n.cdcTrfPickedLabel,
-                        style: const TextStyle(color: PdaColors.muted, fontSize: 14),
+                        style: const TextStyle(
+                          color: PdaColors.muted,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -402,18 +421,22 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
 
   ScanFeedback _scanItem(List<CdcSortItem> items, String code) {
     final l10n = AppLocalizations.of(context);
-    final hit = items
+    final matches = items
         .where((i) => i.remaining > 0 && cdcCodeIsItem(code, i.sku, i.lot))
-        .firstOrNull;
-    if (hit == null) {
+        .toList();
+    if (matches.isEmpty) {
       setState(() => _scanError = l10n.cdcSortNotThisTrf);
       return ScanFeedback.error(l10n.cdcSortNotThisTrf);
     }
-    final n = (_inBox[hit.key] ?? 0) + 1;
-    if (n > hit.remaining) {
+    // 같은 상품이 LOT 여럿이면(SKU 스캔) 이 BOX 에 이미 담은 수를 빼고 아직 남은 LOT 부터
+    final hit = matches
+        .where((i) => (_inBox[i.key] ?? 0) < i.remaining)
+        .firstOrNull;
+    if (hit == null) {
       setState(() => _scanError = l10n.cdcErrSortExceeds);
       return ScanFeedback.error(l10n.cdcErrSortExceeds);
     }
+    final n = (_inBox[hit.key] ?? 0) + 1;
     setState(() {
       _inBox[hit.key] = n;
       _last = hit.key;
@@ -430,7 +453,8 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
         if ((_inBox[i.key] ?? 0) > 0)
           CdcLpnContent(sku: i.sku, lot: i.lot, qty: _inBox[i.key]!),
     ];
-    final ok = await send(
+    // 뒤처리는 onDone 으로 — 결과 모름 뒤 "다시 보내기"로 성공해도 담은 수량을 비운다.
+    await send(
       (key) => _repo.reportSort(
         trf: _trf!,
         workerId: cdcWorkerOf(ref),
@@ -438,13 +462,14 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
         key: key,
       ),
       reload: _load,
+      onDone: () async {
+        if (!mounted) return;
+        setState(() {
+          _resetBox();
+          _notice = l10n.cdcSortDone(box);
+        });
+      },
     );
-    if (ok && mounted) {
-      setState(() {
-        _resetBox();
-        _notice = l10n.cdcSortDone(box);
-      });
-    }
   }
 
   @override
@@ -513,7 +538,13 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
       ),
     );
     if (_notice case final n?) {
-      body.add(NoticeBox(text: n, textKey: const ValueKey('cdc-notice'), icon: Icons.check_rounded));
+      body.add(
+        NoticeBox(
+          text: n,
+          textKey: const ValueKey('cdc-notice'),
+          icon: Icons.check_rounded,
+        ),
+      );
     }
     if (left.isEmpty) {
       body.add(
@@ -547,7 +578,7 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
       for (final i in left) {
         body.add(
           CdcItemCard(
-            key: ValueKey('cdc-sort-${i.sku}'),
+            key: ValueKey('cdc-sort-${i.key}'),
             name: i.productName ?? i.sku,
             sku: i.sku,
             lot: i.lot,
@@ -559,6 +590,7 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
       actions.add(
         ScanInput(
           id: 'cdc-box-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.cdcScanBox,
           cameraTitle: l10n.cdcScanBox,
           continuous: false,
@@ -601,7 +633,7 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
           CdcReveal(
             trigger: _last == i.key ? n : null,
             child: CdcItemCard(
-              key: ValueKey('cdc-sort-${i.sku}'),
+              key: ValueKey('cdc-sort-${i.key}'),
               name: i.productName ?? i.sku,
               sku: i.sku,
               lot: i.lot,
@@ -660,7 +692,9 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
               side: allIn
                   ? null
                   : BorderSide(
-                      color: inBox == 0 || busy ? const Color(0xFFDADBE2) : PdaColors.primary,
+                      color: inBox == 0 || busy
+                          ? const Color(0xFFDADBE2)
+                          : PdaColors.primary,
                       width: 1.5,
                     ),
             ),
@@ -673,11 +707,16 @@ class _CdcSortScreenState extends ConsumerState<CdcSortScreen> with CdcCommand {
         if (!allIn)
           ScanInput(
             id: 'cdc-sort-item-scan',
+            done: allIn,
+            enabled: !busy,
             label: l10n.cdcScanItem,
             cameraTitle: l10n.cdcCameraItem,
             continuous: false,
             testValues: [
-              for (final i in left) TestScan(i.productName ?? i.sku, i.sku),
+              // 같은 상품의 LOT 이 여럿이어도 SKU 시험 값은 하나(값이 키라 겹치면 안 된다)
+              for (final i in left)
+                if (identical(left.firstWhere((x) => x.sku == i.sku), i))
+                  TestScan(i.productName ?? i.sku, i.sku),
               TestScan(l10n.tsWrong, 'SKU-0000'),
             ],
             onScan: (code) => _scanItem(items, code),
@@ -714,6 +753,9 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
   CdcTrf? _trf;
   AsyncValue<List<CdcLpn>> _lpns = const AsyncLoading();
   CdcLpn? _box;
+
+  /// 다 합격한 뒤 박스를 다시 검품하려고 스캔을 열었다
+  bool _again = false;
 
   /// 검품하는 출고대기 자리(통로 91) — C-01 "출고대기 박스 스캔"
   String? _staging;
@@ -816,7 +858,7 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
       );
       if (reason == null || !mounted) return;
     }
-    final ok = await send(
+    await send(
       (key) => _repo.reportInspection(
         trfId: _trf!.trfId,
         inspectorId: cdcWorkerOf(ref),
@@ -833,15 +875,17 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
         key: key,
       ),
       reload: _load,
+      onDone: () async {
+        if (!mounted) return;
+        setState(() {
+          _box = null;
+          _again = false;
+          _notice = passed
+              ? l10n.cdcInspectSentPass(box.lpn)
+              : l10n.cdcInspectSentFail(box.lpn);
+        });
+      },
     );
-    if (ok && mounted) {
-      setState(() {
-        _box = null;
-        _notice = passed
-            ? l10n.cdcInspectSentPass(box.lpn)
-            : l10n.cdcInspectSentFail(box.lpn);
-      });
-    }
   }
 
   @override
@@ -914,7 +958,13 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
       ),
     );
     if (_notice case final n?) {
-      body.add(NoticeBox(text: n, textKey: const ValueKey('cdc-notice'), icon: Icons.check_rounded));
+      body.add(
+        NoticeBox(
+          text: n,
+          textKey: const ValueKey('cdc-notice'),
+          icon: Icons.check_rounded,
+        ),
+      );
     }
     final box = _box;
     final step = _staging == null
@@ -941,6 +991,7 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
       actions.add(
         ScanInput(
           id: 'cdc-staging-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.cdcStepStaging,
           cameraTitle: l10n.cdcStepStaging,
           continuous: false,
@@ -953,7 +1004,8 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
         ),
       );
     } else if (box == null) {
-      final allPassed = done == lpns.length && lpns.every((l) => l.passed);
+      final allJudged = done == lpns.length;
+      final allPassed = allJudged && lpns.every((l) => l.passed);
       body.add(
         allPassed
             ? DoneMark(
@@ -977,31 +1029,41 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
           ),
         );
       }
+      // 다 판정한 뒤 다시 볼 박스(합격 뒤 문제 발견·불합격 재포장)는 눌러야 스캔이 열린다
+      if (allJudged && !_again) {
+        actions.add(
+          OutlinedButton(
+            key: const ValueKey('cdc-insp-again'),
+            onPressed: () => setState(() => _again = true),
+            child: Text(l10n.cdcInspectReopen),
+          ),
+        );
+      }
       for (final l in lpns) {
         // 다 끝났으면 기준 화면처럼 납작한 줄(✓ + 번호 + 회색 "검품 완료")
         body.add(_BoxLine(lpn: l, compact: allPassed));
       }
-      actions.add(
-        ScanInput(
-          id: 'cdc-insp-scan',
-          label: l10n.cdcScanBox,
-          cameraTitle: l10n.cdcScanBox,
-          continuous: false,
-          autofocus: false,
-          testValues: [
-            for (final l in lpns) TestScan(l.lpn, l.lpn),
-            TestScan(l10n.tsWrong, 'BOX-0000'),
-          ],
-          onScan: (code) => _scanBox(lpns, code),
-        ),
-      );
+      // 다 판정했으면 찍을 것이 없다
+      if (!allJudged || _again) {
+        actions.add(
+          ScanInput(
+            id: 'cdc-insp-scan',
+            done: false, // 찍으면 판정으로
+            enabled: !busy,
+            label: l10n.cdcScanBox,
+            cameraTitle: l10n.cdcScanBox,
+            continuous: false,
+            autofocus: false,
+            testValues: [
+              for (final l in lpns) TestScan(l.lpn, l.lpn),
+              TestScan(l10n.tsWrong, 'BOX-0000'),
+            ],
+            onScan: (code) => _scanBox(lpns, code),
+          ),
+        );
+      }
     } else {
-      body.add(
-        ScanPrompt(
-          text: l10n.cdcInspectCheckTitle,
-          detail: box.lpn,
-        ),
-      );
+      body.add(ScanPrompt(text: l10n.cdcInspectCheckTitle, detail: box.lpn));
       // 볼 것 꼬리표 줄 "수량 봉인 온도 파손 을 봐요"(기준 화면)
       body.add(
         Padding(
@@ -1013,11 +1075,27 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
             children: [
               for (final w in l10n.cdcInspectLookItems.split('·'))
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
-                  child: Text(w, style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PdaColors.lilac,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    w,
+                    style: const TextStyle(
+                      color: PdaColors.tagInk,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-              Text(l10n.cdcInspectLookSuffix, style: const TextStyle(color: PdaColors.muted, fontSize: 14.5)),
+              Text(
+                l10n.cdcInspectLookSuffix,
+                style: const TextStyle(color: PdaColors.muted, fontSize: 14.5),
+              ),
             ],
           ),
         ),
@@ -1040,8 +1118,20 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
           child: Text.rich(
             TextSpan(
               children: [
-                TextSpan(text: l10n.cdcInspectTempLabel, style: const TextStyle(color: PdaColors.ink, fontWeight: FontWeight.w800)),
-                TextSpan(text: '  ${l10n.cdcInspectTempNote}', style: const TextStyle(color: PdaColors.muted, fontWeight: FontWeight.w500)),
+                TextSpan(
+                  text: l10n.cdcInspectTempLabel,
+                  style: const TextStyle(
+                    color: PdaColors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                TextSpan(
+                  text: '  ${l10n.cdcInspectTempNote}',
+                  style: const TextStyle(
+                    color: PdaColors.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ],
             ),
             style: const TextStyle(fontSize: 14.5),
@@ -1062,7 +1152,10 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
             decoration: InputDecoration(
               hintText: l10n.cdcInspectTempHint,
               suffixText: '°C',
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: Color(0xFFD9D6E3)),
@@ -1095,8 +1188,13 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(60),
                     foregroundColor: PdaColors.primary,
-                    side: const BorderSide(color: PdaColors.primary, width: 1.5),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    side: const BorderSide(
+                      color: PdaColors.primary,
+                      width: 1.5,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   onPressed: busy ? null : () => _judge(false),
                   icon: const Icon(Icons.error_outline_rounded),
@@ -1110,7 +1208,9 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
                   key: const ValueKey('cdc-pass'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(60),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   onPressed: busy ? null : () => _judge(true),
                   icon: const Icon(Icons.check_circle_outline_rounded),
@@ -1134,7 +1234,12 @@ class _CdcInspectScreenState extends ConsumerState<CdcInspectScreen>
 
 /// BOX 한 줄(번호·내용·검품 상태)
 class _BoxLine extends StatelessWidget {
-  const _BoxLine({required this.lpn, this.checked = false, this.trfNumber, this.compact = false});
+  const _BoxLine({
+    required this.lpn,
+    this.checked = false,
+    this.trfNumber,
+    this.compact = false,
+  });
 
   final CdcLpn lpn;
   final bool checked;
@@ -1152,8 +1257,18 @@ class _BoxLine extends StatelessWidget {
     final (text, bg, fg, tick) = lpn.loaded
         ? (l10n.cdcBoxLoaded, PdaColors.primary, Colors.white, true)
         : switch (lpn.inspection) {
-            'PASSED' => (l10n.cdcInspectPassed, PdaColors.lilac, PdaColors.tagInk, false),
-            'FAILED' => (l10n.cdcInspectFailed, PdaColors.dangerSoft, PdaColors.danger, false),
+            'PASSED' => (
+              l10n.cdcInspectPassed,
+              PdaColors.lilac,
+              PdaColors.tagInk,
+              false,
+            ),
+            'FAILED' => (
+              l10n.cdcInspectFailed,
+              PdaColors.dangerSoft,
+              PdaColors.danger,
+              false,
+            ),
             _ => (l10n.cdcInspectNone, PdaColors.soft, PdaColors.muted, false),
           };
     if (compact) {
@@ -1171,22 +1286,40 @@ class _BoxLine extends StatelessWidget {
             Container(
               width: 24,
               height: 24,
-              decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
-              child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
+              decoration: const BoxDecoration(
+                color: PdaColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 lpn.lpn,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, color: PdaColors.ink),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16.5,
+                  color: PdaColors.ink,
+                ),
               ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFFEEF0F4), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF0F4),
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: Text(
                 l10n.cdcInspectDoneTag,
-                style: const TextStyle(color: PdaColors.body, fontSize: 13.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  color: PdaColors.body,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -1213,8 +1346,15 @@ class _BoxLine extends StatelessWidget {
                 child: Container(
                   width: 26,
                   height: 26,
-                  decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
-                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 17),
+                  decoration: const BoxDecoration(
+                    color: PdaColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 17,
+                  ),
                 ),
               ),
             ),
@@ -1224,22 +1364,35 @@ class _BoxLine extends StatelessWidget {
               children: [
                 Text(
                   lpn.lpn,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: PdaColors.ink),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19,
+                    color: PdaColors.ink,
+                  ),
                 ),
-                if ([?trfNumber, ?_contents(AppLocalizations.of(context), lpn)].isNotEmpty)
+                if ([
+                  ?trfNumber,
+                  ?_contents(AppLocalizations.of(context), lpn),
+                ].isNotEmpty)
                   Text(
                     [
                       ?trfNumber,
                       ?_contents(AppLocalizations.of(context), lpn),
                     ].join(' · '),
-                    style: const TextStyle(color: PdaColors.muted, fontSize: 15),
+                    style: const TextStyle(
+                      color: PdaColors.muted,
+                      fontSize: 15,
+                    ),
                   ),
               ],
             ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(20),
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1250,7 +1403,11 @@ class _BoxLine extends StatelessWidget {
                 Text(
                   text,
                   key: ValueKey('cdc-insp-${lpn.lpn}'),
-                  style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 14.5),
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                  ),
                 ),
               ],
             ),
@@ -1409,34 +1566,39 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
     return const ScanFeedback.ok();
   }
 
-  /// 스캔한 BOX 를 TRF 마다 상차 등록(TRF 하나 = 한 번, 결과 불명이면 같은 키로 다시)
-  Future<void> _submit() async {
+  /// 스캔한 BOX 를 TRF 마다 상차 등록(TRF 하나 = 한 번, 결과 불명이면 같은 키로 다시).
+  /// 한 TRF 가 끝나면(onDone) 남은 TRF 를 이어 보낸다 — "다시 보내기"로 성공해도 나머지 TRF 가 빠지지 않게.
+  Future<void> _submit({int sent = 0}) async {
     final l10n = AppLocalizations.of(context);
-    final trip = _trip!;
+    final trip = _trip;
+    if (trip == null) return;
     final byTrf = <String, List<String>>{};
     for (final e in _scanned.entries) {
       (byTrf[e.value] ??= []).add(e.key);
     }
-    var sent = 0;
-    for (final e in byTrf.entries) {
-      final ok = await send(
-        (key) => _repo.reportLoading(
-          trfId: e.key,
-          tripId: trip.tripId,
-          vehicleId: trip.vehicleId ?? '',
-          dockCode: trip.dockCode,
-          compartment: trip.tempClass,
-          workerId: cdcWorkerOf(ref),
-          lpns: e.value,
-          key: key,
-        ),
-        reload: _load,
-      );
-      if (!ok || !mounted) return;
-      sent += e.value.length;
-      setState(() => e.value.forEach(_scanned.remove));
+    final next = byTrf.entries.firstOrNull;
+    if (next == null) {
+      if (sent > 0) setState(() => _notice = l10n.cdcLoadDone(sent));
+      return;
     }
-    if (mounted) setState(() => _notice = l10n.cdcLoadDone(sent));
+    await send(
+      (key) => _repo.reportLoading(
+        trfId: next.key,
+        tripId: trip.tripId,
+        vehicleId: trip.vehicleId ?? '',
+        dockCode: trip.dockCode,
+        compartment: trip.tempClass,
+        workerId: cdcWorkerOf(ref),
+        lpns: next.value,
+        key: key,
+      ),
+      reload: _load,
+      onDone: () async {
+        if (!mounted) return;
+        setState(() => next.value.forEach(_scanned.remove));
+        await _submit(sent: sent + next.value.length);
+      },
+    );
   }
 
   Future<void> _complete(Map<String, List<CdcLpn>> all) async {
@@ -1568,6 +1730,7 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
         CdcErrorLine(e, key: const ValueKey('cdc-scan-error')),
       ScanInput(
         id: 'cdc-dock-scan',
+        done: false, // 찍으면 다음 단계로
         label: l10n.cdcLoadDock,
         cameraTitle: l10n.cdcLoadDock,
         continuous: false,
@@ -1611,7 +1774,11 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
               width: 88,
               child: Text(
                 l10n.cdcLoadStops,
-                style: const TextStyle(color: PdaColors.muted, fontSize: 15, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  color: PdaColors.muted,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             Expanded(
@@ -1627,10 +1794,17 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
                             width: 22,
                             height: 22,
                             alignment: Alignment.center,
-                            decoration: const BoxDecoration(color: PdaColors.lilac, shape: BoxShape.circle),
+                            decoration: const BoxDecoration(
+                              color: PdaColors.lilac,
+                              shape: BoxShape.circle,
+                            ),
                             child: Text(
                               '${s.seq}',
-                              style: const TextStyle(color: PdaColors.tagInk, fontSize: 12.5, fontWeight: FontWeight.w800),
+                              style: const TextStyle(
+                                color: PdaColors.tagInk,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -1640,12 +1814,20 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
                                 children: [
                                   TextSpan(
                                     text: s.mfcId,
-                                    style: const TextStyle(color: PdaColors.ink, fontWeight: FontWeight.w800, fontSize: 14.5),
+                                    style: const TextStyle(
+                                      color: PdaColors.ink,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14.5,
+                                    ),
                                   ),
                                   if (s.knownNumbers.isNotEmpty)
                                     TextSpan(
                                       text: '  ${s.knownNumbers.join(' · ')}',
-                                      style: const TextStyle(color: PdaColors.muted, fontWeight: FontWeight.w500, fontSize: 13.5),
+                                      style: const TextStyle(
+                                        color: PdaColors.muted,
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13.5,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -1677,6 +1859,9 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
     final body = <Widget>[];
     final actions = <Widget>[];
     final allLoaded = passed.isNotEmpty && loaded == passed.length;
+    final allScanned =
+        passed.isNotEmpty &&
+        passed.every((l) => l.loaded || _scanned.containsKey(l.lpn));
     final stepId = trip.loadedDone
         ? 'done'
         : !_vehicleOk
@@ -1690,7 +1875,13 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
     }
     body.add(_tripCard(l10n, trip));
     if (_notice case final n?) {
-      body.add(NoticeBox(text: n, textKey: const ValueKey('cdc-notice'), icon: Icons.check_rounded));
+      body.add(
+        NoticeBox(
+          text: n,
+          textKey: const ValueKey('cdc-notice'),
+          icon: Icons.check_rounded,
+        ),
+      );
     }
     if (trip.loadedDone) {
       body.add(
@@ -1720,6 +1911,7 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
       actions.add(
         ScanInput(
           id: 'cdc-vehicle-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.cdcLoadVehicle,
           cameraTitle: l10n.cdcLoadVehicle,
           continuous: false,
@@ -1779,6 +1971,9 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
         actions.add(
           ScanInput(
             id: 'cdc-load-scan',
+            // 다 찍었으면(아직 안 보냈어도) 잠근다 — 보내기만 눌린다
+            done: allScanned,
+            enabled: !busy,
             label: l10n.cdcScanBox,
             cameraTitle: l10n.cdcScanBox,
             continuous: false,
@@ -1795,10 +1990,11 @@ class _CdcLoadScreenState extends ConsumerState<CdcLoadScreen> with CdcCommand {
         actions.add(b);
       } else if (_scanned.isNotEmpty) {
         actions.add(
-          FilledButton(
+          StepNextButton(
             key: const ValueKey('cdc-load-go'),
-            onPressed: busy ? null : _submit,
-            child: Text(l10n.cdcLoadSubmit(_scanned.length)),
+            ready: allScanned,
+            onPressed: busy ? null : () => _submit(),
+            label: l10n.cdcLoadSubmit(_scanned.length),
           ),
         );
       } else if (loaded > 0) {
@@ -1972,24 +2168,23 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
           ),
     ];
     final slot = _slots.indexOf(trf) + 1;
-    () async {
-      final ok = await send(
-        (key) => _repo.reportSort(
-          trf: trf,
-          workerId: cdcWorkerOf(ref),
-          box: CdcBoxDraft(lpn: lpn, temperatureZone: null, contents: contents),
-          key: key,
-        ),
-        reload: _loadItems,
-      );
-      if (ok && mounted) {
+    send(
+      (key) => _repo.reportSort(
+        trf: trf,
+        workerId: cdcWorkerOf(ref),
+        box: CdcBoxDraft(lpn: lpn, temperatureZone: null, contents: contents),
+        key: key,
+      ),
+      reload: _loadItems,
+      onDone: () async {
+        if (!mounted) return;
         setState(() {
           _put.remove(trf.trfId);
           _closing = null;
           _notice = l10n.cdcDistClosed(slot);
         });
-      }
-    }();
+      },
+    );
     return const ScanFeedback.ok();
   }
 
@@ -2076,68 +2271,96 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
           ),
           child: StepHeader(names: _steps(l10n), current: 0),
         ),
-        Expanded(child: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ScanPrompt(text: l10n.cdcDistPickWave),
-        for (final e in waves.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Pressable(
-              child: GestureDetector(
-                onTap: () {
-                  if (e.value.length == 1) {
-                    setState(() => _pack = e.value.single);
-                    return;
-                  }
-                  setState(() => _wave = e.key);
-                  _loadItems();
-                },
-                // 묶음 번호(굵게) → 옅은 보라 알약(나누는 방식) → 회색 MFC 줄, 오른쪽 ›
-                child: Container(
-                  key: ValueKey('cdc-wave-${e.key}'),
-                  padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: PdaColors.line),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              ScanPrompt(text: l10n.cdcDistPickWave),
+              for (final e in waves.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Pressable(
+                    child: GestureDetector(
+                      onTap: () {
+                        if (e.value.length == 1) {
+                          setState(() => _pack = e.value.single);
+                          return;
+                        }
+                        setState(() => _wave = e.key);
+                        _loadItems();
+                      },
+                      // 묶음 번호(굵게) → 옅은 보라 알약(나누는 방식) → 회색 MFC 줄, 오른쪽 ›
+                      child: Container(
+                        key: ValueKey('cdc-wave-${e.key}'),
+                        padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: PdaColors.line),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              e.value.first.waveNumber ?? e.key,
-                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
-                              child: Text(
-                                e.value.length == 1 ? l10n.cdcDistModePackTag : l10n.cdcDistModeSplitTag(e.value.length),
-                                style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    e.value.first.waveNumber ?? e.key,
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w800,
+                                      color: PdaColors.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: PdaColors.lilac,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      e.value.length == 1
+                                          ? l10n.cdcDistModePackTag
+                                          : l10n.cdcDistModeSplitTag(
+                                              e.value.length,
+                                            ),
+                                      style: const TextStyle(
+                                        color: PdaColors.tagInk,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    [for (final t in e.value) t.mfcId]
+                                        .join(' · '),
+                                    style: const TextStyle(
+                                      color: PdaColors.muted,
+                                      fontSize: 14.5,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              [for (final t in e.value) t.mfcId].join(' · '),
-                              style: const TextStyle(color: PdaColors.muted, fontSize: 14.5),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: PdaColors.onBarMuted,
+                              size: 26,
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: PdaColors.onBarMuted, size: 26),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+            ],
           ),
-      ],
-    )),
+        ),
       ],
     );
   }
@@ -2155,7 +2378,12 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
       Container(
         key: ValueKey('$keyPrefix-${t.trfId}'),
         margin: const EdgeInsets.only(bottom: 14),
-        padding: EdgeInsets.fromLTRB(strong ? 17 : 16, strong ? 12 : 16, 14, strong ? 12 : 16),
+        padding: EdgeInsets.fromLTRB(
+          strong ? 17 : 16,
+          strong ? 12 : 16,
+          14,
+          strong ? 12 : 16,
+        ),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
@@ -2171,10 +2399,17 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
                 width: 52,
                 height: 52,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: PdaColors.softer, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(
+                  color: PdaColors.softer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Text(
                   l10n.cdcDistSlotNo(n),
-                  style: const TextStyle(color: PdaColors.primary, fontSize: 15.5, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    color: PdaColors.primary,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -2186,14 +2421,28 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
                   if (strong)
                     Text(
                       l10n.cdcDistSlotNo(n),
-                      style: const TextStyle(color: PdaColors.primary, fontSize: 13, fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                        color: PdaColors.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   Text(
                     t.mfcId,
-                    style: const TextStyle(color: PdaColors.ink, fontSize: 18, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      color: PdaColors.ink,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   if (detail != null)
-                    Text(detail, style: const TextStyle(color: PdaColors.muted, fontSize: 14.5)),
+                    Text(
+                      detail,
+                      style: const TextStyle(
+                        color: PdaColors.muted,
+                        fontSize: 14.5,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -2247,7 +2496,13 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
       ),
     );
     if (_notice case final n?) {
-      body.add(NoticeBox(text: n, textKey: const ValueKey('cdc-notice'), icon: Icons.check_rounded));
+      body.add(
+        NoticeBox(
+          text: n,
+          textKey: const ValueKey('cdc-notice'),
+          icon: Icons.check_rounded,
+        ),
+      );
     }
     String step;
     if (finished) {
@@ -2293,6 +2548,7 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
       actions.add(
         ScanInput(
           id: 'cdc-dist-box-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.cdcScanBox,
           cameraTitle: l10n.cdcScanBox,
           continuous: false,
@@ -2325,6 +2581,7 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
       actions.add(
         ScanInput(
           id: 'cdc-dist-item-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.cdcDistItemLabel,
           cameraTitle: l10n.cdcDistItemLabel,
           continuous: false,
@@ -2376,8 +2633,14 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 50),
                 padding: const EdgeInsets.symmetric(horizontal: 18),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                textStyle: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: PdaTheme.fontFamily,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               onPressed: () => _putAll(t.trfId, i),
               child: Text(l10n.cdcDistPut(left)),
@@ -2399,7 +2662,11 @@ class _CdcDistributeScreenState extends ConsumerState<CdcDistributeScreen>
                 foregroundColor: PdaColors.tagInk,
                 side: const BorderSide(color: Color(0xFFD9D6E3)),
                 shape: const StadiumBorder(),
-                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                textStyle: const TextStyle(
+                  fontFamily: PdaTheme.fontFamily,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               onPressed: () => setState(() => _item = null),
               icon: const Icon(Icons.swap_horiz_rounded, size: 20),

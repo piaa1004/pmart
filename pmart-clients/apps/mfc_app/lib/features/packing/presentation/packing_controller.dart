@@ -162,6 +162,9 @@ class PackingState {
   );
 }
 
+/// 이 줄에서 담을 수량 = 지시 − 취소(부분 결품·품절 취소분은 빼고).
+int packQtyOf(TaskLineView line) => line.plannedQty - line.cancelledQty;
+
 /// 패킹 1건(작업 ID 기준).
 final packingProvider = NotifierProvider.autoDispose
     .family<PackingController, PackingState, String>(PackingController.new);
@@ -183,7 +186,6 @@ class PackingController extends Notifier<PackingState> {
 
   PackingRepository get _repo => ref.read(packingRepositoryProvider);
 
-  /// 담을 수 있는 남은 수량 = 지시(피킹 확정) − 이미 밀봉 − 지금 봉투. 안내용이고 최종은 서버(CONTENT_MISMATCH).
   /// 상품 보관 온도대(상품 정보). 모르면 null(BR-52 R19 2).
   StorageZone? zoneOf(TaskLineView line) =>
       ref.read(productHintsProvider).bySku(line.sku)?.zone;
@@ -203,10 +205,24 @@ class PackingController extends Notifier<PackingState> {
     return null;
   }
 
+  /// 담을 수 있는 남은 수량 = (지시 − 취소) − 이미 밀봉 − 지금 봉투. 안내용이고 최종은 서버(CONTENT_MISMATCH).
+  /// 부분 결품으로 취소된 양은 담을 것이 아니다(작업 행은 지시·취소를 따로 준다 — fulfillment TaskLine plannedQty·cancelledQty).
   int room(TaskLineView line, ShipmentView s) =>
-      line.plannedQty -
+      packQtyOf(line) -
       (s.packedByLine[line.orderLineId] ?? 0) -
       state.inBag(line.orderLineId);
+
+  /// 이 봉투에 더 담을 상품이 없다 — 같은 온도대를 다 담았다(다른 온도대는 다음 봉투). 그러면 스캔을 잠그고 밀봉만 받는다.
+  /// 온도대를 모르는 상품이 남아 있으면 같은 봉투에 들어갈 수 있으므로 잠그지 않는다.
+  bool bagFull(TaskDetailView task, ShipmentView s) {
+    if (state.bag.values.every((n) => n == 0)) return false;
+    final zone = bagZone(task);
+    return !task.lines.any((l) {
+      if (room(l, s) <= 0) return false;
+      final z = zoneOf(l);
+      return zone == null || z == null || z == zone;
+    });
+  }
 
   PackScan scan(TaskDetailView task, ShipmentView s, String code) {
     final line = task.lines.where((l) => l.matchesBarcode(code)).firstOrNull;
@@ -407,7 +423,7 @@ class PackingController extends Notifier<PackingState> {
     return outcome;
   }
 
-  /// 밀봉하지 않고 남은 수량(지시 − 밀봉 − 지금 봉투) 합.
+  /// 밀봉하지 않고 남은 수량(지시 − 취소 − 밀봉 − 지금 봉투) 합.
   int leftAfterBag(TaskDetailView task, ShipmentView s) =>
       task.lines.fold(0, (n, l) => n + room(l, s).clamp(0, 1 << 30));
 

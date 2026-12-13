@@ -271,6 +271,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, s) =>
             _page(s, PutawayScreen(taskId: s.pathParameters['id']!)),
       ),
+      // 격리 이동(QUARANTINE_MOVE) — 적치와 같은 화면, 도착만 격리 칸.
+      GoRoute(
+        path: '/stock/quarantine/:id',
+        pageBuilder: (_, s) => _page(
+          s,
+          PutawayScreen(taskId: s.pathParameters['id']!, quarantine: true),
+        ),
+      ),
       GoRoute(
         path: '/stock/count/:id',
         pageBuilder: (_, s) =>

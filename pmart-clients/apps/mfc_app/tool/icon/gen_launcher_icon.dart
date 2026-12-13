@@ -11,7 +11,9 @@ import 'package:image/image.dart' as img;
 bool _dark(img.Pixel p) => p.r + p.g + p.b < 90;
 
 void main(List<String> args) {
-  final raw = img.decodeImage(File(args[0]).readAsBytesSync())!.convert(numChannels: 4);
+  final raw = img
+      .decodeImage(File(args[0]).readAsBytesSync())!
+      .convert(numChannels: 4);
   final res = args[1];
 
   // 1) 가장자리에서 이어진 검은 칸(바깥 바탕)만 투명으로 — 그림 안의 진한 색은 건드리지 않는다.
@@ -50,8 +52,18 @@ void main(List<String> args) {
     for (var x = 0; x < w; x++) {
       if (raw.getPixel(x, y).a == 0) continue;
       final p = raw.getPixel(x, y);
-      final nearHole = [for (final d in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) (x + d.$1, y + d.$2)]
-          .any((q) => q.$1 >= 0 && q.$2 >= 0 && q.$1 < w && q.$2 < h && raw.getPixel(q.$1, q.$2).a == 0);
+      final nearHole =
+          [
+            for (final d in const [(1, 0), (-1, 0), (0, 1), (0, -1)])
+              (x + d.$1, y + d.$2),
+          ].any(
+            (q) =>
+                q.$1 >= 0 &&
+                q.$2 >= 0 &&
+                q.$1 < w &&
+                q.$2 < h &&
+                raw.getPixel(q.$1, q.$2).a == 0,
+          );
       if (nearHole && p.r + p.g + p.b < 450) edge.add(y * w + x);
     }
   }
@@ -67,9 +79,20 @@ void main(List<String> args) {
       if (y > maxY) maxY = y;
     }
   }
-  final box = img.copyCrop(raw, x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1);
+  final box = img.copyCrop(
+    raw,
+    x: minX,
+    y: minY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  );
   final side = box.width > box.height ? box.width : box.height;
-  final square = img.copyResize(box, width: side, height: side, interpolation: img.Interpolation.cubic);
+  final square = img.copyResize(
+    box,
+    width: side,
+    height: side,
+    interpolation: img.Interpolation.cubic,
+  );
 
   // 2) 적응형 전경: 투명 모서리 → 가운데 쪽으로 걸어가 처음 만나는 불투명 색으로 채운다.
   final filled = img.Image.from(square);
@@ -87,24 +110,53 @@ void main(List<String> args) {
       while (p.a <= 250) {
         fx += dx;
         fy += dy;
-        p = square.getPixel(fx.round().clamp(0, side - 1), fy.round().clamp(0, side - 1));
+        p = square.getPixel(
+          fx.round().clamp(0, side - 1),
+          fy.round().clamp(0, side - 1),
+        );
       }
       filled.setPixelRgba(x, y, p.r, p.g, p.b, 255);
     }
   }
   // 둥근 사각의 밝은 테두리가 적응형 아이콘에 비치지 않게 바깥 5% 를 잘라 낸다(그림은 가운데에 있어 안 잘린다).
   final cut = (side * 0.05).round();
-  final edgeless = img.copyCrop(filled, x: cut, y: cut, width: side - 2 * cut, height: side - 2 * cut);
+  final edgeless = img.copyCrop(
+    filled,
+    x: cut,
+    y: cut,
+    width: side - 2 * cut,
+    height: side - 2 * cut,
+  );
 
-  const dens = {'mdpi': 1.0, 'hdpi': 1.5, 'xhdpi': 2.0, 'xxhdpi': 3.0, 'xxxhdpi': 4.0};
+  const dens = {
+    'mdpi': 1.0,
+    'hdpi': 1.5,
+    'xhdpi': 2.0,
+    'xxhdpi': 3.0,
+    'xxxhdpi': 4.0,
+  };
   dens.forEach((name, k) {
     final dir = '$res/mipmap-$name';
-    final legacy = img.copyResize(square, width: (48 * k).round(), interpolation: img.Interpolation.average);
+    final legacy = img.copyResize(
+      square,
+      width: (48 * k).round(),
+      interpolation: img.Interpolation.average,
+    );
     File('$dir/ic_launcher.png').writeAsBytesSync(img.encodePng(legacy));
-    final canvas = (108 * k).round(), inner = (64 * k).round(); // 원형 마스크에서도 P·장바구니가 안 잘리게 72dp 보다 작게
+    final canvas = (108 * k).round(),
+        inner = (64 * k).round(); // 원형 마스크에서도 P·장바구니가 안 잘리게 72dp 보다 작게
     final fg = img.Image(width: canvas, height: canvas, numChannels: 4);
-    final art = img.copyResize(edgeless, width: inner, interpolation: img.Interpolation.average);
-    img.compositeImage(fg, art, dstX: (canvas - inner) ~/ 2, dstY: (canvas - inner) ~/ 2);
+    final art = img.copyResize(
+      edgeless,
+      width: inner,
+      interpolation: img.Interpolation.average,
+    );
+    img.compositeImage(
+      fg,
+      art,
+      dstX: (canvas - inner) ~/ 2,
+      dstY: (canvas - inner) ~/ 2,
+    );
     File('$dir/ic_launcher_foreground.png').writeAsBytesSync(img.encodePng(fg));
   });
 }

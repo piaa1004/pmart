@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -10,6 +11,7 @@ import '../../../shared/pda_theme.dart';
 import '../../../shared/printer/reprint.dart';
 import '../../../shared/scanner/scan_input.dart';
 import '../../../shared/scanner/scanner.dart';
+import '../../unload/presentation/unload_screen.dart' show UnloadScreen;
 import '../../work/domain/work.dart';
 import '../../work/presentation/work_screens.dart' show backToSession;
 import '../domain/inbound.dart';
@@ -86,11 +88,20 @@ class InboundReceiveScreen extends ConsumerWidget {
                   InboundPhase.boxInspect => _BoxInspectStep(trfId: trfId),
                   InboundPhase.counting => _CountStep(trfId: trfId),
                   InboundPhase.review => _ReviewStep(trfId: trfId),
+                  // 앞서 결과를 모른 채 남은 수령이면 그것을 반영하는 중이라고(새 수령은 그 뒤에)
                   InboundPhase.applying => _Message(
-                    key: const ValueKey('inbound-applying'),
-                    text: l10n.inboundApplying,
+                    key: ValueKey(
+                      s.earlierReceipt
+                          ? 'inbound-applying-earlier'
+                          : 'inbound-applying',
+                    ),
+                    text: s.earlierReceipt
+                        ? l10n.inboundEarlierApplying
+                        : l10n.inboundApplying,
                     busy: s.busy,
-                    action: l10n.checkAgain,
+                    action: s.earlierReceipt
+                        ? l10n.inboundReload
+                        : l10n.checkAgain,
                     onAction: ctl.pollApply,
                   ),
                   InboundPhase.applied => _Message(
@@ -207,6 +218,8 @@ class _ArrivalStep extends ConsumerWidget {
       actions: [
         ScanInput(
           id: 'trf-scan',
+          done: false, // 찍으면 다음 단계로
+          enabled: !s.busy && !s.unknown,
           testValues: [
             TestScan(l10n.tsNext, 'TRF:$trfId:1'),
             TestScan(l10n.tsOtherTruck, 'TRF:TRF-OTHER-999:1'),
@@ -410,6 +423,8 @@ class _CountStep extends ConsumerWidget {
       actions: [
         ScanInput(
           id: 'inbound-scan',
+          // 예정 수량을 다 셌으면 잠근다 — 더 왔으면 ＋ 로 올린다
+          done: c.total >= l.expectedQty,
           reprint: [
             ReprintTarget(sku: l.sku, name: l.productName, barcode: l.barcode),
           ],
@@ -602,6 +617,7 @@ class _ReviewStep extends ConsumerWidget {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(60),
               textStyle: const TextStyle(
+                fontFamily: PdaTheme.fontFamily,
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
@@ -648,6 +664,7 @@ class _ReviewStep extends ConsumerWidget {
                           const SizedBox(height: 6),
                           ScanInput(
                             id: 'receiving-scan-$z',
+                            done: false, // 찍으면 다음 단계로
                             label: l10n.receivingScanHint,
                             cameraTitle: l10n.receivingScanHint,
                             continuous: false,
@@ -709,14 +726,30 @@ class _ReviewStep extends ConsumerWidget {
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
                           key: ValueKey('review-${l.key}'),
-                          title: Text(
-                            l.productName ?? l.sku,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l.productName ?? l.sku,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                l10n.inboundReviewExpected(l.expectedQty),
+                                style: const TextStyle(
+                                  color: PdaColors.ink,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                           subtitle: Text(
                             [
                               l10n.inboundReviewLine(
-                                l.expectedQty,
                                 c.normal,
                                 c.quarantined,
                                 c.pending,
@@ -842,6 +875,8 @@ class _BoxCheckStep extends ConsumerWidget {
       actions: [
         ScanInput(
           id: 'box-scan',
+          // 올 박스를 다 찍었으면 잠근다 — 다음 단추만 눌린다
+          done: total > 0 && s.arrived.length >= total,
           testActions: [
             TestAction(
               'all',
@@ -877,8 +912,9 @@ class _BoxCheckStep extends ConsumerWidget {
             final r => ScanFeedback.error(boxScanText(l10n, r)),
           },
         ),
-        FilledButton(
+        StepNextButton(
           key: const ValueKey('box-check-done'),
+          ready: total > 0 && s.arrived.length >= total,
           // 덜 찍었으면 확인부터 — 모르고 넘어가지 않게(사용자 2026-11-27 "완료 안 했는데 넘어가지게 하지 말고")
           onPressed: s.arrived.isEmpty
               ? null
@@ -909,13 +945,17 @@ class _BoxCheckStep extends ConsumerWidget {
                   }
                   await ctl.finishBoxCheck();
                 },
-          child: Text(l10n.boxCheckDone),
+          label: l10n.boxCheckDone,
         ),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScanPrompt(text: l10n.boxCheckTitle),
+          ScanPrompt(
+            text: total > 0 && s.arrived.length >= total
+                ? l10n.boxCheckAllTitle
+                : l10n.boxCheckTitle,
+          ),
           // 한 줄에 함께 — 파손 표시로 줄이 늘어 아래 목록이 밀리지 않게.
           Text.rich(
             TextSpan(
@@ -1069,13 +1109,38 @@ class _BoxCheckStep extends ConsumerWidget {
               ],
             ),
           ),
+          // 정차에 TRF 가 여럿 — 이 송장만 인계하지 않는다. 하차 화면에서 정차 전체를 인계한 뒤 [박스 확인 끝]을 다시
+          if (s.needsUnload) ...[
+            const SizedBox(height: 8),
+            NoticeBox(
+              warning: true,
+              textKey: const ValueKey('handover-unload-first'),
+              text: l10n.handoverUnloadFirst,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              // 보조 단추(흰 테두리). 하차는 이 화면 위에 쌓고, 하차의 [입고 수령으로]는 이 화면으로 돌아온다(from)
+              child: OutlinedButton(
+                key: const ValueKey('handover-go-unload'),
+                onPressed: s.busy
+                    ? null
+                    : () async {
+                        await context.push(UnloadScreen.locationFrom(trfId));
+                        if (context.mounted) await ctl.afterUnload();
+                      },
+                child: Text(l10n.handoverGoUnload),
+              ),
+            ),
+          ],
           // 목록 아래 빨간 한 줄이 잘린 목록 끝과 겹쳐 보였다 — 노란 주의 띠로 떼어 놓는다.
-          if (s.arrived.length < total)
+          if (s.arrived.length < total) ...[
+            const SizedBox(height: 8),
             NoticeBox(
               warning: true,
               textKey: const ValueKey('box-missing'),
               text: l10n.boxMissingWarn(total - s.arrived.length),
             ),
+          ],
         ],
       ),
     );
@@ -1111,6 +1176,10 @@ class _BoxInspectStep extends ConsumerWidget {
           // 낱개는 0부터 — 상품 바코드 1번 = 그 상품 정상 +1(섞인 박스면 바코드로 상품을 찾는다).
           ScanInput(
             id: 'box-item-scan',
+            // 박스 입수만큼 다 셌으면 잠근다 — 더 들었으면 ＋ 로 올린다
+            done: entries.indexed.every(
+              (x) => counts[x.$1].total >= x.$2.unitsPerBox,
+            ),
             reprint: [
               for (final e in entries)
                 if (lineOf(e) case final l?)
@@ -1154,10 +1223,13 @@ class _BoxInspectStep extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: FilledButton(
+                child: StepNextButton(
                   key: const ValueKey('box-save'),
+                  ready: entries.indexed.every(
+                    (x) => counts[x.$1].total >= x.$2.unitsPerBox,
+                  ),
                   onPressed: sum > 0 ? ctl.saveBox : null,
-                  child: Text(l10n.boxSave),
+                  label: l10n.boxSave,
                 ),
               ),
             ],
@@ -1250,6 +1322,7 @@ class _BoxInspectStep extends ConsumerWidget {
         if (!allDone)
           ScanInput(
             id: 'box-open-scan',
+            done: false, // 찍으면 다음 단계로
             testActions: [
               TestAction('all-normal', l10n.testOpenAllNormal, () {
                 for (final b in ctl.current.openable) {
@@ -1285,6 +1358,7 @@ class _BoxInspectStep extends ConsumerWidget {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(60),
               textStyle: const TextStyle(
+                fontFamily: PdaTheme.fontFamily,
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),

@@ -524,6 +524,15 @@ final class MockCdcFlowRepository implements CdcFlowRepository {
   static Never _problem(int status, String code) =>
       throw ProblemFailure(Problem(status: status, code: code));
 
+  /// 다음 결과 등록(분배·검품·상차) 응답을 1회 잃는다(서버는 반영함) — 시험이 "다시 보내기"를 본다.
+  bool loseNextResponse = false;
+
+  void _maybeLose(IdempotencyKey key) {
+    if (!loseNextResponse) return;
+    loseNextResponse = false;
+    throw UnknownResultFailure(requestId: key.value, httpStatus: 504);
+  }
+
   @override
   Future<List<CdcTrf>> transfers(String cdcId, List<String> states) async {
     await _wait();
@@ -610,6 +619,7 @@ final class MockCdcFlowRepository implements CdcFlowRepository {
     }
     _lpns[trf.trfId]!.add(_MockLpn(box.lpn, box.temperatureZone, box.contents));
     _advance(trf.trfId, 'SORTED');
+    _maybeLose(key);
   }
 
   @override
@@ -642,6 +652,7 @@ final class MockCdcFlowRepository implements CdcFlowRepository {
     )) {
       _advance(trfId, 'INSPECTED');
     }
+    _maybeLose(key);
   }
 
   @override
@@ -676,6 +687,7 @@ final class MockCdcFlowRepository implements CdcFlowRepository {
         ..tripId = tripId
         ..vehicleId = vehicleId;
     }
+    _maybeLose(key);
   }
 
   @override

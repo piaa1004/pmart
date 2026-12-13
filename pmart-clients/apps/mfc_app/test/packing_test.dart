@@ -286,6 +286,36 @@ void main() {
       expect((await shipment()).dispatchRequest?.estimatedPackMinutes, 7);
     });
 
+    test('부분 결품으로 취소된 수량은 담을 것이 아니다. 남은 수·봉투 다 참에서 뺀다', () async {
+      // 우유 2개 중 1개가 결품으로 취소됨(작업 행 plannedQty 2 · cancelledQty 1).
+      ((tasks.taskJson('task-mock-2')['lines']! as List)[1]
+            as Map<String, Object?>)
+        ..['cancelledQty'] = 1
+        ..['remainingQty'] = 1;
+      c.invalidate(taskDetailProvider('task-mock-2'));
+      final t = await c.read(taskDetailProvider('task-mock-2').future);
+      final s = await shipment();
+      final milk = t.lines.firstWhere((l) => l.orderLineId == 'ol-2');
+      expect(ctl.room(milk, s), 1);
+      expect(ctl.leftAfterBag(t, s), 3);
+
+      expect(
+        ctl.scan(t, s, MockTaskRepository.yogurtBarcode),
+        PackScan.matched,
+      );
+      expect(ctl.scan(t, s, MockTaskRepository.milkBarcode), PackScan.matched);
+      expect(
+        ctl.bagFull(t, s),
+        isTrue,
+        reason: '냉장(요거트 1·우유 1)을 다 담았다. 취소된 우유를 남은 것으로 보지 않는다',
+      );
+      expect(
+        ctl.scan(t, s, MockTaskRepository.milkBarcode),
+        PackScan.overExpected,
+      );
+      expect(ctl.leftAfterBag(t, s), 1, reason: '냉동 만두만 남음');
+    });
+
     test('취소된 출고는 배차 요청이 거절된다(INVALID_STATE)', () async {
       packing.shipmentCancelled = true;
       await ctl.requestDispatch((await shipment()).shipmentId, 5);
@@ -699,6 +729,85 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('같은 온도대를 다 담으면 스캔은 잠기고 밀봉만 눌린다. 다음 봉투에서 다시 열린다', (t) async {
+    await toBagStep(t);
+    ScanInput scan() => t.widget<ScanInput>(
+      find.byWidgetPredicate((w) => w is ScanInput && w.id == 'pack-scan'),
+    );
+    CommandButton seal() =>
+        t.widget<CommandButton>(find.byKey(const ValueKey('seal')));
+
+    // 냉장 3개 중 1개 — 아직 담을 게 있다: 스캔이 주 단추, 밀봉은 보조.
+    await scanTo(t, 'pack-scan', MockTaskRepository.yogurtBarcode);
+    expect(scan().done, isFalse);
+    expect(seal().secondary, isTrue);
+    expect(find.text('다 찍었어요'), findsNothing);
+
+    await scanTo(t, 'pack-scan', MockTaskRepository.milkBarcode);
+    await scanTo(t, 'pack-scan', MockTaskRepository.milkBarcode);
+    // 냉장을 다 담았다 — 냉동이 남아 있어도 이 봉투에는 더 못 담는다.
+    expect(scan().done, isTrue);
+    expect(find.text('다 찍었어요'), findsOneWidget);
+    expect(find.text('상품 바코드 스캔'), findsNothing);
+    expect(find.byKey(const ValueKey('pack-scan-test')), findsNothing);
+    expect(text(t, 'pack-bag-full'), '냉장 상품을 다 담았어요. 밀봉해 주세요');
+    expect(seal().secondary, isFalse);
+    expect(seal().onPressed, isNotNull);
+    // 하드웨어 스캐너 입력도 받지 않는다.
+    expect(
+      t.widget<TextField>(find.byKey(const ValueKey('pack-scan'))).enabled,
+      isFalse,
+    );
+    expect(text(t, 'bag-in'), '3개');
+    expect(find.byKey(const ValueKey('pack-scan-error')), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('seal')));
+    await t.pumpAndSettle();
+    await closeLabel(t);
+    expect(text(t, 'bag-no'), '봉투 2번째');
+    expect(scan().done, isFalse);
+    await scanTo(t, 'pack-scan', MockTaskRepository.dumplingBarcode);
+    expect(text(t, 'bag-in'), '1개');
+    expect(text(t, 'pack-bag-full'), '다 담았어요. 밀봉해 주세요');
+    expect(scan().done, isTrue);
+  });
+
+  testWidgets('부분 결품 뒤 패킹: 취소된 수량을 빼고 세고, 남은 냉장을 다 담으면 스캔이 잠긴다', (t) async {
+    // 우유 2개 중 1개가 결품으로 취소됨(작업 행 plannedQty 2 · cancelledQty 1).
+    ((tasks.taskJson('task-mock-2')['lines']! as List)[1]
+          as Map<String, Object?>)
+      ..['cancelledQty'] = 1
+      ..['remainingQty'] = 1;
+    await toBagStep(t);
+    expect(find.text('상품 3종 3개'), findsOneWidget);
+    expect(text(t, 'bag-left'), '3개');
+
+    await scanTo(t, 'pack-scan', MockTaskRepository.yogurtBarcode);
+    await scanTo(t, 'pack-scan', MockTaskRepository.milkBarcode);
+    final scan = t.widget<ScanInput>(
+      find.byWidgetPredicate((w) => w is ScanInput && w.id == 'pack-scan'),
+    );
+    expect(scan.done, isTrue, reason: '취소된 우유 1개를 기다리지 않는다');
+    expect(text(t, 'pack-bag-full'), '냉장 상품을 다 담았어요. 밀봉해 주세요');
+    expect(text(t, 'bag-in'), '2개');
+  });
+
+  testWidgets('패킹 중 주문 취소: 밀봉이 거절되고 "주문이 취소됐어요" + 다음 작업. 스캔 칸이 없다', (t) async {
+    await toBagStep(t);
+    await scanTo(t, 'pack-scan', MockTaskRepository.yogurtBarcode);
+    packing.cancelShipment('shp-2');
+    await t.tap(find.byKey(const ValueKey('seal')));
+    await t.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('pack-cancelled')), findsOneWidget);
+    expect(find.text('주문이 취소됐어요'), findsOneWidget);
+    expect(text(t, 'order-cancelled-return'), '집은 상품은 복귀 작업으로 돌려놔요');
+    expect(find.byType(ScanInput), findsNothing);
+    expect(find.byKey(const ValueKey('seal')), findsNothing);
+    expect(find.byKey(const ValueKey('result-action')), findsOneWidget);
+    expect(find.byKey(const ValueKey('label-preview')), findsNothing);
+  });
+
   testWidgets('봉투 나누기: 밀봉한 봉투를 둘로(합계 그대로) → 새 라벨 2장, 옛 포장 무효', (t) async {
     await toBagStep(t);
     await scanTo(t, 'pack-scan', MockTaskRepository.yogurtBarcode);
@@ -712,6 +821,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('split-pkg-1')));
     await t.pumpAndSettle();
     // 아무것도 안 옮기면 못 나눈다.
+    expect(text(t, 'split-invalid'), '한 개 이상 옮겨 주세요');
     expect(find.byKey(const ValueKey('split-invalid')), findsOneWidget);
     expect(
       t

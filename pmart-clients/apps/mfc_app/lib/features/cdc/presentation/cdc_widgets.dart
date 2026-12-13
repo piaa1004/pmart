@@ -69,7 +69,11 @@ class CdcGuideScreen extends StatelessWidget {
         toolbarHeight: 60,
         title: Text(
           l10n.guideTitle(cdcAreaText(l10n, area)),
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: PdaColors.ink),
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            color: PdaColors.ink,
+          ),
         ),
       ),
       body: SafeArea(
@@ -88,13 +92,21 @@ class CdcGuideScreen extends StatelessWidget {
                 children: [
                   Text(
                     l10n.guideLead,
-                    style: const TextStyle(color: PdaColors.muted, fontSize: 15.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      color: PdaColors.muted,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 21),
                   for (final (i, (_, text)) in steps.indexed)
                     EnterFade(
                       index: i,
-                      child: _GuideStep(n: i + 1, text: text, last: i == steps.length - 1),
+                      child: _GuideStep(
+                        n: i + 1,
+                        text: text,
+                        last: i == steps.length - 1,
+                      ),
                     ),
                   const SizedBox(height: 40),
                   Container(
@@ -105,12 +117,22 @@ class CdcGuideScreen extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.lightbulb_outline_rounded, color: PdaColors.primary, size: 22),
+                        const Icon(
+                          Icons.lightbulb_outline_rounded,
+                          color: PdaColors.primary,
+                          size: 22,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            area == CdcWorkArea.pick ? l10n.cdcGuideTipPick : l10n.cdcGuideTip,
-                            style: const TextStyle(color: PdaColors.body, fontSize: 16, fontWeight: FontWeight.w500),
+                            area == CdcWorkArea.pick
+                                ? l10n.cdcGuideTipPick
+                                : l10n.cdcGuideTip,
+                            style: const TextStyle(
+                              color: PdaColors.body,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -125,11 +147,20 @@ class CdcGuideScreen extends StatelessWidget {
                 key: const ValueKey('cdc-guide-ok'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(60),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: PdaTheme.fontFamily,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-                onPressed: () => context.pushReplacement('/cdc/work/${area.name}'),
-                child: Text(area == CdcWorkArea.pick ? l10n.guideOk : l10n.cdcGuideStart),
+                onPressed: () =>
+                    context.pushReplacement('/cdc/work/${area.name}'),
+                child: Text(
+                  area == CdcWorkArea.pick ? l10n.guideOk : l10n.cdcGuideStart,
+                ),
               ),
             ),
           ],
@@ -153,7 +184,10 @@ class CdcAreaHero extends StatelessWidget {
         Container(
           width: 60,
           height: 60,
-          decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(17)),
+          decoration: BoxDecoration(
+            color: PdaColors.lilac,
+            borderRadius: BorderRadius.circular(17),
+          ),
           child: Icon(cdcAreaIcon(area), size: 30, color: PdaColors.primary),
         ),
         const SizedBox(width: 16),
@@ -166,17 +200,32 @@ class CdcAreaHero extends StatelessWidget {
                   Flexible(
                     child: Text(
                       cdcAreaText(l10n, area),
-                      style: const TextStyle(color: PdaColors.ink, fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+                      style: const TextStyle(
+                        color: PdaColors.ink,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
                     ),
                   ),
                   if (area == CdcWorkArea.pick) ...[
                     const SizedBox(width: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(color: PdaColors.lilac, borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PdaColors.lilac,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                       child: Text(
                         l10n.cdcAreaPickTag,
-                        style: const TextStyle(color: PdaColors.tagInk, fontSize: 14, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          color: PdaColors.tagInk,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
@@ -185,7 +234,11 @@ class CdcAreaHero extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 cdcAreaDesc(l10n, area),
-                style: const TextStyle(color: PdaColors.muted, fontSize: 16, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  color: PdaColors.muted,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -208,10 +261,17 @@ class _GuideStep extends StatelessWidget {
     final parts = t.split('**');
     for (final (i, p) in parts.indexed) {
       if (p.isEmpty) continue;
-      out.add(TextSpan(
-        text: p,
-        style: i.isOdd ? const TextStyle(fontWeight: FontWeight.w800, color: PdaColors.ink) : null,
-      ));
+      out.add(
+        TextSpan(
+          text: p,
+          style: i.isOdd
+              ? const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: PdaColors.ink,
+                )
+              : null,
+        ),
+      );
     }
     return out;
   }
@@ -231,12 +291,26 @@ class _GuideStep extends StatelessWidget {
                   width: 30,
                   height: 30,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: PdaColors.primary, shape: BoxShape.circle),
-                  child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                  decoration: const BoxDecoration(
+                    color: PdaColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$n',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
                 if (!last)
                   Expanded(
-                    child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: PdaColors.lilac),
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: PdaColors.lilac,
+                    ),
                   ),
               ],
             ),
@@ -248,7 +322,12 @@ class _GuideStep extends StatelessWidget {
               padding: EdgeInsets.only(top: 3, bottom: last ? 0 : 42),
               child: Text.rich(
                 TextSpan(children: _spans(text)),
-                style: const TextStyle(color: PdaColors.body, fontSize: 17, fontWeight: FontWeight.w500, height: 1.35),
+                style: const TextStyle(
+                  color: PdaColors.body,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                  height: 1.35,
+                ),
               ),
             ),
           ),
@@ -349,12 +428,22 @@ class CdcItemCard extends StatelessWidget {
             : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: emphasize ? PdaColors.primary : done != null ? PdaColors.lilac : PdaColors.line,
+          color: emphasize
+              ? PdaColors.primary
+              : done != null
+              ? PdaColors.lilac
+              : PdaColors.line,
           width: emphasize ? 1.8 : 1,
         ),
         // 지금 다루는 상품은 살짝 뜬 그림자(기준 화면 분배)
         boxShadow: emphasize
-            ? [BoxShadow(color: PdaColors.primary.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 4))]
+            ? [
+                BoxShadow(
+                  color: PdaColors.primary.withValues(alpha: 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ]
             : null,
       ),
       child: Row(
@@ -392,7 +481,10 @@ class CdcItemCard extends StatelessWidget {
                     child: SwapValue(
                       value: f,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: PdaColors.lilac,
                           borderRadius: BorderRadius.circular(7),
@@ -423,12 +515,20 @@ class CdcItemCard extends StatelessWidget {
                     color: PdaColors.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   done,
-                  style: const TextStyle(color: PdaColors.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: PdaColors.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             )
@@ -453,7 +553,11 @@ class CdcItemCard extends StatelessWidget {
                 const SizedBox(width: 3),
                 Text(
                   qtyLabel!,
-                  style: const TextStyle(color: PdaColors.muted, fontSize: 17, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    color: PdaColors.muted,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             )
@@ -478,7 +582,11 @@ class CdcItemCard extends StatelessWidget {
                 if (qtyLabel case final q?)
                   Text(
                     q,
-                    style: const TextStyle(color: PdaColors.muted, fontSize: 13.5, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      color: PdaColors.muted,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
               ],
             ),
@@ -559,9 +667,12 @@ mixin CdcCommand<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   IdempotencyKey? _key;
   Future<void> Function()? resend;
 
+  /// [onDone] = 성공 뒤처리(담은 수량 비우기·다음 TRF 보내기 등). "다시 보내기"로 성공해도 같은 뒤처리를 탄다 —
+  /// 호출한 쪽에서 반환값으로만 하면 다시 보내기 성공 때 빠진다(담은 수량이 남아 또 닫으면 LPN_ALREADY_SEALED).
   Future<bool> send(
     Future<void> Function(IdempotencyKey key) call, {
     required Future<void> Function() reload,
+    Future<void> Function()? onDone,
   }) async {
     final key = _key ??= IdempotencyKey.generate();
     setState(() {
@@ -573,12 +684,15 @@ mixin CdcCommand<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       _key = null;
       resend = null;
       await reload();
+      if (mounted && onDone != null) await onDone();
       return true;
     } on PmartFailure catch (f) {
       if (!mounted) return false;
       final l10n = AppLocalizations.of(context);
       final unknown = f is UnknownResultFailure || f is NetworkFailure;
-      resend = unknown ? () => send(call, reload: reload) : null;
+      resend = unknown
+          ? () => send(call, reload: reload, onDone: onDone)
+          : null;
       if (!unknown) {
         _key = null;
         try {
@@ -666,15 +780,35 @@ Widget cdcStepBody({
   final head = <Widget>[];
   if (rest.isNotEmpty && rest.first is StepHeader) {
     final h = rest.removeAt(0) as StepHeader;
-    head.add(StepHeader(key: h.key, names: h.names, current: h.current, trail: false));
+    head.add(
+      StepHeader(key: h.key, names: h.names, current: h.current, trail: false),
+    );
     if (rest.isNotEmpty && rest.first is ProgressLine) {
       final p = rest.removeAt(0) as ProgressLine;
-      head.add(ProgressLine(key: p.key, text: p.text, done: p.done, total: p.total, textKey: p.textKey, card: false));
+      head.add(
+        ProgressLine(
+          key: p.key,
+          text: p.text,
+          done: p.done,
+          total: p.total,
+          textKey: p.textKey,
+          card: false,
+        ),
+      );
     }
     head.add(StepTrail(names: h.names, current: h.current));
   } else if (rest.isNotEmpty && rest.first is ProgressLine) {
     final p = rest.removeAt(0) as ProgressLine;
-    head.add(ProgressLine(key: p.key, text: p.text, done: p.done, total: p.total, textKey: p.textKey, card: false));
+    head.add(
+      ProgressLine(
+        key: p.key,
+        text: p.text,
+        done: p.done,
+        total: p.total,
+        textKey: p.textKey,
+        card: false,
+      ),
+    );
   }
   final fixed = rest.takeWhile((w) => w is NoticeBox).length;
   return Column(

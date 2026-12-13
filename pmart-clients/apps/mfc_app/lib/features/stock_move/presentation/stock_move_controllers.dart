@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pmart_core/pmart_core.dart';
@@ -7,7 +9,6 @@ import '../../../shared/field_outcome.dart';
 import '../../../shared/field_repositories.dart';
 import '../../../shared/product_hints.dart';
 import '../../quality/domain/quality.dart';
-import '../../tasks/presentation/task_controllers.dart';
 import '../domain/stock_move.dart';
 
 /// 스캔 결과. 칸·카트·상품을 한 입력칸에서 받는다.
@@ -22,6 +23,9 @@ enum LocScan {
   needLoad,
   wrongItem,
   over,
+
+  /// 온도대가 다른 격리 칸.
+  wrongTemp,
 }
 
 // ───────────────────────── 이동·보충 지시 ─────────────────────────
@@ -324,6 +328,8 @@ class PutawayState {
 final putawayFlowProvider = NotifierProvider.autoDispose
     .family<PutawayController, PutawayState, String>(PutawayController.new);
 
+/// 격리 이동(QUARANTINE_MOVE)도 같은 순서로 쓴다 — 도착 칸만 격리 칸이고 서버 호출이 다르다.
+///
 /// 적치 1건(입고 작업 PUTAWAY) — 이동·보충과 같은 순서(사용자 2026-11-13):
 /// 출발 위치 확인 → 상품 스캔(수량) → "실었어요" → 도착 선반 스캔 → 적치. 나눠 놓으면 남은 양으로 다시.
 /// 카트 스캔은 없다 — 적치 계약(`putaways`)에 카트가 없다.
@@ -344,17 +350,23 @@ class PutawayController extends Notifier<PutawayState> {
 
   Future<void> load() async {
     try {
-      final list = await ref
-          .read(qualityRepositoryProvider)
-          .inboundTasks(
-            ref.read(currentMfcIdProvider),
-            kind: InboundTaskKind.putaway,
-          );
+      // 단건 조회 — 추천 칸(`suggestedToLocations`)은 목록에 오지 않는다.
+      final t = await ref.read(qualityRepositoryProvider).inboundTask(taskId);
       if (!ref.mounted) return;
-      final t = list.where((t) => t.taskId == taskId).firstOrNull;
-      state = t == null
-          ? state.copyWith(phase: PutawayPhase.notFound)
-          : state.copyWith(phase: PutawayPhase.editing, task: t, qty: 0);
+      final open =
+          !t.completed &&
+          (t.kind == InboundTaskKind.putaway ||
+              t.kind == InboundTaskKind.quarantineMove);
+      state = open
+          ? state.copyWith(phase: PutawayPhase.editing, task: t, qty: 0)
+          : state.copyWith(phase: PutawayPhase.notFound);
+    } on ProblemFailure catch (f) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        phase: f.problem.status == 404
+            ? PutawayPhase.notFound
+            : PutawayPhase.loadError,
+      );
     } on PmartFailure {
       if (ref.mounted) state = state.copyWith(phase: PutawayPhase.loadError);
     }
@@ -364,6 +376,25 @@ class PutawayController extends Notifier<PutawayState> {
     final t = state.task;
     if (t == null) return null;
     return t.barcode ?? ref.read(productHintsProvider).bySku(t.sku)?.barcode;
+  }
+
+  bool get isQuarantine => state.task?.kind == InboundTaskKind.quarantineMove;
+
+  /// 나눠 놓은 뒤 남은 양의 추천 칸을 다시 읽는다 — 실행 응답에는 추천 칸이 오지 않는다. 못 읽으면 추천 없이 둔다.
+  Future<void> _refreshSuggestions() async {
+    try {
+      final t = await ref.read(qualityRepositoryProvider).inboundTask(taskId);
+      if (!ref.mounted || state.phase != PutawayPhase.editing) return;
+      if (t.version == state.task?.version) state = state.copyWith(task: t);
+    } on PmartFailure {
+      return;
+    }
+  }
+
+  /// 선반을 잘못 찍었다 → 다시 찍는다.
+  void clearTo() {
+    if (state.busy || state.unknown) return;
+    state = state.copyWith(to: () => null, lastScan: () => null);
   }
 
   /// 출발 위치 → 상품(1개씩) → (실었어요) → 도착 칸. 추천 칸이 아니어도 받는다(진열 판정은 서버).
@@ -394,6 +425,15 @@ class PutawayController extends Notifier<PutawayState> {
         state = state.copyWith(qty: state.qty + 1);
         r = LocScan.ok;
       }
+    } else if (isQuarantine && isMfcLocation(c) && !isQuarantineLocation(c)) {
+      // 격리품은 격리 칸에만 — 일반 선반은 찍는 자리에서 막는다.
+      r = LocScan.wrongPlace;
+    } else if (isQuarantine &&
+        isQuarantineLocation(c) &&
+        t.zone != null &&
+        c.split('-')[1] != zoneLetterOf(t.zone!.name.toUpperCase())) {
+      // 온도대가 다른 격리 칸도 바로 막는다 — 맞는 칸만 찍히니 다시 찍기 단추가 필요 없다.
+      r = LocScan.wrongTemp;
     } else if (isMfcLocation(c) && !isCartLocation(c) && c != t.locationCode) {
       state = state.copyWith(to: () => c);
       r = LocScan.ok;
@@ -428,15 +468,22 @@ class PutawayController extends Notifier<PutawayState> {
     if (!state.unknown && (state.to == null || state.qty < 1)) return;
     state = state.copyWith(busy: true, code: () => null);
     final key = _key ??= IdempotencyKey.generate();
-    final outcome = await ref
-        .read(qualityRepositoryProvider)
-        .putaway(taskId, toLocationCode: state.to!, qty: state.qty, key: key);
+    final repo = ref.read(qualityRepositoryProvider);
+    final send = isQuarantine ? repo.quarantineMove : repo.putaway;
+    final outcome = await send(
+      taskId,
+      toLocationCode: state.to!,
+      qty: state.qty,
+      key: key,
+    );
     if (!ref.mounted) return;
     switch (outcome) {
       case FieldDone(:final value):
         _key = null;
         final next = value.task;
-        state = next == null || next.completed || next.remainingQty <= 0
+        final finished =
+            next == null || next.completed || next.remainingQty <= 0;
+        state = finished
             ? state.copyWith(
                 phase: PutawayPhase.done,
                 busy: false,
@@ -451,10 +498,14 @@ class PutawayController extends Notifier<PutawayState> {
                 unknown: false,
                 lastScan: () => null,
               );
+        if (!finished) unawaited(_refreshSuggestions());
       case FieldRejected(:final code):
         _key = null;
         // 그 칸이 꽉 찼다(mfc-inventory LOCATION_CAPACITY_EXCEEDED) — 칸을 비워 다른 칸을 다시 찍게(사용자 2026-11-27 "이거 왜 이래")
-        final full = code.startsWith('LOCATION_CAPACITY_EXCEEDED');
+        // 격리 이동은 다른 온도대 격리 칸을 찍은 것도 같다.
+        final full =
+            code.startsWith('LOCATION_CAPACITY_EXCEEDED') ||
+            code.startsWith('TEMPERATURE_ZONE_MISMATCH');
         state = state.copyWith(
           busy: false,
           unknown: false,

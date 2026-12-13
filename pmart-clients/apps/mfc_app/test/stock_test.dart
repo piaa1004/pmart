@@ -18,6 +18,7 @@ import 'package:mfc_app/features/stock_move/domain/stock_move.dart';
 import 'package:mfc_app/features/tasks/data/mock_task_repository.dart';
 import 'package:mfc_app/features/tasks/presentation/task_controllers.dart';
 import 'package:mfc_app/shared/codes.dart';
+import 'package:mfc_app/shared/field_outcome.dart';
 import 'package:mfc_app/shared/field_repositories.dart';
 import 'package:mfc_app/shared/providers.dart';
 
@@ -97,10 +98,11 @@ void main() {
 
   bool enabled(WidgetTester t, String key) =>
       t
-          .widget<FilledButton>(
+          .widget<ButtonStyleButton>(
             find.descendant(
               of: find.byKey(ValueKey(key)),
-              matching: find.byType(FilledButton),
+              // 할 일이 남았으면 흰 테두리, 다 했으면 보라
+              matching: find.bySubtype<ButtonStyleButton>(),
             ),
           )
           .onPressed !=
@@ -195,8 +197,12 @@ void main() {
             .onPressed,
         isNull,
       );
-      await scan(t, 'move-scan', MockTaskRepository.milkBarcode);
-      expect(find.text('옮길 양을 넘었어요'), findsWidgets);
+      expect(
+        t.widget<TextField>(find.byKey(const ValueKey('move-scan'))).enabled,
+        isFalse,
+        reason: '다 실었으면 스캔은 잠긴다',
+      );
+      expect(find.text('다 찍었어요'), findsOneWidget);
       expect(enabled(t, 'move-submit'), isTrue);
       expect(t.takeException(), isNull);
       // 서버에는 아직 실은 것이 없다 — "카트에 실었어요"를 눌러야 기록된다.
@@ -286,7 +292,57 @@ void main() {
     expect(find.text('출발 칸에 물건이 없어요'), findsOneWidget);
     await tapKey(t, 'move-issue-sourceEmpty');
     expect(find.byKey(const ValueKey('move-reported')), findsOneWidget);
-    expect(find.text('문제를 보고했어요. 센터 관리자가 MFC 백오피스 작업 내역의 문제 보고에서 봐요'), findsOneWidget);
+    expect(find.text('문제를 보고했어요'), findsOneWidget);
+  });
+
+  testWidgets('격리 이동: 다른 업무에서도 맨 먼저 → 출발 칸·상품·격리 칸 → 하던 업무로', (t) async {
+    await t.runAsync(
+      () => quality.inspect('TSK-INS-mock-1', const [
+        InspectionResult(qty: 2, quarantined: true),
+      ], key: IdempotencyKey('q')),
+    );
+    final id = 'TSK-QRT-mock-1';
+    await open(t, 'inspection');
+    expect(find.byKey(ValueKey('assigned-$id')), findsOneWidget);
+    expect(find.text('격리 이동'), findsOneWidget);
+    expect(find.byKey(const ValueKey('area-mismatch')), findsNothing);
+    await tapKey(t, 'run-task');
+
+    await scan(t, 'putaway-scan', 'RCV-C-01');
+    await scan(t, 'putaway-scan', MockTaskRepository.yogurtBarcode);
+    await scan(t, 'putaway-scan', MockTaskRepository.yogurtBarcode);
+    expect(find.text('다 찍었어요'), findsOneWidget);
+    await tapKey(t, 'putaway-load');
+
+    // 격리 칸이 크게 보이고, 일반 선반은 받지 않는다. 문제 보고는 없다(계약).
+    expect(find.text('격리 칸에 내려놓으세요'), findsOneWidget);
+    expect(find.text('QRT-C-01'), findsWidgets);
+    expect(find.byKey(const ValueKey('putaway-suggested')), findsNothing);
+    expect(find.byKey(const ValueKey('putaway-issue')), findsNothing);
+    await scan(t, 'putaway-scan', 'C-S1-01-1-01');
+    expect(find.byKey(const ValueKey('putaway-scan-error')), findsOneWidget);
+    expect(enabled(t, 'putaway-submit'), isFalse);
+
+    // 온도대가 다른 격리 칸도 찍는 자리에서 막는다.
+    await scan(t, 'putaway-scan', 'QRT-A-01');
+    expect(find.text('온도대가 다른 칸이에요. 다른 칸을 찍으세요'), findsWidgets);
+    expect(enabled(t, 'putaway-submit'), isFalse);
+
+    await scan(t, 'putaway-scan', 'QRT-C-01');
+    expect(find.text('다 찍었어요'), findsOneWidget);
+    // 맞는 칸만 찍히니 다시 찍기 단추는 없다.
+    expect(find.byKey(const ValueKey('putaway-to-again')), findsNothing);
+    await tapKey(t, 'putaway-submit');
+    expect(find.text('격리 이동 완료'), findsOneWidget);
+    expect(quality.task(id)!.completed, isTrue);
+
+    // 하던 업무(품질검사)로 돌아가 다음 작업을 받는다.
+    await tapKey(t, 'result-action');
+    expect(
+      find.byKey(const ValueKey('assigned-TSK-INS-mock-1')),
+      findsOneWidget,
+    );
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('적치: 품질검사가 만든 적치 작업 → 선반 스캔 → 나눠 놓기 → 다 놓으면 끝', (t) async {
@@ -311,7 +367,6 @@ void main() {
           sourceLotRef: 'L1',
           expiryDate: '2026-11-30',
         ),
-        InspectionResult(qty: 2, quarantined: true),
       ], key: IdempotencyKey('i'));
     });
     await open(t, 'stockMove');
@@ -350,7 +405,7 @@ void main() {
     // 꽉 찬 칸이면 서버가 거절 → 칸을 비우고 "다른 빈 칸" 안내, 다시 찍어야 적치할 수 있다
     await scan(t, 'putaway-scan', MockQualityRepository.fullCell);
     await tapKey(t, 'putaway-submit');
-    expect(find.text('이 칸은 꽉 찼어요. 다른 빈 칸을 스캔하고 다시 적치해요'), findsOneWidget);
+    expect(find.text('꽉 찬 칸이에요. 다른 칸을 찍으세요'), findsOneWidget);
     expect(enabled(t, 'putaway-submit'), isFalse);
     await scan(t, 'putaway-scan', 'C-S1-01-1-01');
     expect(find.byKey(const ValueKey('putaway-go')), findsNothing);
@@ -369,6 +424,12 @@ void main() {
     await tapKey(t, 'putaway-load');
     await scan(t, 'putaway-scan', 'C-S1-03-2-05');
     expect(find.textContaining('추천 칸이 아니에요'), findsOneWidget);
+    // 선반을 찍었으면 스캔은 잠긴다. 잘못 찍었으면 [선반 다시 찍기]
+    expect(find.text('다 찍었어요'), findsOneWidget);
+    await tapKey(t, 'putaway-to-again');
+    expect(find.text('다 찍었어요'), findsNothing);
+    expect(enabled(t, 'putaway-submit'), isFalse);
+    await scan(t, 'putaway-scan', 'C-S1-03-2-05');
     await tapKey(t, 'putaway-submit');
 
     // 완료 화면 — 10초 안에 누르지 않으면 자동으로 다음 작업.
@@ -478,6 +539,185 @@ void main() {
     expect(find.byKey(const ValueKey('count-reported')), findsOneWidget);
   });
 
+  test('GS1 (17) 소비기한 → yyyy-MM-dd(일 00 = 그 달 마지막 날), 틀린 값은 null', () {
+    expect(expiryFromGs1('270301'), '2027-03-01');
+    expect(expiryFromGs1('270200'), '2027-02-28');
+    expect(expiryFromGs1('281200'), '2028-12-31');
+    expect(expiryFromGs1('271301'), isNull);
+    expect(expiryFromGs1('270231'), isNull);
+    expect(expiryFromGs1('2703'), isNull);
+    expect(expiryFromGs1(null), isNull);
+  });
+
+  test('실사 목: LOT·소비기한이 있는 계수표 밖 상품은 정해진 줄(장부 0 → 차이), 없으면 확인할 상품', () async {
+    const loc = 'A-S3-01-1-10';
+    final s = await count.session('M', 'CNT-mock-1');
+    // 계수표는 장부와 똑같이 센다 — 차이는 목록 밖 상품에서만 난다.
+    final lines = [
+      for (final l in s.sheet)
+        CountedLine(line: l, countedQty: count.bookOf(l)),
+    ];
+    const extras = [
+      ExtraFind(
+        locationCode: loc,
+        barcode: '8801056021021',
+        sku: 'E-00000021',
+        expiryDate: '2027-03-01',
+        qty: 2,
+      ),
+      ExtraFind(
+        locationCode: loc,
+        barcode: '8801000000006',
+        lotId: 'LOT-X-1',
+        qty: 1,
+      ),
+      ExtraFind(locationCode: loc, barcode: '0000000000000', qty: 1),
+    ];
+    final first = await count.submit(
+      'M',
+      'CNT-mock-1',
+      lines,
+      key: IdempotencyKey.generate(),
+      extras: extras,
+    );
+    expect(
+      (first as FieldDone<CountSessionView>).value.state,
+      CountState.recountRequired,
+    );
+    count.counter = 'OP-mock-2';
+    final second = await count.submit(
+      'M',
+      'CNT-mock-1',
+      lines,
+      key: IdempotencyKey.generate(),
+      extras: extras,
+    );
+    final v = (second as FieldDone<CountSessionView>).value;
+    expect(v.state, CountState.pendingApproval);
+    expect(v.unresolvedCount, 1, reason: 'LOT·소비기한 모두 없는 것만');
+    final found = [
+      for (final d in v.differences!)
+        if (d.deltaQty != 0)
+          (d.line.sku, d.line.expiryDate, d.bookQty, d.deltaQty),
+    ];
+    expect(found, [
+      ('E-00000021', '2027-03-01', 0, 2),
+      ('8801000000006', null, 0, 1),
+    ]);
+    expect(
+      v.differences!.where((d) => d.line.lotId == 'LOT-X-1'),
+      hasLength(1),
+    );
+  });
+
+  testWidgets(
+    '재고 실사: 계수표 밖 상품에 LOT 라벨(GS1 소비기한·LOT 번호)·소비기한 입력, 없으면 관리자 확인 안내',
+    (t) async {
+      await open(t, 'stockCount');
+      await tapKey(t, 'run-task');
+      const milk = MockTaskRepository.milkBarcode;
+      const water = '8801056021021'; // 계수표에 없다
+      const unknown = '0000000000000';
+      String gs1(String barcode, String yymmdd) =>
+          '(01)${barcode.padLeft(14, '0')}(17)$yymmdd(10)L${yymmdd}001';
+
+      await scan(t, 'count-loc-scan', 'A-S3-01-1-10');
+      await tapKey(t, 'count-zero-A-S3-01-1-10|E-00000001|LOT-M-1022');
+      await tapKey(t, 'count-zero-A-S3-01-1-10|E-00000005|LOT-C-0901');
+
+      // 계수표 밖 상품을 세기 전 LOT 라벨 — 붙일 곳이 없고 상품으로 세지도 않는다
+      await scan(t, 'count-item-scan', gs1(water, '270301'));
+      expect(
+        find.byKey(ValueKey('count-extra-${gs1(water, '270301')}')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('count-extra-$water')), findsNothing);
+
+      await scan(t, 'count-item-scan', water);
+      expect(
+        find.byKey(const ValueKey('count-extra-nolot-$water')),
+        findsOneWidget,
+      );
+      // 다른 상품의 라벨은 붙이지 않는다
+      await scan(t, 'count-item-scan', gs1(milk, '270301'));
+      expect(
+        find.byKey(const ValueKey('count-extra-nolot-$water')),
+        findsOneWidget,
+      );
+      // 그 상품의 라벨 → 소비기한·LOT 번호
+      await scan(t, 'count-item-scan', gs1(water, '270301'));
+      expect(
+        find.byKey(const ValueKey('count-extra-nolot-$water')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('count-extra-exp-$water')),
+          matching: find.text('2027-03-01'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('count-extra-lot-$water')),
+        findsOneWidget,
+      );
+
+      // 라벨 없는 상품 — 아래 창 달력에서 소비기한을 고른다
+      await scan(t, 'count-item-scan', unknown);
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('count-extra-nolot-$unknown')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.byKey(const ValueKey('count-extra-nolot-$unknown')),
+        findsOneWidget,
+      );
+      await tapKey(t, 'count-extra-expiry-$unknown');
+      final sheet = find.byKey(const ValueKey('count-expiry-sheet'));
+      expect(sheet, findsOneWidget);
+      await t.tap(find.descendant(of: sheet, matching: find.text('15')));
+      await t.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(
+        find.byKey(const ValueKey('count-extra-nolot-$unknown')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('count-extra-exp-$unknown')),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+      await tapKey(t, 'count-next');
+
+      await scan(t, 'count-loc-scan', 'C-S1-02-2-05');
+      await tapKey(t, 'count-zero-C-S1-02-2-05|E-00000001|LOT-M-1022');
+      await tapKey(t, 'count-zero-C-S1-02-2-05|E-00000001|LOT-M-1029');
+      await tapKey(t, 'count-zero-C-S1-02-2-05|E-00000005|LOT-C-0901');
+      await tapKey(t, 'count-next');
+      expect(find.byKey(const ValueKey('review-extra-$water')), findsOneWidget);
+      await tapKey(t, 'count-submit');
+
+      final byBarcode = {for (final e in count.lastExtras) e.barcode: e};
+      expect(byBarcode[water]!.expiryDate, '2027-03-01');
+      expect(byBarcode[water]!.lotNo, 'L270301001');
+      expect(
+        byBarcode[water]!.lotId,
+        isNull,
+        reason: 'GS1 LOT 번호는 lotId 가 아니다',
+      );
+      expect(byBarcode[water]!.qty, 1);
+      expect(
+        byBarcode[unknown]!.expiryDate,
+        matches(RegExp(r'^\d{4}-\d{2}-15$')),
+      );
+      expect(
+        find.byKey(const ValueKey('count-result-recountRequired')),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('피패킹: 폰 화면에서 피킹 시작 → 바로 피킹 화면(넘침 없음) → 뒤로 오면 같은 작업', (t) async {
     await open(t, 'pickPack');
     expect(find.byKey(const ValueKey('assigned-task-mock-1')), findsOneWidget);
@@ -551,6 +791,8 @@ void main() {
     // ② 상품 싣기: 상품을 세고 "실었어요". 그 전에는 선반을 받지 않는다.
     expect(find.byKey(const ValueKey('step-1')), findsOneWidget);
     await scan(t, 'return-scan', MockTaskRepository.yogurtBarcode);
+    await scan(t, 'return-scan', 'C-S1-01-1-01');
+    expect(find.text("상품을 다 세었으면 '실었어요'를 먼저 눌러 주세요"), findsWidgets);
     await tapKey(t, 'return-qty-add');
     expect(
       t
@@ -559,8 +801,12 @@ void main() {
           .text,
       '2',
     );
-    await scan(t, 'return-scan', 'C-S1-01-1-01');
-    expect(find.text("상품을 다 세었으면 '실었어요'를 먼저 눌러 주세요"), findsWidgets);
+    expect(
+      t.widget<TextField>(find.byKey(const ValueKey('return-scan'))).enabled,
+      isFalse,
+      reason: '다 실었으면 스캔은 잠긴다',
+    );
+    expect(find.text('다 찍었어요'), findsOneWidget);
     await tapKey(t, 'return-load');
 
     // ③ 내려놓기: "이동하세요" → 선반(추천 칸 안내).

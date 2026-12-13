@@ -29,6 +29,9 @@ enum WorkArea {
       WorkArea.values.where((a) => a.name == n).firstOrNull;
 }
 
+/// 서버가 사람을 미리 정해 주는 작업(mfc-capacity 0.26.0) — 고른 업무와 상관없이 맨 먼저 온다.
+const preAssignedTaskTypes = {'QUARANTINE_MOVE'};
+
 /// 메인 화면의 업무 외 메뉴. 볼 수 있는 자격은 가정이다(BR-52).
 enum PdaMenu {
   /// 인계 확인(포장대) — 패킹 자격.
@@ -146,6 +149,7 @@ class AssignedTask {
     // CYCLE_COUNT = 실사 세션 ID(가정 — BR-52 R14).
     'MOVE' || 'REPLENISH' => '/stock/move/$taskId',
     'PUTAWAY' => '/stock/putaway/$taskId',
+    'QUARANTINE_MOVE' => '/stock/quarantine/$taskId',
     'CYCLE_COUNT' => '/stock/count/$taskId',
     _ => null,
   };

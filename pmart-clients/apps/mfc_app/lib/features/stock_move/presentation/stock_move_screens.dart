@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -25,6 +26,7 @@ String locScanText(AppLocalizations l10n, LocScan r) => switch (r) {
   LocScan.needLoad => l10n.moveNeedLoad,
   LocScan.wrongItem => l10n.moveWrongItem,
   LocScan.over => l10n.moveOver,
+  LocScan.wrongTemp => l10n.putawayTempMismatch,
 };
 
 Future<void> _next(BuildContext context) async =>
@@ -191,6 +193,9 @@ class MoveScreen extends ConsumerWidget {
         actions: [
           ScanInput(
             id: 'move-scan',
+            // 지시 수량을 다 실었거나 도착 칸을 찍었으면 잠근다
+            done: loading ? s.qty >= m!.toPick : !locating && s.atTo,
+            enabled: !s.busy && !s.unknown,
             reprint: loading
                 ? [
                     ReprintTarget(
@@ -239,6 +244,7 @@ class MoveScreen extends ConsumerWidget {
             CommandButton(
               key: const ValueKey('move-submit'),
               busy: s.busy,
+              secondary: loading && !s.unknown && s.qty < m!.toPick,
               label: s.unknown
                   ? l10n.checkAgain
                   : picking
@@ -304,7 +310,9 @@ class MoveScreen extends ConsumerWidget {
               ),
             ] else if (loading)
               ScanPrompt(
-                text: l10n.moveLoadTitle(m!.toPick),
+                text: s.qty >= m!.toPick
+                    ? l10n.moveLoadAllTitle(m.toPick)
+                    : l10n.moveLoadTitle(m.toPick),
                 detail: '${l10n.moveFrom} ${m.fromLocation}',
               )
             else ...[
@@ -442,15 +450,28 @@ class MoveScreen extends ConsumerWidget {
 
 /// 적치 — 이동·보충과 같은 순서(사용자 2026-11-13): ① 출발 위치 확인 ② 상품(1개씩 스캔) → "실었어요"
 /// ③ "이동하세요" → 도착 선반(추천) → 적치(이때부터 판매 가능). 카트 스캔은 없다(계약에 카트가 없다).
+/// [quarantine] 이면 격리 이동(QUARANTINE_MOVE) — 같은 순서로 격리 칸(`QRT-…`)에 놓는다.
 class PutawayScreen extends ConsumerWidget {
-  const PutawayScreen({super.key, required this.taskId});
+  const PutawayScreen({
+    super.key,
+    required this.taskId,
+    this.quarantine = false,
+  });
 
   final String taskId;
+  final bool quarantine;
+
+  /// 격리 이동은 어느 업무에서나 온다 — 하던 업무의 근무 화면으로 돌아가고, 그 화면이 다음 작업을 받는다.
+  Future<void> _leave(BuildContext context) async {
+    if (quarantine && context.canPop()) return context.pop();
+    return _next(context);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final title = quarantine ? l10n.typeQuarantineMove : l10n.typePutaway;
     final s = ref.watch(putawayFlowProvider(taskId));
     final ctl = ref.read(putawayFlowProvider(taskId).notifier);
     final barcode = ctl.productBarcode;
@@ -468,20 +489,20 @@ class PutawayScreen extends ConsumerWidget {
         icon: Icons.search_off,
         text: l10n.inspectNotFound,
         action: l10n.nextTask,
-        onAction: () => _next(context),
+        onAction: () => _leave(context),
       ),
       PutawayPhase.reported => ResultView(
         key: const ValueKey('putaway-reported'),
         icon: Icons.report_problem_outlined,
         text: l10n.issueReported,
         action: l10n.nextTask,
-        onAction: () => _next(context),
+        onAction: () => _leave(context),
       ),
       // 서버가 적치를 끝났다고 답한 뒤에만 나온다.
       PutawayPhase.done => TaskDoneView(
         key: const ValueKey('putaway-done'),
-        title: l10n.putawayDoneTitle,
-        message: l10n.putawayDone,
+        title: quarantine ? l10n.quarantineDoneTitle : l10n.putawayDoneTitle,
+        message: quarantine ? l10n.quarantineDone : l10n.putawayDone,
         rows: [
           if (s.task case final t?) ...[
             (l10n.moveDoneProduct, t.productName ?? t.sku),
@@ -491,7 +512,7 @@ class PutawayScreen extends ConsumerWidget {
             if (s.to case final to?) (l10n.moveTo, to),
           ],
         ],
-        onNext: () => _next(context),
+        onNext: () => _leave(context),
         autoNext: autoNextAllowed(ref),
       ),
       PutawayPhase.editing => () {
@@ -507,6 +528,11 @@ class PutawayScreen extends ConsumerWidget {
           actions: [
             ScanInput(
               id: 'putaway-scan',
+              // 다 실었거나 선반을 찍었으면 잠근다. 적치는 고른 선반을 바꿀 수 있게 [선반 다시 찍기]
+              done: step == 1
+                  ? s.qty >= t.remainingQty
+                  : step == 2 && s.to != null,
+              enabled: !s.busy && !s.unknown,
               reprint: step == 1
                   ? [
                       ReprintTarget(
@@ -527,7 +553,10 @@ class PutawayScreen extends ConsumerWidget {
                 ],
                 _ => [
                   for (final x in suggested) TestScan(l10n.tsShelf, x),
-                  TestScan(l10n.tsShelf, 'C-S1-03-2-05'),
+                  TestScan(
+                    quarantine ? l10n.tsWrong : l10n.tsShelf,
+                    'C-S1-03-2-05',
+                  ),
                   TestScan(l10n.tsWrong, 'hello'),
                 ],
               },
@@ -539,11 +568,12 @@ class PutawayScreen extends ConsumerWidget {
                   }),
               ],
               label: switch (step) {
-                0 => l10n.putawayScanFrom,
+                0 =>
+                  quarantine ? l10n.quarantineScanFrom : l10n.putawayScanFrom,
                 1 => l10n.moveScanItem,
-                _ => l10n.moveScanDrop,
+                _ => quarantine ? l10n.quarantineScanTo : l10n.moveScanDrop,
               },
-              cameraTitle: l10n.typePutaway,
+              cameraTitle: title,
               continuous: false,
               autofocus: false,
               onScan: (code) => switch (ctl.scan(code)) {
@@ -556,6 +586,7 @@ class PutawayScreen extends ConsumerWidget {
               CommandButton(
                 key: const ValueKey('putaway-load'),
                 busy: false,
+                secondary: s.qty < t.remainingQty,
                 label: l10n.moveLoaded,
                 onPressed: s.qty > 0 ? () async => ctl.markLoaded() : null,
               )
@@ -563,10 +594,21 @@ class PutawayScreen extends ConsumerWidget {
               CommandButton(
                 key: const ValueKey('putaway-submit'),
                 busy: s.busy,
-                label: s.unknown ? l10n.checkAgain : l10n.putawaySubmit,
+                label: s.unknown
+                    ? l10n.checkAgain
+                    : quarantine
+                    ? l10n.quarantineSubmit
+                    : l10n.putawaySubmit,
                 onPressed: s.unknown || (s.to != null && s.qty > 0)
                     ? ctl.submit
                     : null,
+              ),
+            // 격리 칸은 온도대마다 하나고 틀린 칸은 찍히지 않는다 — 바꿀 것이 없다.
+            if (!quarantine && step == 2 && s.to != null && !s.unknown)
+              OutlinedButton(
+                key: const ValueKey('putaway-to-again'),
+                onPressed: s.busy ? null : ctl.clearTo,
+                child: Text(l10n.shelfScanAgain),
               ),
           ],
           child: ListView(
@@ -588,7 +630,7 @@ class PutawayScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
-                    l10n.moveLocateFrom,
+                    quarantine ? l10n.quarantineHint : l10n.moveLocateFrom,
                     key: const ValueKey('putaway-locate-hint'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: PdaColors.body,
@@ -597,19 +639,24 @@ class PutawayScreen extends ConsumerWidget {
                 ),
               ] else if (step == 1)
                 ScanPrompt(
-                  text: l10n.moveLoadTitle(t.remainingQty),
+                  text: s.qty >= t.remainingQty
+                      ? l10n.moveLoadAllTitle(t.remainingQty)
+                      : l10n.moveLoadTitle(t.remainingQty),
                   detail: '${l10n.moveFrom} ${t.locationCode}',
                 )
               else ...[
                 if (s.to == null)
                   GoBanner(
                     key: const ValueKey('putaway-go'),
-                    text: l10n.putawayGo,
+                    text: quarantine ? l10n.quarantineGo : l10n.putawayGo,
                   ),
                 ScanPrompt(
-                  text: s.to == null
-                      ? l10n.putawayDropTitle
-                      : l10n.putawayDropReady,
+                  text: switch ((s.to == null, quarantine)) {
+                    (true, false) => l10n.putawayDropTitle,
+                    (true, true) => l10n.quarantineDropTitle,
+                    (false, false) => l10n.putawayDropReady,
+                    (false, true) => l10n.quarantineDropReady,
+                  },
                   detail: s.to == null ? null : '${l10n.moveTo} ${s.to}',
                 ),
                 if (s.to == null && suggested.isNotEmpty)
@@ -617,20 +664,22 @@ class PutawayScreen extends ConsumerWidget {
                     key: const ValueKey('target-putaway'),
                     code: suggested.first,
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: suggested.isNotEmpty
-                      ? Text(
-                          l10n.returnShelfSuggested(suggested.join(', ')),
-                          key: const ValueKey('putaway-suggested'),
-                          style: const TextStyle(color: PdaColors.body),
-                        )
-                      : Text(
-                          l10n.putawayNoSuggestion,
-                          key: const ValueKey('putaway-no-suggestion'),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                ),
+                // 격리 칸은 온도대마다 하나라 위 카드로 충분하다(추천 칸 줄은 같은 말).
+                if (!quarantine || suggested.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: suggested.isNotEmpty
+                        ? Text(
+                            l10n.returnShelfSuggested(suggested.join(', ')),
+                            key: const ValueKey('putaway-suggested'),
+                            style: const TextStyle(color: PdaColors.body),
+                          )
+                        : Text(
+                            l10n.putawayNoSuggestion,
+                            key: const ValueKey('putaway-no-suggestion'),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                  ),
                 if (s.to case final to?
                     when suggested.isNotEmpty && !suggested.contains(to))
                   NoticeBox(text: l10n.returnShelfNotSuggested, warning: true),
@@ -662,7 +711,7 @@ class PutawayScreen extends ConsumerWidget {
                 if (barcode == null)
                   QtyStepper(
                     id: 'putaway-qty',
-                    label: l10n.putawayQty,
+                    label: quarantine ? l10n.quarantineQty : l10n.putawayQty,
                     value: s.qty,
                     max: t.remainingQty,
                     enabled: !s.unknown,
@@ -671,7 +720,7 @@ class PutawayScreen extends ConsumerWidget {
                 else if (s.qty > 0)
                   CountQtyField(
                     id: 'putaway-qty',
-                    label: l10n.putawayQty,
+                    label: quarantine ? l10n.quarantineQty : l10n.putawayQty,
                     help: l10n.countQtyHelp(t.remainingQty),
                     addLabel: l10n.pickQtyAdd,
                     value: s.qty,
@@ -713,7 +762,8 @@ class PutawayScreen extends ConsumerWidget {
                   l10n.inspectUnknown,
                   key: const ValueKey('putaway-unknown'),
                 ),
-              if (!s.unknown)
+              // 문제 보고는 적치 작업만 된다(계약 — 격리 이동은 409).
+              if (!s.unknown && !quarantine)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IssueButton(
@@ -739,7 +789,7 @@ class PutawayScreen extends ConsumerWidget {
     final stepped = s.phase == PutawayPhase.editing;
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(title: Text(l10n.typePutaway)),
+      appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: Padding(
           padding: stepped

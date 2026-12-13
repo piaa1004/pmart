@@ -64,7 +64,11 @@ void main() {
     Directory(_dir).createSync(recursive: true);
     await t.runAsync(_loadFonts);
     t.view
-      ..physicalSize = const Size(780, 1688) // 기준 화면과 같은 390x844 @2x(2026-12-11 — 360 폭에서는 비율이 달라 보였다)
+      ..physicalSize =
+          const Size(
+            780,
+            1688,
+          ) // 기준 화면과 같은 390x844 @2x(2026-12-11 — 360 폭에서는 비율이 달라 보였다)
       ..devicePixelRatio = 2;
     addTearDown(t.view.reset);
     n = 0;
@@ -94,7 +98,9 @@ void main() {
   Future<void> shot(WidgetTester t, String name) async {
     await t.pumpAndSettle();
     n += 1;
-    final file = File('$_dir/$prefix-${n.toString().padLeft(2, '0')}-$name.png');
+    final file = File(
+      '$_dir/$prefix-${n.toString().padLeft(2, '0')}-$name.png',
+    );
     await expectLater(find.byType(MfcApp), matchesGoldenFile(file.uri));
   }
 

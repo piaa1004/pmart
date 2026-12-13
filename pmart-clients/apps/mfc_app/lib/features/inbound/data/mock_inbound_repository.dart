@@ -9,6 +9,10 @@ final class MockInboundRepository implements InboundRepository {
   /// 하차 인계로 보낸 것(시험용) — TRF → 받은 박스
   final handovers = <String, List<String>>{};
 
+  /// 시험: 운행 → 그 정차에 함께 실린 TRF(없으면 이 송장 하나뿐)·이미 정차 인계한 운행.
+  final stopTrfs = <String, List<String>>{};
+  final handedOverTrips = <String>{};
+
   @override
   Future<InboundCommandOutcome> recordHandover({
     required String trfId,
@@ -18,6 +22,14 @@ final class MockInboundRepository implements InboundRepository {
     required List<String> damaged,
     required IdempotencyKey key,
   }) async {
+    // 실서버 저장소와 같이 — 정차에 TRF 가 여럿이면 이 송장만 인계하지 않는다
+    if ((stopTrfs[tripId]?.length ?? 1) > 1) {
+      return InboundRejected(
+        handedOverTrips.contains(tripId)
+            ? InboundProblemCode.handoverRecorded
+            : InboundProblemCode.unloadFirst,
+      );
+    }
     handovers[trfId] = received;
     return const InboundAccepted();
   }
@@ -206,6 +218,12 @@ final class MockInboundRepository implements InboundRepository {
   int _seq = 0;
   int receiptCalls = 0;
 
+  /// 수령 요청마다(같은 키로 다시 보낸 것도) — 시험용.
+  final receiptRequests = <({String key, int version, DateTime receivedAt})>[];
+
+  /// 키 → 그 키로 처음 받은 본문(버전 포함). 같은 키에 다른 본문이면 서버처럼 409 IDEMPOTENCY_CONFLICT.
+  final _receiptSigs = <String, String>{};
+
   /// 마지막 수령의 줄 → 입고칸(시험용)
   Map<String, String> lastToLocations = const {};
 
@@ -332,6 +350,23 @@ final class MockInboundRepository implements InboundRepository {
   }) async {
     await _wait();
     receiptCalls++;
+    receiptRequests.add((
+      key: key.value,
+      version: version,
+      receivedAt: receivedAt.toUtc(),
+    ));
+    final sig = [
+      version,
+      receivedAt.toUtc().toIso8601String(),
+      for (final (l, c) in counts)
+        '${l.key}:${c.normal}/${c.quarantined}/${c.pending}@${toLocations[l.key]}',
+    ].join('|');
+    if (_receiptSigs[key.value] case final before? when before != sig) {
+      return const InboundRejected(
+        'IDEMPOTENCY_CONFLICT',
+        '같은 요청 키에 다른 요청 본문입니다',
+      );
+    }
     if (conflictOnce) {
       conflictOnce = false;
       final cur = _promises[trfId]!;
@@ -355,8 +390,16 @@ final class MockInboundRepository implements InboundRepository {
     if (p.version != version) {
       return const InboundRejected(InboundProblemCode.versionConflict);
     }
+    // 서버처럼 반영 전인 수령이 있으면 새 수령을 받지 않는다(그 수령은 서버가 같은 receiptId 로 다시 보낸다)
+    if (p.receipts.any((r) => !r.applyStatus.finished)) {
+      return const InboundRejected(
+        InboundProblemCode.invalidState,
+        '재고 반영 전인 수령이 있습니다',
+      );
+    }
     final id = 'rcp-${++_seq}';
     _receiptKeys[key.value] = id;
+    _receiptSigs[key.value] = sig;
     final view = ReceiptView(
       receiptId: id,
       applyStatus: ApplyStatus.submitted,
@@ -405,16 +448,15 @@ final class MockInboundRepository implements InboundRepository {
         commitId: rejectApply ? null : 'commit-$receiptId',
         receivedAt: view.receivedAt,
       );
-      if (!rejectApply) {
-        final p = _promises[trfId]!;
-        _promises[trfId] = _copy(
-          p,
-          state: PromiseState.tinPosted,
-          receipts: [
-            for (final x in p.receipts) x.receiptId == receiptId ? view : x,
-          ],
-        );
-      }
+      // 거절돼도 수령 목록의 상태는 끝(REJECTED)으로 — 반영 전 수령으로 남지 않게
+      final p = _promises[trfId]!;
+      _promises[trfId] = _copy(
+        p,
+        state: rejectApply ? null : PromiseState.tinPosted,
+        receipts: [
+          for (final x in p.receipts) x.receiptId == receiptId ? view : x,
+        ],
+      );
     }
     _receipts[receiptId] = (trfId, polls, view);
     return view;

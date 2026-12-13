@@ -284,6 +284,12 @@ class PickStop {
 
   /// 같은 LOT 이 있는 다른 칸(지시 칸이 비었을 때 여기서 집어도 된다).
   final List<String> otherLocations;
+
+  /// 이 주문 몫이 나뉘어 배정된 다른 칸 — 이 칸이 끝나면 다음 지시로 이어진다.
+  List<PickLocation> get restLocations => [
+    for (final c in pick?.locations ?? const <PickLocation>[])
+      if (c.code != location && (c.allocatedQty ?? 0) > 0) c,
+  ];
 }
 
 /// 칸 하나를 가리키는 값(줄·칸·수량) — 보낸 칸과 지금 칸이 같은지 볼 때.
@@ -558,7 +564,9 @@ class PickingController extends Notifier<PickingState> {
     }
   }
 
-  /// 지금 칸의 실적을 큐에 넣고 보낸다. [shortage] 는 결품·파손·차단 보고(이 줄의 남은 양).
+  /// 지금 칸의 실적을 큐에 넣고 보낸다. [shortage] 는 결품·파손·차단 보고(이 줄의 남은 양 − 이번에 집은 양).
+  /// 서버는 결품 보고를 집품과 섞지 않은 한 줄(pickedQty 0 + shortage)로만 받는다(400, ADR-0044) — 집은 양이 있으면
+  /// 집품 실행을 먼저 큐에 넣고, 결품은 그 뒤에 따로(멱등키 각각) 넣는다. 큐는 넣은 순서대로 보낸다.
   Future<void> submitStop(
     TaskDetailView task, {
     ({int qty, ShortageReason reason, String? note})? shortage,
@@ -568,22 +576,37 @@ class PickingController extends Notifier<PickingState> {
     final line = stop.line;
     final picked = state.capturedFor(line.orderLineId);
     if (picked == 0 && shortage == null) return;
-    await ref
-        .read(fieldQueueProvider)
-        .enqueue(
-          kind: FieldCommandKind.pickExecution,
-          targetId: taskId,
-          payload: pickPayload(
-            workerId: ref.read(currentWorkerIdProvider),
-            assignmentVersion: task.assignmentVersion,
-            line: line,
-            pickedQty: picked,
-            shortage: shortage,
-            fromLocation: state.at ?? stop.location,
-            lotId: stop.lotId,
-            toLocation: state.cart,
-          ),
-        );
+    final queue = ref.read(fieldQueueProvider);
+    final worker = ref.read(currentWorkerIdProvider);
+    final from = state.at ?? stop.location;
+    final cart = state.cart;
+    Map<String, Object?> payload({
+      required int pickedQty,
+      ({int qty, ShortageReason reason, String? note})? shortage,
+    }) => pickPayload(
+      workerId: worker,
+      assignmentVersion: task.assignmentVersion,
+      line: line,
+      pickedQty: pickedQty,
+      shortage: shortage,
+      fromLocation: from,
+      lotId: stop.lotId,
+      toLocation: cart,
+    );
+    if (picked > 0) {
+      await queue.enqueue(
+        kind: FieldCommandKind.pickExecution,
+        targetId: taskId,
+        payload: payload(pickedQty: picked),
+      );
+    }
+    if (shortage != null) {
+      await queue.enqueue(
+        kind: FieldCommandKind.pickExecution,
+        targetId: taskId,
+        payload: payload(pickedQty: 0, shortage: shortage),
+      );
+    }
     if (!ref.mounted) return;
     state = state.copyWith(
       at: () => null,

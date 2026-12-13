@@ -38,7 +38,7 @@ abstract interface class StockCountRepository {
     List<CountedLine> lines, {
     required IdempotencyKey key,
 
-    /// 계수표 밖 상품 — 계약에 받을 곳이 없어(BR-52 R19 6) 실서버에는 보내지 않는다.
+    /// 계수표 밖 상품 — `unexpectedLines`(mfc-inventory 0.34.0). 정하지 못한 것은 응답 unresolvedLines 로 온다.
     List<ExtraFind> extras = const [],
   });
 }
@@ -138,6 +138,19 @@ final class ApiStockCountRepository implements StockCountRepository {
               countedQty: l.countedQty,
             ),
         ],
+        unexpectedLines: extras.isEmpty
+            ? null
+            : [
+                for (final e in extras)
+                  inv.CountUnexpectedLine(
+                    locationCode: e.locationCode,
+                    sku: e.sku,
+                    barcode: e.barcode.trim().isEmpty ? null : e.barcode.trim(),
+                    lotId: e.lotId,
+                    expiryDate: e.expiryDate,
+                    qty: e.qty,
+                  ),
+              ],
       ),
       extra: commandOptions(key).extra,
     ),
@@ -206,5 +219,6 @@ CountSessionView countFromContract(inv.CountSession s) {
     firstCounter: s.firstCounter,
     recounter: s.recounter,
     version: s.version,
+    unresolvedCount: s.unresolvedLines?.length ?? 0,
   );
 }

@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ import 'package:mfc_app/features/inbound/presentation/inbound_controller.dart';
 import 'package:mfc_app/features/packing/data/mock_packing_repository.dart';
 import 'package:mfc_app/features/packing/presentation/packing_controller.dart';
 import 'package:mfc_app/features/quality/data/mock_quality_repository.dart';
+import 'package:mfc_app/features/quality/domain/quality.dart';
 import 'package:mfc_app/features/stock_count/data/mock_stock_count_repository.dart';
 import 'package:mfc_app/features/stock_move/data/mock_stock_move_repository.dart';
 import 'package:mfc_app/features/tasks/data/mock_task_repository.dart';
@@ -42,6 +44,29 @@ Future<void> _font(String family, List<String> paths) async {
     any = true;
   }
   if (any) await loader.load();
+}
+
+/// 글이 폭에 밀려 두 줄 이상으로 내려간 곳을 적는다(일부러 넣은 줄바꿈은 뺀다).
+void _reportWraps(String shot) {
+  void visit(RenderObject o) {
+    if (o is RenderParagraph) {
+      final text = o.text.toPlainText();
+      final tops = <int>{
+        for (final b in o.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: text.length),
+        ))
+          ((b.top + b.bottom) / 2 / 6).round(),
+      };
+      final lines = tops.length;
+      if (lines > '\n'.allMatches(text).length + 1) {
+        // ignore: avoid_print
+        print('WRAP|$shot|$lines|${text.replaceAll('\n', '⏎')}');
+      }
+    }
+    o.visitChildrenForSemantics(visit);
+  }
+
+  visit(RendererBinding.instance.renderViews.first);
 }
 
 Future<void> _loadFonts() async {
@@ -90,6 +115,7 @@ void main() {
     var n = 0;
     Future<void> shot(String name) async {
       await t.pumpAndSettle();
+      _reportWraps(name);
       n += 1;
       final file = File('$_dir/${n.toString().padLeft(2, '0')}-$name.png');
       await expectLater(find.byType(MfcApp), matchesGoldenFile(file.uri));
@@ -146,6 +172,7 @@ void main() {
     var n = 0;
     Future<void> shot(String name) async {
       await t.pumpAndSettle();
+      _reportWraps(name);
       n += 1;
       await expectLater(
         find.byType(MfcApp),
@@ -194,8 +221,7 @@ void main() {
         // 결품·파손 보고 창(닫고 계속)
         await tap('report-shortage');
         await shot('pick-shortage');
-        Navigator.of(t.element(find.byType(SimpleDialog))).pop();
-        await t.pumpAndSettle();
+        await tap('sheet-close');
       }
       await scanTo('scan-field', code);
       if (i == 0) await shot('pick-next-location');
@@ -213,6 +239,7 @@ void main() {
     await tap('request-dispatch');
     await shot('pack-bag-empty');
     await scanTo('pack-scan', MockTaskRepository.yogurtBarcode);
+    await shot('pack-bag-partial');
     await scanTo('pack-scan', MockTaskRepository.milkBarcode);
     await scanTo('pack-scan', MockTaskRepository.milkBarcode);
     await shot('pack-bag-chilled');
@@ -220,6 +247,17 @@ void main() {
     await shot('pack-label');
     await t.tap(find.byKey(const ValueKey('label-ok')));
     await t.pumpAndSettle();
+    await shot('pack-second-bag');
+    await t.drag(find.byType(ListView).last, const Offset(0, -600));
+    await shot('pack-packages');
+    await tap('split-pkg-1');
+    await shot('pack-split');
+    await tap('split-more-ol-2');
+    await shot('pack-split-ok');
+    await tap('sheet-close');
+    await tap('repack-pkg-1');
+    await shot('pack-repack');
+    await tap('sheet-close');
     await scanTo('pack-scan', MockTaskRepository.dumplingBarcode);
     await tap('seal');
     await t.tap(find.byKey(const ValueKey('label-ok')));
@@ -287,6 +325,7 @@ void main() {
 
     Future<void> shot(String name) async {
       await t.pumpAndSettle();
+      _reportWraps(name);
       await expectLater(
         find.byType(MfcApp),
         matchesGoldenFile(File('$_dir/$name.png').uri),
@@ -357,6 +396,7 @@ void main() {
     var n = 0;
     Future<void> shot(String name) async {
       await t.pumpAndSettle();
+      _reportWraps(name);
       expect(t.takeException(), isNull, reason: name);
       n += 1;
       await expectLater(
@@ -400,6 +440,7 @@ void main() {
     await shot('inbound-box-scanned');
     await tap('box-scan-test');
     await tap('box-scan-action-all');
+    await shot('inbound-boxes-done');
     await tap('box-check-done');
     await shot('inbound-open-list');
     await scanTo('box-open-scan', 'BOX-00000001');
@@ -416,6 +457,29 @@ void main() {
     await shot('inspect-product');
     await scanTo('inspect-product-scan', '8801115220015');
     await shot('inspect-judge');
+    await home();
+    await t.runAsync(
+      () => ProviderScope.containerOf(t.element(find.byType(Scaffold).first))
+          .read(qualityRepositoryProvider)
+          .inspect('TSK-INS-mock-2', const [
+            InspectionResult(qty: 2, quarantined: true),
+          ], key: IdempotencyKey('shot-q')),
+    );
+    await tap('area-inspection');
+    await tap('guide-ok');
+    await shot('quarantine-assigned');
+    await tap('run-task');
+    await shot('quarantine-from');
+    await scanTo('putaway-scan', 'RCV-C-02');
+    await scanTo('putaway-scan', '8801007001101');
+    await scanTo('putaway-scan', '8801007001101');
+    await shot('quarantine-load');
+    await tap('putaway-load');
+    await shot('quarantine-to');
+    await scanTo('putaway-scan', 'QRT-C-01');
+    await shot('quarantine-ready');
+    await tap('putaway-submit');
+    await shot('quarantine-done');
     await home();
 
     // 재고 실사.
@@ -449,6 +513,8 @@ void main() {
     await tap('ri-ARR-mock-1');
     await shot('return-intake-location');
     await scanTo('ri-scan', 'RTN-A-01');
+    await shot('return-intake-half');
+    await scanTo('ri-scan', 'RTN-C-01');
     await tap('ri-all');
     await shot('return-intake-items');
     await home();
@@ -490,6 +556,7 @@ void main() {
     await t.pumpAndSettle();
     Future<void> shot(String name) async {
       await t.pumpAndSettle();
+      _reportWraps(name);
       await expectLater(
         find.byType(MfcApp),
         matchesGoldenFile(File('$_dir/$name.png').uri),
@@ -535,6 +602,7 @@ void main() {
     await t.pumpAndSettle();
     Future<void> shot(String name) async {
       await t.pumpAndSettle();
+      _reportWraps(name);
       await expectLater(
         find.byType(MfcApp),
         matchesGoldenFile(File('$_dir/$name.png').uri),
@@ -566,7 +634,10 @@ void main() {
     // 스캐너 확인에서 하나 찍은 모습.
     await t.tap(find.byKey(const ValueKey('setup-scanner')));
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('scanner-check')), '8801115114154');
+    await t.enterText(
+      find.byKey(const ValueKey('scanner-check')),
+      '8801115114154',
+    );
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
     await shot('32d-scanner-read');

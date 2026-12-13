@@ -134,7 +134,8 @@ class CdcTodayCard extends ConsumerWidget {
                               ? l10n.homeTodayWork
                               : l10n.cdcHolding(
                                   cdcKindText(l10n, holding.first.kind),
-                                  holding.first.taskNumber ?? holding.first.taskId,
+                                  holding.first.taskNumber ??
+                                      holding.first.taskId,
                                 ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -153,15 +154,26 @@ class CdcTodayCard extends ConsumerWidget {
                                   children: [
                                     TextSpan(
                                       text: m.group(1),
-                                      style: const TextStyle(fontSize: 40, height: 1.05, fontWeight: FontWeight.w800),
+                                      style: const TextStyle(
+                                        fontSize: 40,
+                                        height: 1.05,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                     TextSpan(
                                       text: m.group(2),
-                                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ],
                                 ),
-                          style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ],
                     ),
@@ -169,8 +181,15 @@ class CdcTodayCard extends ConsumerWidget {
                   Container(
                     width: 48,
                     height: 48,
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: const Icon(Icons.arrow_forward_rounded, color: PdaColors.primary, size: 24),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: PdaColors.primary,
+                      size: 24,
+                    ),
                   ),
                 ],
               ),
@@ -302,7 +321,7 @@ class _WorkRow extends StatelessWidget {
                     if (item.trfNumbers.isNotEmpty)
                       l10n.cdcWorkTrfs(item.trfNumbers.join(', ')),
                     if (item.waveNumber case final w?) l10n.cdcWorkWave(w),
-                  ].join(' · '),
+                  ].join('\n'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: PdaColors.primary,
                     fontWeight: FontWeight.w600,

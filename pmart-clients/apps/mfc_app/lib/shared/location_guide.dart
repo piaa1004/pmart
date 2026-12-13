@@ -90,6 +90,9 @@ class LocationGuide extends StatelessWidget {
   }
 }
 
+/// 선반이 아닌 칸(`RCV-C-01`·`QRT-C-01`) — 가운데 글자가 온도대.
+final _areaRe = RegExp(r'^[A-Z]{3}-([ACF])-[0-9]{2}$');
+
 /// 위치 카드(흰 바탕·옅은 보라 칸·보라 값) — 위에 온도대 칩·코드, 아래 구역·랙·단·칸(선반 형식이 아니면 코드 한 칸).
 class LocationCard extends StatelessWidget {
   const LocationCard({super.key, required this.code, this.codeKey});
@@ -101,7 +104,9 @@ class LocationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final shelf = ShelfCode.parse(code);
-    final temp = shelf == null ? null : _tempText(l10n, shelf.temp);
+    // 선반이 아닌 칸(`QRT-C-01`)도 가운데 글자가 온도대다.
+    final letter = shelf?.temp ?? _areaRe.firstMatch(code.trim())?[1];
+    final temp = letter == null ? null : _tempText(l10n, letter);
     final tiles = shelf == null
         ? [(code, null)]
         : [
@@ -130,7 +135,7 @@ class LocationCard extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: tempChipColor(shelf!.temp),
+                    color: tempChipColor(letter!),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -143,19 +148,22 @@ class LocationCard extends StatelessWidget {
                   ),
                 ),
               const Spacer(),
-              Text(
-                code,
-                key: codeKey,
-                style: const TextStyle(
-                  color: PdaColors.muted,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              // 선반이 아니면 아래 큰 글자가 코드 원문이라 여기에 또 쓰지 않는다.
+              if (shelf != null)
+                Text(
+                  code,
+                  key: codeKey,
+                  style: const TextStyle(
+                    color: PdaColors.muted,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: 13),
+          if (shelf != null || temp != null) const SizedBox(height: 13),
           ExcludeSemantics(
+            excluding: shelf != null,
             child: Row(
               children: [
                 for (final (i, (value, label)) in tiles.indexed) ...[
@@ -177,6 +185,7 @@ class LocationCard extends StatelessWidget {
                               ),
                               child: Text(
                                 value,
+                                key: shelf == null ? codeKey : null,
                                 style: const TextStyle(
                                   color: PdaColors.primary,
                                   fontSize: 26,
@@ -202,6 +211,89 @@ class LocationCard extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 갈 칸을 크게 — 온도대 칩 아래 구역·랙·단·칸 네 값을 상자 없이 나란히(피킹 칸 단계). 선반 형식이 아니면 코드 그대로.
+class LocationBig extends StatelessWidget {
+  const LocationBig({super.key, required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final shelf = ShelfCode.parse(code);
+    const big = TextStyle(
+      color: PdaColors.ink,
+      fontSize: 34,
+      height: 1.15,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.6,
+    );
+    if (shelf == null) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(code, style: big),
+      );
+    }
+    final temp = _tempText(l10n, shelf.temp);
+    return Semantics(
+      label: code,
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (temp != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: tempChipColor(shelf.temp),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                temp,
+                style: const TextStyle(
+                  color: PdaColors.ink,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final (value, label) in [
+                (shelf.zone, l10n.locZone),
+                (shelf.rack, l10n.locRack),
+                (shelf.level, l10n.locLevel),
+                (shelf.slot, l10n.locSlot),
+              ])
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: PdaColors.muted,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(value, style: big),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ],
       ),

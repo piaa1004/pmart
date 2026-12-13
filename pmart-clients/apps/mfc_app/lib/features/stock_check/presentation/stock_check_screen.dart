@@ -80,6 +80,7 @@ class _StockCheckScreenState extends ConsumerState<StockCheckScreen> {
         children: [
           ScanInput(
             id: 'stock-check-scan',
+            done: false, // 찾아보는 자리 — 끝이 없다
             label: l10n.stockCheckScanHint,
             cameraTitle: l10n.stockCheckScanHint,
             testValues: [

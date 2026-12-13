@@ -243,6 +243,13 @@ final class InboundUnknown extends InboundCommandOutcome {
 abstract final class InboundProblemCode {
   static const invalidState = 'INVALID_STATE';
   static const versionConflict = 'VERSION_CONFLICT';
+
+  /// 정차 인계가 이미 있다(transport-execution 409 — 정차당 한 번).
+  static const handoverRecorded = 'HANDOVER_RECORDED';
+
+  /// (앱 안 코드, 서버 코드 아님) 이 송장의 정차에 TRF 가 여럿이다 — 정차 인계는 정차 전체 박스를 비교하므로
+  /// 이 송장 박스만 보내면 나머지가 미도착이 된다. 하차 화면에서 정차의 TRF 를 한 번에 인계한다.
+  static const unloadFirst = 'UNLOAD_FIRST';
 }
 
 /// 송장 라벨 스캔 값 `TRF:{trfId}:{version}`(mfc-inbound 0.8.0, BR-53 R10)에서 trfId 를 꺼낸다.

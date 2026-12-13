@@ -213,7 +213,9 @@ class CdcLocationCard extends StatelessWidget {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
                                 child: Text(
                                   value,
                                   style: const TextStyle(
@@ -221,7 +223,9 @@ class CdcLocationCard extends StatelessWidget {
                                     fontSize: 31,
                                     height: 1.15,
                                     fontWeight: FontWeight.w800,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                               ),

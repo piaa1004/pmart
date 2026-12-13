@@ -160,12 +160,22 @@ class CdcHomeScreen extends ConsumerWidget {
                     children: [
                       for (final (i, a) in CdcWorkArea.values.indexed) ...[
                         if (i > 0)
-                          const Divider(height: 1, indent: 76, color: PdaColors.line),
+                          const Divider(
+                            height: 1,
+                            indent: 76,
+                            color: PdaColors.line,
+                          ),
                         _CdcAreaTile(
                           area: a,
                           height: 80,
-                          waiting: cdcWaitingOf(ref.watch(cdcBoardProvider).value, a),
-                          numbers: cdcWaitingNumbersOf(ref.watch(cdcBoardProvider).value, a),
+                          waiting: cdcWaitingOf(
+                            ref.watch(cdcBoardProvider).value,
+                            a,
+                          ),
+                          numbers: cdcWaitingNumbersOf(
+                            ref.watch(cdcBoardProvider).value,
+                            a,
+                          ),
                           onTap: () async {
                             await context.push('/cdc/guide/${a.name}');
                             ref.invalidate(cdcBoardProvider);
@@ -225,7 +235,11 @@ class _CdcAreaTile extends StatelessWidget {
                     color: PdaColors.lilac,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: Icon(cdcAreaIcon(area), size: 24, color: PdaColors.primary),
+                  child: Icon(
+                    cdcAreaIcon(area),
+                    size: 24,
+                    color: PdaColors.primary,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -261,7 +275,11 @@ class _CdcAreaTile extends StatelessWidget {
                 ),
                 CdcWaitingPill(area: area, n: waiting),
                 const SizedBox(width: 10),
-                const Icon(Icons.chevron_right_rounded, color: PdaColors.onBarMuted, size: 26),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: PdaColors.onBarMuted,
+                  size: 26,
+                ),
               ],
             ),
           ),

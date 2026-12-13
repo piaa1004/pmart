@@ -71,7 +71,12 @@ class CountSessionView {
     this.firstCounter,
     this.recounter,
     this.version,
+    this.unresolvedCount = 0,
   });
+
+  /// (mfc-inventory 0.34.0 unresolvedLines) 계수표 밖에서 찾았지만 SKU·LOT 을 정하지 못한 줄 수 — 조정하지 않고
+  /// 센터 관리자가 따로 확인한다. 차이처럼 계수가 끝난 뒤에만 온다(그 전·없으면 0).
+  final int unresolvedCount;
 
   final String sessionId;
   final CountState state;
@@ -92,7 +97,8 @@ class CountSessionView {
   };
 }
 
-/// 칸에서 찾은 계수표 밖 상품(잘못 놓인 재고). 보낼 곳이 계약에 없다(BR-52 R19 6) — 목만 받는다.
+/// 칸에서 찾은 계수표 밖 상품(잘못 놓인 재고) — 계수 제출의 `unexpectedLines`(mfc-inventory 0.34.0 CountUnexpectedLine)로 보낸다.
+/// LOT·소비기한을 모르면 서버가 LOT 을 정하지 못해 확인할 상품(unresolvedLines)으로 남긴다.
 @immutable
 class ExtraFind {
   const ExtraFind({
@@ -101,15 +107,62 @@ class ExtraFind {
     required this.qty,
     this.sku,
     this.productName,
+    this.lotId,
+    this.lotNo,
+    this.expiryDate,
   });
 
   final String locationCode;
+
+  /// 스캔한 상품 바코드 그대로.
   final String barcode;
   final String? sku;
   final String? productName;
+
+  /// LOT 라벨을 찍었으면(예전 QR `LOT:{lotId}`).
+  final String? lotId;
+
+  /// GS1 LOT 라벨의 (10) LOT 번호 — 보이기만 한다. 계약 lotId 와 다른 값이라 보내지 않고, 소비기한((17))으로 LOT 을 정한다.
+  final String? lotNo;
+
+  /// 소비기한(yyyy-MM-dd).
+  final String? expiryDate;
   final int qty;
 
   String get key => '$locationCode|$barcode';
+
+  /// LOT·소비기한 중 하나라도 있어 서버가 LOT 을 정할 수 있다(소비기한만이면 그 SKU 에 그 소비기한 LOT 이 하나뿐일 때만).
+  bool get hasLot => lotId != null || expiryDate != null;
+
+  ExtraFind copyWith({
+    int? qty,
+    String? Function()? lotId,
+    String? Function()? lotNo,
+    String? Function()? expiryDate,
+  }) => ExtraFind(
+    locationCode: locationCode,
+    barcode: barcode,
+    sku: sku,
+    productName: productName,
+    lotId: lotId != null ? lotId() : this.lotId,
+    lotNo: lotNo != null ? lotNo() : this.lotNo,
+    expiryDate: expiryDate != null ? expiryDate() : this.expiryDate,
+    qty: qty ?? this.qty,
+  );
+}
+
+/// GS1 (17) YYMMDD → yyyy-MM-dd. 일이 00 이면 그 달 마지막 날(GS1 규칙). 형식이 틀리면 null.
+String? expiryFromGs1(String? yymmdd) {
+  if (yymmdd == null || !RegExp(r'^\d{6}$').hasMatch(yymmdd)) return null;
+  final y = 2000 + int.parse(yymmdd.substring(0, 2));
+  final m = int.parse(yymmdd.substring(2, 4));
+  var d = int.parse(yymmdd.substring(4, 6));
+  if (m < 1 || m > 12 || d > 31) return null;
+  if (d == 0) d = DateTime.utc(y, m + 1, 0).day;
+  final t = DateTime.utc(y, m, d);
+  if (t.month != m) return null;
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '$y-${two(m)}-${two(d)}';
 }
 
 /// 센 수량 한 줄. 계수표에 있는데 안 보내면 0 으로 센 것.

@@ -279,12 +279,12 @@ base class MockTaskRepository implements TaskRepository {
             'expiresOn': '2026-10-30',
             'remainingQty': 2,
             'visitSeq': 2,
-            'pickStatus': 'PARTIAL',
-            'unallocatedQty': 1,
-            'notice': '1개는 칸을 못 정했어요. 다른 칸 확인',
+            // 2개가 두 칸에 나뉘어 있으면 서버는 두 칸 모두에 배정한다.
+            'pickStatus': 'OK',
+            'unallocatedQty': 0,
             'locations': [
               {'locationCode': 'C-S1-02-2-05', 'qty': 1, 'allocatedQty': 1},
-              {'locationCode': 'C-S2-04-1-10', 'qty': 3, 'allocatedQty': 0},
+              {'locationCode': 'C-S2-04-1-10', 'qty': 3, 'allocatedQty': 1},
             ],
           },
         ],
@@ -529,6 +529,16 @@ base class MockTaskRepository implements TaskRepository {
         item.payload['executionType'] != 'RETURN') {
       final lines = (item.payload['lines']! as List)
           .cast<Map<String, Object?>>();
+      // 결품 보고는 집품과 섞지 않은 한 줄(pickedQty 0 + shortage)만 — 실서버 TaskService.record 와 같게 400.
+      if (lines.any((l) => l['shortage'] != null) &&
+          (lines.length != 1 ||
+              ((lines.single['pickedQty'] as int?) ?? 0) != 0)) {
+        return executionFailureToSend(
+          const ProblemFailure(
+            Problem(status: 400, code: ProblemCode.validationFailed),
+          ),
+        );
+      }
       final picked = lines.any((l) => ((l['pickedQty'] as int?) ?? 0) > 0);
       final to = item.payload['toLocation'] as String?;
       if (picked && (to == null || to.isEmpty)) {

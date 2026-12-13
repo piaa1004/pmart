@@ -1,11 +1,13 @@
 import 'package:pmart_core/pmart_core.dart';
 
 import '../../../shared/field_outcome.dart';
+import '../../../shared/product_hints.dart';
 import '../../stock_move/data/mock_stock_move_repository.dart';
 import '../domain/quality.dart';
 import 'quality_repository.dart';
 
-/// 목: 품질검사 작업 1건(요거트 12개). 검사하면 정상 결과마다 적치 작업을 만든다. 회수품 검수는 바로 반영.
+/// 목: 품질검사 작업 1건(요거트 12개). 검사하면 정상 결과마다 적치 작업을, 격리 결과마다 격리 이동 작업을 만든다.
+/// 회수품 검수는 바로 반영하고, 폐기 줄마다 격리 이동 작업을 만든다.
 final class MockQualityRepository implements QualityRepository {
   MockQualityRepository({
     this.latency = const Duration(milliseconds: 300),
@@ -57,6 +59,9 @@ final class MockQualityRepository implements QualityRepository {
   bool loseNextResponse = false;
   int inspectCalls = 0;
   final inspectedReturns = <String, List<ReturnInspectionLine>>{};
+
+  /// 검수에 보낸 클레임(없으면 null) — 시험용.
+  final inspectedClaims = <String, String?>{};
   final _tasks = <String, InboundTaskView>{};
   final _done = <String, FieldOutcome<InboundTaskExecutionView>>{};
   final _returns = <String, String>{};
@@ -151,6 +156,21 @@ final class MockQualityRepository implements QualityRepository {
         suggestedLocations: _shelfOf[t.sku] ?? const [],
       );
     }
+    for (final r in results.where((r) => r.quarantined)) {
+      created.add(
+        _addQuarantineMove(
+          receiptId: t.receiptId,
+          parentTaskId: t.taskId,
+          sku: t.sku,
+          lotId: t.lotId,
+          from: t.locationCode,
+          qty: r.qty,
+          zone: t.zone,
+          productName: t.productName,
+          barcodes: t.barcodes,
+        ),
+      );
+    }
     final next = _advance(t, sum);
     _tasks[taskId] = next;
     final o = FieldDone(
@@ -168,6 +188,45 @@ final class MockQualityRepository implements QualityRepository {
     }
     return o;
   }
+
+  /// 격리 이동 작업 — 추천 칸은 그 온도대의 격리 칸 하나(`QRT-C-01`).
+  String _addQuarantineMove({
+    required String receiptId,
+    required String sku,
+    required String lotId,
+    required String from,
+    required int qty,
+    required TempZone? zone,
+    String? parentTaskId,
+    String? productName,
+    List<String> barcodes = const [],
+  }) {
+    final id = 'TSK-QRT-mock-${++_seq}';
+    _tasks[id] = InboundTaskView(
+      taskId: id,
+      kind: InboundTaskKind.quarantineMove,
+      receiptId: receiptId,
+      parentTaskId: parentTaskId,
+      sku: sku,
+      lotId: lotId,
+      locationCode: from,
+      plannedQty: qty,
+      doneQty: 0,
+      completed: false,
+      version: 1,
+      productName: productName,
+      barcodes: barcodes,
+      zone: zone,
+      suggestedLocations: [if (zone != null) 'QRT-${_zoneLetter(zone)}-01'],
+    );
+    return id;
+  }
+
+  static String _zoneLetter(TempZone z) => switch (z) {
+    TempZone.ambient => 'A',
+    TempZone.chilled => 'C',
+    TempZone.frozen => 'F',
+  };
 
   /// 이미 꽉 찬 칸 — 여기로 적치하면 LOCATION_CAPACITY_EXCEEDED
   static const fullCell = 'C-S1-09-1-01';
@@ -204,9 +263,44 @@ final class MockQualityRepository implements QualityRepository {
   }
 
   @override
+  Future<FieldOutcome<InboundTaskExecutionView>> quarantineMove(
+    String taskId, {
+    required String toLocationCode,
+    required int qty,
+    required IdempotencyKey key,
+  }) async {
+    await _wait();
+    if (_done[key.value] case final o?) return o;
+    final t = _tasks[taskId];
+    if (t == null) return const FieldRejected(ProblemCode.notFound);
+    if (t.completed || qty > t.remainingQty) {
+      return const FieldRejected(ProblemCode.invalidState);
+    }
+    // 도착 검사는 서버(mfc-inventory)가 한다 — 격리 구역이 아니거나 온도대가 다르면 거절.
+    if (!toLocationCode.startsWith('QRT-')) {
+      return const FieldRejected('LOCATION_ZONE_MISMATCH');
+    }
+    if (t.zone case final z?
+        when !toLocationCode.startsWith('QRT-${_zoneLetter(z)}-')) {
+      return const FieldRejected('TEMPERATURE_ZONE_MISMATCH');
+    }
+    final next = _advance(t, qty);
+    _tasks[taskId] = next;
+    final o = FieldDone(
+      InboundTaskExecutionView(
+        executionId: 'exe-${++_seq}',
+        task: next,
+        commitId: 'commit-$_seq',
+      ),
+    );
+    _done[key.value] = o;
+    return o;
+  }
+
+  @override
   Future<FieldOutcome<String?>> inspectReturn({
     required String mfcId,
-    required String claimId,
+    String? claimId,
     required String returnReceiptId,
     required String inspectedBy,
     required List<ReturnInspectionLine> lines,
@@ -222,7 +316,19 @@ final class MockQualityRepository implements QualityRepository {
     final id = 'RIN-mock-${++_seq}';
     _returns[key.value] = id;
     inspectedReturns[returnReceiptId] = lines;
+    inspectedClaims[returnReceiptId] = claimId;
     returns?.markInspected(returnReceiptId);
+    for (final l in lines.where((l) => l.verdict == ReturnVerdict.dispose)) {
+      _addQuarantineMove(
+        receiptId: returnReceiptId,
+        sku: l.sku,
+        lotId: l.lotId ?? 'RET-${claimId ?? returnReceiptId}',
+        from: 'RTN-${_zoneLetter(l.zone)}-01',
+        qty: l.qty,
+        zone: l.zone,
+        productName: const MockProductHints().bySku(l.sku)?.name,
+      );
+    }
     return FieldDone(id);
   }
 

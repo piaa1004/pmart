@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pmart_core/pmart_core.dart';
 import 'package:pmart_ui/pmart_ui.dart';
 
+import 'package:mfc_app/shared/location_guide.dart';
 import 'package:mfc_app/app.dart';
 import 'package:mfc_app/l10n/gen/app_localizations.dart';
 import 'package:mfc_app/features/handover/data/mock_handover_repository.dart';
@@ -164,7 +165,7 @@ void main() {
     expect(camera.feedback.first.message, isNotNull);
     // 맞는 상품이 담겨 칸 몫(1개)이 차면 바로 보낸다 — 다음 칸 지시.
     expect(
-      t.widget<Text>(find.byKey(const ValueKey('pick-location'))).data,
+      t.widget<LocationBig>(find.byKey(const ValueKey('pick-location'))).code,
       'C-S1-02-2-05',
     );
   });
@@ -218,6 +219,7 @@ void main() {
         locale: const Locale('ko'),
         home: Scaffold(
           body: ScanInput(
+            done: false,
             id: 'x',
             label: 'scan',
             cameraTitle: 'scan',
@@ -255,6 +257,7 @@ void main() {
             locale: const Locale('ko'),
             home: Scaffold(
               body: ScanInput(
+                done: false,
                 id: 'x',
                 label: '출발 칸',
                 cameraTitle: 'scan',

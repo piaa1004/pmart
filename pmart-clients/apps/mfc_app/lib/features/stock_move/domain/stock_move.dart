@@ -81,11 +81,15 @@ class ReturnReceiptLine {
     this.sourceLotRef,
     this.expiryDate,
     this.conditionNote,
+    this.toLocationCode,
   });
 
   final String sku;
   final int qty;
   final String? orderLineId;
+
+  /// 이 줄을 둔 반품 칸(mfc-inbound 0.28.0) — 한 칸이면 비운다(반입의 칸을 쓴다).
+  final String? toLocationCode;
 
   /// 상품 표기 LOT(없으면 서버가 RET-claimId).
   final String? sourceLotRef;
@@ -105,6 +109,7 @@ class ReturnedLine {
     this.productName,
     this.zone,
     this.fresh,
+    this.locationCode,
   });
 
   final String sku;
@@ -120,6 +125,9 @@ class ReturnedLine {
   /// 작업자가 고르지 않는다. 모르면 null → 판정하지 않고 관리자 확인.
   final String? zone;
   final bool? fresh;
+
+  /// 이 줄이 놓인 반품 칸(mfc-inbound 0.28.0) — 검수하러 갈 곳.
+  final String? locationCode;
 }
 
 @immutable
@@ -183,9 +191,13 @@ class ReturnArrivalLine {
     required this.sku,
     required this.qty,
     this.productName,
+    this.zone,
   });
 
   final String sku;
   final int qty;
   final String? productName;
+
+  /// 보관 온도대(AMBIENT·CHILLED·FROZEN) — 그 온도대 반품 칸에 넣는다. 모르면 null.
+  final String? zone;
 }

@@ -18,4 +18,24 @@ bool isCartLocation(String code) {
   return _other.hasMatch(c) && c.startsWith('CRT-');
 }
 
+/// 격리 칸(`QRT-{온도}-{번호}`).
+bool isQuarantineLocation(String code) {
+  final c = code.trim();
+  return _other.hasMatch(c) && c.startsWith('QRT-');
+}
+
+/// 반품 칸(`RTN-{온도}-{번호}`).
+bool isReturnLocation(String code) {
+  final c = code.trim();
+  return _other.hasMatch(c) && c.startsWith('RTN-');
+}
+
+/// 온도대(AMBIENT·CHILLED·FROZEN)의 칸 글자 — 모르면 null.
+String? zoneLetterOf(String? temperatureZone) => switch (temperatureZone) {
+  'AMBIENT' => 'A',
+  'CHILLED' => 'C',
+  'FROZEN' => 'F',
+  _ => null,
+};
+
 bool isSku(String code) => _sku.hasMatch(code.trim());

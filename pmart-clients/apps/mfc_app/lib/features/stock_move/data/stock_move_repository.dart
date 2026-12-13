@@ -129,16 +129,24 @@ final class ApiStockMoveRepository implements StockMoveRepository {
           purpose: a.purpose.value,
           arrivedAt: a.arrivedAt,
           hasClaim: a.claimId != null,
-          lines: [
-            for (final l in a.lines)
-              ReturnArrivalLine(
-                sku: l.sku ?? '-',
-                qty: l.qty,
-                productName: l.productName,
-              ),
-          ],
+          lines: _bySku(a.lines),
         ),
     ];
+  }
+
+  /// 같은 상품이 주문 줄 둘이면 한 줄로 — 현장은 상품으로 세고, 주문 줄 나누기는 서버가 한다.
+  static List<ReturnArrivalLine> _bySku(List<ib.ReturnArrivalLinesInner> ls) {
+    final out = <String, ReturnArrivalLine>{};
+    for (final l in ls) {
+      final sku = l.sku ?? '-';
+      out[sku] = ReturnArrivalLine(
+        sku: sku,
+        qty: (out[sku]?.qty ?? 0) + l.qty,
+        productName: l.productName,
+        zone: l.temperatureZone,
+      );
+    }
+    return out.values.toList();
   }
 
   @override
@@ -176,6 +184,7 @@ final class ApiStockMoveRepository implements StockMoveRepository {
                         orderLineId: l.orderLineId,
                         sku: l.sku,
                         qty: l.qty,
+                        toLocationCode: l.toLocationCode,
                         sourceLotRef: l.sourceLotRef,
                         expiryDate: l.expiryDate,
                         conditionNote: l.conditionNote,
@@ -221,6 +230,7 @@ final class ApiStockMoveRepository implements StockMoveRepository {
             },
             zone: l.temperatureZone,
             fresh: l.fresh,
+            locationCode: l.locationCode,
           ),
       ],
       rejectReason: r.rejectReason,

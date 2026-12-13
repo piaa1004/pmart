@@ -223,7 +223,9 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       _ => l10n.cdcAreaPick,
     };
     return Scaffold(
-      backgroundColor: _phase == _Phase.done ? Colors.white : null, // 끝 화면은 흰 바탕(기준 화면)
+      backgroundColor: _phase == _Phase.done
+          ? Colors.white
+          : null, // 끝 화면은 흰 바탕(기준 화면)
       resizeToAvoidBottomInset: false,
       // 작은 회색 "피킹 · T…" + 굵은 단계 제목(2026-12-10 기준 화면 — 피킹은 앱바 그림 없음)
       appBar: AppBar(
@@ -323,24 +325,24 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: TaskDoneView(
-          key: const ValueKey('cdc-done'),
-          title: l10n.cdcPickDone,
-          message: short > 0
-              ? l10n.cdcPickDoneShort(short)
-              : l10n.cdcPickDoneMessage,
-          rows: [
-            (l10n.cdcRowTask, t.label),
-            if (t.trfNumbers.isNotEmpty)
-              (l10n.cdcRowTrf, t.trfNumbers.join(', ')),
-            (l10n.cdcRowPicked, '$picked${l10n.cdcQtyUnit}'),
-            if (short > 0) (l10n.cdcRowShort, '$short'),
-          ],
-          // 피킹이 끝나면 10초 뒤(또는 누르면) 분배·패킹으로(사용자 2026-11-26 "피킹 끝나면 알아서 분배로 가게") —
-          // 다음 피킹을 저절로 받지 않는다("피킹작업이 다시 시작돼"). 다음 피킹은 홈의 피킹에서.
-          nextLabel: l10n.cdcGoDistribute,
-          autoNextText: l10n.cdcPickAutoDistribute,
-          onNext: () async => context.pushReplacement('/cdc/work/distribute'),
-        ),
+            key: const ValueKey('cdc-done'),
+            title: l10n.cdcPickDone,
+            message: short > 0
+                ? l10n.cdcPickDoneShort(short)
+                : l10n.cdcPickDoneMessage,
+            rows: [
+              (l10n.cdcRowTask, t.label),
+              if (t.trfNumbers.isNotEmpty)
+                (l10n.cdcRowTrf, t.trfNumbers.join(', ')),
+              (l10n.cdcRowPicked, '$picked${l10n.cdcQtyUnit}'),
+              if (short > 0) (l10n.cdcRowShort, '$short'),
+            ],
+            // 피킹이 끝나면 10초 뒤(또는 누르면) 분배·패킹으로(사용자 2026-11-26 "피킹 끝나면 알아서 분배로 가게") —
+            // 다음 피킹을 저절로 받지 않는다("피킹작업이 다시 시작돼"). 다음 피킹은 홈의 피킹에서.
+            nextLabel: l10n.cdcGoDistribute,
+            autoNextText: l10n.cdcPickAutoDistribute,
+            onNext: () async => context.pushReplacement('/cdc/work/distribute'),
+          ),
         );
       case _Phase.working:
         break;
@@ -413,6 +415,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       actions.add(
         ScanInput(
           id: 'cdc-region-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.cdcPickRegion,
           cameraTitle: l10n.cdcPickRegion,
           continuous: false,
@@ -447,6 +450,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       actions.add(
         ScanInput(
           id: 'cdc-loc-scan',
+          done: false, // 찍으면 다음 단계로
           label: l10n.locScanHint,
           cameraTitle: l10n.cdcCameraLocation,
           continuous: false,
@@ -475,12 +479,21 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
                 child: Text(
                   l10n.cdcPickTake(line.remaining - n),
                   key: const ValueKey('cdc-pick-take'),
-                  style: const TextStyle(color: PdaColors.ink, fontSize: 23.5, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+                  style: const TextStyle(
+                    color: PdaColors.ink,
+                    fontSize: 23.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
                 ),
               ),
               Text(
                 l10n.cdcPickLineOf(open.indexOf(line) + 1, open.length),
-                style: const TextStyle(color: PdaColors.muted, fontSize: 14.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  color: PdaColors.muted,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -489,14 +502,19 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       for (final l in open) {
         final taken = _picked[l.key] ?? 0;
         final isNow = l.key == line.key;
-        final finished = !isNow && (_short.containsKey(l.key) || taken >= l.remaining);
+        final finished =
+            !isNow && (_short.containsKey(l.key) || taken >= l.remaining);
         body.add(
           _PickLineCard(
             key: ValueKey('cdc-line-${l.sku}'),
             line: l,
             taken: taken,
             current: isNow,
-            state: isNow ? null : finished ? l10n.cdcPickLineDone : l10n.cdcPickLineWaiting,
+            state: isNow
+                ? null
+                : finished
+                ? l10n.cdcPickLineDone
+                : l10n.cdcPickLineWaiting,
             onShort: isNow && !busy ? () => _reportShort(l) : null,
             count: isNow && taken > 0
                 ? CountQtyField(
@@ -517,6 +535,8 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
       actions.addAll([
         ScanInput(
           id: 'cdc-item-scan',
+          done: n >= line.remaining,
+          enabled: !busy,
           label: l10n.cdcScanItem,
           cameraTitle: l10n.cdcCameraItem,
           continuous: false,
@@ -628,7 +648,10 @@ class _PickLineCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: current ? PdaColors.primary : PdaColors.line, width: current ? 2 : 1),
+        border: Border.all(
+          color: current ? PdaColors.primary : PdaColors.line,
+          width: current ? 2 : 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -646,7 +669,12 @@ class _PickLineCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         line.productName ?? line.sku,
-                        style: const TextStyle(color: PdaColors.ink, fontSize: 17.5, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                        style: const TextStyle(
+                          color: PdaColors.ink,
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                        ),
                       ),
                     ),
                     CdcCount(
@@ -663,7 +691,13 @@ class _PickLineCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 2),
-                    Text(l10n.cdcQtyUnit, style: const TextStyle(color: PdaColors.muted, fontSize: 15)),
+                    Text(
+                      l10n.cdcQtyUnit,
+                      style: const TextStyle(
+                        color: PdaColors.muted,
+                        fontSize: 15,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -672,7 +706,10 @@ class _PickLineCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         '${line.sku} · LOT ${shortLot(line.lot, sku: line.sku)}',
-                        style: const TextStyle(color: PdaColors.muted, fontSize: 13),
+                        style: const TextStyle(
+                          color: PdaColors.muted,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                     if (current)
@@ -684,18 +721,40 @@ class _PickLineCard extends StatelessWidget {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           foregroundColor: PdaColors.primary,
-                          side: const BorderSide(color: Color(0xFFD9D2F7), width: 1.5),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                          side: const BorderSide(
+                            color: Color(0xFFD9D2F7),
+                            width: 1.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: PdaTheme.fontFamily,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         onPressed: onShort,
                         child: Text(l10n.cdcPickShortShort),
                       )
                     else if (state case final st?)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
-                        decoration: BoxDecoration(color: PdaColors.soft, borderRadius: BorderRadius.circular(7)),
-                        child: Text(st, style: const TextStyle(color: PdaColors.muted, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: PdaColors.soft,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          st,
+                          style: const TextStyle(
+                            color: PdaColors.muted,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -707,7 +766,9 @@ class _PickLineCard extends StatelessWidget {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
-                            value: line.remaining == 0 ? 0 : taken / line.remaining,
+                            value: line.remaining == 0
+                                ? 0
+                                : taken / line.remaining,
                             minHeight: 5,
                             color: PdaColors.primary,
                             backgroundColor: const Color(0xFFECEBF1),
@@ -717,7 +778,11 @@ class _PickLineCard extends StatelessWidget {
                       const SizedBox(width: 12),
                       Text(
                         '${l10n.cdcPickTaken(taken)} / ${line.remaining}',
-                        style: const TextStyle(color: PdaColors.primary, fontSize: 14, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          color: PdaColors.primary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ],
                   ),

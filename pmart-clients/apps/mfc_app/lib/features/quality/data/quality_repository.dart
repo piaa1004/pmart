@@ -35,10 +35,19 @@ abstract interface class QualityRepository {
     required IdempotencyKey key,
   });
 
+  /// `POST /inbound-tasks/{taskId}/quarantine-moves` — 격리품을 격리 칸으로(0.17.0). 담당은 서버가 정해 둔다.
+  Future<FieldOutcome<InboundTaskExecutionView>> quarantineMove(
+    String taskId, {
+    required String toLocationCode,
+    required int qty,
+    required IdempotencyKey key,
+  });
+
   /// `POST /return-inspections` — 회수품 재판매/폐기. 202 resultId = returnInspectionId.
+  /// [claimId] 는 반입의 클레임 — 오배송 회수·전달 실패 반납은 클레임이 없어 빼고 보낸다(mfc-quality 0.7.0 선택값).
   Future<FieldOutcome<String?>> inspectReturn({
     required String mfcId,
-    required String claimId,
+    String? claimId,
     required String returnReceiptId,
     required String inspectedBy,
     required List<ReturnInspectionLine> lines,
@@ -79,6 +88,7 @@ final class ApiQualityRepository implements QualityRepository {
         taskType: switch (kind) {
           InboundTaskKind.inspect => 'INSPECT',
           InboundTaskKind.putaway => 'PUTAWAY',
+          InboundTaskKind.quarantineMove => 'QUARANTINE_MOVE',
           _ => null,
         },
       ),
@@ -140,6 +150,25 @@ final class ApiQualityRepository implements QualityRepository {
     ),
   );
 
+  @override
+  Future<FieldOutcome<InboundTaskExecutionView>> quarantineMove(
+    String taskId, {
+    required String toLocationCode,
+    required int qty,
+    required IdempotencyKey key,
+  }) => _exec(
+    () => _tasks.quarantineMoveInboundTask(
+      taskId: taskId,
+      idempotencyKey: key.value,
+      xSourceSystem: sourceSystem,
+      quarantineMoveInboundTaskRequest: ib.QuarantineMoveInboundTaskRequest(
+        toLocationCode: toLocationCode,
+        qty: qty,
+      ),
+      extra: commandOptions(key).extra,
+    ),
+  );
+
   Future<FieldOutcome<InboundTaskExecutionView>> _exec(
     Future<Response<ib.InboundTaskExecution>> Function() call,
   ) async {
@@ -168,7 +197,7 @@ final class ApiQualityRepository implements QualityRepository {
   @override
   Future<FieldOutcome<String?>> inspectReturn({
     required String mfcId,
-    required String claimId,
+    String? claimId,
     required String returnReceiptId,
     required String inspectedBy,
     required List<ReturnInspectionLine> lines,
@@ -257,6 +286,7 @@ InboundTaskView inboundTaskFromContract(ib.InboundTask t) => InboundTaskView(
   kind: switch (t.taskType.value) {
     'INSPECT' => InboundTaskKind.inspect,
     'PUTAWAY' => InboundTaskKind.putaway,
+    'QUARANTINE_MOVE' => InboundTaskKind.quarantineMove,
     _ => InboundTaskKind.unknown,
   },
   receiptId: t.receiptId,
@@ -280,6 +310,8 @@ InboundTaskView inboundTaskFromContract(ib.InboundTask t) => InboundTaskView(
   minRemainingDays: t.minRemainingDays,
   maxDaysSinceManufacture: t.maxDaysSinceManufacture,
   zone: tempZoneFromWire(t.storageType),
+  suggestedLocations: t.suggestedToLocations ?? const [],
+  exceptedQty: t.exceptedQty ?? 0,
 );
 
 /// 보관 유형(AMBIENT·CHILLED·FROZEN). 모르는 값·null 은 null(온도 확인을 묻지 않는다 — 추정하지 않음).

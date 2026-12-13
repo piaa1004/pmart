@@ -55,7 +55,11 @@ class LotLabelButtons extends ConsumerWidget {
                     minimumSize: const Size.fromHeight(60),
                   ),
                   icon: const Icon(Icons.print_outlined),
-                  label: Text(l10n.lotLabelPrint(t.lotId, t.plannedQty)),
+                  // LOT 번호가 길어도 줄이 내려가지 않게 글자를 줄인다
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l10n.lotLabelPrint(t.lotId, t.plannedQty)),
+                  ),
                   onPressed: () => printLotLabels(
                     context,
                     ref,

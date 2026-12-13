@@ -606,18 +606,14 @@ class ReturnInspectController extends Notifier<ReturnInspectState> {
     final r = state.receipt;
     if (r == null || state.busy) return;
     if (!state.unknown && !state.complete) return;
-    final claimId = r.claimId;
-    if (claimId == null) {
-      state = state.copyWith(code: () => 'CLAIM_MISSING');
-      return;
-    }
     state = state.copyWith(busy: true, code: () => null);
     final key = _key ??= IdempotencyKey.generate();
     final outcome = await ref
         .read(qualityRepositoryProvider)
         .inspectReturn(
           mfcId: ref.read(currentMfcIdProvider),
-          claimId: claimId,
+          // 오배송 회수·전달 실패 반납은 클레임이 없다 — 없으면 빼고 보낸다(서버가 반입에서 안다)
+          claimId: r.claimId,
           returnReceiptId: returnReceiptId,
           inspectedBy: ref.read(currentWorkerIdProvider),
           lines: [

@@ -430,6 +430,11 @@ class NewMoveController extends Notifier<NewMoveState> {
     return err == null;
   }
 
+  /// 도착 칸을 잘못 찍었다 → 다시 찍는다.
+  void clearTarget() {
+    if (!_locked) state = state.copyWith(to: () => null, error: () => null);
+  }
+
   void setQty(int q) {
     if (!_locked) state = state.copyWith(qty: q);
   }
@@ -522,7 +527,7 @@ class NewMoveScreen extends ConsumerWidget {
           if (s.phase == NewMovePhase.done) ...[
             const Icon(Icons.check_circle_outline, size: 64),
             Text(
-              l10n.newMoveDone(s.created?.moveId ?? '-'),
+              l10n.newMoveDone,
               key: const ValueKey('new-move-done'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge,
@@ -559,6 +564,8 @@ class NewMoveScreen extends ConsumerWidget {
             if (s.phase == NewMovePhase.product)
               ScanInput(
                 id: 'new-move-product',
+                done: false, // 찍으면 다음 단계로
+                enabled: !s.loading,
                 label: l10n.newMoveScanProduct,
                 cameraTitle: l10n.moveNew,
                 continuous: false,
@@ -607,9 +614,11 @@ class NewMoveScreen extends ConsumerWidget {
                   subtitle: Text(
                     [
                       l10n.lot(u.lotId),
-                      if (u.expiryDate case final e?) l10n.expiresOn(e),
-                      l10n.newMoveUnitQty(u.qty),
-                    ].join(' · '),
+                      [
+                        if (u.expiryDate case final e?) l10n.expiresOn(e),
+                        l10n.newMoveUnitQty(u.qty),
+                      ].join(' · '),
+                    ].join('\n'),
                   ),
                 ),
             ],
@@ -623,6 +632,8 @@ class NewMoveScreen extends ConsumerWidget {
               ),
               ScanInput(
                 id: 'new-move-to',
+                done: s.to != null,
+                enabled: !s.busy && !s.unknown,
                 label: l10n.newMoveScanTo,
                 cameraTitle: l10n.moveNew,
                 continuous: false,
@@ -640,6 +651,15 @@ class NewMoveScreen extends ConsumerWidget {
                         ),
                       ),
               ),
+              if (s.to != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    key: const ValueKey('new-move-to-again'),
+                    onPressed: s.busy || s.unknown ? null : ctl.clearTarget,
+                    child: Text(l10n.shelfScanAgain),
+                  ),
+                ),
               QtyStepper(
                 id: 'new-move-qty',
                 label: l10n.newMoveQty,
