@@ -44,6 +44,7 @@ export interface RackStock {
 import { RealRider, type SiteRider } from './realRider';
 import { CartPool } from './cartPool';
 import { ObservedWorker, type PackStep, type ScanCue } from './observedWorker';
+import { packOrder } from './scanJobs';
 import { nextPickStop } from '../domain/pickStop';
 import { suggestCarts } from '../domain/cartSuggest';
 import { applyWideCells } from '../domain/wideCells';
@@ -420,6 +421,7 @@ export class Simulation {
         speedFactor: (id) => (this.real?.speedFactor(id) ?? 1) * this.speedBoost,
         pickRack: () => this.pickRack(),
         takeUnload: () => this.unloadQueue.shift() ?? null,
+        skuZone: (sku) => this.skuZone(sku),
         pdaInUse: (id) => this.pdaInUse(id),
         ownWork: (id) => this.ownWork(id),
         onSkipped: (account) => {
@@ -772,6 +774,11 @@ export class Simulation {
 
   /** 상품 온도대 = 센터 재고 줄 값, 없으면 그 상품이 놓인 선반 칸의 온도대, 모르면 상온 */
   private skuTemp(sku: string): InboundTemp {
+    return this.skuZone(sku) ?? 'AMBIENT';
+  }
+
+  /** skuTemp 와 같은 경로로 읽은 상품 온도대 — 모르면 null(상온으로 채우지 않는다) */
+  skuZone(sku: string): TemperatureZone | null {
     for (const u of this.real?.fullStock ?? []) {
       if (u.sku !== sku) continue;
       const z = u.temperatureZone;
@@ -779,7 +786,7 @@ export class Simulation {
       const t = this.backendLocation(u.locationCode)?.temp;
       if (t) return t;
     }
-    return 'AMBIENT';
+    return null;
   }
 
   private requireRealHttp(): HttpBackend {
@@ -2185,7 +2192,12 @@ export class Simulation {
     const cart = (d.packingLocations ?? []).find((x) => x.startsWith('CRT-')) ?? this.cartFor(shipmentId);
     const packed = new Map<string, number>();
     for (const p of live) for (const x of p.contents as { orderLineId: string; qty: number }[]) packed.set(x.orderLineId, (packed.get(x.orderLineId) ?? 0) + x.qty);
-    const bag = d.lines.map((line) => ({ line, left: line.plannedQty - line.cancelledQty - (packed.get(line.orderLineId) ?? 0) })).filter((x) => x.left > 0);
+    // 담는 순서는 온도대마다 묶는다 — PDA 는 봉투 하나에 한 온도대(다른 온도대는 거절). 줄 온도대가 없으면 재고에서 읽은 값
+    const bag = packOrder(
+      d.lines
+        .map((line) => ({ line, left: line.plannedQty - line.cancelledQty - (packed.get(line.orderLineId) ?? 0), zone: line.temperatureZone ?? this.skuZone(line.sku) }))
+        .filter((x) => x.left > 0),
+    );
     // PDA(packing_screen.dart, 클라이언트 cc4507c)는 패킹대·카트를 화면 안 상태로만 들어 배차 요청이 이미 있어도 ① 패킹대 → ② 카트부터 묻는다.
     // 서버로 넘었다고 볼 수 있는 건 밀봉한 포장뿐(밀봉 = 패킹대·카트를 찍은 뒤의 ④). 배차 요청은 피킹 전에도 올 수 있다(fulfillment 0.14.0)
     const serverPast = live.length > 0;

@@ -26,6 +26,7 @@ import {
 import type { ApiCallRecord, ApiListener, DomainEventRecord, EventListener, FulfillmentPort } from '../port';
 import { InventoryError, InventoryLedger } from './inventory';
 import { HANDOVER_CODE } from '../../config';
+import { returnCellCode } from '../../domain/locationCodes';
 import { handoverCodeValid, shortHandoverCode } from '../../domain/handoverCode';
 import { Rng } from '../../util/rng';
 
@@ -865,7 +866,7 @@ export class MockBackend implements FulfillmentPort {
   }
 
   // ── 회수 (mfc-inbound 0.13~0.17 반납 도착·반입·격리 이동, mfc-quality 회수품 검수) ─────────
-  // 흐름(계약·2026-11-20 BR-52 회신): 라이더 반납(ReturnDelivered) → 반납 도착 대기 WAITING → 반입(RTN-A-01 에 격리, H+q·Q+q)
+  // 흐름(계약·2026-11-20 BR-52 회신): 라이더 반납(ReturnDelivered) → 반납 도착 대기 WAITING → 반입(온도대별 반품 칸 RTN- 에 격리, H+q·Q+q)
   // → 회수품 검수(반입한 사람 말고) RESALE = RELEASE + 적치 작업 / DISPOSE = 반입한 사람에게 격리 이동 작업(온도대 격리 구역 칸).
   // 폐기 승인·실행(disposal-approvals)은 센터 관리자 일이라 MOCK 은 격리 구역에 둔 채로 끝낸다.
   private readonly arrivals = new Map<string, MockReturnArrival>();
@@ -882,19 +883,23 @@ export class MockBackend implements FulfillmentPort {
     return this.call('GET', `/return-arrivals?mfcId=${mfcId}`, 200, () => [...this.arrivals.values()].filter((a) => a.state === 'WAITING'));
   }
 
-  /** 회수품 실물 반입 — 반품 위치(RETURN 구역)에 격리로만(IV-10). 응답 resultId = returnReceiptId */
-  recordReturnReceipt(body: { mfcId: string; toLocationCode: string; arrivalId: string; receivedBy: string }, key: string): Promise<CommandResponse> {
+  /** 회수품 실물 반입 — 반품 위치(RETURN 구역)에 격리로만(IV-10). 온도대가 섞이면 줄마다 반품 칸(0.28.0). 응답 resultId = returnReceiptId */
+  recordReturnReceipt(
+    body: { mfcId: string; toLocationCode: string; arrivalId: string; receivedBy: string; lines?: { sku: string; qty: number; toLocationCode: string }[] },
+    key: string,
+  ): Promise<CommandResponse> {
     return this.call('POST', '/return-receipts', 202, () =>
       this.idempotent('rtnrcp', key, body, () => {
         const a = this.arrivals.get(body.arrivalId);
         if (!a) throw problem(404, 'NOT_FOUND', body.arrivalId);
         if (a.state !== 'WAITING') throw problem(409, 'ARRIVAL_ALREADY_RECEIVED', body.arrivalId);
-        if (!body.toLocationCode.startsWith('RTN-')) throw problem(409, 'LOCATION_ZONE_MISMATCH', body.toLocationCode);
-        const commitId = this.inventory.returnReceipt(a.lines);
+        const cells = [...new Set([body.toLocationCode, ...(body.lines ?? []).map((l) => l.toLocationCode)])];
+        for (const c of cells) if (!c.startsWith('RTN-')) throw problem(409, 'LOCATION_ZONE_MISMATCH', c);
+        const commitId = this.inventory.returnReceipt(a.lines, body.toLocationCode);
         a.state = 'RECEIVED';
         const returnReceiptId = this.id('RTR');
         this.returnReceipts.set(returnReceiptId, { returnReceiptId, arrivalId: a.arrivalId, receivedBy: body.receivedBy, inspectionState: 'PENDING', lines: a.lines });
-        this.emit('ReturnItemReceived', `${returnReceiptId} 회수품 반입 ${body.toLocationCode} 격리 H+${a.lines.reduce((x, l) => x + l.qty, 0)}·Q+ (${commitId}) — 검수 대기`);
+        this.emit('ReturnItemReceived', `${returnReceiptId} 회수품 반입 ${cells.join('·')} 격리 H+${a.lines.reduce((x, l) => x + l.qty, 0)}·Q+ (${commitId}) — 검수 대기`);
         return { status: 'APPLIED', requestId: key, resultId: returnReceiptId } satisfies CommandResponse;
       }),
     );
@@ -933,7 +938,7 @@ export class MockBackend implements FulfillmentPort {
             temperatureZone: l.temperatureZone,
             plannedQty: l.qty,
             doneQty: 0,
-            locationCode: 'RTN-A-01',
+            locationCode: returnCellCode(l.temperatureZone),
             assigneeId: l.verdict === 'DISPOSE' ? rc.receivedBy : null,
             state: 'READY',
           });
@@ -973,7 +978,7 @@ export class MockBackend implements FulfillmentPort {
         const commitId = this.inventory.quarantineMove(t.sku, body.qty);
         t.doneQty += body.qty;
         if (t.doneQty >= t.plannedQty) t.state = 'COMPLETED';
-        this.emit('InventoryExecutionApplied', `QUARANTINE_MOVE ${t.sku} ×${body.qty} RTN-A-01 → ${body.toLocationCode} (${commitId})`);
+        this.emit('InventoryExecutionApplied', `QUARANTINE_MOVE ${t.sku} ×${body.qty} ${t.locationCode} → ${body.toLocationCode} (${commitId})`);
         return { status: 'APPLIED', requestId: key, resultId: commitId } satisfies CommandResponse;
       }),
     );

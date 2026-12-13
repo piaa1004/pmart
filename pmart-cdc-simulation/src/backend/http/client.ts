@@ -3,9 +3,16 @@
 // 같은 Idempotency-Key 로 다시 보낸다. 끝까지 모르면 ResultUnknown — 호출 쪽은 원결과 조회로 해소한다.
 // 토큰은 메모리에만(TokenSource) — localStorage 에 쓰지 않는다.
 
+import { HTTP_RETRY } from '../../config';
 import { ApiProblem, ResultUnknown, type Problem } from '../../domain/contract';
 import type { ApiCallRecord, ApiListener } from '../port';
 import { fitIdempotencyKey } from './idemKey';
+
+/** 429 다음 보내기까지 기다릴 ms — Retry-After(초), 없거나 못 읽으면 기본, 상한을 넘지 않게 */
+export function retryAfterMs(header: string | null): number {
+  const sec = header !== null && /^\s*\d+(\.\d+)?\s*$/.test(header) ? Number(header) : HTTP_RETRY.retryAfterDefaultSec;
+  return Math.min(sec, HTTP_RETRY.retryAfterMaxSec) * 1000;
+}
 
 export interface HttpClientOptions {
   /** 기본 '/api/v1' — Vite 개발 서버가 게이트웨이로 넘긴다 */
@@ -18,6 +25,8 @@ export interface HttpClientOptions {
   /** 응답 불명일 때 같은 키로 다시 보내는 횟수 */
   retries: number;
   fetchImpl?: typeof fetch;
+  /** 429 뒤 기다리기(시험에서 바꾼다) */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface CallOptions {
@@ -48,7 +57,11 @@ export class HttpClient {
     // 조회(GET)와 키가 있는 명령만 다시 보낸다(키 없는 POST 를 다시 보내면 두 번 반영될 수 있다)
     const attempts = method === 'GET' || o.idempotencyKey ? this.opt.retries + 1 : 1;
     let last: unknown = null;
+    let waitMs = 0;
     for (let i = 0; i < attempts; i++) {
+      // 429(요청 많음)는 게이트웨이가 서비스에 넘기기 전에 막은 것 — Retry-After 만큼 쉬었다가 같은 키로 다시
+      if (waitMs > 0) await (this.opt.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(waitMs);
+      waitMs = 0;
       const t0 = Date.now();
       const rec: ApiCallRecord = { at: this.opt.now(), method, path, status: 'ERR', ms: 0, note: o.note };
       const token = await this.opt.token();
@@ -70,9 +83,10 @@ export class HttpClient {
         const problem = new ApiProblem({ status: res.status, code: p.code ?? `HTTP_${res.status}`, title: p.title, detail: p.detail, retryable: p.retryable, details: p.details });
         rec.code = problem.problem.code;
         this.emit(rec);
-        // 5xx·재시도 가능 → 결과 불명. 같은 키로 다시. 501(미구현)은 확정 답이라 다시 보내지 않는다
-        if ((res.status >= 500 && res.status !== 501) || p.retryable) {
+        // 5xx·재시도 가능·429 → 결과 불명. 같은 키로 다시. 501(미구현)은 확정 답이라 다시 보내지 않는다
+        if (res.status === 429 || (res.status >= 500 && res.status !== 501) || p.retryable) {
           last = problem;
+          if (res.status === 429) waitMs = retryAfterMs(res.headers.get('Retry-After'));
           continue;
         }
         throw problem;

@@ -124,7 +124,7 @@ export function ZoneBody({ zoneKey }: { zoneKey: string }) {
         ) : (
           <div className="note">입고 차량 없음</div>
         )}
-        {/* 회수품(MOCK): 반납 도착 → 반입(RTN-A-01 격리) → 검수 → 정상은 선반, 폐기는 온도대 격리 구역 */}
+        {/* 회수품(MOCK): 반납 도착 → 반입(온도대별 반품 칸 격리) → 검수 → 정상은 선반, 폐기는 온도대 격리 구역 */}
         <div className="stats">
           <Stat v={ibb.returns.waiting} k="회수 반납 대기" />
           <Stat v={ibb.returns.inspecting} k="검수 대기" />

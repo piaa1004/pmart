@@ -131,7 +131,8 @@ export function Help() {
         <div className="ctl-g">
           <em>화면 표시</em>
           <Tap on={<span className="ctl-sw plate">B01-01</span>}>랙 번호(가까이 가면 칸 번호)</Tap>
-          <Tap on={<span className="ctl-sw bubble">말풍선</span>}>작업자가 지금 찍을 것</Tap>
+          <Tap on={<span className="ctl-sw bubble">이름표</span>}>고른 작업자가 지금 하는 일</Tap>
+          <Tap on="PDA 로 찍을 코드">찍을 코드를 하나씩 크게. 끌어 옮기고, 새 창으로 뗄 수 있음</Tap>
           <Tap on={<span className="ctl-sw guess">추정</span>}>서버 값이 아니라 화면이 짐작한 값</Tap>
           <Tap on={<span className="ctl-sw pending">회색 바닥</span>}>입고재고(검수 전) 자리</Tap>
         </div>

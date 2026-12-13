@@ -1,7 +1,7 @@
 // 실서버 한 건 PDA 모드 — 새 TRF(Wave 없음)를 이어 받아 단계마다 팝업 코드가 맞고, 서버 진행에 맞춰 다음 단계로 넘어가는지(사용자 2026-11-27 "QR·화면 넘어감 완벽해?")
 // 가짜 서버: PDA 가 한 단계씩 끝낸 것처럼 진행 값을 올린다.
 import { describe, expect, it, vi } from 'vitest';
-import { runLanOne, type RunStep } from '../src/backend/http/lanRun';
+import { inspectLeft, runLanOne, sortDone, type RunStep } from '../src/backend/http/lanRun';
 import { ApiProblem } from '../src/domain/contract';
 
 const TRF = 'TRF-SR-T1';
@@ -199,5 +199,80 @@ describe('실서버 한 건 — 그날 정규차가 이미 떠났으면 용차',
     // 첫 차는 겹쳐(409) 취소, 다음 차로
     expect(sent).toEqual(['spot VH-5T-04A', 'cancel /cdcs/CDC01/transport-orders/SPOT-1/cancellations', 'spot VH-5T-07A']);
     expect(steps.at(-1)!.detail).toContain('DEPARTED');
+  });
+});
+
+describe('PDA 모드 — 재검품·전량 부족·같은 칸 두 LOT', () => {
+  it('검품 코드는 안 실은 박스 중 검품 전과 불합격(재검품) — 합격·실은 박스는 빼고, 재검품은 다른 이름', () => {
+    const codes = inspectLeft([
+      { lpn: 'BOX-1', inspection: 'PASSED', loaded: false },
+      { lpn: 'BOX-2', inspection: 'FAILED', loaded: false },
+      { lpn: 'BOX-3', inspection: null, loaded: false },
+      { lpn: 'BOX-4', inspection: 'FAILED', loaded: true },
+    ]);
+    expect(codes.map((c) => c.value)).toEqual(['BOX-2', 'BOX-3']);
+    expect(codes[0].label).toContain('재검품');
+    expect(codes[1].label).toBe('검품할 박스');
+  });
+
+  it('분배·패킹은 집은 만큼 담으면 끝, 피킹이 끝났는데 집은 것이 없으면(전량 부족) 바로 끝', () => {
+    expect(sortDone('IN_WAVE', 0, 0)).toBe(false);
+    expect(sortDone('PICKED', 0, 0)).toBe(true);
+    expect(sortDone('PICKED', 4, 2)).toBe(false);
+    expect(sortDone('SORTED', 4, 4)).toBe(true);
+  });
+
+  it('전량 부족이면 분배·패킹을 기다리지 않고 검품 전에 이유와 함께 멈춘다', async () => {
+    vi.useFakeTimers();
+    const srv = fakeServer();
+    const d = srv.deps as unknown as { internal: { getTransferIntake: () => Promise<{ state: string; progress: { pickedQty: number }[] }> }; backend: { listTasks: () => Promise<unknown[]> } };
+    const base = d.internal.getTransferIntake;
+    const short = () => srv.stage !== 'ALLOC' && srv.stage !== 'WAVE';
+    d.internal.getTransferIntake = async () => {
+      const t = await base();
+      return short() ? { ...t, state: 'PICKED', progress: t.progress.map((x) => ({ ...x, pickedQty: 0, sortedQty: 0, inspectedQty: 0 })) } : t;
+    };
+    const onStep = (st: RunStep[]) => {
+      const cur = st.at(-1)!;
+      if (cur.state === 'run' && cur.name.startsWith('PDA 피킹') && cur.scan?.length) srv.setStage('PICKED');
+    };
+    const p = runLanOne(srv.deps, { mfcId: 'MFC-BJG-01', skus: 2, qty: 2, pda: true, pdaWaitMin: 60, resumeTrfId: TRF }, onStep);
+    for (let i = 0; i < 20; i++) await vi.advanceTimersByTimeAsync(2100);
+    const steps = await p;
+    vi.useRealTimers();
+    expect(steps.some((s) => s.name.startsWith('PDA 검품'))).toBe(false);
+    expect(steps.find((s) => s.name.startsWith('PDA 분배·패킹'))?.state).toBe('ok');
+    expect(steps.at(-1)!.state).toBe('fail');
+    expect(steps.at(-1)!.name).toContain('전량 부족');
+  });
+
+  it('한 칸에 같은 상품 LOT 이 둘이면 코드 자리 id 도 LOT 마다 다르다', async () => {
+    vi.useFakeTimers();
+    const srv = fakeServer();
+    const d = srv.deps as unknown as { backend: { listTasks: () => Promise<unknown[]> } };
+    d.backend.listTasks = async () => [
+      {
+        taskId: 'K1',
+        state: srv.stage === 'WAVE' ? 'IN_PROGRESS' : 'DONE',
+        pickMode: 'SINGLE',
+        lines: ['L-A', 'L-B'].map((lot) => ({ sku: 'B-6', lot, locationCode: 'CDC01-A-6-01-01-1-1', plannedQty: 1, pickedQty: srv.stage === 'WAVE' ? 0 : 1, shortQty: 0 })),
+      },
+    ];
+    let ids: string[] = [];
+    const onStep = (st: RunStep[]) => {
+      const cur = st.at(-1)!;
+      if (cur.state === 'run' && cur.name.startsWith('PDA 피킹') && cur.scan?.length && !ids.length) {
+        ids = cur.scan.map((c) => c.id ?? c.value);
+        srv.setStage('DEPARTED');
+      }
+    };
+    const p = runLanOne(srv.deps, { mfcId: 'MFC-BJG-01', skus: 2, qty: 2, pda: true, pdaWaitMin: 60, resumeTrfId: TRF }, onStep);
+    for (let i = 0; i < 30; i++) await vi.advanceTimersByTimeAsync(2100);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await p;
+    vi.useRealTimers();
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids.filter((x) => x.includes('L-A'))).toHaveLength(2);
   });
 });

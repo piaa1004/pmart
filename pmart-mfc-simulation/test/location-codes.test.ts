@@ -101,6 +101,7 @@ describe('위치 코드 대응 (SIM-6)', () => {
     expect([m.toBackend('AQ'), m.toBackend('BQ'), m.toBackend('CQ')]).toEqual(['QRT-F-01', 'QRT-C-01', 'QRT-A-01']);
     expect(m.toBackend(SIM_POINT.receivingDock)).toBe('RCV-A-01');
     expect(m.toBackend(SIM_POINT.returnIntake)).toBe('RTN-A-01');
+    for (const c of ['RTN-A-01', 'RTN-C-01', 'RTN-F-01']) expect(m.toSim(c)).toBe(SIM_POINT.returnIntake);
     expect(m.toBackend('SR2-11')).toBe('DSP-A-02');
     expect(m.toSim('CRT-A-40')).toBe(SIM_POINT.cartDepot);
     expect(m.toSim('MIGRATION')).toBeNull();

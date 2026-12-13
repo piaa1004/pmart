@@ -4,7 +4,7 @@ import { WORK_SHORT, placeShortName } from '../domain/placeName';
 import { useState } from 'react';
 import { OrderCards } from './OrderCards';
 import { useApp } from '../app/context';
-import { BACKEND_FACTS, REAL_LINK } from '../config';
+import { REAL_LINK } from '../config';
 import type { TaskState } from '../domain/contract';
 
 export const TASK_STATE_KO: Record<TaskState | 'CHECKING', string> = {
@@ -108,7 +108,7 @@ function ReturnPickups() {
   return (
     <>
       <ReturnHandovers />
-      <h4 className="oc-sec">회수 배송 {rp.length}건 → 회수 반입 {BACKEND_FACTS.returnIntake.code}</h4>
+      <h4 className="oc-sec">회수 배송 {rp.length}건 → 회수 반입</h4>
       <table className="ot big">
         <tbody>
           {rp.map((d) => (

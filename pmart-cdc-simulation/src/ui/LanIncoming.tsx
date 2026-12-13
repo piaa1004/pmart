@@ -15,7 +15,7 @@ type Real = NonNullable<AppCtx['real']>;
 /** 한 건 돌리기 시작 — 새 TRF(resumeTrfId 없음) 또는 LAN 에 있는 TRF 를 지금 단계부터 */
 export function startLanRun(real: Real, o: { mfcId: string; pda: boolean; resumeTrfId?: string }) {
   if (lanRunSnapshot().busy) return;
-  setLanRun({ busy: true, steps: [], mode: o.pda ? 'pda' : 'auto', ...(o.resumeTrfId ? { trfId: o.resumeTrfId } : {}) });
+  setLanRun({ busy: true, steps: [], mfcId: o.mfcId, mode: o.pda ? 'pda' : 'auto', ...(o.resumeTrfId ? { trfId: o.resumeTrfId } : {}) });
   void runLanOne(
     { gateway: real.backend.client, backend: real.backend, internal: real.internal, operatorId: () => real.tokens.operatorId },
     { mfcId: o.mfcId, skus: 3, qty: 2, pda: o.pda, pdaWaitMin: 60, ...(o.resumeTrfId ? { resumeTrfId: o.resumeTrfId } : {}) },

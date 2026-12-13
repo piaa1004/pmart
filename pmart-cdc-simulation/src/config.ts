@@ -21,6 +21,12 @@ export const CENTER_ID = 'CDC01';
 export const DC_BACKOFFICE_URL = 'https://192.168.0.40:8447';
 
 /**
+ * 429(요청 많음) 뒤 다시 보내기까지 기다리는 초. 게이트웨이는 Retry-After 1초를 준다(api-gateway RateLimitGlobalFilter) [정본].
+ * 헤더가 없거나 못 읽으면 1초, 너무 길면 상한까지만 [시뮬].
+ */
+export const HTTP_RETRY = { retryAfterDefaultSec: 1, retryAfterMaxSec: 10 } as const;
+
+/**
  * 랙 치수 [사용자 2026-11-25 랙 규격표·사진] — 모든 구역 같다.
  * 랙 6m(높이) × 2.6m(가로) × 1m(깊이), 4단. 단 2m × 2.6m × 1m = 5,200L, 단당 하중 2톤.
  * 팔레트 1.1m × 1.1m, 2m 높이로 랙 하나에 8개(단당 2개). 단 1 = 바닥 피킹면, 2·4·6m 빔 위가 2~4단(맨 위 단 짐은 6m 위로 올라간다).

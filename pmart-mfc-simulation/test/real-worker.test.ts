@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { HttpBackend } from '../src/backend/http/HttpBackend';
 import type { TokenSource } from '../src/backend/http/tokens';
 import { BACKEND_FACTS, DEFAULT_PARAMS } from '../src/config';
-import { ApiProblem, type CapacityAssignment, type InboundTask, type InboundTaskExecution, type MoveOrder, type TaskDetail, type TaskState } from '../src/domain/contract';
+import { ApiProblem, type CapacityAssignment, type InboundTask, type InboundTaskExecution, type MoveOrder, type TaskDetail, type TaskState, type TemperatureZone } from '../src/domain/contract';
 import { buildLayout } from '../src/domain/layout';
 import { buildLocationCodeMap } from '../src/domain/locationCodes';
 import { NavGrid } from '../src/domain/navgrid';
@@ -213,14 +213,18 @@ class FakeBe {
     return { packageId: id, stagingLocation: rack };
   }
   // ── 회수품(inbound 0.13~0.17, quality) ──
-  arrivals: { arrivalId: string; state: 'WAITING'; mfcId: string; purpose: 'CLAIM_RETURN'; arrivedAt: string; lines: { sku: string | null; qty: number }[] }[] = [];
+  arrivals: { arrivalId: string; state: 'WAITING'; mfcId: string; purpose: 'CLAIM_RETURN'; arrivedAt: string; lines: { sku: string | null; qty: number; orderLineId?: string; temperatureZone?: TemperatureZone }[] }[] = [];
   pendingReceipts: { returnReceiptId: string; mfcId: string; inventoryApplyStatus: 'APPLIED'; inspectionState: 'PENDING'; toLocationCode: string; receivedBy: string; lines: { sku: string; qty: number; lotId: string; temperatureZone: 'AMBIENT' | 'CHILLED' | null }[] }[] = [];
   async listReturnArrivals(m: string) {
     this.calls.push(`arrivals ${m}`);
     return this.arrivals;
   }
-  async recordReturnReceipt(body: { arrivalId: string; toLocationCode: string; receivedBy: string }, key: string) {
-    this.calls.push(`rtnrcp ${body.arrivalId} ${body.toLocationCode} by ${body.receivedBy}`);
+  async recordReturnReceipt(
+    body: { arrivalId: string; toLocationCode: string; receivedBy: string; lines?: { sku: string; qty: number; toLocationCode: string }[] },
+    key: string,
+  ) {
+    const lines = body.lines ? ` [${body.lines.map((l) => `${l.sku}×${l.qty}→${l.toLocationCode}`).join(', ')}]` : '';
+    this.calls.push(`rtnrcp ${body.arrivalId} ${body.toLocationCode} by ${body.receivedBy}${lines}`);
     this.keys.push(key);
     this.arrivals = this.arrivals.filter((a) => a.arrivalId !== body.arrivalId);
     return { status: 'APPLIED', requestId: key, resultId: 'RTR-1' };
@@ -702,6 +706,56 @@ describe('RealWorker — 회수품(반입·검수·격리 이동)', () => {
     void w.run();
     await runFor(w, 200);
     expect(be.calls.filter((x) => x.startsWith('rtnrcp'))).toEqual([`rtnrcp DLV-1 RTN-A-01 by ${ME}`]);
+    w.stop();
+  });
+
+  it('냉장·상온이 섞인 반납은 상품마다 온도대 반품 칸을, 냉장만이면 냉장 칸 하나로 줄 없이', async () => {
+    const { w, be } = setup('mfcw-rcv-01');
+    const base = { state: 'WAITING' as const, mfcId: 'MFC-SEED-01', purpose: 'CLAIM_RETURN' as const, arrivedAt: '2026-12-13T01:00:00Z' };
+    be.arrivals = [
+      {
+        ...base,
+        arrivalId: 'DLV-MIX',
+        lines: [
+          { orderLineId: 'OL-1', sku: 'B-1', qty: 2, temperatureZone: 'CHILLED' },
+          { orderLineId: 'OL-2', sku: 'A-1', qty: 1, temperatureZone: 'AMBIENT' },
+        ],
+      },
+    ];
+    void w.run();
+    await runFor(w, 200);
+    expect(be.calls.filter((x) => x.startsWith('rtnrcp'))).toEqual([`rtnrcp DLV-MIX RTN-A-01 by ${ME} [B-1×2→RTN-C-01, A-1×1→RTN-A-01]`]);
+    w.stop();
+
+    const two = setup('mfcw-rcv-01');
+    two.be.arrivals = [{ ...base, arrivalId: 'DLV-COLD', lines: [{ sku: 'B-1', qty: 2, temperatureZone: 'CHILLED' }] }];
+    void two.w.run();
+    await runFor(two.w, 200);
+    expect(two.be.calls.filter((x) => x.startsWith('rtnrcp'))).toEqual([`rtnrcp DLV-COLD RTN-C-01 by ${ME}`]);
+    two.w.stop();
+  });
+
+  it('줄에 온도대가 없으면 재고에서 읽은 상품 온도대로 칸을 고르고, 그래도 모르면 상온 칸 — 이유를 기록에 남긴다', async () => {
+    const { w, be, ctx, logs } = setup('mfcw-rcv-01');
+    ctx.skuZone = (sku) => (sku === 'B-1' ? 'CHILLED' : null);
+    be.arrivals = [
+      {
+        arrivalId: 'DLV-NOZONE',
+        state: 'WAITING',
+        mfcId: 'MFC-SEED-01',
+        purpose: 'CLAIM_RETURN',
+        arrivedAt: '2026-12-13T02:00:00Z',
+        lines: [
+          { orderLineId: 'OL-1', sku: 'B-1', qty: 2 },
+          { orderLineId: 'OL-2', sku: 'X-9', qty: 1 },
+        ],
+      },
+    ];
+    void w.run();
+    await runFor(w, 200);
+    expect(be.calls.filter((x) => x.startsWith('rtnrcp'))).toEqual([`rtnrcp DLV-NOZONE RTN-A-01 by ${ME} [B-1×2→RTN-C-01, X-9×1→RTN-A-01]`]);
+    expect(logs.some((m) => m.includes('DLV-NOZONE') && m.includes('온도대 모름 X-9'))).toBe(true);
+    expect(logs.some((m) => m.includes('온도대 모름 B-1'))).toBe(false);
     w.stop();
   });
 

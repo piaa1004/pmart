@@ -11,13 +11,21 @@ import { ApiProblem, type Task, type TransferIntake } from '../../domain/contrac
 import type { HttpBackend } from './HttpBackend';
 import type { HttpInternal } from './HttpInternal';
 import type { HttpClient } from './client';
+import { freeBoxes } from '../../sim/scanJobs';
+
+/** PDA 가 찍을 코드 하나. id = 보던 자리를 찾는 이름(같은 상품이 다른 칸에서 또 나오면 값만으로는 못 찾는다) */
+export interface ScanCode {
+  label: string;
+  value: string;
+  id?: string;
+}
 
 export interface RunStep {
   name: string;
   state: 'ok' | 'fail' | 'run' | 'skip';
   detail: string;
   /** PDA 가 이 단계에서 찍을 코드(화면 팝업 — 사용자 2026-11-26 "지역 카드 찍으라는데 어딨어? 팝업으로") */
-  scan?: { label: string; value: string }[];
+  scan?: ScanCode[];
   /** 이 단계가 다루는 TRF(팝업 제목) */
   trfId?: string;
 }
@@ -44,6 +52,18 @@ const isFace = (code: string) => {
 };
 const kst = (d: Date) => new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
 const why = (e: unknown) => (e instanceof ApiProblem ? `${e.problem.status} ${e.problem.code}${e.problem.detail ? ` — ${e.problem.detail}` : ''}` : e instanceof Error ? e.message : String(e));
+
+/** 분배·패킹 끝 — 집은 만큼 박스에 담음. 피킹이 끝났는데(IN_WAVE 아님) 집은 것이 없으면(전량 부족) 담을 것이 없어 끝 */
+export function sortDone(trfState: string, picked: number, sorted: number): boolean {
+  return picked > 0 ? sorted >= picked : trfState !== 'IN_WAVE';
+}
+
+/** 검품할 박스 — 안 실은 것 중 검품 전(null)과 불합격(FAILED, 다시 담아 닫은 뒤 재검품 — 계약: 다시 검품하면 덮어씀) */
+export function inspectLeft(lpns: readonly { lpn: string; inspection?: string | null; loaded?: boolean }[]): ScanCode[] {
+  return lpns
+    .filter((x) => !x.loaded && x.inspection !== 'PASSED')
+    .map((x) => ({ label: x.inspection === 'FAILED' ? '재검품할 박스 — 다시 담아 닫은 뒤 "박스 다시 검품"' : '검품할 박스', value: x.lpn }));
+}
 
 export async function runLanOne(
   deps: { gateway: HttpClient; backend: HttpBackend; internal: HttpInternal; operatorId: () => string | null },
@@ -273,7 +293,7 @@ export async function runLanOne(
       const until = Date.now() + (opt.pdaWaitMin ?? 60) * 60_000;
       const sum = (t: TransferIntake, k: 'approvedQty' | 'allocatedQty' | 'pickedQty' | 'sortedQty' | 'inspectedQty' | 'loadedQty') => t.progress.reduce((a, p) => a + p[k], 0);
       /** 인수 진행을 3초마다 보며 기다림 — 다 되면 그 단계 끝 */
-      const waitStage = (name: string, hint: string, done: (t: TransferIntake) => boolean, show: (t: TransferIntake) => string, codes?: () => Promise<{ label: string; value: string }[]>) =>
+      const waitStage = (name: string, hint: string, done: (t: TransferIntake) => boolean, show: (t: TransferIntake) => string, codes?: () => Promise<ScanCode[]>) =>
         step(name, async () => {
           for (;;) {
             const t = await deps.internal.getTransferIntake(trfId);
@@ -299,27 +319,28 @@ export async function runLanOne(
         const all = await deps.backend.listTasks(wave.waveId);
         const ts = all.filter((x) => !TERM.includes(x.state));
         pickTasksDone = all.length > 0 && ts.length === 0;
-        const out: { label: string; value: string }[] = [];
+        const out: ScanCode[] = [];
         for (const x of ts) {
-          if (x.pickMode === 'REGION_BATCH' && x.regionCode) out.push({ label: `지역 카트 ${x.regionCode}`, value: x.regionCode });
-          for (const l of x.lines) if (l.pickedQty + l.shortQty < l.plannedQty) out.push({ label: `위치 — 여기서 ${l.sku} ${l.plannedQty - l.pickedQty - l.shortQty}개 집기`, value: l.locationCode }, { label: `상품 ${l.sku} — ${l.plannedQty - l.pickedQty - l.shortQty}번 찍기`, value: l.sku });
+          if (x.pickMode === 'REGION_BATCH' && x.regionCode && !out.some((c) => c.value === x.regionCode)) out.push({ label: `지역 카트 ${x.regionCode}`, value: x.regionCode });
+          for (const l of x.lines) if (l.pickedQty + l.shortQty < l.plannedQty) out.push({ label: `위치 — 여기서 ${l.sku} ${l.plannedQty - l.pickedQty - l.shortQty}개 집기`, value: l.locationCode, id: `${x.taskId}|${l.locationCode}|${l.sku}|${l.lot}|loc` }, { label: `상품 ${l.sku} — ${l.plannedQty - l.pickedQty - l.shortQty}번 찍기`, value: l.sku, id: `${x.taskId}|${l.locationCode}|${l.sku}|${l.lot}|sku` });
         }
-        return out.filter((c, i, a) => a.findIndex((y) => y.value === c.value) === i);
+        return out;
       };
       // 이 TRF 의 박스(LPN)
       // 남은 박스만(검품은 검품 전, 상차는 안 실은 것) — 다 보이면 카메라가 옆 QR 을 읽음(사용자 2026-11-26 "BOX-… QR 인식이 안돼")
-      const lpnCodes = async (label: string, left: (x: { inspection?: string | null; loaded?: boolean }) => boolean = () => true) => {
-        const r = await deps.gateway.call<{ items?: { lpn: string; inspection?: string | null; loaded?: boolean }[] }>('GET', `/cdcs/${CENTER_ID}/lpns`, { query: { trfId, size: '50' } });
-        return (r.body.items ?? []).filter(left).map((x) => ({ label, value: x.lpn }));
-      };
+      const lpnList = async () =>
+        (await deps.gateway.call<{ items?: { lpn: string; inspection?: string | null; loaded?: boolean }[] }>('GET', `/cdcs/${CENTER_ID}/lpns`, { query: { trfId, size: '50' } })).body.items ?? [];
+      const lpnCodes = async (label: string, left: (x: { inspection?: string | null; loaded?: boolean }) => boolean = () => true) => (await lpnList()).filter(left).map((x) => ({ label, value: x.lpn }));
       const box = `BOX-${runId.toUpperCase()}-1`;
       // 분배·패킹 — 상품마다 [① 새 박스 → ② 상품] 짝으로(PDA 는 박스 먼저, 그다음 상품). 박스 자리에 상품 QR 을 찍어 박스 이름이 상품 코드가 되던 것(사용자 2026-11-27 "응")
       const boxBase = box.replace(/-1$/, '');
       const sortCodes = async () => {
         const t = await deps.internal.getTransferIntake(trfId);
         const left = t.progress.filter((x) => x.pickedQty > x.sortedQty);
+        // 이미 닫은 박스 번호는 건너뛴다 — 앞 상품을 닫고 나면 다음 상품에 같은 번호가 다시 나와 PDA 가 거절했다
+        const boxes = freeBoxes(boxBase, (await lpnCodes('')).map((x) => x.value), left.length);
         return left.flatMap((x, i) => [
-          { label: `① 새 박스 ${i + 1} — PDA 가 "박스 스캔"일 때 먼저`, value: `${boxBase}-${i + 1}` },
+          { label: `① 새 박스 ${i + 1} — PDA 가 "박스 스캔"일 때 먼저`, value: boxes[i] },
           { label: `② 상품 ${x.sku} × ${x.pickedQty - x.sortedQty} — 박스 찍은 다음`, value: x.sku },
         ]);
       };
@@ -329,10 +350,15 @@ export async function runLanOne(
         const loc = ts.flatMap((x) => x.lines.map((l) => l.locationCode))[0];
         const mfcNo = Math.max(0, MFCS.findIndex((m) => m.id === (res?.intake.mfcId ?? opt.mfcId))) + 1;
         const stage = loc ? [{ label: '출고대기 자리(먼저)', value: stagingCodeFor(loc, mfcNo) }] : [];
-        return [...stage, ...(await lpnCodes('검품할 박스', (x) => !x.inspection))];
+        return [...stage, ...inspectLeft(await lpnList())];
       };
       await waitStage('PDA 피킹', 'DC 작업 → 피킹 → 다음 작업 받기 → (지역 묶음 작업이면 지역 카트) → 위치 → 상품 스캔', (t) => (sum(t, 'allocatedQty') > 0 && sum(t, 'pickedQty') >= sum(t, 'allocatedQty')) || (pickTasksDone && t.state !== 'IN_WAVE'), (t) => `집음 ${sum(t, 'pickedQty')}/${sum(t, 'allocatedQty')}`, pickCodes);
-      await waitStage('PDA 분배·패킹', 'DC 작업 → 분배·패킹 → 묶음 고르기 → BOX 스캔 → 상품 스캔 → BOX 닫기', (t) => sum(t, 'pickedQty') > 0 && sum(t, 'sortedQty') >= sum(t, 'pickedQty'), (t) => `박스에 담음 ${sum(t, 'sortedQty')}/${sum(t, 'pickedQty')}`, sortCodes);
+      const packed = await waitStage('PDA 분배·패킹', 'DC 작업 → 분배·패킹 → 묶음 고르기 → BOX 스캔 → 상품 스캔 → BOX 닫기', (t) => sortDone(t.state, sum(t, 'pickedQty'), sum(t, 'sortedQty')), (t) => `박스에 담음 ${sum(t, 'sortedQty')}/${sum(t, 'pickedQty')}`, sortCodes);
+      // 전량 부족(피킹 끝·집은 것 0) — 검품·상차할 박스가 없어 기다리지 않고 멈춘다(출발 준비 NOTHING_PICKED)
+      if (sum(packed, 'pickedQty') === 0)
+        await step('전량 부족 — 검품·상차할 박스 없음', async () => {
+          throw new Error(`집은 상품이 없어 여기서 멈춤(TRF ${packed.state})`);
+        });
       await waitStage('PDA 검품', 'DC 작업 → 검품 → TRF 고르기 → 출고대기 → BOX 스캔 → 판정', (t) => sum(t, 'sortedQty') > 0 && sum(t, 'inspectedQty') >= sum(t, 'sortedQty'), (t) => `합격 ${sum(t, 'inspectedQty')}/${sum(t, 'sortedQty')}`, inspectCodes);
       await step('PDA 상차 — 도크 스캔 → 차량 스캔 → 박스 스캔 → 상차완료', async () => {
         for (;;) {

@@ -80,7 +80,7 @@
 - **화면 배치**(사용자가 여러 번 고쳐 정함 — 바꾸지 말 것):
   - 왼쪽 "설정": 입고 발주 단추(추천으로 채우기·직접 고르기)·발주표. "발주 넣기"는 늘 눌리고 못 넣으면 까닭을 보임.
   - 오른쪽 "입고(발주·추적)" 탭 맨 위: 승인 대기(승인 단추 따로 한 줄)·보낸 발주(끝난 것 접음) → **TRF 흐름 카드**(`TrfFlowCard`·`sim/trfFlow.ts` — DC 시뮬 카드 모양: T/W 번호·상품, 단계 점+값, 차량, MFC 작업, 기록 최신순, 5초마다 읽기) → 입고 건 카드(겉에 T 번호·상품).
-  - 오른쪽 위 한 줄 `.inb-dock`(App): 도착 차량(`DcArrivals`) · **PDA 찍을 코드 팝업**(`PdaScanPopup`) · 알림(`InboundAlerts`). 어두운 카드, 코드 칸만 흰 바탕. 흰 팝업·흩어진 창 금지.
+  - 오른쪽 위 한 줄 `.inb-dock`(App): 도착 차량(`DcArrivals`) · **PDA 찍을 코드 팝업** 대신 따로 떠 있는 창(`ScanWindow`, 2026-12-13 — 이 줄에서 뺌) · 알림(`InboundAlerts`). 어두운 카드, 코드 칸만 흰 바탕. 흰 팝업·흩어진 창 금지.
   - 바코드 탭: `InboundBoard`(상품 먼저, PDA 순서 바코드).
 - **PDA 순서**(팝업·바코드 탭 같음): 하차 = 박스 LPN → (PDA 인계) / 수령 = 1 송장 → 2 박스 확인 → 3 **입고칸**(상온 RCV-A-02·냉장 RCV-C-01·냉동 RCV-F-01, `TEST_INBOUND.receivingByTemp`) → 4 상품 수량 / 검사·적치 = 위치 → 상품 → 내려놓을 칸. 서버가 단계 끝을 알면 팝업이 저절로 다음 일.
 - **적치 칸**: 서버 제안 없으면 같은 온도 보관칸(X-R…) 같은 상품 먼저 → 빈 칸(R2 먼저), 피킹면은 마지막(상품마다 용량이라 거절됨).
@@ -157,7 +157,7 @@
 | `src/backend/http/HttpBackend.ts` | 실서버 API(입고 예정·TMS 운행 포함) |
 | `src/ui/InboundTracks.tsx`, `DcArrivals.tsx`, `StockChanges.tsx`, `ScanBoard.tsx`, `ScanBubbles.tsx`, `LeftPanel.tsx` | 화면 |
 | `src/ui/TrfFlowCard.tsx`·`src/sim/trfFlow.ts` | TRF 흐름 카드(11-27) |
-| `src/ui/PdaScanPopup.tsx`, `InboundScan.tsx`, `InboundAlerts.tsx`, `SupplyFlow.tsx`·`src/sim/supplyFlow.ts`, `TrfRef.tsx` | 찍을 코드 팝업·바코드 탭 입고·알림·발주 흐름 창·짧은 번호 링크(11-27) |
+| `src/ui/ScanWindow.tsx`(+`src/sim/scanJobs.ts`·`pdaPractice.ts`), `InboundScan.tsx`, `InboundAlerts.tsx`, `SupplyFlow.tsx`·`src/sim/supplyFlow.ts`, `TrfRef.tsx` | 찍을 코드 팝업·바코드 탭 입고·알림·발주 흐름 창·짧은 번호 링크(11-27) |
 | `server/simAuth.ts` | 토큰 발급·`/sim-auth/trf-numbers`(DC 계정 읽기만) |
 | `src/render/scene/SiteScene.tsx`, `ZoneNames.tsx`, `Agents.tsx` | 3D |
 | `docs/backend-requests.md`, `docs/requests/` | 요청 |

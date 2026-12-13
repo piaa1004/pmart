@@ -21,6 +21,7 @@ import {
   type WorkArea,
 } from '../domain/contract';
 import type { Layout, Location } from '../domain/layout';
+import { returnCellsOf } from '../domain/locationCodes';
 import type { NavGrid, P } from '../domain/navgrid';
 import { INBOUND_UNLOAD, REAL_WORKERS, RETURN_FLOW } from '../config';
 import type { SimParams } from '../config';
@@ -59,6 +60,8 @@ export interface RealSiteContext {
   pickRack?: () => string;
   /** 입고 하차 한 건 가져가기(입고 가상 작업자만) — 승강기 → 입고칸으로 롤테이너를 옮긴 뒤 서버 수령 */
   takeUnload?: () => UnloadJob | null;
+  /** 상품 온도대(센터 재고에서 읽은 값) — 모르면 null. 회수품 줄에 온도대가 없을 때 한 번 더 본다 */
+  skuZone?: (sku: string) => TemperatureZone | null;
 }
 
 /**
@@ -92,8 +95,6 @@ const QRT_OF: Record<TemperatureZone, string> = { AMBIENT: 'QRT-A-01', CHILLED: 
 const returnClaims = new Set<string>();
 /** 이 화면의 가상 작업자가 맡은 회수품 검수인지 — 실제 PDA 찍을 코드 팝업에서 뺀다 */
 export const returnInspectClaimed = (returnReceiptId: string) => returnClaims.has(`insp:${returnReceiptId}`);
-/** 회수품 반입 위치(RETURN 구역) [확정] BACKEND_FACTS.returnIntake */
-const BACKEND_RTN = 'RTN-A-01';
 /** 입고 검사 계정(qc)·적치 계정(rcv) — 회수품 검수는 qc, 반입은 rcv(1호점 mfcw-·2호점 mfcw-mk-) */
 export function returnRoleOf(account: string): 'INSPECT' | 'RECEIVE' | null {
   return /-qc-\d\d$/.test(account) ? 'INSPECT' : /-rcv-\d\d$/.test(account) ? 'RECEIVE' : null;
@@ -978,7 +979,7 @@ export class RealWorker extends Agent {
     return false;
   }
 
-  /** 반납 도착 대기(WAITING) 한 건을 반입 — RTN-A-01 에 격리(POST /return-receipts arrivalId) */
+  /** 반납 도착 대기(WAITING) 한 건을 반입 — 온도대마다 반품 칸(RTN-)에 격리(POST /return-receipts arrivalId) */
   private async returnReceive(): Promise<boolean> {
     const { ctx, be } = this;
     const list = await this.retry(() => be.listReturnArrivals(ctx.mfcId));
@@ -993,11 +994,18 @@ export class RealWorker extends Agent {
       this.pda = this.plainView(a.arrivalId, 'PUTAWAY', '인계 창으로 이동');
       this.pda.progress = `회수품 반입 (${a.lines.length}품목)`;
       await this.walkTo(RETURN_FLOW.windowInside);
-      this.pda.step = '회수품 확인 → 반입 등록 RTN-A-01';
+      const { cells, cellOf, unknown } = returnCellsOf(a.lines, ctx.skuZone);
+      // 온도대가 섞인 건만 줄마다 칸을 싣는다(mfc-inbound 0.28.0). 한 칸이면 줄을 생략 — 서버가 대기 건 그대로 채운다
+      const lines =
+        cells.length > 1 ? a.lines.map((l) => ({ ...(l.orderLineId ? { orderLineId: l.orderLineId } : {}), sku: l.sku!, qty: l.qty, toLocationCode: cellOf(l) })) : undefined;
+      // 줄·재고 어디에도 온도대가 없으면 상온 칸으로 보낸다 — 냉장·냉동 상품이면 서버가 거절할 수 있어 이유를 남긴다
+      const guess = unknown.length ? `온도대 모름 ${unknown.map((l) => l.sku).join(', ')} → 상온 칸` : '';
+      if (guess) ctx.log(`${this.account} 회수품 ${a.arrivalId} ${guess}`);
+      this.pda.step = `회수품 확인 → 반입 등록 ${cells.join('·')}${guess ? ` · ${guess}` : ''}`;
       await this.work(RETURN_FLOW.receiveSec);
       const key = this.key('rtnrcp', a.arrivalId);
-      const r = await this.commandApplied('회수품 반입', () =>
-        be.recordReturnReceipt({ mfcId: ctx.mfcId, toLocationCode: BACKEND_RTN, arrivalId: a.arrivalId, receivedBy: this.workerId! }, key),
+      const r = await this.commandApplied(guess ? `회수품 반입(${guess})` : '회수품 반입', () =>
+        be.recordReturnReceipt({ mfcId: ctx.mfcId, toLocationCode: cells[0], arrivalId: a.arrivalId, receivedBy: this.workerId!, ...(lines ? { lines } : {}) }, key),
       ).catch((e: unknown) => {
         if (e instanceof ApiProblem && e.problem.code === 'ARRIVAL_ALREADY_RECEIVED') return null; // 다른 사람이 먼저
         throw e;
@@ -1007,7 +1015,7 @@ export class RealWorker extends Agent {
         return true;
       }
       this.pda.step = '반입됨 — 격리(검수 대기)';
-      ctx.log(`${this.account} 회수품 반입 ${a.arrivalId} → ${r.resultId ?? ''} ${BACKEND_RTN} 격리 ${a.lines.length}품목`);
+      ctx.log(`${this.account} 회수품 반입 ${a.arrivalId} → ${r.resultId ?? ''} ${cells.join('·')} 격리 ${a.lines.length}품목`);
       return true;
     } finally {
       this.idle = true;

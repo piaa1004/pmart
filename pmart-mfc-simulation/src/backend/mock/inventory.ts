@@ -28,7 +28,7 @@ export interface Balance {
   reserve: number;
   picked: number;
   packed: number;
-  /** 회수품 반입 위치(RTN-A-01)에 격리로 있는 수량(검수 전·검수 뒤 이동 전) */
+  /** 회수품 반입 위치(온도대별 반품 칸 RTN-)에 격리로 있는 수량(검수 전·검수 뒤 이동 전) */
   returnArea: number;
   /** 격리 구역 칸(QRT-A/C/F-01)에 있는 수량 */
   quarantineArea: number;
@@ -164,7 +164,7 @@ export class InventoryLedger {
 
   // ── 회수 (IV-10) ────────────────────────────────────
   /** 회수품 실물 반입: H+q·Q+q, 판매적합 E 변화 없음(격리로만 들어감). 반품 위치에 둔다 */
-  returnReceipt(lines: { sku: string; qty: number }[]): string {
+  returnReceipt(lines: { sku: string; qty: number }[], loc = 'RTN-A-01'): string {
     const before = this.snap(lines.map((l) => l.sku));
     for (const l of lines) {
       const b = this.must(l.sku);
@@ -173,7 +173,7 @@ export class InventoryLedger {
       b.returnArea += l.qty;
     }
     this.check(lines.map((l) => l.sku));
-    return this.done('TIN', before, 'RTN-A-01');
+    return this.done('TIN', before, loc);
   }
 
   /** 회수품 검수 RESALE → RELEASE: Q−q, E+q. 반품 위치에서 미적치로(적치 작업이 선반에 놓는다) */

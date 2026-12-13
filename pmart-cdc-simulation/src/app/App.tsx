@@ -1,12 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { SiteScene } from '../render/scene/SiteScene';
 import { IssueBar } from '../ui/IssueBar';
-import { LanScanPopup, LeftPanel } from '../ui/LeftPanel';
+import { LeftPanel } from '../ui/LeftPanel';
 import { LanIncoming } from '../ui/LanIncoming';
 import { ScanZoom } from '../ui/Barcode';
 import { Pda } from '../ui/Pda';
 import { Rail } from '../ui/Rail';
 import { RightPanel } from '../ui/RightPanel';
+import { ScanWindow } from '../ui/ScanWindow';
 import { TopBar, ViewBar } from '../ui/TopBar';
 import { AppContext, type AppCtx } from './context';
 
@@ -36,8 +37,8 @@ export function App({ app }: { app: AppCtx }) {
           </div>
           <Pda />
           <ScanZoom />
-          {/* PDA 로 찍을 코드 — 어느 탭에서도 떠 있음 */}
-          <LanScanPopup />
+          {/* PDA 로 찍을 코드 — 어느 탭에서도 떠 있음, 끌어 옮길 수 있음 */}
+          <ScanWindow />
           {/* 실서버 — 새 TRF 들어옴 알림(PDA 로 · 가상 작업자로) */}
           <LanIncoming />
         </div>

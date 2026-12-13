@@ -625,8 +625,11 @@ export class HttpBackend implements FulfillmentPort {
     return r.items ?? [];
   }
 
-  /** mfc-inbound recordReturnReceipt — arrivalId 로 반입(줄은 대기 건 그대로). 반품 위치(RETURN 구역)에 격리로만. APPLIED·REJECTED·UNKNOWN_RESULT(같은 키로 다시) */
-  recordReturnReceipt(body: { mfcId: string; toLocationCode: string; arrivalId: string; receivedBy: string }, idempotencyKey: string): Promise<CommandResponse> {
+  /** mfc-inbound recordReturnReceipt — arrivalId 로 반입(줄을 생략하면 대기 건 그대로). 온도대가 섞이면 줄마다 반품 칸(0.28.0). 반품 위치(RETURN 구역)에 격리로만. APPLIED·REJECTED·UNKNOWN_RESULT(같은 키로 다시) */
+  recordReturnReceipt(
+    body: { mfcId: string; toLocationCode: string; arrivalId: string; receivedBy: string; lines?: { orderLineId?: string; sku: string; qty: number; toLocationCode: string }[] },
+    idempotencyKey: string,
+  ): Promise<CommandResponse> {
     return this.request('POST', '/return-receipts', { body, idempotencyKey });
   }
 

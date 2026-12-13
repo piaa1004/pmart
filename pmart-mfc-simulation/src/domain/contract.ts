@@ -927,7 +927,8 @@ export interface ReturnReceipt {
   toLocationCode: string;
   receivedBy: string;
   rejectReason?: string | null;
-  lines: { orderLineId?: string | null; sku: string; qty: number; lotId?: string | null; productName?: string | null; temperatureZone?: TemperatureZone | null; fresh?: boolean | null }[];
+  /** locationCode(0.28.0) = 줄이 놓인 반품 칸 */
+  lines: { orderLineId?: string | null; sku: string; qty: number; lotId?: string | null; locationCode?: string | null; productName?: string | null; temperatureZone?: TemperatureZone | null; fresh?: boolean | null }[];
   putawayTaskIds?: string[];
 }
 

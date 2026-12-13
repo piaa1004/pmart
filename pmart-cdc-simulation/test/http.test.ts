@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { HttpBackend } from '../src/backend/http/HttpBackend';
 import { HttpTms } from '../src/backend/http/HttpTms';
-import { HttpClient } from '../src/backend/http/client';
+import { HttpClient, retryAfterMs } from '../src/backend/http/client';
 import { HttpInternal } from '../src/backend/http/HttpInternal';
 import { checkReadiness } from '../src/backend/http/readiness';
 import { ApiProblem, ResultUnknown } from '../src/domain/contract';
@@ -81,6 +81,28 @@ describe('cdc-outbound 실호출 어댑터 (계약 0.3.0 경로·헤더)', () =>
     expect(e).toBeInstanceOf(ResultUnknown);
     expect(b.seen).toHaveLength(3);
     expect(new Set(b.seen.map((s) => s.headers['Idempotency-Key']))).toEqual(new Set(['k-insp']));
+  });
+
+  it('429 는 Retry-After(초)만큼 쉬었다가 같은 키로 다시 — 없거나 못 읽으면 1초, 상한 10초, 마지막 뒤에는 쉬지 않는다', async () => {
+    const limited = (retryAfter?: string) => new Response(JSON.stringify({ code: 'RATE_LIMITED', status: 429, retryable: true }), { status: 429, headers: retryAfter ? { 'Retry-After': retryAfter } : {} });
+    const waits: number[] = [];
+    const sleep = async (ms: number) => void waits.push(ms);
+    const a = fakeFetch((_, n) => (n === 1 ? limited('2') : n === 2 ? limited() : json(202, { status: 'APPLIED', requestId: 'r' })));
+    const r = await new HttpClient({ ...opt(a.f), sleep }).call<{ status: string }>('POST', '/waves', { body: {}, idempotencyKey: 'k-429' });
+    expect(r.body.status).toBe('APPLIED');
+    expect(waits).toEqual([2000, 1000]);
+    expect(a.seen.map((s) => s.headers['Idempotency-Key'])).toEqual(['k-429', 'k-429', 'k-429']);
+
+    waits.length = 0;
+    const b = fakeFetch(() => limited('1'));
+    const e = await new HttpClient({ ...opt(b.f), sleep }).call('POST', '/waves', { body: {}, idempotencyKey: 'k-busy' }).catch((x) => x);
+    expect(e).toBeInstanceOf(ResultUnknown);
+    expect(b.seen).toHaveLength(3);
+    expect(waits).toEqual([1000, 1000]);
+
+    expect(retryAfterMs('600')).toBe(10_000);
+    expect(retryAfterMs('Wed, 21 Oct 2026 07:28:00 GMT')).toBe(1000);
+    expect(retryAfterMs(null)).toBe(1000);
   });
 
   it('작업 목록은 nextCursor 를 끝까지 따라간다', async () => {

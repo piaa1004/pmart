@@ -1,8 +1,7 @@
 // 왼쪽 패널 — 설정(센터 고정값·시간표) · 구역(층·칸 정보) · 도움말. MFC 시뮬레이터 LeftPanel 의 sec/srow 모양을 쓴다.
 import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { startLanRun } from './LanIncoming';
-import { productsText, rememberTransfers, shortIds, TrfRef, TrfWaveRef, useRefs, useTrfDetail } from './lanRefs';
+import { productsText, rememberTransfers, shortIds, TrfRef, useRefs, useTrfDetail } from './lanRefs';
 import { setLanRun, useLanRun } from './lanRunStore';
 import { checkReadiness, READINESS_KO, type ProbeResult } from '../backend/http/readiness';
 import { useApp, useTick, useView } from '../app/context';
@@ -11,7 +10,6 @@ import { ROLE_KO, type Role } from '../sim/agent';
 import { equipZoneId } from '../domain/layout';
 import type { FloorNo } from '../domain/sites/chilgok';
 import { autostorePorts } from '../sim/site';
-import { Barcode } from './Barcode';
 import { DayTimeline, Meter, Tile } from './viz';
 
 function Sec({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
@@ -866,7 +864,6 @@ function TrfProducts({ trfId }: { trfId: string }) {
   return <>{productsText(useTrfDetail(trfId))}</>;
 }
 
-/** PDA 가 찍을 코드 팝업 — 앱 맨 위에 늘 붙어 있어 어느 탭·3D 를 눌러도 남는다(사용자 2026-11-26 "지역 카드 어딨어? 팝업으로", "화면 누르니까 팝업 없어졌어") */
 /** LAN 에 출발 전으로 남은 시험 TRF — PDA 로 하던 걸 그 단계부터 이어서(사용자 2026-11-26 "출고대기로 넘어갔는데 계속 피킹 팝업") */
 function LanOpenTrfs({ onResume, busy }: { onResume: (trfId: string) => void; busy: boolean }) {
   const { real } = useApp();
@@ -907,90 +904,6 @@ function LanOpenTrfs({ onResume, busy }: { onResume: (trfId: string) => void; bu
         </div>
       ))}
     </div>
-  );
-}
-
-export function LanScanPopup() {
-  const { steps, busy, hideScan } = useLanRun();
-  const cur = steps?.at(-1);
-  const codes = busy && cur?.state === 'run' && cur.scan?.length ? cur.scan : null;
-  // 한 번에 QR 하나만 크게 — 여러 QR 이 한 화면에 있으면 카메라가 옆 QR 을 읽음(사용자 2026-11-26 "BOX-… 인식이 안돼", "문제 해결해").
-  // 고른 코드는 값으로 기억(목록이 바뀌어도 그대로), 없어지면 첫 코드
-  const [pick, setPick] = useState<string | null>(null);
-  // 실행이 멈췄으면(실패) 화면 가운데에 알림 — 설정 탭 단계 목록만 보면 PDA 를 들고 있는 사람은 모름(사용자 2026-11-27 "pda 로 작업하기 눌렀는데 작업도 QR 도 안 떠")
-  const [shut, setShut] = useState('');
-  const refs = useRefs();
-  const failed = !busy && cur?.state === 'fail' ? cur : null;
-  const failKey = failed ? `${cur?.trfId ?? ''}|${failed.name}|${failed.detail}` : '';
-  if (failed && shut !== failKey)
-    return createPortal(
-      <div className="scan-pop fail" role="alert">
-        <div className="scan-pop-h">
-          <b>멈춤 — {failed.name.split(' (')[0]}</b>
-          <span>{cur?.trfId ? <TrfWaveRef trfId={cur.trfId} /> : ''}</span>
-          <button onClick={() => setShut(failKey)} aria-label="닫기" title="닫기">
-            ×
-          </button>
-        </div>
-        <div className="scan-pop-fail">
-          <p>{shortIds(failed.detail, refs)}</p>
-          <small>설정 탭 → 시험 TRF 목록에서 [이어 하기]로 이 단계부터 다시 할 수 있어요</small>
-        </div>
-      </div>,
-      document.body,
-    );
-  if (!codes) return null;
-  const selIdx = Math.max(0, codes.findIndex((c) => c.value === pick));
-  const sel = codes[selIdx];
-  const title = cur?.name.replace(/^PDA /, 'PDA · ').split(' — ')[0];
-  const now = cur?.detail.split(' · ').slice(-1)[0];
-  // 접으면 위쪽 가운데 작은 띠(제목·진행·코드 수), 누르면 다시 펼침 — 사용자 2026-11-26 "접었다 펼 수 있게"
-  if (hideScan)
-    return createPortal(
-      <button className="scan-pop-mini" onClick={() => setLanRun({ hideScan: false })} title="펼치기">
-        <b>{title}</b>
-        <span>{now}</span>
-        <em>코드 {codes.length}개 ▾</em>
-      </button>,
-      document.body,
-    );
-  return createPortal(
-    <div className="scan-pop" role="dialog" aria-label="PDA 로 찍을 코드">
-      <div className="scan-pop-h">
-        <b>{title}</b>
-        <span>
-          {cur?.trfId ? <TrfWaveRef trfId={cur.trfId} /> : ''} PDA 로 이 코드를 찍으세요 · {now}
-        </span>
-        <button onClick={() => setLanRun({ hideScan: true })} aria-label="접기" title="접기">
-          ▴
-        </button>
-      </div>
-      <div className="scan-pop-one">
-        <div className="scan-pop-step">
-          {selIdx + 1} / {codes.length}
-        </div>
-        <Barcode key={sel.value} value={sel.value} caption={sel.label} />
-        <div className="scan-pop-nav">
-          <button disabled={selIdx === 0} onClick={() => setPick(codes[selIdx - 1].value)}>
-            ◀ 앞
-          </button>
-          <button disabled={selIdx === codes.length - 1} onClick={() => setPick(codes[selIdx + 1].value)}>
-            다음 코드 ▶
-          </button>
-        </div>
-      </div>
-      <ol className="scan-pop-rest">
-        {codes.map((c, i) => (
-          <li key={c.label + c.value} className={i === selIdx ? 'on' : ''}>
-            <button onClick={() => setPick(c.value)}>
-              <span>{c.label}</span>
-              <code>{c.value}</code>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </div>,
-    document.body,
   );
 }
 

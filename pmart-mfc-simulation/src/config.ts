@@ -111,7 +111,7 @@ export const BACKEND_FACTS = {
    */
   slotFillRate: 0.8,
   /**
-   * 회수 반입 자리 RTN-A-01. 백엔드 알림 좌표는 입고·검수 구역 x 38.6 · z 22.0 m [확정](2026-11-09-simulator-notice-return-location.md, backend-points.json).
+   * 회수 반입 자리 RTN-A-01(냉장·냉동 RTN-C-01·RTN-F-01 도 같은 자리, 2026-12-13). 백엔드 알림 좌표는 입고·검수 구역 x 38.6 · z 22.0 m [확정](2026-11-09-simulator-notice-return-location.md, backend-points.json).
    * 회수품은 입고 차량이 아니라 라이더가 들고 오므로 화면 자리만 인계 구역(외부 출하대기, 인계 랙 1·2 사이 앞) x 30.0 · z 34.3 으로 [시뮬]
    * (사용자 2026-11-21 "회수 반입은 … 라이더가 들고오니까 인계 구역에 있어야"; 그 전 11-20 x 44.0 · z 22.0). 서버 코드·좌표는 그대로 — 백엔드 요청 "시뮬레이터가 정한 값"
    */

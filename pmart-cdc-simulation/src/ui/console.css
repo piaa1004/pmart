@@ -1753,19 +1753,7 @@ tr.ex td { color: var(--muted); font-style: italic; }
 .lr-steps small { display: block; font-size: 11px; color: var(--muted); word-break: break-all; }
 .lr-steps li.fail small { color: #eb5757; }
 
-/* PDA 로 찍을 코드 팝업(LanRun) — 사용자 2026-11-26 */
-.scan-pop { position: fixed; z-index: 60; top: 90px; left: 50%; transform: translateX(-50%); width: min(420px, 92vw); max-height: calc(100vh - 140px); display: flex; flex-direction: column; border-radius: 14px; background: var(--panel-solid, var(--panel)); border: 1px solid var(--line); box-shadow: 0 18px 48px rgba(0,0,0,.45); }
-.scan-pop-h { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
-.scan-pop-h b { font-size: 14px; }
-.scan-pop-h span { grid-row: 2; color: var(--muted); font-size: 11.5px; }
-.scan-pop-h button { grid-row: 1 / span 2; grid-column: 2; align-self: center; border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
-.scan-pop-list { overflow: auto; padding: 10px 14px 14px; display: grid; gap: 8px; }
 .scan-pop-open { height: 30px; border-radius: 8px; border: 1px dashed #2f80ed; background: transparent; color: #2f80ed; font-size: 12px; cursor: pointer; }
-/* 접힌 PDA 코드 띠 */
-.scan-pop-mini { position: fixed; z-index: 60; top: 64px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px; border: 1px solid #2f80ed; background: var(--panel-solid, var(--panel)); color: inherit; box-shadow: 0 8px 24px rgba(0,0,0,.35); cursor: pointer; font-size: 12.5px; }
-.scan-pop-mini span { color: var(--muted); }
-.scan-pop-mini em { font-style: normal; color: #2f80ed; font-weight: 700; }
-.scan-pop-h button { font-size: 16px; }
 /* 하던 TRF 이어 하기 */
 .lr-open { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
 .lr-open-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1845,25 +1833,6 @@ tr.ex td { color: var(--muted); font-style: italic; }
 .lr-bridge button.on { background: #27ae60; border-color: #27ae60; color: #fff; }
 .lr-bridge-log { margin: 0; padding: 0 0 0 14px; font-size: 11px; color: var(--muted); display: grid; gap: 2px; }
 .lr-bridge-log li.bad { color: #eb5757; }
-/* PDA 코드 팝업 — 한 번에 QR 하나(옆 QR 오인식 방지) */
-.scan-pop-one { display: grid; gap: 8px; padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
-.scan-pop-step { justify-self: center; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.scan-pop-nav { display: grid; grid-template-columns: auto 1fr; gap: 6px; }
-.scan-pop-nav button { height: 34px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font-size: 12.5px; cursor: pointer; padding: 0 12px; }
-.scan-pop-nav button:last-child { background: #2f80ed; border-color: #2f80ed; color: #fff; font-weight: 700; }
-.scan-pop-nav button:disabled { opacity: .4; cursor: default; }
-.scan-pop-rest { list-style: none; margin: 0; padding: 6px 8px 10px; overflow: auto; display: grid; gap: 2px; }
-.scan-pop-rest button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: 12px; }
-.scan-pop-rest span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scan-pop-rest code { color: var(--muted); font-size: 11px; }
-.scan-pop-rest li.on button { background: color-mix(in srgb, #2f80ed 14%, transparent); }
-.scan-pop-rest li.on code { color: #2f80ed; }
-/* 실행 멈춤 알림 */
-.scan-pop.fail { border-color: #eb5757; }
-.scan-pop.fail .scan-pop-h b { color: #eb5757; }
-.scan-pop-fail { padding: 12px 14px 14px; display: grid; gap: 8px; }
-.scan-pop-fail p { margin: 0; font-size: 12.5px; line-height: 1.5; word-break: break-all; }
-.scan-pop-fail small { color: var(--muted); font-size: 11.5px; }
 /* TRF 흐름 카드 — 바로 작업 */
 .lan-trf .lt-go { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .lan-trf .lt-go button { height: 32px; border-radius: 8px; border: 0; background: #2f80ed; color: #fff; font-weight: 700; font-size: 12.5px; cursor: pointer; }
@@ -1953,3 +1922,44 @@ details.sum-fold[open] > summary::after { content: "접기 ▴"; }
 .lho-t { font-size: 11.5px; color: var(--muted); }
 .lho-n { display: flex; justify-content: space-between; font-size: 12px; }
 .wflow .wf-btn.fold { padding: 4px 10px; border-radius: 999px; border: 1px solid #2f80ed; color: #2f80ed; background: transparent; font-weight: 700; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
+
+/* "PDA 로 찍을 코드" 창(ScanWindow.tsx) — 3D 칸 오른쪽 아래, 끌어 옮길 수 있다. 코드 칸만 늘 흰 바탕(카메라가 읽게) */
+.scw { position: fixed; right: 380px; bottom: 18px; z-index: 70; width: 380px; box-sizing: border-box; background: var(--card, #1b1f2a); color: var(--text, #e8eaed); border: 1px solid var(--line-strong, #3c4043); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); padding: 12px 14px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.scw[data-right='closed'] { right: 16px; }
+.scw.mini { padding: 8px 14px; }
+.scw button { font: inherit; cursor: pointer; }
+.scw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scw-h { display: flex; align-items: center; gap: 8px; cursor: grab; touch-action: none; user-select: none; }
+.scw-h:active { cursor: grabbing; }
+.scw-h b { font-size: 14px; white-space: nowrap; }
+.scw-h span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scw-h button { background: transparent; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; color: inherit; white-space: nowrap; }
+.scw-body { outline: none; }
+.scw-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 72px; overflow-y: auto; }
+.scw-tabs button { border: 1px solid var(--line-strong); background: transparent; color: inherit; border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+.scw-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.scw-title { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.scw-step { margin-top: 2px; }
+.scw-step b { display: block; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+.scw-step span { display: block; min-height: 18px; font-size: 13px; color: var(--muted); }
+.scw-code { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 262px; box-sizing: border-box; margin-top: 8px; padding: 10px; background: #fff; color: #202124; border-radius: 10px; }
+.scw-code svg { max-width: 100%; }
+.scw-code code { font-size: 14px; color: #202124; overflow-wrap: anywhere; text-align: center; }
+.scw-note { padding: 20px; font-size: 16px; font-weight: 600; line-height: 1.5; text-align: center; }
+.scw-note.k-auto { color: #b3261e; }
+.scw-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.scw-nav button { min-width: 108px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: inherit; font-size: 14px; font-weight: 700; }
+.scw-nav button.next { background: var(--accent); border-color: var(--accent); color: #fff; }
+.scw-nav button:disabled { opacity: 0.35; cursor: default; }
+.scw-nav span { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scw-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.scw-empty { margin-top: 10px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+/* 새 창 — 창 전체가 코드 칸 */
+body.scan-pop { margin: 0; overflow: auto; background: var(--card, #1b1f2a); }
+.scw.scw-popped { position: static; width: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 6px 16px 14px; }
+.scw-fail b { color: #eb5757; font-size: 15px; }
+.scw-fail p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; word-break: break-all; }
+.scw-act { display: flex; gap: 8px; margin-top: 10px; }
+.scw-act button { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: inherit; font-size: 14px; font-weight: 700; }
+.scw-act button.next { background: var(--accent); border-color: var(--accent); color: #fff; }
+.scw-act button:disabled { opacity: 0.35; cursor: default; }

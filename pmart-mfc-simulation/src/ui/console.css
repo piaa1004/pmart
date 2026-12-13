@@ -1506,29 +1506,40 @@ details.sec > summary h4 { justify-content: flex-start; gap: 6px; }
 .itk-from { font-weight: 500; color: var(--muted); font-size: 12px; }
 .itk-prod { font-size: 12.5px; font-weight: 600; margin: 2px 0 4px; }
 
-/* PDA 입고 찍을 코드 팝업(PdaScanPopup.tsx) — 앱과 같은 어두운 카드, 코드 칸만 흰 바탕(카메라가 읽게). 사용자 2026-11-27 "갑자기 웬 하얀색 팝업" */
-.psp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; width: 360px; background: var(--card, #1b1f2a); color: var(--text, #e8eaed); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); padding: 10px 12px; border: 1px solid var(--line-strong, #3c4043); }
-.psp.mini { width: auto; min-width: 300px; }
-.psp-h { display: flex; align-items: center; gap: 8px; }
-.psp-h b { font-size: 14px; color: #8ab4f8; }
-.psp-h span { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.psp-h button { background: transparent; border: 0; cursor: pointer; font-size: 13px; color: var(--muted); }
-.psp-step { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; }
-.psp-step b { font-size: 14px; }
-.psp-step span { font-size: 12px; color: var(--muted); }
-.psp-code { display: flex; justify-content: center; padding: 8px; background: #fff; border-radius: 8px; }
-.psp-code .bc, .psp-code .bc * { color: #202124; }
-.psp-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
-.psp-nav button { padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line-strong, #3c4043); background: transparent; color: inherit; cursor: pointer; font-size: 12.5px; font-weight: 600; }
-.psp-nav button:not(:disabled):last-child { background: var(--accent, #1a73e8); border-color: var(--accent, #1a73e8); color: #fff; }
-.psp-nav button:disabled { opacity: 0.35; cursor: default; }
-.psp-nav span { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.psp-wait { font-size: 11.5px; color: var(--muted); margin-top: 6px; text-align: center; }
-/* 회수품 검수 — 찍을 코드 대신 판정 안내(흰 바탕 위) */
-.psp-note { width: 100%; min-height: 70px; display: flex; align-items: center; padding: 8px 10px; border-left: 4px solid #1a73e8; color: #202124; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
-.psp-note.k-auto { border-left-color: #d93025; }
-.psp-note.k-check { border-left-color: #1e8e3e; }
-.psp-note.k-none { border-left-color: #f9ab00; }
+/* "PDA 로 찍을 코드" 창(ScanWindow.tsx) — 3D 칸 오른쪽 아래, 끌어 옮길 수 있다. 코드 칸만 늘 흰 바탕(카메라가 읽게) */
+.scw { position: fixed; right: 380px; bottom: 18px; z-index: 70; width: 380px; box-sizing: border-box; background: var(--card, #1b1f2a); color: var(--text, #e8eaed); border: 1px solid var(--line-strong, #3c4043); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); padding: 12px 14px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.scw[data-right='closed'] { right: 16px; }
+.scw.mini { padding: 8px 14px; }
+.scw button { font: inherit; cursor: pointer; }
+.scw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scw-h { display: flex; align-items: center; gap: 8px; cursor: grab; touch-action: none; user-select: none; }
+.scw-h:active { cursor: grabbing; }
+.scw-h b { font-size: 14px; white-space: nowrap; }
+.scw-h span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scw-h button { background: transparent; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; color: inherit; white-space: nowrap; }
+.scw-body { outline: none; }
+.scw-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 72px; overflow-y: auto; }
+.scw-tabs button { border: 1px solid var(--line-strong); background: transparent; color: inherit; border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+.scw-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.scw-title { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.scw-step { margin-top: 2px; }
+.scw-step b { display: block; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+.scw-step span { display: block; min-height: 18px; font-size: 13px; color: var(--muted); }
+.scw-code { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 262px; box-sizing: border-box; margin-top: 8px; padding: 10px; background: #fff; color: #202124; border-radius: 10px; }
+.scw-code svg { max-width: 100%; }
+.scw-code code { font-size: 14px; color: #202124; overflow-wrap: anywhere; text-align: center; }
+.scw-note { padding: 20px; font-size: 16px; font-weight: 600; line-height: 1.5; text-align: center; }
+.scw-note.k-auto { color: #b3261e; }
+.scw-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.scw-nav button { min-width: 108px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: inherit; font-size: 14px; font-weight: 700; }
+.scw-nav button.next { background: var(--accent); border-color: var(--accent); color: #fff; }
+.scw-nav button:disabled { opacity: 0.35; cursor: default; }
+.scw-nav span { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scw-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.scw-empty { margin-top: 10px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+/* 새 창 — 창 전체가 코드 칸 */
+body.scan-pop { margin: 0; overflow: auto; background: var(--card, #1b1f2a); }
+.scw.scw-popped { position: static; width: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 6px 16px 14px; }
 .inb-done-fold > summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 6px 2px; border-top: 1px solid var(--line); }
 
 /* 도착 알림(DcArrivals) — 알림 카드와 같은 모양: 제목 + 단계 칩 / 이름표·값 / 거절 경고 / 다음 할 일 */
@@ -1547,10 +1558,9 @@ details.sec > summary h4 { justify-content: flex-start; gap: 6px; }
 .dca-next { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; padding: 6px 8px; border-radius: 6px; background: rgba(26, 115, 232, 0.14); }
 .dca-next .link { white-space: nowrap; }
 
-/* 입고 띄움 창 한 줄(App .inb-dock) — 오른쪽 패널 왼쪽에 세로로: 도착 차량 → 찍을 코드 → 알림. 각 창은 제자리(fixed)를 버리고 이 줄 안에 */
+/* 입고 띄움 창 한 줄(App .inb-dock) — 오른쪽 패널 왼쪽에 세로로: 도착 차량 → 알림. 각 창은 제자리(fixed)를 버리고 이 줄 안에 */
 .inb-dock { position: fixed; top: 160px; right: 380px; z-index: 60; width: 360px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 176px); overflow-y: auto; pointer-events: none; scrollbar-width: thin; }
 .inb-dock[data-right='closed'] { right: 16px; }
 .inb-dock > * { pointer-events: auto; }
 .inb-dock .dca { position: static; transform: none; top: auto; left: auto; width: auto; }
-.inb-dock .psp { position: static; transform: none; left: auto; bottom: auto; width: auto; }
 .inb-dock .ia { position: static; top: auto; right: auto; width: auto; pointer-events: auto; }

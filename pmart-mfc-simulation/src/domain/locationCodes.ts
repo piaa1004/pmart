@@ -21,6 +21,26 @@ export const SIM_POINT = {
 const TEMP_LETTER: Record<TemperatureZone, 'A' | 'C' | 'F'> = { AMBIENT: 'A', CHILLED: 'C', FROZEN: 'F' };
 const QUARANTINE: Record<string, string> = { AQ: 'QRT-F-01', BQ: 'QRT-C-01', CQ: 'QRT-A-01' };
 
+/** 회수품 반품 칸 — 온도대마다 하나(`RTN-A-01`·`RTN-C-01`·`RTN-F-01`, mfc-inbound 0.28.0). 화면 자리는 모두 회수반입 한 곳. */
+export const returnCellCode = (temp: TemperatureZone) => `RTN-${TEMP_LETTER[temp]}-01`;
+
+type ReturnLine = { sku?: string | null; temperatureZone?: TemperatureZone | null };
+
+/**
+ * 회수품 줄마다 놓을 반품 칸. 칸이 하나면 줄을 보내지 않아도 되고, 둘 이상이면 줄에 칸을 싣는다.
+ * 줄 온도대가 없으면 zoneOf(시뮬레이터가 재고에서 읽은 상품 온도대)로 한 번 더 본다. 그래도 모르면 상온 칸 — 그 줄은 unknown 에 담아 화면·기록에 이유를 남긴다.
+ * cells 는 찍는 순서(상온 → 냉장 → 냉동).
+ */
+export function returnCellsOf<L extends ReturnLine>(
+  lines: readonly L[],
+  zoneOf?: (sku: string) => TemperatureZone | null,
+): { cells: string[]; cellOf: (l: L) => string; unknown: L[] } {
+  const zone = (l: L) => l.temperatureZone ?? (l.sku && zoneOf ? zoneOf(l.sku) : null);
+  const cellOf = (l: L) => returnCellCode(zone(l) ?? 'AMBIENT');
+  const have = new Set(lines.map(cellOf));
+  return { cells: (['AMBIENT', 'CHILLED', 'FROZEN'] as const).map(returnCellCode).filter((c) => have.has(c)), cellOf, unknown: lines.filter((l) => !zone(l)) };
+}
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -88,6 +108,8 @@ export function buildLocationCodeMap(L: Layout): LocationCodeMap {
   pair(SIM_POINT.receivingDock, 'RCV-A-01', false);
   for (const d of L.dockSlots) pair(d.id, 'RCV-A-01', false);
   pair(SIM_POINT.returnIntake, 'RTN-A-01');
+  // 냉장·냉동 반품 칸도 같은 회수반입 자리
+  for (const t of ['CHILLED', 'FROZEN'] as const) toS.set(returnCellCode(t), SIM_POINT.returnIntake);
 
   // 외부 출하대기 랙 2개 → DSP-A-01·02 (칸 SR1-xx 는 랙 1)
   for (const s of L.shippingSlots) pair(s.id, `DSP-A-${pad2(s.rackIndex + 1)}`, false);

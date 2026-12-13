@@ -12,6 +12,7 @@ import type { NavGrid, P } from '../domain/navgrid';
 import { Agent } from './agent';
 import type { Metrics } from './metrics';
 import { INBOUND_UNLOAD, RETURN_FLOW } from '../config';
+import { returnCellCode, returnCellsOf } from '../domain/locationCodes';
 import { QUARANTINE_OF, type ReturnItem } from './returns';
 
 /** 내려놓은 자리에 다가설 점 — 하차 칸은 통로 쪽(z 19.75 기준), 입고재고 팔레트는 그 팔레트 앞 */
@@ -323,7 +324,7 @@ export class InboundWorker extends Agent {
   }
 
   // ── 회수품 (사용자 2026-11-22 "넣어") ─────────────────────
-  /** 반입: 인계 창 안쪽에서 회수품을 받아 반품 위치 RTN-A-01 에 격리로 등록(POST /return-receipts, arrivalId) */
+  /** 반입: 인계 창 안쪽에서 회수품을 받아 온도대마다 반품 칸(RTN-)에 격리로 등록(POST /return-receipts, arrivalId) */
   private async returnReceive(items: ReturnItem[]) {
     const { ctx } = this;
     this.state = 'RETURN_ITEM';
@@ -331,10 +332,12 @@ export class InboundWorker extends Agent {
     this.activity = `회수품 반입 ${a.arrivalId}`;
     this.pda = { title: `회수품 반입 ${a.arrivalId}`, rows: items.map((it) => [ctx.skuMap.get(it.sku)?.name ?? it.sku, `${it.qty}개`]), step: '인계 창으로 이동' };
     await this.walkTo(RETURN_FLOW.windowInside);
-    this.pda.step = '회수품 확인 → 반입 등록 RTN-A-01';
+    const lines = items.map((it) => ({ sku: it.sku, qty: it.qty, toLocationCode: returnCellCode(it.temp) }));
+    const { cells } = returnCellsOf(items.map((it) => ({ temperatureZone: it.temp })));
+    this.pda.step = `회수품 확인 → 반입 등록 ${cells.join('·')}`;
     await this.wait(RETURN_FLOW.receiveSec);
     const r = await ctx.mock.recordReturnReceipt(
-      { mfcId: ctx.mfcId, toLocationCode: 'RTN-A-01', arrivalId: a.arrivalId, receivedBy: this.id },
+      { mfcId: ctx.mfcId, toLocationCode: cells[0], arrivalId: a.arrivalId, receivedBy: this.id, ...(cells.length > 1 ? { lines } : {}) },
       `${ctx.runId}:rtnrcp:${a.arrivalId}`,
     );
     for (const it of items) {
@@ -345,7 +348,7 @@ export class InboundWorker extends Agent {
     }
     ctx.metrics.inbound.returnsReceived += items.reduce((x, it) => x + it.qty, 0);
     this.pda.step = '반입됨 — 격리(검수 대기)';
-    ctx.log(`${this.id} 회수품 반입 ${a.arrivalId} → ${r.resultId} RTN-A-01 격리 ${items.length}품목`);
+    ctx.log(`${this.id} 회수품 반입 ${a.arrivalId} → ${r.resultId} ${cells.join('·')} 격리 ${items.length}품목`);
   }
 
   /** 검수: 상온·미개봉 = 재판매, 냉장·냉동(온도대) · 개봉·파손 = 폐기(mfc-quality POST /return-inspections) */
@@ -430,7 +433,7 @@ export class InboundWorker extends Agent {
     item.pos = spot.slot;
     item.quarantineCode = q.code;
     item.stage = 'QUARANTINED';
-    ctx.log(`${this.id} 격리 이동 ${item.sku} ×${item.qty} RTN-A-01 → ${q.code}`);
+    ctx.log(`${this.id} 격리 이동 ${item.sku} ×${item.qty} ${returnCellCode(item.temp)} → ${q.code}`);
   }
 
   // ── 자동 보충 (MOV) ─────────────────────────────────
