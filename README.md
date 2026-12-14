@@ -120,13 +120,11 @@
 
 ## 🧩 프로젝트 구조
 
-```mermaid
-flowchart LR
-    APP["고객 · 라이더 · MFC 앱<br/>백오피스 웹 5종"] --> GW["API Gateway<br/>인증 · 요청 제한"]
-    GW --> SVC["업무 서비스 50개<br/>(MSA)"]
-    SVC <-->|이벤트| K[("Kafka")]
-    SVC --> DB[("PostgreSQL<br/>서비스마다 따로")]
-```
+<div align="center">
+
+<img src="pmart-native/docs/images/readme/architecture.png" width="820" alt="아키텍처 — 앱·웹 → API Gateway → 업무 서비스 44개 · Kafka(Outbox → Debezium CDC) → 데이터·관측 · 외부 연동">
+
+</div>
 
 | 폴더 | 내용 |
 |---|---|
