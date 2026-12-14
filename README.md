@@ -16,6 +16,10 @@
 
 <br>
 
+<img src="pmart-native/docs/images/readme/stack.png" width="820" alt="기술 스택 — 서버 · 앱 · 웹 · 시뮬레이터">
+
+<br>
+
 <img src="pmart-native/docs/images/readme/org-hero.webp" width="820" alt="MFC 3D 가상 현장과 고객 앱">
 
 
@@ -122,15 +126,7 @@
 
 </div>
 
-## 🧰 기술 스택
-
-<div align="center">
-
-<img src="pmart-native/docs/images/readme/stack.png" width="820" alt="기술 스택 — 서버 · 앱 · 웹 · 시뮬레이터">
-
-</div>
-
-### 📁 폴더
+## 📁 폴더
 
 | 폴더 | 내용 |
 |---|---|
