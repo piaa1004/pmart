@@ -15,7 +15,7 @@ import 'pda_motion.dart';
 import 'pda_theme.dart';
 import 'scanner/scan_input.dart' show CubeIcon, ScanFrameIcon;
 
-/// 단계 표시 — 번호 원 옆에 이름(2026-12-10 사용자 기준 화면 "① 위치 ──── ② 상품"): 끝난 단계 = 옅은 보라 원 + ✓,
+/// 단계 표시 — 번호 원 옆에 이름(2026-12-10 기준 화면 "① 위치 ──── ② 상품"): 끝난 단계 = 옅은 보라 원 + ✓,
 /// 지금 단계 = 진한 보라 원 + 흰 번호(이름 굵게), 다음 단계 = 흰 원 + 회색 번호. 사이 선은 지나온 곳만 보라.
 /// [trail] 이면 아래에 이전·다음 두 줄([StepTrail]) — DC 화면은 진행 막대 아래에 따로 둔다.
 class StepHeader extends StatelessWidget {
@@ -340,7 +340,7 @@ class ScanPrompt extends StatelessWidget {
   }
 
   /// 바로 앞 스캔이 맞았다는 줄(예: "위치 확인됨 CDC01-…") — 제목 위에 ✓ 와 함께 크게.
-  /// 2026-12-10 사용자 "위치 바코드를 찍고 나서 제대로 됐는지 표시가 부족해 넘어갔는지 모르겠다".
+  /// 2026-12-10: 위치 바코드를 찍은 뒤 넘어갔는지 알 수 있게 확인 표시를 분명히 함.
   final String? confirmed;
 
   /// 제목 옆 배지 그림 — 비우면 문구로 고른다(스캔·이동·담기·세기·확인).
@@ -487,7 +487,7 @@ class ScanConfirmed extends StatelessWidget {
   }
 }
 
-/// 되돌릴 수 없는 일 확인 창(2026-12-10 사용자 "이 UI 가 맞다고 생각하니") — 제목 = 묻는 말, 본문 = 무엇을(굵게 한 줄, 같은 말 반복 없이),
+/// 되돌릴 수 없는 일 확인 창(2026-12-10 정리) — 제목 = 묻는 말, 본문 = 무엇을(굵게 한 줄, 같은 말 반복 없이),
 /// 빨간 경고 줄, 아래 같은 크기 두 단추(취소 | 확정). 확정이면 true.
 Future<bool> confirmIrreversible(
   BuildContext context, {
@@ -620,7 +620,7 @@ Future<bool> confirmIrreversible(
   return r ?? false;
 }
 
-/// 되돌릴 수 없는 일 경고 — 빨간 ⚠ + 굵은 글자(2026-12-10 사용자 "경고를 누가 작은 회색 글씨로 하냐").
+/// 되돌릴 수 없는 일 경고 — 빨간 ⚠ + 굵은 글자(2026-12-10: 경고는 작은 회색 글씨로 두지 않음).
 /// 확인 창 본문 아래에 따로 한 줄로 둔다.
 class IrreversibleNote extends StatelessWidget {
   const IrreversibleNote({super.key, required this.text});
@@ -1942,7 +1942,7 @@ class _CountQtyFieldState extends State<CountQtyField> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  // "+1개" 글자만(2026-12-10 사용자 "+ 1개 칸에 + 가 왜 두 개") — + 그림을 뺐다
+                  // "+1개" 글자만(2026-12-10: + 가 두 번 보이던 것 정리) — + 그림을 뺐다
                   SizedBox(
                     height: 56,
                     child: FilledButton(

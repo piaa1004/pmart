@@ -23,7 +23,7 @@ final cdcTaskRepositoryProvider = Provider<CdcTaskRepository>(
   },
 );
 
-/// DC 피킹 — MFC 피킹과 같은 흐름(사용자 2026-11-26 "mfc 쪽 업무화면 참고해봐").
+/// DC 피킹 — MFC 피킹과 같은 흐름(2026-11-26 결정: MFC 업무 화면 기준).
 /// 작업 받기(서버 자동 배정·들고 있던 작업 이어감) → 착수 → 줄마다 [위치 스캔 → 상품 스캔(+1)·수량, 부족 보고]
 /// → 모든 줄이 차면 한 번에 실피킹 결과(202) → 작업을 다시 읽어 DONE·PARTIAL 이면 완료 화면 → 10초 뒤 다음 작업.
 /// 끝남 표시는 서버 상태만 따른다. 같은 보내기의 재전송은 같은 멱등 키.
@@ -337,7 +337,7 @@ class _CdcPickScreenState extends ConsumerState<CdcPickScreen> with CdcCommand {
               (l10n.cdcRowPicked, '$picked${l10n.cdcQtyUnit}'),
               if (short > 0) (l10n.cdcRowShort, '$short'),
             ],
-            // 피킹이 끝나면 10초 뒤(또는 누르면) 분배·패킹으로(사용자 2026-11-26 "피킹 끝나면 알아서 분배로 가게") —
+            // 피킹이 끝나면 10초 뒤(또는 누르면) 분배·패킹으로(2026-11-26 결정: 피킹이 끝나면 분배로 자동 이동) —
             // 다음 피킹을 저절로 받지 않는다("피킹작업이 다시 시작돼"). 다음 피킹은 홈의 피킹에서.
             nextLabel: l10n.cdcGoDistribute,
             autoNextText: l10n.cdcPickAutoDistribute,
