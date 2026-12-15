@@ -2,7 +2,7 @@
 
 PMart 팀 프로젝트(code-and-pick)의 저장소들을 폴더로 합친 **개인 저장소**(private, 2026-12-04~). 이 루트에서 모든 폴더를 함께 고친다.
 
-> **새 세션은 먼저 `pmart-native/docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: `2026-12-13-phone-check.md`, 서버에 아직 안 올린 백엔드는 `2026-12-12-return-fixes.md`, 바로 앞 서버 반영은 `2026-12-12-return-deploy.md` — 그 앞 한 저장소 구조는 `2026-12-05-monorepo.md`). 그다음 `pmart-native/docs/worklog/` 최신 일지.
+> **새 세션은 먼저 `pmart-native/docs/handover/` 의 가장 최근 인수인계서를 읽는다**(지금: `2026-12-15-handoff.md` — 서버 반영 끝·실서버 앱 설치·녹화 직전. 그 앞 `2026-12-13-phone-check.md`, `2026-12-12-return-fixes.md`·`2026-12-12-return-deploy.md` — 그 앞 한 저장소 구조는 `2026-12-05-monorepo.md`). 그다음 `pmart-native/docs/worklog/` 최신 일지.
 
 ## 폴더
 | 폴더 | 무엇 | 폴더 규칙 |
