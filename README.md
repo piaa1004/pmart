@@ -8,7 +8,7 @@
 
 **우리 동네 MFC 재고로 주문받아, 라이더가 바로 가져다주는 퀵 이커머스 서비스**
 
-주문 버튼을 누르는 순간부터 문 앞에 도착하기까지 —<br>그 사이의 **앱 · 웹 · 서버 · 물류 현장 시뮬레이터**를 6명이 6주 동안 직접 만들었습니다.
+주문 버튼을 누르는 순간부터 문 앞에 도착하기까지<br>그 사이의 **앱 · 웹 · 서버 · 물류 현장 시뮬레이터**를 6명이 6주 동안 직접 만들었습니다.
 
 <a href="#-팀"><img src="https://img.shields.io/badge/%ED%8C%80%EC%9B%90_%C2%B7_%EB%8B%B4%EB%8B%B9-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="팀원 · 담당"></a> <a href="pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="#-가상-현장-시뮬레이터"><img src="https://img.shields.io/badge/%EC%8B%9C%EB%AE%AC%EB%A0%88%EC%9D%B4%ED%84%B0-2B3150?style=for-the-badge&logo=threedotjs&logoColor=white" alt="시뮬레이터"></a>
 
@@ -16,7 +16,7 @@
 
 <br>
 
-<img src="pmart-native/docs/images/readme/stack.png" width="820" alt="기술 스택 — 서버 · 앱 · 웹 · 시뮬레이터">
+<img src="pmart-native/docs/images/readme/stack.png" width="820" alt="기술 스택: 서버 · 앱 · 웹 · 시뮬레이터">
 
 <br>
 
@@ -31,7 +31,7 @@
 
 <div align="center">
 
-<img src="pmart-native/docs/images/readme/architecture.png" width="820" alt="아키텍처 — 앱·웹 → API Gateway → 업무 서비스 44개 · Kafka(Outbox → Debezium CDC) → 데이터·관측 · 외부 연동">
+<img src="pmart-native/docs/images/readme/architecture.png" width="820" alt="아키텍처: 앱·웹 → API Gateway → 업무 서비스 44개 · Kafka(Outbox → Debezium CDC) → 데이터·관측 · 외부 연동">
 
 </div>
 
@@ -104,7 +104,7 @@
 
 </div>
 
-## 🖥️ 백오피스 5종 — 한 번 로그인으로
+## 🖥️ 백오피스 5종, 한 번 로그인으로
 
 <div align="center">
 
@@ -142,7 +142,7 @@
 
 ## 🚀 실행해 보기
 
-**1️⃣ 화면만 보기 — 서버 없이 가짜 데이터로** (Node.js 22.12 이상)
+**1️⃣ 화면만 보기: 서버 없이 가짜 데이터로** (Node.js 22.12 이상)
 
 백오피스 웹 5종은 브라우저 안의 가짜 서버(MSW)로 모든 화면이 돌아갑니다. 로그인 화면에서 시험 계정을 고르면 됩니다.
 
@@ -154,7 +154,7 @@ npm run dev -w web/backoffice                # 통합 백오피스 http://localh
 #  다른 웹: -w web/mfc-backoffice(5175) · web/rider-backoffice(5176) · web/cdc-backoffice(5177) · web/hr-backoffice(5174)
 ```
 
-시뮬레이터(MFC·DC 3D, 라이더 관제)도 MOCK 모드로 서버 없이 돌아갑니다 — 각 폴더 README.
+시뮬레이터(MFC·DC 3D, 라이더 관제)도 MOCK 모드로 서버 없이 돌아갑니다(각 폴더 README).
 
 **2️⃣ 서버 하나 시험하기** (JDK 21 · Docker)
 
@@ -163,19 +163,9 @@ cd pmart/pmart-backend
 ./gradlew :services:delivery-execution-service:check   # 단위 + 통합(Testcontainers PostgreSQL·Kafka) + 계약 검사
 ```
 
-**3️⃣ 전체 실행 — 서버 50여 개 + DB·Kafka·ES·Keycloak**
+**3️⃣ 전체 실행: 서버 50여 개 + DB·Kafka·ES·Keycloak**
 
-한 대에 모두 띄우는 개인 실행 환경(GCP VM 42GB, GraalVM Native 이미지)은 [pmart-native](pmart-native) — 실행 순서는 [docs/vm-setup.md](pmart-native/docs/vm-setup.md).
-
-## 🧭 범위 — 일부러 넣지 않은 것
-
-| 빠진 것 | 이유 |
-|---|---|
-| 공급사 → DC 입고(발주·ASN·검수) | 업무 범위 결정: DC 는 개시 재고에서 출발해 MFC 공급만 다룬다([WMS 업무 로직](pmart-backend/docs/business/WMS-business-logic.md)) |
-| DC 수동 보충 지시 | 피킹 선반 최소·목표로 자동 보충만 — 사람이 따로 보충 작업을 만들지 않는다 |
-| 반품 "심사 결정" 단계 | 상담원이 접수하며 자격을 확인하고, 회수 → MFC 검수 수량만큼 환불(심사 단계를 두지 않기로 결정) |
-| 간선 기사 앱·실시간 차량 위치 | 운행 상태는 DC 직원·시뮬레이터가 넣고, 예상 도착은 서버가 계산 |
-| iOS 앱 | Android 만(Flutter) |
+한 대에 모두 띄우는 개인 실행 환경(GCP VM 42GB, GraalVM Native 이미지)은 [pmart-native](pmart-native), 실행 순서는 [docs/vm-setup.md](pmart-native/docs/vm-setup.md).
 
 ## 🤝 일하는 방식
 
@@ -210,7 +200,7 @@ cd pmart/pmart-backend
 <tr><td align="center">전소영</td><td>AI 상담(RAG): 운영자·고객 상담 서비스, 지식 색인과 평가</td></tr>
 </table>
 <details>
-<summary><b>🗂️ 이 저장소에 대해</b> — 팀 저장소들을 폴더로 합친 개인 개발 저장소</summary>
+<summary><b>🗂️ 이 저장소에 대해</b>: 팀 저장소들을 폴더로 합친 개인 개발 저장소</summary>
 
 <br>
 
