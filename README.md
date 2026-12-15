@@ -8,7 +8,7 @@
 
 **우리 동네 MFC 재고로 주문받아, 라이더가 바로 가져다주는 퀵 이커머스 서비스**
 
-주문 버튼을 누르는 순간부터 문 앞에 도착하기까지<br>그 사이의 **앱 · 웹 · 서버 · 물류 현장 시뮬레이터**를 6명이 6주 동안 직접 만들었습니다.
+주문 버튼을 누르는 순간부터 문 앞에 도착하기까지<br>그 사이의 **앱 · 웹 · 서버 · 물류 현장 시뮬레이터**를 6명이 6주간 개발했습니다.
 
 <a href="#-팀"><img src="https://img.shields.io/badge/%ED%8C%80%EC%9B%90_%C2%B7_%EB%8B%B4%EB%8B%B9-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="팀원 · 담당"></a> <a href="pmart-backend"><img src="https://img.shields.io/badge/%EB%B0%B1%EC%97%94%EB%93%9C-2B3150?style=for-the-badge&logo=springboot&logoColor=white" alt="백엔드"></a> <a href="pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="#-가상-현장-시뮬레이터"><img src="https://img.shields.io/badge/%EC%8B%9C%EB%AE%AC%EB%A0%88%EC%9D%B4%ED%84%B0-2B3150?style=for-the-badge&logo=threedotjs&logoColor=white" alt="시뮬레이터"></a>
 
