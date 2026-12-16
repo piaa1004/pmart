@@ -69,7 +69,7 @@
 
 - 사용자 요구: 목 모드도 상품 사진·상품이 차 있고 글씨가 이상하지 않게.
 - 사진: 실서버 검색에서 받은 25장(240px JPEG, 236KB) → `pmart-clients/apps/customer_app/assets/mock/products/*.jpg`. **Git 제외**(사진이 다른 회사 앱 캡처라 사용자가 "git 밖에 두기" 선택). 폴더의 `README.md`·`.gitignore` 만 추적 — 받는 법이 README 에 있다. 사진이 없는 PC 에서도 빌드·화면은 그대로(사진 칸 = 앱 기본 그림).
-- 코드(커밋 d68544f):
+- 코드(커밋 bdc4100):
   - `lib/shared/providers.dart` `mockAssetImagePrefix = 'asset:'` — `resolveImageUrl` 이 그대로 둔다.
   - `lib/shared/network_image.dart` — `asset:` 이면 `AssetImage`.
   - `mock_catalog_repository.dart` — `MockProduct.image`, `mockImageUrl()`, 목록 `imageUrl`·상세 `mainImage`. 기존 P-0001~0008 은 이름·가격 그대로(시험이 씀) 사진만, 실서버 상품 17개 P-0010~0026(SKU `E-000001xx`) 추가.
@@ -95,4 +95,4 @@
 
 ## 7. 커밋(이번 세션)
 
-`9af3c0b` 시뮬레이터 입고 순서 · `8b1c610`/`63e3bfb` 스모크 스크립트·고정 판 · `3b0317f` 서버 반영 태그·claim 사진 설정 · `d68544f` 목 모드 사진·claim 새 태그 · 이 인수인계서 커밋. (앞 `3adf529`·`a916a54` 는 claim 0.21.0 고객 앱 반품)
+`cb59993` 시뮬레이터 입고 순서 · `f3f2190`/`f473123` 스모크 스크립트·고정 판 · `79af1f1` 서버 반영 태그·claim 사진 설정 · `bdc4100` 목 모드 사진·claim 새 태그 · 이 인수인계서 커밋. (앞 `d117e4b`·`4e97ab8` 는 claim 0.21.0 고객 앱 반품)
